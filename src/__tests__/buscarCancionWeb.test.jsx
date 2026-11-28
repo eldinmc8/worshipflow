@@ -72,4 +72,36 @@ describe("buscar canción en internet", () => {
     expect(enlace.href).toBe("https://www.cifraclub.com/?q=renuevame");
     expect(enlace.target).toBe("_blank");
   });
+
+  it("si una canción no se puede abrir, el aviso sale junto a ella (no solo arriba)", async () => {
+    render(<BuscarCancionWeb onCerrar={() => {}} />);
+    await buscar("cuan grande es el");
+    const fila = (await screen.findByText(/^Marcos Witt/)).closest("button");
+    servidor.falla = "Esa canción ya no está en LaCuerda.";
+    fireEvent.click(fila);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain("ya no está");
+    expect(fila.parentElement.contains(aviso)).toBe(true);
+  });
+
+  it("Buscar en Google abre la búsqueda y Pegar letra la arma y la guarda", async () => {
+    const onImportadas = vi.fn();
+    render(<BuscarCancionWeb userId="u1" onCerrar={() => {}} onImportadas={onImportadas} />);
+    fireEvent.change(screen.getByLabelText("Buscar canción"), { target: { value: "Renuévame" } });
+    const google = screen.getByText("Buscar en Google").closest("a");
+    expect(google.href).toBe("https://www.google.com/search?q=Renu%C3%A9vame%20letra%20y%20acordes");
+    expect(google.target).toBe("_blank");
+    fireEvent.click(screen.getByRole("button", { name: /Pegar letra/ }));
+    expect(screen.getByLabelText("Título").value).toBe("Renuévame");
+    const agregar = screen.getByRole("button", { name: "Agregar a la biblioteca" });
+    expect(agregar.disabled).toBe(true); // sin letra no se guarda
+    fireEvent.change(screen.getByLabelText("Letra con acordes"), { target: { value: "Coro\nD        G\nRenuévame Señor Jesús\nya no quiero ser igual" } });
+    fireEvent.click(agregar);
+    expect(await screen.findByText("1 canción agregada a tu biblioteca")).toBeTruthy();
+    expect(llamadas.length).toBe(0); // no pasó por LaCuerda
+    const [g] = guardadas;
+    expect(g).toMatchObject({ title: "Renuévame", artist: "Unknown" });
+    expect(Object.values(g.blocks).map((b) => b.label)).toEqual(["Coro"]);
+    expect(onImportadas).toHaveBeenCalledTimes(1);
+  });
 });

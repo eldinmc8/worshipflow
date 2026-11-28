@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Globe, Search, Check, AlertTriangle, ArrowLeft, Loader2, ExternalLink, ChevronRight } from "lucide-react";
+import { X, Globe, Search, Check, AlertTriangle, ArrowLeft, Loader2, ExternalLink, ChevronRight, ClipboardPaste } from "lucide-react";
 import { resultadosDeLaCuerda, cancionDeLaCuerda, enlacesDeBusqueda } from "../lib/cancionesWeb.js";
 import { textoACancion } from "../lib/textoCancion.js";
 import { guardarCancionDesdeEditor } from "../lib/canciones.js";
@@ -22,6 +22,7 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
   const [resultados, setResultados] = useState(null); // null = todavía no se busca
   const [error, setError] = useState(null);
   const [abriendo, setAbriendo] = useState(null); // "ruta#version" de la canción que se está trayendo
+  const [fallo, setFallo] = useState(null); // ruta del resultado que no se pudo abrir (el aviso sale junto a él)
   const [borrador, setBorrador] = useState(null); // { ruta, version, versiones, titulo, artista, tonalidad, texto, resultado }
   const [categoria, setCategoria] = useState(clasificaciones[0]?.clave || "corito");
   const [guardando, setGuardando] = useState(false);
@@ -49,7 +50,7 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
 
   const abrir = async (r, version) => {
     if (abriendo) return;
-    setAbriendo(`${r.ruta}#${version}`); setError(null);
+    setAbriendo(`${r.ruta}#${version}`); setError(null); setFallo(null);
     try {
       const { html } = await callUsersFunction("buscar-cancion-web", { accion: "cancion", ruta: r.ruta, version });
       const c = cancionDeLaCuerda(html);
@@ -58,15 +59,23 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
       setBorrador({ ruta: r.ruta, version, versiones: r.versiones, titulo: c.titulo || r.titulo, artista: c.artista || r.artista, tonalidad: resultado.tonalidadSugerida || "", texto: c.texto, resultado });
     } catch (err) {
       setError(err.message || "No se pudo abrir esa canción.");
+      setFallo(r.ruta);
     }
     setAbriendo(null);
   };
+
+  // Letra traída de Google (u otro sitio): se pega aquí y pasa por la misma revisión.
+  const pegarLetra = () => {
+    setError(null); setFallo(null);
+    setBorrador({ ruta: "pegada", version: 0, versiones: [], pegada: true, titulo: (buscado || q).trim(), artista: "", tonalidad: "", texto: "", resultado: textoACancion("") });
+  };
+  const buscarEnGoogle = enlacesDeBusqueda(buscado || q).find((s) => s.nombre === "Google");
 
   const cambiar = (patch) => setBorrador((b) => ({ ...b, ...patch, ...("texto" in patch ? { resultado: textoACancion(patch.texto) } : {}) }));
 
   const guardar = async () => {
     const b = borrador;
-    if (!b.titulo.trim() || guardando) return;
+    if (!b.titulo.trim() || !Object.keys(b.resultado.blocks).length || guardando) return;
     setGuardando(true); setError(null);
     try {
       const r = b.resultado;
@@ -103,7 +112,7 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
             ? <button onClick={() => { setBorrador(null); setError(null); }} aria-label="Volver a los resultados" style={{ background: "var(--wf-hover)", border: "none", borderRadius: 10, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--wf-text)", flexShrink: 0 }}><ArrowLeft size={18} /></button>
             : <Globe size={20} color="var(--wf-brand-accent)" style={{ flexShrink: 0 }} />}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 19, fontWeight: 600 }}>{borrador ? "Revisar antes de agregar" : "Buscar canción en internet"}</div>
+            <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 19, fontWeight: 600 }}>{borrador ? (borrador.pegada ? "Pegar letra" : "Revisar antes de agregar") : "Buscar canción en internet"}</div>
             <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>{borrador ? "Corrige lo que haga falta; después la sigues editando como cualquier canción." : "Letra y acordes desde LaCuerda.net, directo a tu biblioteca."}</div>
           </div>
           <button onClick={onCerrar} aria-label="Cerrar" style={{ background: "var(--wf-hover)", border: "none", borderRadius: 10, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--wf-text)", flexShrink: 0 }}><X size={18} /></button>
@@ -141,6 +150,7 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
                 <textarea value={borrador.texto} onChange={(e) => cambiar({ texto: e.target.value })} spellCheck={false} aria-label="Letra con acordes"
+                  autoFocus={!!borrador.pegada} placeholder={borrador.pegada ? "Pega aquí la letra (con o sin acordes) que copiaste de Google o de otra página." : undefined}
                   style={{ ...campo, minHeight: 300, fontFamily: "'JetBrains Mono', monospace", fontSize: 12.5, lineHeight: 1.45, resize: "vertical", whiteSpace: "pre", overflowX: "auto" }} />
                 <div style={{ background: "var(--wf-bg)", borderRadius: 12, padding: 10, maxHeight: 460, overflowY: "auto" }}>
                   {Object.entries(borrador.resultado.blocks).map(([k, b]) => (
@@ -152,7 +162,7 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
                 </div>
               </div>
               <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 10 }}>
-                En el cuadro de texto está la canción como viene del sitio; en la vista con colores, cómo queda en la app. Para nombrar una parte escribe <b>Coro</b> o <b>Estrofa 2</b> en su propio renglón; un renglón vacío corta la diapositiva.
+                {borrador.pegada ? "En el cuadro de texto va la letra que pegaste;" : "En el cuadro de texto está la canción como viene del sitio;"} en la vista con colores, cómo queda en la app. Para nombrar una parte escribe <b>Coro</b> o <b>Estrofa 2</b> en su propio renglón; un renglón vacío corta la diapositiva.
               </div>
             </>
           ) : (
@@ -167,7 +177,7 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
                   {buscando ? <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> : null}{buscando ? "Buscando" : "Buscar"}
                 </button>
               </form>
-              {avisoError}
+              {!fallo && avisoError}
 
               {resultados === null && !buscando && (
                 <div style={{ textAlign: "center", color: "var(--wf-muted)", fontSize: 13.5, padding: "36px 10px" }}>
@@ -194,24 +204,32 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
                       </div>
                       {ya && <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "#1F8A73", fontWeight: 700, marginTop: 2 }}><Check size={12} /> Ya la tienes</div>}
                     </button>
+                    {fallo === r.ruta && error && <span role="alert" style={{ fontSize: 12, color: "#C23B32", fontWeight: 700, maxWidth: 160, textAlign: "right" }}>{error}</span>}
                     {cargando ? <Loader2 size={17} color="var(--wf-muted)" style={{ animation: "spin 1s linear infinite", flexShrink: 0 }} /> : <ChevronRight size={17} color="var(--wf-faint)" style={{ flexShrink: 0 }} />}
                   </div>
                 );
               })}
 
-              {(resultados !== null || error) && (
-                <div style={{ marginTop: 18, background: "var(--wf-bg)", borderRadius: 14, padding: 12, fontSize: 13 }}>
-                  <div style={{ fontWeight: 800, marginBottom: 4 }}>{resultados === null ? "Mientras tanto" : "¿No está la que buscas?"}</div>
-                  <div style={{ color: "var(--wf-muted)", marginBottom: 8 }}>Búscala en otro sitio, copia la letra (con o sin acordes) y pégala en <b>+ Nueva canción → Pegar canción completa</b>: la app acomoda los acordes sola.</div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {enlacesDeBusqueda(buscado || q).map((s) => (
-                      <a key={s.nombre} href={s.url} target="_blank" rel="noopener noreferrer" style={{ ...pildora, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 5 }}>
-                        {s.nombre} <ExternalLink size={12} />
-                      </a>
-                    ))}
-                  </div>
+              <div style={{ marginTop: 18, background: "var(--wf-bg)", borderRadius: 14, padding: 12, fontSize: 13 }}>
+                <div style={{ fontWeight: 800, marginBottom: 4 }}>{resultados?.length ? "¿No está la que buscas?" : "Buscar la letra en Google"}</div>
+                <div style={{ color: "var(--wf-muted)", marginBottom: 10 }}>Búscala en Google, copia la letra (con o sin acordes) y pégala aquí: la app arma las partes y las diapositivas, y acomoda los acordes sola.</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                  <a href={buscarEnGoogle.url} target="_blank" rel="noopener noreferrer" style={{ ...boton, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <Search size={15} /> Buscar en Google <ExternalLink size={13} />
+                  </a>
+                  <button onClick={pegarLetra} style={{ ...boton, background: "var(--wf-card)", color: "var(--wf-text)", border: "1px solid var(--wf-border)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <ClipboardPaste size={15} /> Pegar letra
+                  </button>
                 </div>
-              )}
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 12, color: "var(--wf-muted)" }}>
+                  También en:
+                  {enlacesDeBusqueda(buscado || q).filter((x) => x.nombre !== "Google").map((x) => (
+                    <a key={x.nombre} href={x.url} target="_blank" rel="noopener noreferrer" style={{ ...pildora, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 5 }}>
+                      {x.nombre} <ExternalLink size={12} />
+                    </a>
+                  ))}
+                </div>
+              </div>
             </>
           )}
         </div>
@@ -219,12 +237,12 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 18px", borderTop: "1px solid var(--wf-divider)", background: "var(--wf-bg)" }}>
           <span style={{ flex: 1, fontSize: 11.5, color: "var(--wf-muted)", minWidth: 0 }}>
             {borrador
-              ? "Los acordes los suben usuarios de LaCuerda.net: revísalos antes del culto."
+              ? (borrador.pegada ? "Revisa la letra antes del culto." : "Los acordes los suben usuarios de LaCuerda.net: revísalos antes del culto.")
               : agregadas.length ? `${agregadas.length} ${agregadas.length === 1 ? "canción agregada" : "canciones agregadas"} a tu biblioteca` : "Las letras tienen derechos de autor: proyéctalas con la licencia de tu iglesia."}
           </span>
           {borrador ? (
-            <button disabled={!borrador.titulo.trim() || guardando} onClick={guardar}
-              style={{ ...boton, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", opacity: !borrador.titulo.trim() || guardando ? 0.5 : 1, flexShrink: 0 }}>
+            <button disabled={!borrador.titulo.trim() || !partes || guardando} onClick={guardar}
+              style={{ ...boton, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", opacity: !borrador.titulo.trim() || !partes || guardando ? 0.5 : 1, flexShrink: 0 }}>
               {guardando ? "Guardando…" : "Agregar a la biblioteca"}
             </button>
           ) : (
