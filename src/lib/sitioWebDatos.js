@@ -24,9 +24,10 @@ export const REDES = [
 ];
 
 // Rutas de la página para el mapa del sitio y la dirección "oficial" (canonical) de cada una.
-export const RUTAS_SITIO = { "/web": "/", "/web/precios": "/web/precios", "/web/terminos": "/web/terminos", "/web/privacidad": "/web/privacidad", "/web/reembolsos": "/web/reembolsos" };
+export const RUTAS_SITIO = { "/web": "/", "/web/precios": "/web/precios", "/web/tutoriales": "/web/tutoriales", "/web/terminos": "/web/terminos", "/web/privacidad": "/web/privacidad", "/web/reembolsos": "/web/reembolsos" };
 export const DESCRIPCIONES_RUTA = {
   "/web/precios": "Planes de WorshipFlow: Gratis para siempre sin tarjeta, Ministerio $9.99, Crecimiento $19.99 e Iglesia $29.99 al mes. Prueba de 30 días del plan Iglesia y reembolso en 14 días.",
+  "/web/tutoriales": "Tutoriales en video de WorshipFlow: crear tu iglesia, instalar la app, armar el setlist, guía para el músico, multimedia y el culto en vivo. Videos de 1 minuto, en español.",
   "/web/terminos": "Términos del servicio de WorshipFlow.",
   "/web/privacidad": "Política de privacidad de WorshipFlow.",
   "/web/reembolsos": "Política de reembolsos de WorshipFlow: reembolso completo dentro de los 14 días siguientes a cualquier pago, procesado por Paddle.com.",

@@ -87,6 +87,11 @@
       "source": "/precios",
       "destination": "/web/precios",
       "permanent": true
+    },
+    {
+      "source": "/tutoriales",
+      "destination": "/web/tutoriales",
+      "permanent": true
     }
   ],
   "headers": [

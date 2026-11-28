@@ -180,3 +180,19 @@ describe("página para Google y las IAs", () => {
     for (const r of REDES) expect([...container.querySelectorAll("footer a")].some((a) => a.getAttribute("href") === r.url)).toBe(true);
   });
 });
+
+// Tutoriales en video (2026-11-28).
+describe("tutoriales en video", () => {
+  it("la página trae los 14 videos y no carga YouTube hasta tocarlos", () => {
+    const { container } = abrir("/web/tutoriales");
+    expect(container.querySelectorAll("button[aria-label^='Ver el video']").length).toBe(14);
+    expect(container.querySelector("iframe")).toBeNull();
+    fireEvent.click(container.querySelector("button[aria-label^='Ver el video']"));
+    expect(container.querySelector("iframe").getAttribute("src")).toMatch(/youtube-nocookie\.com\/embed\/QnhEBc9-FLw/);
+  });
+  it("Inicio muestra 3 y enlaza a todos", () => {
+    const { container } = abrir("/web");
+    expect(container.textContent).toContain("Aprende en 1 minuto");
+    expect(container.querySelectorAll("button[aria-label^='Ver el video']").length).toBe(3);
+  });
+});

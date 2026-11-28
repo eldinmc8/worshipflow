@@ -7,7 +7,7 @@
 // cerrado, bandas grises para separar y pie oscuro. El logo es el ícono oficial (WorshipFlowIcon).
 // Los planes, precios y la tabla salen de lib/planes.js: no se escriben a mano aquí.
 import { createContext, useContext, useEffect, useState } from "react";
-import { Radio, Music, ListMusic, BookOpen, Users, Tv, Check, MessageCircle, Menu, X, Minus, Plus, Smartphone, Tablet, Monitor, Cast, Video, ShieldCheck } from "lucide-react";
+import { Radio, Music, ListMusic, BookOpen, Users, Tv, Check, MessageCircle, Menu, X, Minus, Plus, Smartphone, Tablet, Monitor, Cast, Video, ShieldCheck, Play } from "lucide-react";
 import { Analytics } from "@vercel/analytics/react";
 import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
 import CarruselPortada from "./CarruselPortada.jsx";
@@ -17,6 +17,7 @@ import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "./lib/soporte.js";
 import { direccionApp } from "./lib/portada.js";
 import { PADDLE_TOKEN, pagosConfigurados, leerPedidoPago, cargarPaddle, consultarBeneficio, opcionesCheckout } from "./lib/paddle.js";
 import { beneficioPorGrupo, enlaceProrroga, WHATSAPP_BENEFICIO_TEXTO } from "./lib/beneficios.js";
+import { GRUPOS_TUTORIALES, TUTORIALES_INICIO, fotoTutorial, reproductorTutorial } from "./lib/videosTutoriales.js";
 import { useLanzamiento, fechaLanzamientoTexto, fechaLanzamientoCorta } from "./lib/lanzamiento.js";
 
 // "Abrir la app web" / "Entrar": en worshipflowapp.com lleva a app.worshipflowapp.com; en la dirección vieja, a "/".
@@ -38,13 +39,14 @@ const ACTUALIZADO = "13 de noviembre de 2026";
 const PAGINAS = [
   { ruta: "/web", nombre: "Inicio" },
   { ruta: "/web/precios", nombre: "Precios" },
+  { ruta: "/web/tutoriales", nombre: "Tutoriales" },
   { ruta: "/web/terminos", nombre: "Términos" },
   { ruta: "/web/privacidad", nombre: "Privacidad" },
   { ruta: "/web/reembolsos", nombre: "Reembolsos" },
   { ruta: "/web/pagar", nombre: "Pagar" },
 ];
 
-export const esRutaSitioWeb = (path) => /^\/web(\/(precios|terminos|privacidad|reembolsos|pagar))?\/?$/.test(path);
+export const esRutaSitioWeb = (path) => /^\/web(\/(precios|tutoriales|terminos|privacidad|reembolsos|pagar))?\/?$/.test(path);
 
 const whatsapp = (texto) => `https://wa.me/${WHATSAPP_SOPORTE}?text=${encodeURIComponent(texto)}`;
 // Registro abierto (2026-11-18): "Crear mi iglesia" lleva directo al alta en la app, sin pedir código.
@@ -171,6 +173,7 @@ function Encabezado({ ruta }) {
           <div className="sw-escritorio" style={{ display: "flex", alignItems: "center", gap: 28, fontSize: 14 }}>
             {enlace("/web", "Inicio")}
             {enlace("/web/precios", "Precios")}
+            {enlace("/web/tutoriales", "Tutoriales")}
           </div>
           <div className="sw-escritorio" style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 14 }}>
             <a href={URL_APP} style={{ color: TINTA, textDecoration: "none", fontWeight: 500 }}>Abrir la app web</a>
@@ -185,6 +188,7 @@ function Encabezado({ ruta }) {
           <div className="sw-celular" style={{ display: "none", flexDirection: "column", gap: 4, padding: "0 20px 16px", fontSize: 16, fontWeight: 600 }}>
             <Enlace ruta="/web" style={{ padding: "12px 4px", color: TINTA }}>Inicio</Enlace>
             <Enlace ruta="/web/precios" style={{ padding: "12px 4px", color: TINTA }}>Precios</Enlace>
+            <Enlace ruta="/web/tutoriales" style={{ padding: "12px 4px", color: TINTA }}>Tutoriales</Enlace>
             <a href={URL_APP} style={{ color: TINTA, textDecoration: "none", padding: "12px 4px" }}>Abrir la app web</a>
             <BotonCrear grande style={{ marginTop: 6 }}>Crear mi iglesia gratis</BotonCrear>
           </div>
@@ -214,6 +218,7 @@ function Pie() {
             {col("Producto", <>
               <Enlace ruta="/web" style={link}>Inicio</Enlace>
               <Enlace ruta="/web/precios" style={link}>Precios</Enlace>
+              <Enlace ruta="/web/tutoriales" style={link}>Tutoriales</Enlace>
               <a href={URL_APP} style={link}>Abrir la app web</a>
             </>)}
             {col("Legal", <>
@@ -326,6 +331,8 @@ function Inicio() {
           </div>
         </section>
 
+        <FranjaTutoriales />
+
         {/* Modo Músico */}
         <section style={{ borderTop: `1px solid ${NIEBLA}` }}>
           <div style={{ ...contenedor, padding: "clamp(64px, 9vw, 96px) 20px", display: "flex", flexWrap: "wrap", gap: 48, alignItems: "center" }}>
@@ -392,6 +399,76 @@ function Inicio() {
 }
 
 // Debajo de los botones de la portada: lo que da confianza, en una línea.
+// Tutoriales en video (Eldin, 2026-11-28): YouTube Shorts verticales. Solo se ve la foto; el video de YouTube
+// se carga cuando la persona lo toca, así la página no se hace lenta aunque haya muchos.
+function VideoTutorial({ video }) {
+  const [activo, setActivo] = useState(false);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+      <div style={{ position: "relative", aspectRatio: "9 / 16", borderRadius: 14, overflow: "hidden", background: OSCURO }}>
+        {activo ? (
+          <iframe src={reproductorTutorial(video.id)} title={video.titulo} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
+        ) : (
+          <button onClick={() => setActivo(true)} aria-label={`Ver el video: ${video.titulo}`}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, padding: 0, cursor: "pointer", background: OSCURO }}>
+            <img src={fotoTutorial(video.id)} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            <span style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: 56, height: 56, borderRadius: 28, background: NARANJA, color: SOBRE_NARANJA, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 14px rgba(0,0,0,0.35)" }}>
+              <Play size={24} fill="currentColor" />
+            </span>
+          </button>
+        )}
+      </div>
+      <span style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.35, color: TINTA }}>{video.titulo}</span>
+    </div>
+  );
+}
+
+const rejillaVideos = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 16 };
+
+function FranjaTutoriales() {
+  return (
+    <section style={{ ...contenedor, padding: "clamp(56px, 8vw, 88px) 20px", display: "flex", flexDirection: "column", gap: 32 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
+        <h2 style={{ ...h2, maxWidth: 620 }}>Aprende en 1 minuto</h2>
+        <Enlace ruta="/web/tutoriales" style={{ fontSize: 15, fontWeight: 700, color: "#B4610F", minHeight: 44, display: "inline-flex", alignItems: "center" }}>Ver todos los tutoriales →</Enlace>
+      </div>
+      <div style={{ ...rejillaVideos, gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", maxWidth: 760 }}>
+        {TUTORIALES_INICIO.map((v) => <VideoTutorial key={v.id} video={v} />)}
+      </div>
+    </section>
+  );
+}
+
+function Tutoriales() {
+  return (
+    <>
+      <Encabezado ruta="/web/tutoriales" />
+      <main style={{ ...contenedor, padding: "clamp(40px, 7vw, 72px) 20px clamp(56px, 8vw, 96px)", display: "flex", flexDirection: "column", gap: 48 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 640 }}>
+          <span style={eyebrow}>Videos de 1 minuto</span>
+          <h1 style={{ margin: 0, fontSize: "clamp(34px, 5.4vw, 52px)", lineHeight: 1.06, fontWeight: 700, letterSpacing: "-0.04em", color: TINTA }}>Tutoriales de WorshipFlow</h1>
+          <p style={{ margin: 0, fontSize: 18, lineHeight: 1.5, color: SUAVE }}>Elige tu servicio en la iglesia y mira cómo se usa WorshipFlow, paso a paso. Toca un video para verlo aquí mismo.</p>
+        </div>
+        {GRUPOS_TUTORIALES.map((g) => (
+          <section key={g.nombre} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <h2 style={{ margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: "-0.03em", color: TINTA }}>{g.nombre}</h2>
+              <span style={{ fontSize: 14.5, color: SUAVE }}>{g.para}</span>
+            </div>
+            <div style={rejillaVideos}>{g.videos.map((v) => <VideoTutorial key={v.id} video={v} />)}</div>
+          </section>
+        ))}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+          <BotonCrear grande ocultarAntes>Crear mi iglesia gratis</BotonCrear>
+          <Boton href={ESCRIBENOS} tipo="texto" grande>¿Dudas? Escríbenos →</Boton>
+        </div>
+      </main>
+      <Pie />
+    </>
+  );
+}
+
 function FraseConfianza() {
   return (
     <span style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", fontSize: 13.5, color: SUAVE }}>
@@ -809,7 +886,7 @@ export default function SitioWeb() {
     if (RUTAS_SITIO[ruta]) ponerEtiqueta('link[rel="canonical"]', () => Object.assign(document.createElement("link"), { rel: "canonical" }), "href", `${DOMINIO}${RUTAS_SITIO[ruta]}`);
   }, [ruta]);
 
-  const pagina = { "/web/pagar": <Pagar />, "/web/precios": <Precios />, "/web/terminos": <Terminos />, "/web/privacidad": <Privacidad />, "/web/reembolsos": <Reembolsos /> }[ruta] || <Inicio />;
+  const pagina = { "/web/pagar": <Pagar />, "/web/precios": <Precios />, "/web/tutoriales": <Tutoriales />, "/web/terminos": <Terminos />, "/web/privacidad": <Privacidad />, "/web/reembolsos": <Reembolsos /> }[ruta] || <Inicio />;
   return (
     <div className="sw" style={{ minHeight: "100vh", background: "#fff", color: TEXTO, fontFamily: "var(--wf-font-ui)", letterSpacing: "-0.01em", userSelect: "text", WebkitUserSelect: "text" }}>
       <style>{`
