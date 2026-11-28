@@ -22,7 +22,10 @@ export function decodificarHtml(s) {
 // ---- 1) Página de resultados → lista de canciones ----
 // Cada resultado trae `lcd='RKR-123'`: una letra por versión (R = acordes, K = teclado, T = tablatura,
 // B = bajo…). Solo sirven las de acordes. La dirección de cada canción no viene en el enlace: el
-// sitio la arma con dos listas (hds = carpeta del artista, al revés; fns = archivo de la canción).
+// sitio la arma con dos listas (hds = carpeta del artista, fns = archivo de la canción) y UNA de las
+// dos va al revés. Hasta noviembre 2026 la que iba al revés era hds; luego el sitio lo cambió a fns
+// y al tocar un resultado salía "ya no está" (pedía otra canción). Por eso aquí no se supone cuál:
+// cada fila trae también el enlace a su artista, y se usa el orden que coincide con esos enlaces.
 const listaJs = (html, nombre) => {
   const m = html.match(new RegExp(`var ${nombre}=\\[([^\\]]*)\\]`));
   return m ? [...m[1].matchAll(/'([^']*)'/g)].map((x) => x[1]) : [];
@@ -34,21 +37,28 @@ export function resultadosDeLaCuerda(html) {
   const hds = listaJs(html, "hds");
   const fns = listaJs(html, "fns");
   const nmax = Number((html.match(/var NMAX=(\d+)/) || [])[1]);
-  const out = [];
+  const filas = [];
   let artista = "";
   let carpeta = "";
   const re = /<a href="\/([a-z0-9_-]+)\/">([^<]*)<\/a>|<li id='r(\d+)' lcd='([A-Z]*)-(\d*)'><a[^>]*>([^<]*)<\/a>/gi;
   let m;
   while ((m = re.exec(html))) {
     if (m[1]) { carpeta = m[1]; artista = decodificarHtml(m[2]).trim(); continue; }
-    const n = Number(m[3]);
-    const dir = hds[nmax - n] || carpeta;
-    const archivo = fns[n];
-    if (!dir || !archivo || !RE_PARTE_RUTA.test(dir) || !RE_PARTE_RUTA.test(archivo)) continue;
-    const versiones = [...m[5]].map(Number).filter((v) => v >= 1 && m[4][v - 1] === "R");
-    if (!versiones.length) continue;
-    out.push({ titulo: decodificarHtml(m[6]).trim(), artista, ruta: `${dir}/${archivo}`, versiones });
+    filas.push({ n: Number(m[3]), letras: m[4], digitos: m[5], titulo: decodificarHtml(m[6]).trim(), artista, carpeta });
   }
+  // ¿Cuál lista va al revés? La que hace coincidir hds con el artista de cada fila.
+  const alDerecho = filas.filter((f) => f.carpeta && hds[f.n] === f.carpeta).length;
+  const hdsAlReves = filas.filter((f) => f.carpeta && hds[nmax - f.n] === f.carpeta).length;
+  const fnsAlReves = alDerecho > hdsAlReves;
+  const out = [];
+  filas.forEach((f) => {
+    const dir = (fnsAlReves ? hds[f.n] : hds[nmax - f.n]) || f.carpeta;
+    const archivo = fnsAlReves ? fns[nmax - f.n] : fns[f.n];
+    if (!dir || !archivo || !RE_PARTE_RUTA.test(dir) || !RE_PARTE_RUTA.test(archivo)) return;
+    const versiones = [...f.digitos].map(Number).filter((v) => v >= 1 && f.letras[v - 1] === "R");
+    if (!versiones.length) return;
+    out.push({ titulo: f.titulo, artista: f.artista, ruta: `${dir}/${archivo}`, versiones });
+  });
   return out;
 }
 

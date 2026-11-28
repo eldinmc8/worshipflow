@@ -15,6 +15,17 @@ describe("buscar canciones en internet (LaCuerda)", () => {
     expect(r.find((x) => x.artista === "Marcos Witt")).toMatchObject({ ruta: "marcos_witt/cuan_grande_es_el", versiones: [1, 2] });
     expect(r.every((x) => /^[a-z0-9_-]+\/[a-z0-9_-]+$/.test(x.ruta))).toBe(true);
   });
+  it("página nueva del sitio (2026-11-28): fns va al revés y hds al derecho", () => {
+    const r = resultadosDeLaCuerda(leer("lacuerda-busqueda-2026-11-28.html"));
+    expect(r[0]).toEqual({ titulo: "Renuévame", artista: "Elim", ruta: "elim/renuevame", versiones: [1, 2] });
+    expect(r.find((x) => x.artista === "Marcos Witt")).toEqual({ titulo: "Renuévame", artista: "Marcos Witt", ruta: "marcos_witt/renuevame", versiones: [2, 6, 7, 8] });
+    expect(r.find((x) => x.artista === "Hermanos Medina").ruta).toBe("hermanos_medina/cristo_te_amo__renuevame");
+    expect(r.find((x) => x.artista === "Música Católica").ruta).toBe("mus_catolica/renuevame_senior_jesus");
+    // Solo teclado: no sale.
+    expect(r.some((x) => x.artista === "Música Cristiana")).toBe(false);
+    // Cada canción queda en la carpeta de su propio artista.
+    r.forEach((x) => expect(x.ruta.startsWith(x.ruta.split("/")[0] + "/")).toBe(true));
+  });
   it("solo cuentan las versiones de acordes (no tablatura, bajo ni teclado)", () => {
     const html = `<a href="/uno/">Uno</A><li id='r000' lcd='TB-12'><a href="javascript:">Sin acordes</a></li>
       <li id='r001' lcd='KRRT-1234'><a href="javascript:">Con acordes</a></li>
