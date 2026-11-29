@@ -771,6 +771,9 @@ function Pagar() {
       // Enlace de "Activar mi beneficio" pero el beneficio ya no está disponible (venció o ya se usó): no se abre un
       // pago normal por sorpresa.
       if (!g && pedido.beneficio) setEstado("sin_beneficio");
+      // Con el enlace del beneficio no se abre Paddle solo: primero se lee la información y se toca "Continuar al pago"
+      // (pedido de Eldin, 2026-11-29: la página de Paddle salía tan rápido que no daba tiempo de leer).
+      else if (g && pedido.beneficio) setEstado("espera");
       else abrir(g);
     });
     return () => { vivo = false; };
@@ -793,7 +796,7 @@ function Pagar() {
             <p>Hoy no se te cobra nada: pedimos tu tarjeta para que, al terminar lo gratis, la suscripción siga sin interrupciones. Si cancelas o el pago falla, tu iglesia pasa al plan Gratis sin perder nada, pero el beneficio solo se puede usar una vez.</p>
             {error && <p style={{ color: "#C23B32" }}>{error}</p>}
             <p style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <Boton onClick={() => abrir()}>{estado === "cerrado" || estado === "error" ? "Volver a abrir el pago" : "Abrir el pago"}</Boton>
+              <Boton onClick={() => abrir()}>{estado === "espera" ? "Continuar al pago" : estado === "cerrado" || estado === "error" ? "Volver a abrir el pago" : "Abrir el pago"}</Boton>
               <Boton href={URL_APP} mismaPestana tipo="texto">Volver a la app</Boton>
             </p>
           </>
