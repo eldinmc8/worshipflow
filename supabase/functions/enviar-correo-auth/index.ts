@@ -1,14 +1,15 @@
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 // Correos de acceso de WorshipFlow (confirmar correo, cambio de correo, recuperar contraseña, invitación) enviados
 // por nosotros en vez del correo por defecto de Supabase (Authentication → Hooks → Send Email).
-// Salen de la cuenta de Gmail de WorshipFlow por SMTP: Google firma con su propio SPF/DKIM, que es lo que más ayuda a
-// no caer en spam. Secretos (solo en Supabase): GMAIL_USER, GMAIL_APP_PASSWORD, SEND_EMAIL_HOOK_SECRET.
+// Se envían con Resend desde un remitente de worshipflowapp.com (dominio verificado en Resend con SPF, DKIM y DMARC,
+// que es lo que más ayuda a no caer en spam). Secretos (solo en Supabase): RESEND_API_KEY, SEND_EMAIL_HOOK_SECRET.
+// Opcional: CORREO_REMITENTE (por defecto "WorshipFlow <acceso@worshipflowapp.com>") y CORREO_RESPONDER_A.
 // Esta función se despliega SIN verificar JWT (el aviso viene firmado por Supabase y aquí se comprueba la firma).
 
-const GMAIL_USER = Deno.env.get("GMAIL_USER") ?? "";
-const GMAIL_APP_PASSWORD = (Deno.env.get("GMAIL_APP_PASSWORD") ?? "").replace(/\s+/g, "");
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
+const REMITENTE = Deno.env.get("CORREO_REMITENTE") || "WorshipFlow <acceso@worshipflowapp.com>";
+const RESPONDER_A = Deno.env.get("CORREO_RESPONDER_A") || "";
 const HOOK_SECRET = (Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "").replace("v1,whsec_", "");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const MARCA = "WorshipFlow";
@@ -46,7 +47,7 @@ function error(status: number, message: string) {
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return error(405, "No permitido");
-  if (!GMAIL_USER || !GMAIL_APP_PASSWORD || !HOOK_SECRET) return error(500, "Faltan secretos del correo");
+  if (!RESEND_API_KEY || !HOOK_SECRET) return error(500, "Faltan secretos del correo");
   const payload = await req.text();
   const headers = Object.fromEntries(req.headers);
   let datos: any;
@@ -71,14 +72,19 @@ Deno.serve(async (req: Request) => {
   const enlace = `${SUPABASE_URL}/auth/v1/verify?token=${encodeURIComponent(hash)}&type=${encodeURIComponent(tipo)}&redirect_to=${encodeURIComponent(String(ed.redirect_to || ed.site_url || ""))}`;
   const { html, texto } = armar(plantilla, enlace, codigo);
 
-  const smtp = new SMTPClient({ connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: GMAIL_USER, password: GMAIL_APP_PASSWORD } } });
   try {
-    await smtp.send({ from: `${MARCA} <${GMAIL_USER}>`, to: destino, replyTo: GMAIL_USER, subject: plantilla.asunto, content: texto, html });
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: REMITENTE, to: [destino], subject: plantilla.asunto, html, text: texto, ...(RESPONDER_A ? { reply_to: RESPONDER_A } : {}) }),
+    });
+    if (!r.ok) {
+      console.error("Resend rechazó el correo:", r.status, await r.text());
+      return error(500, "No se pudo enviar el correo");
+    }
   } catch (e) {
     console.error("No se pudo enviar el correo:", e);
     return error(500, "No se pudo enviar el correo");
-  } finally {
-    try { await smtp.close(); } catch { /* ya cerrado */ }
   }
   return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
 });
