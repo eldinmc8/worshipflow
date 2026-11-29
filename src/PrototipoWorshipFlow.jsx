@@ -60,7 +60,8 @@ import { esPopPropio, cuandoListo, useBloquearAtras } from "./lib/atras.js";
 import { suscribirComandos, resolverComando, TEXTO_ACCION } from "./lib/controlRemoto.js";
 import ControlRemoto from "./components/ControlRemoto.jsx";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
-import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio } from "./lib/suscribirse.js";
+import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio, ventanaCerradaHoy, cerrarVentanaHoy } from "./lib/suscribirse.js";
+import VentanaBeneficio from "./components/VentanaBeneficio.jsx";
 import { idEquipo, esteEquipoLleva } from "./lib/equipo.js";
 export { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 
@@ -1517,6 +1518,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // Barra arriba: se cierra por hoy (en este equipo) y vuelve al día siguiente.
   const [barraCerradaDia, setBarraCerradaDia] = useState(() => (barraCerradaHoy(perfil?.iglesia_id) ? hoyLocal() : null));
   const verBarraBeneficio = puedeActivarBeneficio(planIglesia) && barraCerradaDia !== hoyLocal();
+  // Ventana de bienvenida del beneficio: una vez al día; "Ahora no" la cierra por hoy.
+  const [ventanaCerradaDia, setVentanaCerradaDia] = useState(() => (ventanaCerradaHoy(perfil?.iglesia_id) ? hoyLocal() : null));
+  const verVentanaBeneficio = puedeActivarBeneficio(planIglesia) && ventanaCerradaDia !== hoyLocal() && !hayPendiente();
   const realName = perfil?.nombre || "";
   // Fase 2b (multi-iglesia): sesiones_en_vivo/musico_en_vivo son una fila POR IGLESIA, no una sola
   // para toda la base — ver src/lib/liveSession.js y src/lib/musicoLive.js. Todo lo que las toca en
@@ -2524,6 +2528,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             <X size={18} />
           </button>
         </div>
+      )}
+
+      {/* Ventana del beneficio: explica el beneficio, los días que quedan y deja activarlo o dejarlo para después. */}
+      {verVentanaBeneficio && tab !== "envivo" && tab !== "proyeccion" && (
+        <VentanaBeneficio beneficio={planIglesia.beneficio} onActivar={irAPagoBeneficio} onAhoraNo={() => { cerrarVentanaHoy(perfil?.iglesia_id); setVentanaCerradaDia(hoyLocal()); }} />
       )}
 
       {/* Mientras un administrador ve la app como otra persona/rol (Ajustes → Mi iglesia), una franja

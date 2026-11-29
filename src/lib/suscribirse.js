@@ -76,3 +76,14 @@ export function textoBarraBeneficio(beneficio) {
   const fecha = fechaBeneficio(beneficio.plazo_hasta);
   return `Activa tu beneficio de ${meses}${fecha ? ` (hasta ${fecha})` : ""}`;
 }
+
+// ---- Ventana de bienvenida del beneficio ----
+// Sale una vez al día (en ese equipo) para los administradores que todavía pueden activarlo. "Ahora no" la cierra
+// por hoy; la barra de arriba sigue ahí. Desaparece sola cuando lo activan o vence el plazo (puedeActivarBeneficio).
+const llaveVentana = (iglesiaId) => `wf_ventana_beneficio_cerrada_${iglesiaId || ""}`;
+export function ventanaCerradaHoy(iglesiaId, d = new Date()) {
+  try { return localStorage.getItem(llaveVentana(iglesiaId)) === hoyLocal(d); } catch { return false; }
+}
+export function cerrarVentanaHoy(iglesiaId, d = new Date()) {
+  try { localStorage.setItem(llaveVentana(iglesiaId), hoyLocal(d)); } catch { /* sin storage */ }
+}

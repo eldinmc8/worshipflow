@@ -49,3 +49,20 @@ export function enlaceProrroga(nombreIglesia) {
   const texto = `Hola, se venció el plazo para activar el beneficio de lanzamiento de ${nombreIglesia || "mi iglesia"} en WorshipFlow. ¿Me pueden dar una prórroga?`;
   return `https://wa.me/${WHATSAPP_BENEFICIO}?text=${encodeURIComponent(texto)}`;
 }
+
+// Líneas del beneficio para la ventana de bienvenida (mismos textos que los correos a las fundadoras).
+export function lineasBeneficio(grupo) {
+  const b = beneficioPorGrupo(grupo);
+  if (!b) return [];
+  const gratis = `${b.mesesGratis} ${b.mesesGratis === 1 ? "mes" : "meses"} gratis del plan Iglesia (todo ilimitado).`;
+  if (b.mesesPrecio == null) return [gratis, "Después, $9.99 al mes con el plan Iglesia: precio congelado mientras no canceles ni dejes de pagar."];
+  return [gratis, `Después, ${b.mesesPrecio} meses a $9.99 al mes con el plan Iglesia.`, "Luego pasa al precio normal ($29.99 al mes). Te avisamos antes."];
+}
+
+// Días que faltan para el plazo (hacia arriba: si faltan 2 horas, queda 1 día). null si no hay plazo o ya pasó.
+export function diasParaPlazo(plazoHasta, ahora = Date.now()) {
+  if (!plazoHasta) return null;
+  const t = new Date(plazoHasta).getTime();
+  if (Number.isNaN(t) || t < ahora) return null;
+  return Math.ceil((t - ahora) / 86400000);
+}
