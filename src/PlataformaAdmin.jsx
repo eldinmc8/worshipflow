@@ -458,6 +458,19 @@ function PerfilIglesia({ r, sinActividad, usuariosBasicos, onVolver, onCambio, o
     } catch (e) { showToast(e.message, "error"); } finally { setBusy(false); }
   };
 
+  const corregirCorreo = async (usuario) => {
+    const nuevo = await promptDialog(`Correo nuevo para ${usuario.nombre}. Hoy es ${usuario.email}. Desde que lo guardes, solo podrá entrar con el correo nuevo y su misma contraseña.`, { textoConfirmar: "Cambiar correo" });
+    if (!nuevo) return;
+    const correo = nuevo.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { showToast("Ese correo no parece válido.", "error"); return; }
+    setBusy(true);
+    try {
+      await callUsersFunction("cambiar-correo", { id: usuario.id, email: correo });
+      showToast(`Correo de ${usuario.nombre} cambiado a ${correo}.`, "info");
+      onCambio();
+    } catch (e) { showToast(e.message, "error"); } finally { setBusy(false); }
+  };
+
   const toggleActiva = async () => {
     const verbo = r.activa ? "Pausar" : "Reactivar";
     if (!(await confirmDialog(`¿${verbo} "${r.nombre}"? ${r.activa ? "No se borra nada: nadie de esa iglesia podrá entrar hasta que la reactives." : ""}`, { textoConfirmar: verbo }))) return;
@@ -608,6 +621,7 @@ function PerfilIglesia({ r, sinActividad, usuariosBasicos, onVolver, onCambio, o
               <div style={{ fontSize: 11.5, color: "var(--wf-muted)" }}>{u.email}{u.ultimo_ingreso !== undefined && ` · entró ${haceCuanto(u.ultimo_ingreso)}`}</div>
             </div>
             <button disabled={busy} onClick={() => resetearPassword(u)} style={{ ...ghostBtn, opacity: busy ? 0.5 : 1 }}><KeyRound size={13} /> Nueva contraseña</button>
+            <button disabled={busy} onClick={() => corregirCorreo(u)} style={{ ...ghostBtn, opacity: busy ? 0.5 : 1 }}><Mail size={13} /> Corregir correo</button>
           </div>
         ))}
       </div>

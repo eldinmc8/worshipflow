@@ -299,6 +299,46 @@ export function ChangePasswordModal({ onClose }) {
   );
 }
 
+// Cambiar el propio correo (2026-11-29): si se escribió mal al registrarse, la persona entra con el correo viejo y lo
+// corrige aquí. Supabase manda un enlace de confirmación al correo NUEVO; hasta que lo toque, sigue valiendo el viejo.
+// Al confirmar, un trigger copia el cambio a usuarios.email (migración 20261129000000).
+export function ChangeEmailModal({ emailActual = "", onClose }) {
+  const [correo, setCorreo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [enviado, setEnviado] = useState("");
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const nuevo = correo.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevo)) { setError("Ese correo no parece válido. Revísalo."); return; }
+    if (nuevo === String(emailActual).toLowerCase()) { setError("Ese ya es tu correo."); return; }
+    setBusy(true); setError("");
+    const { error } = await supabase.auth.updateUser({ email: nuevo }, { emailRedirectTo: window.location.origin });
+    setBusy(false);
+    if (error) { setError(/already|registered|exists/i.test(error.message || "") ? "Ese correo ya tiene una cuenta." : error.message); return; }
+    setEnviado(nuevo);
+  };
+
+  return (
+    <ModalShell title="Cambiar mi correo" icon={KeyRound} color="var(--wf-heading)" onClose={onClose}>
+      {enviado ? (
+        <div style={{ fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
+          <div style={{ color: "#1F8A73", fontWeight: 700, marginBottom: 6 }}>Te mandamos un enlace a {enviado}</div>
+          Abre ese correo y toca el botón para confirmar el cambio. Hasta entonces sigues entrando con <b>{emailActual}</b>. Si no lo ves, busca en spam; si el correo estaba mal escrito, vuelve a intentarlo.
+        </div>
+      ) : (
+        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>Tu correo ahora: <b>{emailActual}</b></div>
+          <input type="email" required placeholder="Correo nuevo" value={correo} onChange={(e) => setCorreo(e.target.value)} style={inputStyle} autoFocus autoComplete="email" />
+          {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
+          <button type="submit" disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : "Enviar enlace de confirmación"}</button>
+        </form>
+      )}
+    </ModalShell>
+  );
+}
+
 // Subir una imagen/video de fondo + elegir entre lo ya subido antes -- reemplaza el patrón viejo de
 // "subir = FileReader.readAsDataURL" (guardaba el archivo entero como texto base64 dentro del propio
 // registro, pesadísimo y sin forma de reutilizarlo). Ahora sube a Supabase Storage (lib/multimedia.js)

@@ -15,7 +15,7 @@ import PantallaOtroEquipo from "../components/PantallaOtroEquipo.jsx";
 import { SalidaAudioModal, useSalidaAudioActual } from "../components/SalidaAudioVideos.jsx";
 import { BibleDownloadSection } from "./biblia.jsx";
 import PrepararSinConexion from "../components/PrepararSinConexion.jsx";
-import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ZonaHorariaModal } from "./ventanas.jsx";
+import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ChangeEmailModal, ZonaHorariaModal } from "./ventanas.jsx";
 import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { inputStyle, ModalShell } from "./compartido.jsx";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "../lib/soporte.js";
@@ -76,6 +76,7 @@ function useInstallState() {
 export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverride, myName, nameOverride, setNameOverride, usuariosReales, perfil, events, onSelectEvent, onGoToUsuarios, onGoToRoles, onGoToPlataforma, userId, myIglesiaId, teamName, isCompact, onVerTutorial }) {
   const [showTeamList, setShowTeamList] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [showIdentidad, setShowIdentidad] = useState(false);
   const [showPantalla, setShowPantalla] = useState(false);
   const [showSalidaAudio, setShowSalidaAudio] = useState(false);
@@ -223,6 +224,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
 
       {showSalidaAudio && <SalidaAudioModal onClose={() => setShowSalidaAudio(false)} />}
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
+      {showChangeEmail && <ChangeEmailModal emailActual={perfil?.email || ""} onClose={() => setShowChangeEmail(false)} />}
     </>
   );
 
@@ -256,6 +258,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
           {(
             <div style={{ marginBottom: 6 }}>
               <NavRow icon={KeyRound} label="Cambiar contraseña" onClick={() => setShowChangePassword(true)} right={chevron} />
+              <NavRow icon={KeyRound} label="Cambiar mi correo" onClick={() => setShowChangeEmail(true)} right={chevron} />
               {googleLinked === true ? (
                 <NavRow
                   icon={Check} label="Puedes entrar con Google"
