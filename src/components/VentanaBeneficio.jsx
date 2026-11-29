@@ -11,9 +11,9 @@ export default function VentanaBeneficio({ beneficio, onActivar, onAhoraNo, ahor
   const dias = diasParaPlazo(beneficio.plazo_hasta, ahora);
   const fecha = fechaBeneficio(beneficio.plazo_hasta);
   return (
-    <ModalShell title="Tu beneficio de WorshipFlow" icon={Gift} color="var(--wf-brand-accent)" onClose={onAhoraNo}>
+    <ModalShell title={`Tu beneficio: ${info.nombre}`} icon={Gift} color="var(--wf-brand-accent)" onClose={onAhoraNo}>
       <p style={{ fontSize: 13.5, lineHeight: 1.55, color: "var(--wf-text-2)", margin: "0 0 12px" }}>
-        Gracias por ser de las primeras iglesias en usar WorshipFlow. Esto es lo que tenemos para tu iglesia:
+        Gracias por ser de las primeras iglesias en usar WorshipFlow. Esto es lo que tenemos para tu iglesia (grupo: {info.nombre}):
       </p>
       <div style={{ background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "10px 12px", marginBottom: 12 }}>
         {lineasBeneficio(beneficio.grupo).map((t, i) => (
