@@ -5,7 +5,7 @@ import { supabase, callUsersFunction } from "./lib/supabaseClient.js";
 import MarkCircle from "./MarkCircle.jsx";
 import { validarPassword } from "./lib/passwordSegura.js";
 import MedidorPassword from "./MedidorPassword.jsx";
-import { useLanzamiento, fechaLanzamientoTexto } from "./lib/lanzamiento.js";
+import CodigoDelEnlace, { mensajeErrorCodigo } from "./components/CodigoDelEnlace.jsx";
 import { GoogleIcon } from "./Login.jsx";
 import { guardarPedidoCrear, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 
@@ -17,8 +17,8 @@ const primaryBtn = { width: "100%", background: "#E8821E", border: "none", borde
 // Alta de una iglesia NUEVA (?crear-iglesia). Desde el lanzamiento (2026-11-18) el registro es abierto: la página
 // web y el inicio de sesión traen el botón "Crear mi iglesia". El código de invitación es opcional (Fundadoras y
 // enlaces de la consola, ?crear-iglesia&codigo=...).
-// Cuenta regresiva (2026-11-19): hasta el lanzamiento oficial (supabase/functions/_shared/lanzamiento.js) solo se
-// crea iglesia CON código. Sin código se ve la cuenta regresiva; la función crear-iglesia lo vuelve a revisar.
+// Sin código (2026-11-30, ya pasó el lanzamiento): no hay cuenta regresiva ni campo de código. El código solo llega
+// por enlace (?crear-iglesia&codigo=...) y se muestra como nota (CodigoDelEnlace).
 export default function CrearIglesia() {
   // El enlace que copia Eldin desde la consola ya trae el código (?crear-iglesia&codigo=...).
   const [codigoInvitacion, setCodigoInvitacion] = useState(() => {
@@ -33,8 +33,6 @@ export default function CrearIglesia() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [listo, setListo] = useState(false);
-  const { lanzado, dias, horas, minutos, segundos } = useLanzamiento();
-  const [tengoCodigo, setTengoCodigo] = useState(() => !!codigoInvitacion);
 
   // Registro con correo y contraseña (2026-11-29): ya NO se crea la cuenta "a la fuerza" con el correo dado por bueno
   // (así se colaban correos mal escritos que rebotan, ej. una iglesia de Nicaragua). Ahora Supabase manda un enlace de
@@ -75,7 +73,7 @@ export default function CrearIglesia() {
         olvidarPedidoCrear();
         setListo(true);
         setTimeout(() => { window.location.href = window.location.origin + window.location.pathname; }, 1200);
-      } catch (err) { setError(err.message); setLoading(false); }
+      } catch (err) { setError(mensajeErrorCodigo(err.message)); setLoading(false); }
       return;
     }
     setLoading(false);
@@ -91,7 +89,6 @@ export default function CrearIglesia() {
   // "Crear con Google" (2026-11-26): Google regresa a la dirección principal; AuthGate ve que no tiene iglesia y abre
   // el formulario corto (SinIglesia.jsx) con el código que haya escrito aquí. Ver lib/crearIglesiaGoogle.js.
   const crearConGoogle = async () => {
-    if (!lanzado && !codigoInvitacion.trim()) { setError("Hasta el lanzamiento necesitas un código de invitación."); return; }
     setError("");
     guardarPedidoCrear(codigoInvitacion);
     const { error: errGoogle } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
@@ -125,30 +122,6 @@ export default function CrearIglesia() {
     );
   }
 
-  if (!lanzado && !tengoCodigo) {
-    const dos = (n) => String(n).padStart(2, "0");
-    return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "var(--wf-font-ui)", padding: "40px 20px" }}>
-        <div className="screen-enter" style={{ width: 400, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
-          <MarkCircle size={72} />
-          <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 18, fontWeight: 600, color: "var(--wf-heading)" }}>Muy pronto podrás crear tu iglesia</span>
-          <div role="timer" style={{ display: "flex", gap: 6 }}>
-            {[[dias, "días"], [dos(horas), "horas"], [dos(minutos), "min"], [dos(segundos), "seg"]].map(([n, t]) => (
-              <div key={t} style={{ background: "#16324F", color: "#fff", borderRadius: 10, minWidth: 58, padding: "8px 6px", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                <span style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{n}</span>
-                <span style={{ fontSize: 11, opacity: 0.75 }}>{t}</span>
-              </div>
-            ))}
-          </div>
-          <span style={{ fontSize: 13, color: "var(--wf-muted)" }}>El lanzamiento oficial es el {fechaLanzamientoTexto()} (hora de Guatemala).</span>
-          <a href="https://worshipflowapp.com/web/precios" style={{ ...primaryBtn, display: "block", textDecoration: "none", boxSizing: "border-box" }}>Ver planes y precios</a>
-          <button type="button" onClick={() => setTengoCodigo(true)} style={{ background: "none", border: "none", color: "var(--wf-muted)", fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}>Tengo un código de invitación</button>
-          <a href={window.location.origin + "/"} style={{ fontSize: 13, color: "var(--wf-muted)" }}>Ya tengo cuenta: iniciar sesión</a>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif", padding: "40px 20px" }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Poppins:wght@400;500;600;700&display=swap');`}</style>
@@ -160,10 +133,7 @@ export default function CrearIglesia() {
         </div>
 
         <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div>
-            <span style={labelStyle}>{lanzado ? "Código de invitación (opcional)" : "Código de invitación"}</span>
-            <input required={!lanzado} placeholder={lanzado ? "Solo si te dimos uno" : "El que te dimos"} value={codigoInvitacion} onChange={(e) => setCodigoInvitacion(e.target.value)} style={inputStyle} />
-          </div>
+          <CodigoDelEnlace codigo={codigoInvitacion} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigoInvitacion(""); setError(""); }} />
           <button type="button" onClick={crearConGoogle} disabled={loading} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 8, padding: "10px", fontSize: 14, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit" }}>
             <GoogleIcon /> Crear con Google
           </button>

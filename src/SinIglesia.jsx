@@ -3,7 +3,7 @@ import SelectorZonaHoraria from "./components/SelectorZonaHoraria.jsx";
 import { zonaDelDispositivo } from "./lib/zonasHorarias.js";
 import { callUsersFunction } from "./lib/supabaseClient.js";
 import MarkCircle from "./MarkCircle.jsx";
-import { useLanzamiento, fechaLanzamientoTexto } from "./lib/lanzamiento.js";
+import CodigoDelEnlace, { mensajeErrorCodigo } from "./components/CodigoDelEnlace.jsx";
 import { nombreSugerido, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 
 const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 8, padding: "10px 12px", fontSize: 14, color: "var(--wf-text)", outline: "none", boxSizing: "border-box", fontFamily: "inherit" };
@@ -24,17 +24,13 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
   const [zonaHoraria, setZonaHoraria] = useState(() => meta.zona_horaria || zonaDelDispositivo() || "Etc/GMT+6");
   const [adminNombre, setAdminNombre] = useState(() => nombreSugerido(session?.user));
   const [codigo, setCodigo] = useState(codigoInicial || String(meta.codigo_invitacion || ""));
-  const [verCodigo, setVerCodigo] = useState(!!(codigoInicial || meta.codigo_invitacion));
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
-  const { lanzado } = useLanzamiento();
-  const pideCodigo = !lanzado; // antes del lanzamiento solo se crea con código de invitación
 
   const crear = async (e) => {
     e.preventDefault();
     if (!iglesiaNombre.trim()) { setError("Escribe el nombre de la iglesia."); return; }
     if (!adminNombre.trim()) { setError("Escribe tu nombre."); return; }
-    if (pideCodigo && !codigo.trim()) { setError("Hasta el lanzamiento necesitas un código de invitación."); return; }
     setCargando(true); setError("");
     try {
       await callUsersFunction("crear-iglesia", {
@@ -47,7 +43,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
       olvidarPedidoCrear();
       onCreada();
     } catch (err) {
-      setError(err.message);
+      setError(mensajeErrorCodigo(err.message));
       setCargando(false);
     }
   };
@@ -95,11 +91,6 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
             <span style={{ fontSize: 12.5, color: "var(--wf-muted)", textAlign: "center", lineHeight: 1.5 }}>
               Quedas como administrador. Después invitas a tu equipo desde Ajustes.
             </span>
-            {pideCodigo && (
-              <div style={{ fontSize: 12.5, color: "var(--wf-text)", background: "var(--wf-bg)", borderRadius: 10, padding: "10px 12px", lineHeight: 1.5 }}>
-                El registro abre el {fechaLanzamientoTexto()} (hora de Guatemala). Hasta entonces solo se puede con un código de invitación.
-              </div>
-            )}
             <div>
               <span style={labelStyle}>Nombre de la iglesia</span>
               <input required placeholder="Ej. Iglesia Fe y Esperanza" value={iglesiaNombre} onChange={(e) => setIglesiaNombre(e.target.value)} style={inputStyle} />
@@ -112,16 +103,9 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
               <span style={labelStyle}>Tu nombre</span>
               <input required placeholder="Ej. María López" value={adminNombre} onChange={(e) => setAdminNombre(e.target.value)} style={inputStyle} />
             </div>
-            {pideCodigo || verCodigo ? (
-              <div>
-                <span style={labelStyle}>{pideCodigo ? "Código de invitación" : "Código de invitación (opcional)"}</span>
-                <input required={pideCodigo} placeholder={pideCodigo ? "El que te dimos" : "Solo si te dimos uno"} value={codigo} onChange={(e) => setCodigo(e.target.value)} style={inputStyle} />
-              </div>
-            ) : (
-              <button type="button" onClick={() => setVerCodigo(true)} style={enlaceBtn}>Tengo un código de invitación</button>
-            )}
+            <CodigoDelEnlace codigo={codigo} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigo(""); setError(""); }} />
             {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-            {!pideCodigo && <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas en el plan Gratis y puedes probar 30 días el plan Iglesia completo.</div>}
+            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas en el plan Gratis y puedes probar 30 días el plan Iglesia completo.</div>
             <button type="submit" disabled={cargando} style={{ ...primaryBtn, opacity: cargando ? 0.6 : 1 }}>{cargando ? "Creando…" : "Crear mi iglesia"}</button>
             <button type="button" onClick={() => (abrirCrear ? salir() : setModo("elegir"))} style={enlaceBtn}>{abrirCrear ? "Cancelar" : "Volver"}</button>
           </form>
