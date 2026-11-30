@@ -1,6 +1,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { yaLanzamos } from "../_shared/lanzamiento.js";
 import { datosBeneficioDeLista } from "../_shared/beneficioPorCorreo.js";
+import { enviarBienvenidaIglesia } from "../_shared/correoBienvenida.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -210,6 +211,15 @@ Deno.serve(async (req: Request) => {
 
     // 7) Anotar qué iglesia usó el código (solo informativo para la consola).
     if (codigoIngresado) await admin.from("codigos_invitacion").update({ iglesia_id: iglesia.id }).eq("codigo", codigoIngresado);
+
+    // 8) Correo de bienvenida con la guía y los tutoriales (2026-11-30), una sola vez por iglesia. Si falla, la
+    // iglesia queda igual de creada y se deja en los logs (enviar-bienvenida la puede mandar después).
+    try {
+      const resendKey = Deno.env.get("RESEND_API_KEY");
+      if (resendKey) await enviarBienvenidaIglesia(admin, iglesia.id, resendKey);
+    } catch (e) {
+      console.error(`correo de bienvenida falló para iglesia ${iglesia.id}:`, e);
+    }
 
     return json({ success: true, iglesia_id: iglesia.id }, 200);
   } catch (e) {
