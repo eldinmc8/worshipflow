@@ -62,29 +62,40 @@ Deno.serve(async (req: Request) => {
   // Avisos opcionales de Supabase (cambió la contraseña, etc.): no se mandan. Se responde bien para no frenar nada.
   if (!plantilla) return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
 
-  // Cambio de correo: el enlace va al correo NUEVO. (Apagar "Secure email change" en Supabase para que sea un solo correo.)
-  const esCambio = tipo === "email_change";
-  const destino = String((esCambio ? user?.new_email : user?.email) || user?.email || "").trim();
-  const hash = String((esCambio ? (ed.token_hash_new || ed.token_hash) : ed.token_hash) || "");
-  const codigo = String((esCambio ? (ed.token_new || ed.token) : ed.token) || "");
-  if (!destino || !hash) return error(400, "Falta el correo o el enlace");
+  // Cambio de correo. Ojo: Supabase tiene los nombres al revés (así lo dice su documentación):
+  //   token_hash      → va al correo NUEVO (user.new_email), con token_new (o token si solo hay uno)
+  //   token_hash_new  → va al correo ACTUAL (user.email), con token; solo existe si "Secure email change" está prendido.
+  // Con "Secure email change" apagado (lo recomendado) sale un solo correo, al nuevo.
+  const envios: { destino: string; hash: string; codigo: string }[] = [];
+  if (tipo === "email_change") {
+    const nuevo = String(user?.new_email || "").trim();
+    const actual = String(user?.email || "").trim();
+    if (nuevo && ed.token_hash) envios.push({ destino: nuevo, hash: String(ed.token_hash), codigo: String(ed.token_new || ed.token || "") });
+    if (actual && ed.token_hash_new) envios.push({ destino: actual, hash: String(ed.token_hash_new), codigo: String(ed.token || "") });
+  } else {
+    const destino = String(user?.email || "").trim();
+    if (destino && ed.token_hash) envios.push({ destino, hash: String(ed.token_hash), codigo: String(ed.token || "") });
+  }
+  if (!envios.length) return error(400, "Falta el correo o el enlace");
 
-  const enlace = `${SUPABASE_URL}/auth/v1/verify?token=${encodeURIComponent(hash)}&type=${encodeURIComponent(tipo)}&redirect_to=${encodeURIComponent(String(ed.redirect_to || ed.site_url || ""))}`;
-  const { html, texto } = armar(plantilla, enlace, codigo);
-
-  try {
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: REMITENTE, to: [destino], subject: plantilla.asunto, html, text: texto, ...(RESPONDER_A ? { reply_to: RESPONDER_A } : {}) }),
-    });
-    if (!r.ok) {
-      console.error("Resend rechazó el correo:", r.status, await r.text());
+  const volverA = encodeURIComponent(String(ed.redirect_to || ed.site_url || ""));
+  for (const { destino, hash, codigo } of envios) {
+    const enlace = `${SUPABASE_URL}/auth/v1/verify?token=${encodeURIComponent(hash)}&type=${encodeURIComponent(tipo)}&redirect_to=${volverA}`;
+    const { html, texto } = armar(plantilla, enlace, codigo);
+    try {
+      const r = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: REMITENTE, to: [destino], subject: plantilla.asunto, html, text: texto, ...(RESPONDER_A ? { reply_to: RESPONDER_A } : {}) }),
+      });
+      if (!r.ok) {
+        console.error("Resend rechazó el correo:", r.status, await r.text());
+        return error(500, "No se pudo enviar el correo");
+      }
+    } catch (e) {
+      console.error("No se pudo enviar el correo:", e);
       return error(500, "No se pudo enviar el correo");
     }
-  } catch (e) {
-    console.error("No se pudo enviar el correo:", e);
-    return error(500, "No se pudo enviar el correo");
   }
   return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
 });
