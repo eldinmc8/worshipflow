@@ -18,12 +18,13 @@ const tarjeta = { width: 400, maxWidth: "100%", background: "var(--wf-card)", bo
 // lo invitaron, se le explica cómo pedir el acceso. Ver lib/crearIglesiaGoogle.js y la función crear-iglesia.
 export default function SinIglesia({ session, codigoInicial = "", abrirCrear = false, onCreada, onSalir }) {
   const email = session?.user?.email || "";
-  const [modo, setModo] = useState(abrirCrear ? "crear" : "elegir"); // elegir | crear | invitado
-  const [iglesiaNombre, setIglesiaNombre] = useState("");
-  const [zonaHoraria, setZonaHoraria] = useState(() => zonaDelDispositivo() || "Etc/GMT+6");
+  const meta = session?.user?.user_metadata || {}; // lo que escribió al registrarse con correo (CrearIglesia.jsx)
+  const [modo, setModo] = useState(abrirCrear || meta.iglesia_nombre ? "crear" : "elegir"); // elegir | crear | invitado
+  const [iglesiaNombre, setIglesiaNombre] = useState(() => String(meta.iglesia_nombre || ""));
+  const [zonaHoraria, setZonaHoraria] = useState(() => meta.zona_horaria || zonaDelDispositivo() || "Etc/GMT+6");
   const [adminNombre, setAdminNombre] = useState(() => nombreSugerido(session?.user));
-  const [codigo, setCodigo] = useState(codigoInicial);
-  const [verCodigo, setVerCodigo] = useState(!!codigoInicial);
+  const [codigo, setCodigo] = useState(codigoInicial || String(meta.codigo_invitacion || ""));
+  const [verCodigo, setVerCodigo] = useState(!!(codigoInicial || meta.codigo_invitacion));
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const { lanzado } = useLanzamiento();

@@ -36,32 +36,56 @@ export default function CrearIglesia() {
   const { lanzado, dias, horas, minutos, segundos } = useLanzamiento();
   const [tengoCodigo, setTengoCodigo] = useState(() => !!codigoInvitacion);
 
+  // Registro con correo y contraseña (2026-11-29): ya NO se crea la cuenta "a la fuerza" con el correo dado por bueno
+  // (así se colaban correos mal escritos que rebotan, ej. una iglesia de Nicaragua). Ahora Supabase manda un enlace de
+  // confirmación; al tocarlo la persona vuelve con sesión y AuthGate abre el formulario corto (SinIglesia.jsx) con los
+  // datos que escribió aquí (viajan en user_metadata, así funciona aunque abra el correo en otro aparato).
+  const [revisaCorreo, setRevisaCorreo] = useState(""); // correo al que se mandó el enlace
+  const [avisoReenvio, setAvisoReenvio] = useState("");
+
   const submit = async (e) => {
     e.preventDefault();
     const errPassword = validarPassword(adminPassword);
     if (errPassword) { setError(errPassword); return; }
     setLoading(true); setError("");
-    try {
-      await callUsersFunction("crear-iglesia", {
-        codigo_invitacion: codigoInvitacion.trim(),
-        iglesia_nombre: iglesiaNombre.trim(),
-        zona_horaria: zonaHoraria,
-        admin_nombre: adminNombre.trim(),
-        admin_email: adminEmail.trim().toLowerCase(),
-        admin_password: adminPassword,
-      });
-      // Inicia sesión de una con las mismas credenciales recién creadas, para no obligar a volver a
-      // escribirlas en la pantalla normal de Login — mismo correo/contraseña que se acaban de mandar.
-      const { error: loginError } = await supabase.auth.signInWithPassword({ email: adminEmail.trim().toLowerCase(), password: adminPassword });
-      if (loginError) { setListo(true); setLoading(false); return; } // la cuenta sí se creó -- solo falló el auto-login, entra a mano
-      setListo(true);
-      // AuthGate (montado en el mismo documento) toma la sesión nueva solo con recargar, sin tener
-      // que duplicar acá su lógica de enrutamiento interno.
-      setTimeout(() => { window.location.href = window.location.origin + window.location.pathname; }, 1200);
-    } catch (err) {
-      setError(err.message);
-      setLoading(false);
+    const email = adminEmail.trim().toLowerCase();
+    const { data, error: errSignUp } = await supabase.auth.signUp({
+      email, password: adminPassword,
+      options: {
+        data: { nombre: adminNombre.trim(), iglesia_nombre: iglesiaNombre.trim(), zona_horaria: zonaHoraria, codigo_invitacion: codigoInvitacion.trim() },
+        emailRedirectTo: window.location.origin,
+      },
+    });
+    if (errSignUp && /already|registered|exists/i.test(errSignUp.message || "")) {
+      setLoading(false); setError("Ese correo ya tiene cuenta. Inicia sesión o usa \"¿Olvidaste tu contraseña?\"."); return;
     }
+    if (errSignUp) { setLoading(false); setError(errSignUp.message); return; }
+    // Correo ya registrado: Supabase devuelve una cuenta sin identidades en vez de un error.
+    if (data?.user && data.user.identities?.length === 0) {
+      setLoading(false); setError("Ese correo ya tiene cuenta. Inicia sesión o usa \"¿Olvidaste tu contraseña?\"."); return;
+    }
+    guardarPedidoCrear(codigoInvitacion);
+    if (data?.session) {
+      // La confirmación por correo está apagada en Supabase: ya hay sesión, se crea la iglesia de una vez.
+      try {
+        await callUsersFunction("crear-iglesia", {
+          con_sesion: true, codigo_invitacion: codigoInvitacion.trim(), iglesia_nombre: iglesiaNombre.trim(),
+          zona_horaria: zonaHoraria, admin_nombre: adminNombre.trim(),
+        });
+        olvidarPedidoCrear();
+        setListo(true);
+        setTimeout(() => { window.location.href = window.location.origin + window.location.pathname; }, 1200);
+      } catch (err) { setError(err.message); setLoading(false); }
+      return;
+    }
+    setLoading(false);
+    setRevisaCorreo(email);
+  };
+
+  const reenviar = async () => {
+    setAvisoReenvio("");
+    const { error: errResend } = await supabase.auth.resend({ type: "signup", email: revisaCorreo, options: { emailRedirectTo: window.location.origin } });
+    setAvisoReenvio(errResend ? "Espera un minuto antes de pedirlo otra vez." : "Listo, te lo mandamos de nuevo.");
   };
 
   // "Crear con Google" (2026-11-26): Google regresa a la dirección principal; AuthGate ve que no tiene iglesia y abre
@@ -73,6 +97,22 @@ export default function CrearIglesia() {
     const { error: errGoogle } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
     if (errGoogle) { olvidarPedidoCrear(); setError(errGoogle.message); }
   };
+
+  if (revisaCorreo) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "var(--wf-font-ui)", padding: 20 }}>
+        <div className="screen-enter" style={{ width: 380, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28, textAlign: "center", display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--wf-text)" }}>Confirma tu correo</div>
+          <div style={{ fontSize: 13, color: "var(--wf-muted)", lineHeight: 1.5 }}>
+            Te mandamos un mensaje a <b style={{ wordBreak: "break-all" }}>{revisaCorreo}</b>. Toca el botón del correo y tu iglesia queda lista. Si no lo ves, busca en spam.
+          </div>
+          {avisoReenvio && <div style={{ fontSize: 12.5, color: "var(--wf-text)" }}>{avisoReenvio}</div>}
+          <button type="button" onClick={reenviar} style={primaryBtn}>Mandar el correo otra vez</button>
+          <button type="button" onClick={() => { setRevisaCorreo(""); setAvisoReenvio(""); setAdminEmail(""); olvidarPedidoCrear(); }} style={{ background: "none", border: "none", color: "var(--wf-muted)", fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}>Me equivoqué de correo: escribirlo de nuevo</button>
+        </div>
+      </div>
+    );
+  }
 
   if (listo) {
     return (
