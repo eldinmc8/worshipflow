@@ -53,7 +53,9 @@ export function tipoDeVideo(url) {
 // sonido); si no, es fondo de una diapositiva con texto (sin sonido, en bucle).
 export function urlIncrustada(info, { conSonido, repetir = false }) {
   if (info?.tipo === "youtube") {
-    const p = new URLSearchParams({ autoplay: "1", mute: conSonido ? "0" : "1", controls: "0", rel: "0", playsinline: "1", modestbranding: "1", iv_load_policy: "3", disablekb: "1" });
+    const p = new URLSearchParams({ autoplay: "1", mute: conSonido ? "0" : "1", controls: "0", rel: "0", playsinline: "1", modestbranding: "1", iv_load_policy: "3", disablekb: "1", cc_load_policy: "0" });
+    // Sin subtítulos automáticos (Eldin, 2026-12-03): además, al empezar a sonar se quitan con
+    // unloadModule("captions") (VideoProyectado.jsx), porque YouTube a veces los pone igual.
     if (!conSonido || repetir) { p.set("loop", "1"); p.set("playlist", info.id); }
     return `https://www.youtube-nocookie.com/embed/${info.id}?${p}`;
   }

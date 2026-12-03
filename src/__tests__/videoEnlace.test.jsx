@@ -29,6 +29,7 @@ describe("videos por enlace", () => {
     const info = tipoDeVideo("https://youtu.be/dQw4w9WgXcQ");
     expect(urlIncrustada(info, { conSonido: true })).toContain("mute=0");
     expect(urlIncrustada(info, { conSonido: true })).not.toContain("loop=1");
+    expect(urlIncrustada(info, { conSonido: true })).toContain("cc_load_policy=0");
     expect(urlIncrustada(info, { conSonido: false })).toContain("mute=1");
     expect(urlIncrustada(info, { conSonido: false })).toContain("loop=1&playlist=dQw4w9WgXcQ");
     expect(esVideoSolo({ type: "slide", bgType: "video", videoUrl: "https://x/a.mp4", title: "", subtitle: "" })).toBe(true);

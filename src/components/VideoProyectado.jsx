@@ -199,6 +199,9 @@ function ReproductorIncrustado({ info, conSonido, control, onEstado, repetir = f
     else w.postMessage(JSON.stringify(func === "playVideo" ? { method: "play" } : func === "pauseVideo" ? { method: "pause" } : func === "seekTo" ? { method: "setCurrentTime", value: args[0] } : func === "mute" ? { method: "setVolume", value: 0 } : func === "unMute" ? { method: "setVolume", value: 1 } : func === "stopVideo" ? { method: "unload" } : { method: func }), "*");
   };
 
+  // Quita los subtítulos automáticos de YouTube (Eldin, 2026-12-03): se cargan al empezar a sonar.
+  const quitarSubtitulos = () => { if (esYT) { mandar("unloadModule", ["captions"]); mandar("unloadModule", ["cc"]); } };
+
   const aplicar = () => {
     if (!listo.current || !conSonido) return;
     ultimaOrden.current = Date.now();
@@ -223,6 +226,7 @@ function ReproductorIncrustado({ info, conSonido, control, onEstado, repetir = f
         if (d.event === "onReady" || d.event === "initialDelivery") { if (!listo.current) { listo.current = true; aplicar(); } }
         const i = d.info;
         // onStateChange trae el estado como número suelto (1 = reproduciendo, 2 = pausado, 0 = terminó).
+        if (d.event === "onStateChange" && i === 1) quitarSubtitulos();
         if (d.event === "onStateChange" && typeof i === "number") { estadoConocido.current = true; estado.current.reproduciendo = i === 1; estado.current.termino = i === 0; estado.current.cargando = i === 3; }
         if (i && typeof i === "object") {
           if (typeof i.currentTime === "number") estado.current.pos = i.currentTime;
@@ -230,6 +234,7 @@ function ReproductorIncrustado({ info, conSonido, control, onEstado, repetir = f
           if (typeof i.muted === "boolean") estado.current.muted = i.muted;
           if (typeof i.playerState === "number") {
             estadoConocido.current = true;
+            if (i.playerState === 1 && !estado.current.reproduciendo) quitarSubtitulos();
             estado.current.reproduciendo = i.playerState === 1;
             estado.current.termino = i.playerState === 0;
             estado.current.cargando = i.playerState === 3; // cargando (internet lento): no es que esté trabado

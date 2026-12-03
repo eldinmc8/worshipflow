@@ -151,7 +151,11 @@ function alTerminarAlgo() {
 function youtubeCambio(e) {
   const YT = window.YT;
   if (estado.tipo !== "youtube") return;
-  if (e.data === YT.PlayerState.PLAYING) { avisar({ sonando: true, error: "" }); relojYoutube(true); }
+  if (e.data === YT.PlayerState.PLAYING) {
+    // Sin subtítulos automáticos (Eldin, 2026-12-03).
+    try { yt.player.unloadModule?.("captions"); yt.player.unloadModule?.("cc"); } catch { /* nada */ }
+    avisar({ sonando: true, error: "" }); relojYoutube(true);
+  }
   else if (e.data === YT.PlayerState.PAUSED) avisar({ sonando: false });
   else if (e.data === YT.PlayerState.ENDED) {
     if (estado.repetir) { yt.player.seekTo(inicioDeYoutube(estado.url), true); yt.player.playVideo(); }
@@ -180,7 +184,7 @@ function arrancarYoutube(url) {
     const destino = c.firstChild;
     yt.player = new YT.Player(destino, {
       width: "100%", height: "100%", videoId: yt.pendiente.id,
-      playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, rel: 0, modestbranding: 1, fs: 0, iv_load_policy: 3, start: yt.pendiente.inicio },
+      playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, rel: 0, modestbranding: 1, fs: 0, iv_load_policy: 3, cc_load_policy: 0, start: yt.pendiente.inicio },
       events: {
         onReady: () => {
           yt.listo = true;
