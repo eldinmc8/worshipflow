@@ -1,5 +1,6 @@
 import { letraADiapositivas } from "./letraEnVivo.js";
 import { normalizarAnimCancion } from "./animacionCancion.js";
+import { normalizarPista } from "./pistaCancion.js";
 import { supabase } from "./supabaseClient.js";
 import { traerTodas } from "./traerTodas.js";
 import { cancionesConAdjuntos } from "./adjuntosCancion.js";
@@ -21,18 +22,30 @@ export async function listCanciones() {
 export function faltaColumna(error, columna) {
   return !!error && (error.code === "PGRST204" || error.code === "42703") && new RegExp(columna).test(error.message || "");
 }
-const sinAnimacion = ({ animacion: _a, ...resto }) => resto;
+// Columnas que se agregaron después (animación 2026-11-06, pista 2026-12-03): si la base no las tiene,
+// se guarda lo demás igual.
+const COLUMNAS_NUEVAS = ["animacion", "pista"];
+async function conColumnasNuevas(datos, intentar) {
+  let d = { ...datos };
+  let r = await intentar(d);
+  for (let i = 0; i < COLUMNAS_NUEVAS.length && r.error; i++) {
+    const col = COLUMNAS_NUEVAS.find((c) => c in d && faltaColumna(r.error, c));
+    if (!col) break;
+    const { [col]: _q, ...resto } = d;
+    d = resto;
+    r = await intentar(d);
+  }
+  return r;
+}
 
 export async function createCancion(datos, creadoPor) {
-  let { data, error } = await supabase.from("canciones").insert({ ...datos, creado_por: creadoPor }).select().single();
-  if (faltaColumna(error, "animacion")) ({ data, error } = await supabase.from("canciones").insert({ ...sinAnimacion(datos), creado_por: creadoPor }).select().single());
+  const { data, error } = await conColumnasNuevas(datos, (d) => supabase.from("canciones").insert({ ...d, creado_por: creadoPor }).select().single());
   if (error) throw error;
   return data;
 }
 
 export async function updateCancion(id, datos) {
-  let { error } = await supabase.from("canciones").update({ ...datos, updated_at: new Date().toISOString() }).eq("id", id);
-  if (faltaColumna(error, "animacion")) ({ error } = await supabase.from("canciones").update({ ...sinAnimacion(datos), updated_at: new Date().toISOString() }).eq("id", id));
+  const { error } = await conColumnasNuevas(datos, (d) => supabase.from("canciones").update({ ...d, updated_at: new Date().toISOString() }).eq("id", id));
   if (error) throw error;
 }
 
@@ -140,6 +153,8 @@ export function cancionCompletaAFormatoEditor({ cancion, secciones, estructura, 
     favorite: cancion.favorito, hasAttachment: false,
     // Sin la columna en la base (falta su SQL) queda undefined: así no se manda al guardar.
     ...(cancion.animacion !== undefined ? { animacion: cancion.animacion } : {}),
+    // Pista para cantar con ella (2026-12-03, ver lib/pistaCancion.js). Mismo criterio que la animación.
+    ...(cancion.pista !== undefined ? { pista: cancion.pista } : {}),
     defaultStructure, blocks, letra: Object.fromEntries([...Object.keys(blocks).filter((k) => k in letra), ...Object.keys(letra).filter((k) => !(k in blocks))].map((k) => [k, letra[k]])),
   };
 }
@@ -211,6 +226,7 @@ export async function guardarCancionDesdeEditor(draft, existeEnDb, userId) {
     // Animación por canción (pestaña "Animación", 2026-11-06): solo si se tocó (así no se manda una
     // columna que la base todavía no tenga).
     ...(draft.animacion !== undefined ? { animacion: normalizarAnimCancion(draft.animacion) } : {}),
+    ...(draft.pista !== undefined ? { pista: normalizarPista(draft.pista) } : {}),
   };
   let id = draft.id;
   if (existeEnDb) {

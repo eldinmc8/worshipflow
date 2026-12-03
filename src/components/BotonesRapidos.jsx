@@ -32,7 +32,8 @@ function MuestraFondo({ fondo }) {
 // Reproductor compacto: lo que suena, pausa/sigue, volumen y "Bajar".
 export function ReproductorAudio() {
   const a = useAudioCulto();
-  if (!a.url) return null;
+  // La pista de una canción tiene su propia tarjeta debajo de "Al aire" (components/PistaCancion.jsx).
+  if (!a.url || a.origen === "pista") return null;
   const boton = { width: 30, height: 30, borderRadius: 15, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-hover)", color: "var(--wf-text)", flexShrink: 0 };
   return (
     <div role="group" aria-label="Música" style={{ display: "flex", alignItems: "center", gap: 6, background: "color-mix(in srgb, #1F8A73 14%, transparent)", borderRadius: 18, padding: "3px 6px 3px 12px", minWidth: 0, flexShrink: 1 }}>

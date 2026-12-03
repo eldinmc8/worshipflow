@@ -1098,7 +1098,7 @@ function EncargadosToggleButton({ count, onClick }) {
 // ---------------- SETLIST (orden del culto) ----------------
 // Editor de canción nueva encima de "Agregar canciones" (el mismo asistente de 4 pasos de la
 // biblioteca). Ocupa toda la pantalla; atrás o la flecha preguntan antes de perder lo escrito.
-function CrearCancionEnSetlist({ titulo, onCerrar, onGuardar }) {
+function CrearCancionEnSetlist({ titulo, onCerrar, onGuardar, iglesiaId = null }) {
   const sucioRef = useRef(false);
   const pedirCerrar = async () => {
     if (sucioRef.current && !(await confirmDialog("¿Salir sin guardar esta canción? Se perderá lo que escribiste.", { danger: true, textoConfirmar: "Salir sin guardar" }))) return;
@@ -1107,7 +1107,7 @@ function CrearCancionEnSetlist({ titulo, onCerrar, onGuardar }) {
   useCerrarConAtras(true, pedirCerrar);
   return createPortal(
     <div data-testid="crear-cancion-setlist" style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--wf-bg)", overflowY: "auto", overscrollBehavior: "contain", "--bottom-nav-height": "0px" }}>
-      <SongEditor song={null} tituloInicial={titulo} isAdminViewer onCancel={pedirCerrar} onSave={onGuardar} onDirtyChange={(d) => { sucioRef.current = d; }} />
+      <SongEditor song={null} tituloInicial={titulo} iglesiaId={iglesiaId} isAdminViewer onCancel={pedirCerrar} onSave={onGuardar} onDirtyChange={(d) => { sucioRef.current = d; }} />
     </div>,
     document.body
   );
@@ -1909,7 +1909,7 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
         <CopiarDeOtroCulto eventos={eventosParaCopiar} eventoActualId={event.id} library={library} onCerrar={() => setCopiandoCantos(false)} onCopiar={copiarCantos} />
       )}
       {nuevaCancion && onCrearCancion && (
-        <CrearCancionEnSetlist titulo={nuevaCancion.titulo} onCerrar={() => setNuevaCancion(null)} onGuardar={guardarCancionNueva} />
+        <CrearCancionEnSetlist titulo={nuevaCancion.titulo} iglesiaId={myIglesiaId} onCerrar={() => setNuevaCancion(null)} onGuardar={guardarCancionNueva} />
       )}
       {showImportar && (
         <ConPlan funcion="importar" onCerrar={() => setShowImportar(false)}>

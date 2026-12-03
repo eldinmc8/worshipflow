@@ -34,7 +34,9 @@ import { cuentaPorMinutos } from "../lib/cuentaRegresiva.js";
 import { TYPE_META, ModalShell, addBtnStyle, inputStyle, primaryBtn, BIBLE_VERSIONS, LIVE_FONTS, LIVE_THEMES, iconGhost, LIVE_SOMBRAS, LIVE_POSICIONES, LIVE_ALINEACIONES, ElegirParteDelCulto, Field, BorrarBusqueda } from "./compartido.jsx";
 import { BibleLivePanel, BibleModal } from "./biblia.jsx";
 import { MediaPicker, SlideModal, AvisoEnlaceVideo, VideoModal, audioValido } from "./ventanas.jsx";
-import { nuevaDiapositivaAudio, reproducirAudio, bajarAudio } from "../lib/audioCulto.js";
+import { nuevaDiapositivaAudio, reproducirAudio, bajarAudio, useAudioCulto } from "../lib/audioCulto.js";
+import { pistaDeCancion } from "../lib/pistaCancion.js";
+import { TarjetaPista } from "../components/PistaCancion.jsx";
 import { leerBotones, guardarBotones, pasoIncompleto, indiceDestino, cuentaDelPaso, TIPOS_PASO } from "../lib/botonesRapidos.js";
 import { FilaBotonesRapidos, EditorBotonesRapidos } from "../components/BotonesRapidos.jsx";
 import { avisoDeEnlace, tipoDeVideo } from "../lib/videoEnlace.js";
@@ -183,7 +185,7 @@ export function ControlesVideo({ control, estado, onAccion, url = "" }) {
 
 // ---------------- CONTROL MULTIMEDIA (EN VIVO) ----------------
 
-export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession, library, slides, activeIdx, adHocIdx, goto, gotoPlanSlide, blanked, setBlanked, current, next, onEnd, canEnd, liveOwner, liveStyle: estiloCompleto, setLiveStyle: setEstiloCompleto, isCompact, adHoc, onExitAdHoc, onStartAdHocBible, onStartAdHocSong, onStartAdHocVideo, onStartAdHocCuenta = null, onReiniciarCuenta = null, eventoInfo = null, onOpenPublicScreen, onNavigateBibleVerse, onAddLiveSlide, onEditLiveSlide, onRemoveLiveSlide, onEditSongSlide, onAddSongSlide, onRearmarSeccion, onAgregarCancion, onReordenarOrden, onQuitarDelOrden, onInsertarItems, myIglesiaId , palabrasPorParte = 40, onAbrirEditor, onDisenarNueva, onMoverDiapositiva, onQuitarDiapositivaGrupo, onReordenarEnGrupo, enPractica = false, onAyuda, ocultos = null, onOcultar, onMostrarOcultos, fijada = null, onFijar, onSoltar, eventoId = null, iglesiaNombre = "", usuarioId = null, pasoDiseno = 0, setPasoDiseno = () => {}, onEditarLetraCompleta, mensajeEscenario = "", onMensajeEscenario = null, iglesiaSlug = null, temporizador = null, onTemporizador = null, autoTemporizador = null, onAutoTemporizador = null, controlVideo = null, estadoVideo = null, onControlVideo = null, avanceRemotoRef = null }) {
+export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession, library, slides, activeIdx, adHocIdx, goto, gotoPlanSlide, blanked, setBlanked, current, next, onEnd, canEnd, liveOwner, liveStyle: estiloCompleto, setLiveStyle: setEstiloCompleto, isCompact, adHoc, onExitAdHoc, onStartAdHocBible, onStartAdHocSong, onStartAdHocVideo, onStartAdHocCuenta = null, onReiniciarCuenta = null, eventoInfo = null, onOpenPublicScreen, onNavigateBibleVerse, onAddLiveSlide, onEditLiveSlide, onRemoveLiveSlide, onEditSongSlide, onAddSongSlide, onRearmarSeccion, onAgregarCancion, onReordenarOrden, onQuitarDelOrden, onInsertarItems, myIglesiaId , palabrasPorParte = 40, onAbrirEditor, onDisenarNueva, onMoverDiapositiva, onQuitarDiapositivaGrupo, onReordenarEnGrupo, enPractica = false, onAyuda, ocultos = null, onOcultar, onMostrarOcultos, fijada = null, onFijar, onSoltar, eventoId = null, iglesiaNombre = "", usuarioId = null, pasoDiseno = 0, setPasoDiseno = () => {}, onEditarLetraCompleta, mensajeEscenario = "", onMensajeEscenario = null, iglesiaSlug = null, temporizador = null, onTemporizador = null, autoTemporizador = null, onAutoTemporizador = null, controlVideo = null, estadoVideo = null, onControlVideo = null, avanceRemotoRef = null, onGuardarPista = null }) {
   // Riel de íconos a la izquierda (estilo Proyektor): qué panel se muestra en la columna principal.
   // "transmision" es el que ya existía (grid de diapositivas); "biblia" y "estilo" antes eran cajones
   // que tapaban la pantalla — ahora son pestañas fijas para no perder de vista la vista previa de al lado.
@@ -1042,6 +1044,20 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
     onStartAdHocCuenta && { clave: "cuenta", Icon: Timer, color: "#5661B3", titulo: "Cuenta regresiva", detalle: "Un reloj antes del culto o de un receso (20 estilos)", accion: () => setShowCuenta(true) },
   ].filter(Boolean);
   // Debajo de la vista previa cuando lo que está al aire es una cuenta regresiva.
+  // Pista de la canción (2026-12-03, ver lib/pistaCancion.js): la que suena (si es de una canción del
+  // culto) y la de la canción que se está viendo/al aire. Siempre a la vista, debajo de "Al aire".
+  const audioAhora = useAudioCulto();
+  const tarjetasPista = (() => {
+    const conPista = (it) => (it && it.type === "cancion" && pistaDeCancion(library.find((x) => x.id === it.songId)) ? it : null);
+    const lista = [];
+    if (audioAhora.origen === "pista") { const it = conPista(serviceOrder.find((x) => x.id === audioAhora.item)); if (it) lista.push(it); }
+    const otro = conPista(itemCentro) || conPista(itemAlAire);
+    if (otro && !lista.some((x) => x.id === otro.id)) lista.push(otro);
+    return lista.map((it) => (
+      <TarjetaPista key={it.id} cancion={library.find((x) => x.id === it.songId)} itemId={it.id} onGuardarPista={onGuardarPista}
+        permitido={tiene(planIglesia, "audio_culto")} onSinPlan={() => setAvisoPlan("audio_culto")} />
+    ));
+  })();
   const controlesVideo = controlVideo && onControlVideo ? <ControlesVideo control={controlVideo} estado={estadoVideo} onAccion={onControlVideo} url={(fijada || current)?.videoUrl || ""} /> : null;
   const botonReiniciarCuenta = current?.cuenta && onReiniciarCuenta && cuentaPorMinutos(current.cuenta, eventoInfo) ? (
     <button onClick={onReiniciarCuenta} title="Vuelve a empezar la cuenta (por minutos)" style={{ ...ctrlBtn, justifyContent: "center", width: "100%", marginTop: 6 }}><RotateCcw size={13} /> Reiniciar cuenta regresiva</button>
@@ -1345,6 +1361,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
             {muestraEstilo()}
             {botonReiniciarCuenta}
             {controlesVideo}
+            {tarjetasPista}
           </div>
 
           <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
@@ -1677,6 +1694,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
           {muestraEstilo()}
           {botonReiniciarCuenta}
             {controlesVideo}
+            {tarjetasPista}
           {fijada && (
             <>
               <div style={{ fontSize: 11, fontWeight: 700, color: "#7B3FA0", letterSpacing: 0.4, marginTop: 4 }}>DONDE ESTÁS · SE PROYECTA AL SOLTAR</div>

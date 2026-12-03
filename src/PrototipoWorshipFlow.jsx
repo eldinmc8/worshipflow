@@ -24,6 +24,7 @@ import { estiloDeBiblia } from "./lib/estiloBiblia.js";
 import { esBloquePredicacion, guardarBosquejo, aplicarBosquejoAlOrden, bosquejoAItems, eliminarBosquejo, quitarBosquejoDelOrden, completarVersosBosquejo, subtituloProyectable } from "./lib/bosquejos.js";
 import { animacionEfectiva, estiloDeParte } from "./lib/animacionCancion.js";
 import { reproducirAudio, bajarAudio, detenerAudio, estadoAudio, tieneAudio } from "./lib/audioCulto.js";
+import { pistaDeCancion, normalizarPista, itemDeDiapositivaCancion, clavePista } from "./lib/pistaCancion.js";
 import { esCuentaRegresiva, slideCuentaRegresiva, conHoraFinal, arrancarSiHaceFalta, slideCuentaAlMomento, normalizarCuenta, itemCuentaRegresiva } from "./lib/cuentaRegresiva.js";
 import { confirmDialog } from "./lib/confirm.js";
 import { updateMusicoLive, clearMusicoLive, getMusicoLive, subscribeMusicoLive } from "./lib/musicoLive.js";
@@ -1280,6 +1281,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // pantalla mostrar después — lo reutilizan tanto "Guardar" (que sí navega a la vista de la canción)
   // como la confirmación de "Guardar y salir" al presionar atrás con cambios sin guardar (que navega
   // a donde el usuario iba, no de vuelta a la canción).
+  // "Arrancar sola" / "Repetir" desde la consola: se guardan en la canción (solo la columna pista).
+  const guardarPistaCancion = (songId, pista) => {
+    const limpia = normalizarPista(pista);
+    setLibrary((lib) => lib.map((s) => (s.id === songId ? { ...s, pista: limpia } : s)));
+    updateCancion(songId, { pista: limpia }).catch((e) => notifyError("No se pudo guardar el cambio de la pista", e));
+  };
   const persistSongDraft = (draft) => {
     const existeEnDb = library.some((s) => s.id === draft.id);
     pendingSavesRef.current++;
@@ -1862,6 +1869,22 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveAudio, sueneAudioAqui]);
   useEffect(() => () => detenerAudio(), []);
+
+  // ---- Pista de la canción (2026-12-03, ver lib/pistaCancion.js): con "Arrancar sola", suena cuando la
+  // canción sale al aire; al pasar a otro elemento del culto, la pista que sonaba se baja poco a poco. ----
+  const alAirePista = (() => { const a = fijada || current || null; return a && a.type === "cancion" && !adHoc ? a : null; })();
+  const itemPista = alAirePista ? itemDeDiapositivaCancion(alAirePista.slideId) : null;
+  const pistaAlAire = alAirePista ? pistaDeCancion(library.find((s) => s.id === alAirePista.songId)) : null;
+  useEffect(() => {
+    if (!sueneAudioAqui) return;
+    if (pistaAlAire?.autoplay && tiene(planIglesia, "audio_culto")) {
+      const song = library.find((s) => s.id === alAirePista.songId);
+      reproducirAudio({ url: pistaAlAire.url, nombre: pistaAlAire.nombre || song?.title || "", origen: "pista", clave: clavePista(itemPista, pistaAlAire.url), item: itemPista, repetir: pistaAlAire.repetir });
+    } else if (estadoAudio().origen === "pista" && estadoAudio().item !== itemPista && !alAireAudio) {
+      bajarAudio();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemPista, sueneAudioAqui]);
 
   // ---- Control del video desde la consola (2026-11-08): play, pausa, detener, saltar y sonido sin tocar
   // la pantalla de proyección. Viaja en slide_actual.video (ver lib/videoControl.js); la pantalla reporta
@@ -2807,6 +2830,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         <SongEditor
           song={openSong.id ? library.find((s) => s.id === openSong.id) : null}
           isAdminViewer={puedeGestionarCanciones}
+          iglesiaId={myIglesiaId}
           onCancel={() => requestLeaveSongEditor(() => window.history.back())}
           onSave={saveSong}
           onDirtyChange={(d) => { songEditDirtyRef.current = d; }}
@@ -2975,7 +2999,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         <div style={{ width: "100%", flex: 1, minHeight: 0, display: "flex" }}>
           <MultimediaControl
             key={liveEvent.id || "libre"} eventoId={liveEvent.id || null}
-            myIglesiaId={myIglesiaId} palabrasPorParte={palabrasPorParte} iglesiaNombre={myIglesia.nombre} usuarioId={userId} avanceRemotoRef={avanceRemotoRef}
+            myIglesiaId={myIglesiaId} palabrasPorParte={palabrasPorParte} iglesiaNombre={myIglesia.nombre} usuarioId={userId} avanceRemotoRef={avanceRemotoRef} onGuardarPista={guardarPistaCancion}
             pasoDiseno={pasoDiseno} setPasoDiseno={setPasoDiseno}
             eventTitle={liveEvent.title} serviceOrder={liveEvent.serviceOrder || []} isFreeSession={liveLibre} library={library} slides={slides} activeIdx={activeIdx} adHocIdx={adHocIdx}
             goto={goto} gotoPlanSlide={gotoPlanSlide} blanked={blanked} setBlanked={setBlanked} current={current} next={next}

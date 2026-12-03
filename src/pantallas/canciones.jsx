@@ -1,5 +1,6 @@
 // Canciones: biblioteca, vista de la canción (acordes, Modo Músico), editor y sus ventanas. Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import ConPlan from "../components/ConPlan.jsx";
+import { EditorPista } from "../components/PistaCancion.jsx";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { FileUp, Globe, Plus, Search, Heart, Pencil, Paperclip, Trash2, ListMusic, Music, Minus, FileText, Image as ImgIcon, Link2, ArrowLeft, ChevronDown, Radio, Pause, Users, Play, PencilLine, ChevronLeft, ChevronRight, RefreshCw, X, Check, ClipboardPaste, Lock, CheckSquare, Square } from "lucide-react";
@@ -1414,7 +1415,7 @@ const PASOS_CANCION = [["datos", "Datos"], ["estructura", "Estructura"], ["letra
 
 // tituloInicial: al crear una canción desde "Agregar canciones" del setlist, lo que se escribió en el
 // buscador llega ya como título (se puede cambiar).
-export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChange, draftGetterRef, tituloInicial = "" }) {
+export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChange, draftGetterRef, tituloInicial = "", iglesiaId = null }) {
   const canEditKey = isAdminViewer || !song;
   const nueva = !song;
   const initialSnapshotRef = useRef(song ? JSON.stringify(normalizarOrden(song)) : JSON.stringify({ ...blankSong(), title: String(tituloInicial || "").trim() }));
@@ -1544,6 +1545,11 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
               <span style={{ display: "block", fontSize: 11, color: "var(--wf-faint)", marginTop: 4 }}>Opcional. Toca el elegido otra vez para quitarlo.</span>
             </Field>
             <Field label="Temas"><input value={draft.themes} onChange={(e) => setDraft({ ...draft, themes: e.target.value })} placeholder="Ej. Adoración, Fe" style={{ ...inputStyle, fontSize: 16, minHeight: 44 }} /></Field>
+            {iglesiaId && (
+              <Field label="Pista (para cantar con pista)">
+                <EditorPista iglesiaId={iglesiaId} pista={draft.pista} onChange={(pista) => setDraft((d) => ({ ...d, pista }))} />
+              </Field>
+            )}
             <Field label="Clasificación">
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 {clasificacionesActuales.map(({ clave: key, nombre }) => (
