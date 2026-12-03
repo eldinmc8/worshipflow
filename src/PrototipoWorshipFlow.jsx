@@ -1,3 +1,4 @@
+import { tituloDuplicado } from "./lib/duplicarEvento.js";
 import ConPlan, { AvisoPlan } from "./components/ConPlan.jsx";
 import { RepertoriosPane } from "./components/Repertorios.jsx";
 import { listarRepertorios, aplicarCambio, cancionesDeRepertorio, repertorioDeLaUrl, tonoEnRepertorio, tonosDe, ponerTono, guardarRepertorio } from "./lib/repertorios.js";
@@ -1357,6 +1358,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (abrir) setSelectedEventId(newEvent.id);
     if (template && !esPlantilla) setDraftFromTemplateId(newEvent.id);
     return newEvent;
+  };
+  // "Duplicar evento" (2026-12-03): copia igual (setlist, equipo, alertas) con título "… (1)".
+  const duplicarEvento = (ev) => {
+    if (!ev) return;
+    const titulo = tituloDuplicado(ev.title, events.map((e) => e.title));
+    createEvent({ templateId: ev.id, title: titulo, dateLabel: ev.dateLabel || "", date: ev.date || null, hora: ev.hora || null, location: ev.location || "", esPlantilla: !!ev.esPlantilla, ministryId: ev.ministryId || null, ministeriosInvitados: ev.ministeriosInvitados || [] });
+    setDraftFromTemplateId(null);
   };
   // "Publicar en varias fechas" (2026-11-20): un evento por cada fecha, clonado de la plantilla igual que
   // createEvent (orden del culto, encargados en "pendiente", recordatorios). Se guardan de a pocos para no
@@ -2837,7 +2845,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           onBack={() => window.history.back()}
           isDraftFromTemplate={selectedEvent.id === draftFromTemplateId}
           onPublish={() => { setDraftFromTemplateId(null); window.history.back(); }}
-          onStart={() => startEvent(selectedEvent.id)} onPracticar={() => empezarPractica(selectedEvent.id)} onGoLive={() => setTab("envivo")} onDelete={deleteEvent}
+          onStart={() => startEvent(selectedEvent.id)} onPracticar={() => empezarPractica(selectedEvent.id)} onGoLive={() => setTab("envivo")} onDelete={deleteEvent} onDuplicar={duplicarEvento}
           onAddSong={addSong} onCrearCancion={puedeGestionarCanciones ? crearCancionEnSetlist : null} onAddSeccion={addSeccion}
           eventosParaCopiar={realEvents} onCopiarCantos={(items) => items.forEach((it) => addSong(it.songId, null, it))}
           repertorios={repertorios} repertoriosBloqueados={!tiene(planIglesia, "repertorios")} onAgregarRepertorio={(ids, rep) => { const tonos = tonosDe(rep); ids.forEach((id) => addSong(id, null, tonos[id] ? { keyOverride: tonos[id] } : null)); }}

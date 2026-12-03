@@ -596,7 +596,7 @@ function EnsayoAlabanzaCard({ event, userId, isAdminViewer, onGuardar }) {
 export function EventDetail({
   myIglesiaId, onAbrirEditor, onDisenarNueva,
   event, library, ministries, isCompact, isLive, canStartLive, isAdminViewer, puedeEditarSetlist, userId, usuariosReales, onBack, onStart, onPracticar, onGoLive, onDelete,
-  isDraftFromTemplate, onPublish,
+  isDraftFromTemplate, onPublish, onDuplicar = null,
   onAddSong, onCrearCancion = null, eventosParaCopiar = null, onCopiarCantos = null, repertorios = null, repertoriosBloqueados = false, onAgregarRepertorio = null, onAddSeccion, onAddBibleClick, onAddSlideClick, onAddItems, onAddCuenta = null, destinoAgregar, onDestinoAgregar, onEditarItem, onRemove, onRestaurar, onDuplicate, onReorder,
   onLinkMinistry, onUpdateSeccionText, onSetSongKey, canAddBibleReading, canAddSermonPoints, bosquejoInfo = null, verDiapositivas = true,
   onAddEncargado, onSetEncargadoStatus, onSetEncargadoLead, onRemoveEncargado,
@@ -685,6 +685,12 @@ export function EventDetail({
                 <Bell size={14} color="var(--wf-brand-accent)" /> Configurar alertas
                 {(event.reminders || []).length > 0 && <span style={{ background: "var(--wf-brand-accent)", color: "#fff", borderRadius: 10, fontSize: 11, fontWeight: 700, padding: "1px 6px" }}>{event.reminders.length}</span>}
               </button>
+              {onDuplicar && (
+                <button onClick={() => onDuplicar(event)} title={event.esPlantilla ? "Duplicar plantilla" : "Duplicar evento"} className="hoverable"
+                  style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 20, padding: "7px 12px", fontSize: 13, fontWeight: 600, color: "var(--wf-heading)", cursor: "pointer", fontFamily: "inherit" }}>
+                  <Copy size={14} color="var(--wf-brand-accent)" /> Duplicar
+                </button>
+              )}
               <button onClick={() => onDelete(event)} title={event.esPlantilla ? "Eliminar plantilla" : "Eliminar evento"} style={iconGhost}>
                 <Trash2 size={16} color="#C23B32" />
               </button>
