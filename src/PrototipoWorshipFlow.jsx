@@ -191,8 +191,14 @@ function songToSlides(idPrefix, song, structure, item = null) {
   return out;
 }
 
+// El texto de cada versículo de una cita de varios (o null si es uno solo o no se sabe).
+function versosDeCita(item) {
+  const versos = Array.isArray(item?.versos) ? item.versos.filter((x) => x && Number.isFinite(Number(x.verse)) && String(x.text || "").trim()) : [];
+  return versos.length > 1 ? versos.map((x) => ({ verse: Number(x.verse), text: String(x.text).trim() })) : null;
+}
+
 // ---------- Construye slides proyectables. Usa 'letra' (diapositivas ya armadas) porque eso es lo que alimenta la proyección ----------
-function buildSlides(serviceOrder, library) {
+export function buildSlides(serviceOrder, library) {
   const slides = [];
   serviceOrder.forEach((item) => {
     if (item.type === "cancion") {
@@ -201,7 +207,15 @@ function buildSlides(serviceOrder, library) {
       // Con un orden solo para este culto (lib/ordenEvento.js) se usa esa copia de la canción.
       slides.push(...songToSlides(item.id, cancionParaElEvento(song, item, library), item.structure, item));
     } else if (item.type === "biblia") {
-      slides.push({ slideId: item.id, type: "biblia", reference: item.reference, version: item.version, text: item.text, bookId: item.bookId, bookName: item.bookName, chapter: item.chapter, verseStart: item.verseStart, verseEnd: item.verseEnd });
+      // Una cita de varios versículos (Juan 3:16-18) sigue siendo UN elemento del orden, pero se proyecta
+      // un versículo por diapositiva (pedido de una iglesia y de Eldin, 2026-12-03): letra grande y
+      // "Siguiente" pasa de uno en uno. Cada una recuerda su cita (citaDe) y su elemento (baseSlideId).
+      const versos = versosDeCita(item);
+      if (versos) {
+        versos.forEach((x) => slides.push({ slideId: `${item.id}~v${x.verse}`, baseSlideId: item.id, citaDe: item.id, type: "biblia", reference: `${item.bookName || String(item.reference || "").replace(/\s*\d+:[\d\-–, ]+$/, "")} ${item.chapter}:${x.verse}`, version: item.version, text: x.text, bookId: item.bookId, bookName: item.bookName, chapter: item.chapter, verseStart: x.verse, verseEnd: x.verse }));
+      } else {
+        slides.push({ slideId: item.id, type: "biblia", reference: item.reference, version: item.version, text: item.text, bookId: item.bookId, bookName: item.bookName, chapter: item.chapter, verseStart: item.verseStart, verseEnd: item.verseEnd });
+      }
     } else if (esCuentaRegresiva(item)) {
       // Cuenta regresiva (2026-11-05): la hora final se le pone al proyectarla (ver conHoraFinal).
       slides.push(slideCuentaRegresiva(item));
@@ -209,7 +223,7 @@ function buildSlides(serviceOrder, library) {
       // Presentación agrupada o diapositiva diseñada en el editor: cada diapositiva con su diseño.
       slides.push(...slidesDeGrupo(item));
     } else if (item.type === "slide") {
-      slides.push({ slideId: item.id, type: "slide", title: item.title, nombre: item.name || "", subtitle: subtituloProyectable(item), escalaSubtitulo: item.escalaSubtitulo, fuente: item.fuente, colorLetra: item.colorLetra, oscurecer: item.oscurecer, repetir: item.repetir, bg: item.bg, bgType: item.bgType, videoUrl: item.videoUrl, imageUrl: item.imageUrl, ...(tieneAudio(item) ? { audio: item.audio } : {}) });
+      slides.push({ slideId: item.id, type: "slide", title: item.title, nombre: item.name || "", subtitle: subtituloProyectable(item), escalaSubtitulo: item.escalaSubtitulo, escalaTitulo: item.escalaTitulo, fuente: item.fuente, colorLetra: item.colorLetra, oscurecer: item.oscurecer, repetir: item.repetir, bg: item.bg, bgType: item.bgType, videoUrl: item.videoUrl, imageUrl: item.imageUrl, ...(tieneAudio(item) ? { audio: item.audio } : {}) });
     }
   });
   return slides;
@@ -546,9 +560,23 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // aire y, si la consola se recarga, siguen donde iban.
   const [horasFinalesCuenta, setHorasFinalesCuenta] = useState(() => loadCache("cuentas_regresivas") || {});
   useEffect(() => { saveCache("cuentas_regresivas", horasFinalesCuenta); }, [horasFinalesCuenta]);
+  // Citas de varios versículos guardadas antes de 2026-12-03 (sin el texto de cada versículo): la consola
+  // trae su capítulo una vez y las separa igual, solo en memoria. Sin internet quedan como estaban.
+  const [versosTraidos, setVersosTraidos] = useState({});
+  useEffect(() => {
+    const faltan = (liveEvent?.serviceOrder || []).filter((it) => it.type === "biblia" && !versosDeCita(it) && it.bookId && it.chapter && it.version && Number(it.verseEnd) > Number(it.verseStart) && !(it.id in versosTraidos));
+    if (!faltan.length) return;
+    setVersosTraidos((m) => ({ ...m, ...Object.fromEntries(faltan.map((it) => [it.id, null])) }));
+    faltan.forEach((it) => {
+      fetchBibleChapter(it.version, it.bookId, it.chapter).then((cap) => {
+        const versos = (cap || []).filter((x) => x.verse >= it.verseStart && x.verse <= it.verseEnd).map((x) => ({ verse: x.verse, text: stripBibleSearchMarkup(x.text) }));
+        if (versos.length === it.verseEnd - it.verseStart + 1) setVersosTraidos((m) => ({ ...m, [it.id]: versos }));
+      }).catch(() => {});
+    });
+  }, [liveEvent?.serviceOrder]); // eslint-disable-line react-hooks/exhaustive-deps
   const slidesBase = useMemo(
-    () => (liveEvent ? expandirVersiculosLargos(reorganizarLetra(buildSlides(liveEvent.serviceOrder.filter((it) => !idsOcultosConsola.has(it.id)), library), formatoLetra), palabrasPorParte) : []),
-    [liveEvent, library, palabrasPorParte, formatoLetra, idsOcultosConsola]
+    () => (liveEvent ? expandirVersiculosLargos(reorganizarLetra(buildSlides(liveEvent.serviceOrder.filter((it) => !idsOcultosConsola.has(it.id)).map((it) => (versosTraidos[it.id] && !versosDeCita(it) ? { ...it, versos: versosTraidos[it.id] } : it)), library), formatoLetra), palabrasPorParte) : []),
+    [liveEvent, library, palabrasPorParte, formatoLetra, idsOcultosConsola, versosTraidos]
   );
   // Las cuentas regresivas con su hora final (así también las miniaturas de la consola van contando).
   const slides = useMemo(
@@ -722,6 +750,17 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   };
   const navigateBibleVerse = async (direction) => {
     if (!current || current.type !== "biblia" || !current.bookId) return;
+    // Dentro de una cita de varios versículos las flechas van al versículo de al lado de la MISMA cita
+    // (cambiar el elemento a un solo versículo deshacía la cita).
+    if (current.citaDe && !adHoc) {
+      const verso = direction > 0 ? current.verseEnd : current.verseStart;
+      const i = direction > 0
+        ? slides.findIndex((s, k) => k > activeIdx && s.citaDe === current.citaDe && s.verseStart > verso)
+        : (() => { for (let k = activeIdx - 1; k >= 0; k--) { const s = slides[k]; if (s.citaDe === current.citaDe && s.verseStart < verso && !s.parte) return k; } return -1; })();
+      if (i === -1) { showToast(direction > 0 ? "Es el último versículo de esta cita. Toca Siguiente para seguir con el culto." : "Es el primer versículo de esta cita."); return; }
+      setActiveIdx(i); setBlanked(false);
+      return;
+    }
     // Con un versículo partido en varias diapositivas, avanzar entre SUS partes es "Siguiente" normal;
     // estas flechas (arriba/abajo) siempre saltan al versículo de al lado completo.
     const fromVerse = direction > 0 ? current.verseEnd : current.verseStart;
@@ -869,7 +908,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       return [...o.slice(0, insertAt), newItem, ...o.slice(insertAt)];
     });
   };
-  const addBible = (b) => { updateOrder((o) => colocar(o, { id: nextId(), type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd })); setShowBibleForm(false); };
+  const addBible = (b) => { updateOrder((o) => colocar(o, { id: nextId(), type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd, ...(b.versos?.length > 1 ? { versos: b.versos } : {}) })); setShowBibleForm(false); };
   const addSlide = () => {
     if (!slideDraft.title && !(slideDraft.bgType === "video" && slideDraft.videoUrl) && !(slideDraft.bgType === "imagen" && slideDraft.imageUrl)) return; // se permite solo-video/solo-imagen sin texto
     updateOrder((o) => colocar(o, { id: nextId(), type: "slide", ...slideDraft }));

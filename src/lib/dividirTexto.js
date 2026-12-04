@@ -99,7 +99,7 @@ export function expandirVersiculosLargos(slides, palabrasPorParte = 40) {
       out.push({
         ...s,
         slideId: `${s.slideId}~${k}`,
-        baseSlideId: s.slideId, baseReference: s.reference, baseText: s.text,
+        baseSlideId: s.baseSlideId || s.slideId, baseReference: s.reference, baseText: s.text,
         text: partes[k] || "", parte: k, partes: total,
         ...(s.text2 ? { baseText2: s.text2, text2: partes2[k] || "" } : {}),
         reference: `${s.reference} (${k + 1}/${total})`,

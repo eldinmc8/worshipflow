@@ -275,7 +275,7 @@ export default function AsistenteEvento({ modo, plantillas = [], library = [], u
       {ultimoEsCrear && <p style={{ fontSize: 12.5, color: "var(--wf-muted)", marginTop: 16 }}>Al crear el evento se copia el orden del culto, los encargados y los recordatorios de la plantilla.</p>}
 
       {eligiendoCancion && <ElegirCancion canciones={cancionesOrden} onCerrar={() => setEligiendoCancion(null)} onElegir={(s) => { agregarContenido(eligiendoCancion, { type: "cancion", songId: s.id, structure: s.defaultStructure }); setEligiendoCancion(null); }} />}
-      {eligiendoVersiculo && <BibleModal onClose={() => setEligiendoVersiculo(null)} submitLabel="Agregar" onAdd={(b) => { agregarContenido(eligiendoVersiculo, { type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd }); setEligiendoVersiculo(null); }} />}
+      {eligiendoVersiculo && <BibleModal onClose={() => setEligiendoVersiculo(null)} submitLabel="Agregar" onAdd={(b) => { agregarContenido(eligiendoVersiculo, { type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd, ...(b.versos?.length > 1 ? { versos: b.versos } : {}) }); setEligiendoVersiculo(null); }} />}
       {escribiendoTexto && (
         <ModalShell title="Diapositiva de texto" icon={Type} color="#B15EA0" onClose={() => setEscribiendoTexto(null)}>
           <Field label="Texto"><input value={escribiendoTexto.texto} autoFocus onChange={(e) => setEscribiendoTexto((t) => ({ ...t, texto: e.target.value }))} placeholder="Ej. ¡Bienvenidos!" style={campo} /></Field>

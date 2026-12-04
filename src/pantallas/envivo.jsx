@@ -402,7 +402,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
     setEditDraft(
       s.type === "biblia" ? { reference: s.baseReference ?? s.reference, text: s.baseText ?? s.text }
       : s.type === "cancion" ? { text: (s.baseLines || s.lines).join("\n") }
-      : { title: s.title, subtitle: s.subtitle || "", name: s.nombre || "", escalaSubtitulo: s.escalaSubtitulo, fuente: s.fuente, colorLetra: s.colorLetra, oscurecer: s.oscurecer, repetir: s.repetir, bg: s.bg || "#1B2029", bgType: s.bgType || "color", videoUrl: s.videoUrl || "", imageUrl: s.imageUrl || "", ...(s.audio ? { audio: s.audio } : {}) }
+      : { title: s.title, subtitle: s.subtitle || "", name: s.nombre || "", escalaSubtitulo: s.escalaSubtitulo, escalaTitulo: s.escalaTitulo, fuente: s.fuente, colorLetra: s.colorLetra, oscurecer: s.oscurecer, repetir: s.repetir, bg: s.bg || "#1B2029", bgType: s.bgType || "color", videoUrl: s.videoUrl || "", imageUrl: s.imageUrl || "", ...(s.audio ? { audio: s.audio } : {}) }
     );
   };
   const saveSlideEdit = () => {
@@ -1026,7 +1026,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
   // Mini pantalla dentro de la ventana de la diapositiva: cómo se va a ver con el estilo de ahora.
   const vistaPreviaDiapositiva = (d) => {
     const soloFondo = (d.bgType === "imagen" && d.imageUrl) || (d.bgType === "video" && d.videoUrl);
-    return <ProjectionPanel slide={{ slideId: "vista-previa", type: "slide", title: d.title || (soloFondo ? "" : "Tu texto aquí"), subtitle: d.subtitle || "", escalaSubtitulo: d.escalaSubtitulo, fuente: d.fuente, colorLetra: d.colorLetra, bg: d.bg, bgType: d.bgType, videoUrl: d.videoUrl, imageUrl: d.imageUrl }} blanked={false} split={false} liveStyle={estiloCompleto} thumbnail />;
+    return <ProjectionPanel slide={{ slideId: "vista-previa", type: "slide", title: d.title || (soloFondo ? "" : "Tu texto aquí"), subtitle: d.subtitle || "", escalaSubtitulo: d.escalaSubtitulo, escalaTitulo: d.escalaTitulo, fuente: d.fuente, colorLetra: d.colorLetra, bg: d.bg, bgType: d.bgType, videoUrl: d.videoUrl, imageUrl: d.imageUrl }} blanked={false} split={false} liveStyle={estiloCompleto} thumbnail />;
   };
   const opcionesAgregarConsola = [
     { clave: "proyectar", Icon: Radio, color: "var(--wf-brand-accent)", titulo: "Proyectar desde biblioteca", detalle: "Busca una canción y sale en pantalla de una vez", accion: () => setShowAdHocSong("proyectar") },
@@ -1602,6 +1602,9 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
                   // Desde la Biblia (en plena prédica) se proyecta sin salir de ella: el operador pone el
                   // título del mensaje y sigue con los versículos (pedido de Eldin, 2026-10-18).
                   setItemVisto(it.id); setVerTodas(false);
+                  // Un versículo o una cita del orden lleva a la pestaña Biblia, abierta en ese capítulo
+                  // (pedido de Eldin, 2026-12-03). "Siguiente" sigue pasando versículo por versículo.
+                  if (it.type === "biblia" && it.bookId) setMmPanel("biblia");
                   if (alAire) return;
                   const i = indicePrimeraDiapositiva(it.id);
                   if (i !== -1) gotoPlanSlide(i);
@@ -1844,7 +1847,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
           submitLabel="Agregar al orden del culto"
           onAdd={(b) => {
             const id = crypto.randomUUID();
-            onInsertarItems([{ id, type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd }], anclaParaAgregar()?.id || null);
+            onInsertarItems([{ id, type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd, ...(b.versos?.length > 1 ? { versos: b.versos } : {}) }], anclaParaAgregar()?.id || null);
             setShowVersiculoOrden(false);
             setItemVisto(id); setVerTodas(false);
             showToast(`"${b.ref}" quedó en el orden del culto. Tócalo para proyectarlo.`, "info");

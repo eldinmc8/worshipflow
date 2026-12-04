@@ -280,7 +280,8 @@ export function BibleBrowserBody({ onAdd, submitLabel = "Agregar al servicio", s
     const text = picked.map((v) => stripBibleSearchMarkup(v.text)).join(" ");
     const ref = range.start === range.end ? `${selectedBook.name} ${selectedChapter}:${range.start}` : `${selectedBook.name} ${selectedChapter}:${range.start}-${range.end}`;
     // versos: el texto de cada versículo del pasaje, para que el bosquejo lo proyecte uno por uno (ver
-    // versiculosSueltos en lib/bosquejos.js). Al guardar en el Setlist no se usa (no tiene columna).
+    // versiculosSueltos en lib/bosquejos.js). En el Setlist viaja en estructura.versos y la consola la
+    // proyecta un versículo por diapositiva (buildSlides).
     const versos = picked.length > 1 ? picked.map((v) => ({ verse: v.verse, text: stripBibleSearchMarkup(v.text) })) : undefined;
     onAdd({ ref, version, text, bookId: selectedBook.bookid, bookName: selectedBook.name, chapter: selectedChapter, verseStart: range.start, verseEnd: range.end, ...(versos ? { versos } : {}) });
   };
@@ -509,6 +510,17 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
     if (!id) return null;
     return books?.find((b) => b.bookid === id) || { bookid: id, name: nombre || `Libro ${id}`, chapters: CAPITULOS_POR_LIBRO[id - 1] || 1 };
   };
+  // Cuando sale al aire un versículo de otro capítulo (por ejemplo una cita del orden del culto), la
+  // Biblia se abre sola en ese capítulo (pedido de Eldin, 2026-12-03). Solo al cambiar lo que está al aire.
+  const capituloAlAire = liveVerse?.bookId && liveVerse?.chapter ? `${liveVerse.bookId}|${liveVerse.chapter}` : null;
+  useEffect(() => {
+    if (!capituloAlAire) return;
+    const id = Number(liveVerse.bookId);
+    if (selectedBook?.bookid === id && selectedChapter === liveVerse.chapter) return;
+    const libro = libroDe(id, liveVerse.bookName);
+    if (!libro) return;
+    setSearchResults(null); setSelectedBook(libro); setSelectedChapter(liveVerse.chapter); loadChapter(id, liveVerse.chapter);
+  }, [capituloAlAire]); // eslint-disable-line react-hooks/exhaustive-deps
   const changeVersion = (v) => { setVersion(v); setPestanas((l) => abrirPestana(l, v)); if (selectedBook) loadChapter(selectedBook.bookid, selectedChapter, v); };
 
   // Con "Dos versiones a la vez" le agrega al versículo el mismo pasaje en la segunda versión. Si no

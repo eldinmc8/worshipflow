@@ -371,13 +371,16 @@ export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloComple
             // y los dos siempre caben juntos (pedido de una iglesia, 2026-12-03; antes solo podía ser más
             // pequeño, hasta 90 %).
             const escala = slide.escalaSubtitulo ?? 0.65;
+            // Tamaño propio del texto de arriba (escalaTitulo, 50 % a 150 %, sobre el Tamaño de Estilo). Si no
+            // cabe, el ajuste lo achica igual: nunca se sale de la pantalla.
+            const escalaArriba = Number.isFinite(slide.escalaTitulo) ? slide.escalaTitulo : 1;
             const estiloAbajo = (i) => ({ fontSize: `${escala}em`, fontWeight: 500, opacity: 0.85, lineHeight: 1.25, ...(i === 0 && arriba.length ? { marginTop: "0.4em" } : {}) });
             return (
             <div style={{ textAlign: "center", zIndex: 1, width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
               <AutoFitText
                 lines={[...arriba, ...abajo]}
                 lineStyles={abajo.length ? [...arriba.map(() => ({})), ...abajo.map((_, i) => estiloAbajo(i))] : undefined}
-                targetRatio={slideRatio} minPx={thumbnail ? (abajo.length ? 5 : 8) : (abajo.length ? 12 : 16)} maxPx={thumbnail ? 30 : 130} maxWidth="90%" {...ubicacion}
+                targetRatio={slideRatio * escalaArriba} minPx={thumbnail ? (abajo.length ? 5 : 8) : (abajo.length ? 12 : 16)} maxPx={Math.round((thumbnail ? 30 : 130) * escalaArriba)} maxWidth="90%" {...ubicacion}
                 style={{ fontFamily: font.family, fontWeight: Math.max(font.weight, 600), textTransform: font.transform, letterSpacing: espaciadoLetras, fontStyle: font.italic ? "italic" : "normal", textAlign: alineacion.text, lineHeight: liveStyle?.interlineado ?? undefined, textShadow: sombraTexto, color: textColor }}
               />
             </div>

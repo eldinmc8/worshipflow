@@ -610,6 +610,14 @@ export function SlideModal({ draft, setDraft, onClose, onAdd, title = "Diapositi
           — pedido de Eldin, 2026-10-11, para que no se confundan. */}
       <label style={etiquetaCampo}>{audio ? "Lo que se ve mientras suena (opcional)" : "Contenido · lo que se ve en la pantalla"}</label>
       <textarea placeholder={audio ? "Un título, la letra o un aviso. Déjalo vacío para que se vea solo el fondo o la imagen." : "Escribe el texto que se va a proyectar (Enter para cambiar de línea). Opcional si es solo imagen o video."} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} style={{ ...inputStyle, height: 80, resize: "none" }} />
+      {(draft.title || "").trim() && !audio && (
+        <div style={{ marginTop: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--wf-muted)", marginBottom: 2 }}>
+            <span>Tamaño del texto de arriba</span><b>{Math.round((draft.escalaTitulo ?? 1) * 100)}%</b>
+          </div>
+          <input type="range" aria-label="Tamaño del texto de arriba" min={0.5} max={1.5} step={0.05} value={draft.escalaTitulo ?? 1} onChange={(e) => { const v = parseFloat(e.target.value); setDraft({ ...draft, escalaTitulo: v === 1 ? undefined : v }); }} style={{ width: "100%", accentColor: "var(--wf-brand-accent)" }} />
+        </div>
+      )}
       <textarea placeholder="Texto de abajo, con su propio tamaño (opcional)" value={draft.subtitle} onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })} style={{ ...inputStyle, height: 44, resize: "none", marginTop: 8 }} />
       {(draft.subtitle || "").trim() && (
         <div style={{ marginTop: 8 }}>
