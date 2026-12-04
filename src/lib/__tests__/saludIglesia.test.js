@@ -49,3 +49,16 @@ describe("salud de cada iglesia", () => {
     expect(prioridadAtencion(dormida, AHORA)).toBeLessThan(prioridadAtencion(bajando, AHORA));
   });
 });
+
+describe("transmisión en curso", () => {
+  it("dice hace cuántos minutos u horas lleva en vivo", async () => {
+    const { haceCuantoVivo } = await import("../saludIglesia.js");
+    const ahora = new Date("2026-12-04T12:00:00Z").getTime();
+    const desde = (min) => new Date(ahora - min * 60000).toISOString();
+    expect(haceCuantoVivo(desde(0), ahora)).toBe("hace un momento");
+    expect(haceCuantoVivo(desde(25), ahora)).toBe("hace 25 min");
+    expect(haceCuantoVivo(desde(60), ahora)).toBe("hace 1 hora");
+    expect(haceCuantoVivo(desde(150), ahora)).toBe("hace 2 horas");
+    expect(haceCuantoVivo(null, ahora)).toBe("—");
+  });
+});

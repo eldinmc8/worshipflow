@@ -7,7 +7,7 @@ import { confirmDialog, promptDialog } from "./lib/confirm.js";
 import { validarPassword } from "./lib/passwordSegura.js";
 import { ordenarPor } from "./lib/orden.js";
 import { estadoCodigo, codigoCoincide } from "./lib/codigosInvitacion.js";
-import { ESTADOS_SALUD, estadoSalud, alertasIglesia, pasosArranque, ultimaActividad, haceCuanto, prioridadAtencion } from "./lib/saludIglesia.js";
+import { ESTADOS_SALUD, estadoSalud, alertasIglesia, pasosArranque, ultimaActividad, haceCuanto, haceCuantoVivo, prioridadAtencion } from "./lib/saludIglesia.js";
 
 import { useCerrarConAtras } from "./lib/atras.js";
 const cardStyle = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "14px 16px", marginBottom: 12 };
@@ -68,13 +68,16 @@ export default function PlataformaAdmin({ onExit }) {
       supabase.from("iglesias").select("id, nombre, slug, activa, created_at, logo_url").order("created_at"),
       supabase.from("usuarios").select("id, nombre, email, rol, iglesia_id"),
       supabase.rpc("planes_plataforma"),
-    ]).then(([res, igl, usr, pla]) => {
+      supabase.rpc("en_vivo_plataforma"), // quién transmite ahora (si la migración no corrió, la consola sigue sin el detalle)
+    ]).then(([res, igl, usr, pla, vivo]) => {
       setUsuariosBasicos(ordenarPor(usr.data, (u) => u.nombre));
       // Planes de suscripción (si la migración de planes ya corrió; si no, la consola sigue igual).
       const planes = new Map((pla.error ? [] : pla.data || []).map((p) => [p.iglesia_id, p]));
+      const enVivo = new Map((vivo.error ? [] : vivo.data || []).map((v) => [v.iglesia_id, v]));
       const conPlan = (fila) => {
         const p = planes.get(fila.id);
-        return p ? { ...fila, plan: p.plan, plan_efectivo: p.plan_efectivo, plan_vence: p.plan_vence, plan_nota: p.plan_nota, en_prueba: p.en_prueba } : fila;
+        const base = p ? { ...fila, plan: p.plan, plan_efectivo: p.plan_efectivo, plan_vence: p.plan_vence, plan_nota: p.plan_nota, en_prueba: p.en_prueba } : fila;
+        return { ...base, en_vivo_detalle: enVivo.get(fila.id) || null };
       };
       if (!res.error && Array.isArray(res.data)) {
         setResumen(res.data.map(conPlan));
@@ -117,10 +120,12 @@ export default function PlataformaAdmin({ onExit }) {
 function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFiltro, busqueda, setBusqueda, onAbrir }) {
   const ahora = Date.now();
   const conSalud = useMemo(() => resumen.map((r) => ({ r, estado: estadoSalud(r, ahora), alertas: sinActividad ? [] : alertasIglesia(r, ahora) })), [resumen, sinActividad, ahora]);
+  const vivo = conSalud.filter((x) => x.r.en_vivo_ahora).sort((a, b) => a.r.nombre.localeCompare(b.r.nombre, "es"));
   const cuenta = (fn) => conSalud.filter(fn).length;
   const necesitan = (x) => x.estado === "dormida" || x.estado === "bajando" || x.alertas.some((a) => a.nivel === "alta");
   const FILTROS = [
     { id: "atencion", label: "Necesitan atención", n: cuenta(necesitan) },
+    { id: "vivo", label: "En vivo", n: cuenta((x) => x.r.en_vivo_ahora) },
     { id: "todas", label: "Todas", n: conSalud.length },
     { id: "activas", label: "Activas", n: cuenta((x) => x.estado === "activa" || x.estado === "nueva") },
     { id: "pausadas", label: "Pausadas", n: cuenta((x) => x.estado === "pausada") },
@@ -128,6 +133,7 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
   const q = busqueda.trim().toLowerCase();
   let lista = conSalud.filter((x) => !q || x.r.nombre.toLowerCase().includes(q));
   if (filtro === "atencion") lista = lista.filter(necesitan).sort((a, b) => prioridadAtencion(a.r, ahora) - prioridadAtencion(b.r, ahora));
+  else if (filtro === "vivo") lista = ordenarPor(lista.filter((x) => x.r.en_vivo_ahora), (x) => x.r.nombre);
   else if (filtro === "activas") lista = lista.filter((x) => x.estado === "activa" || x.estado === "nueva");
   else if (filtro === "pausadas") lista = lista.filter((x) => x.estado === "pausada");
   else lista = ordenarPor(lista, (x) => x.r.nombre);
@@ -140,6 +146,33 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
           <div style={{ fontSize: 12.5 }}>Falta correr el SQL de la consola (20261109000000_consola_actividad.sql) para ver la actividad de cada iglesia. Mientras tanto se ve lo básico.</div>
         </div>
       )}
+
+      {/* En vivo ahora: QUÉ iglesias transmiten, no solo cuántas. Tocar una abre su perfil. */}
+      <div style={{ ...cardStyle, border: vivo.length ? "1px solid rgba(194,59,50,0.35)" : "none" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: vivo.length ? 10 : 0 }}>
+          <Radio size={15} color={vivo.length ? "#C23B32" : "var(--wf-faint)"} />
+          <div style={{ ...tituloSeccion, marginBottom: 0 }}>En vivo ahora · {vivo.length}</div>
+        </div>
+        {vivo.length === 0 ? (
+          <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>Ninguna iglesia está transmitiendo en este momento.</div>
+        ) : vivo.map(({ r }) => (
+          <button key={r.id} onClick={() => onAbrir(r.id)} aria-label={`Ver perfil de ${r.nombre} (en vivo)`}
+            className="hoverable" style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "8px 0", background: "none", border: "none", borderTop: "1px solid var(--wf-border)", cursor: "pointer", fontFamily: "inherit", color: "var(--wf-text)", textAlign: "left" }}>
+            <Inicial igl={r} size={32} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700 }}>{r.nombre}</div>
+              <div style={{ fontSize: 12, color: "var(--wf-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {r.en_vivo_detalle?.libre ? "Transmisión libre" : r.en_vivo_detalle?.evento_titulo || "Transmitiendo"}
+                {r.en_vivo_detalle?.evento_fecha ? ` · ${fechaEvento(r.en_vivo_detalle.evento_fecha)}` : ""}
+              </div>
+            </div>
+            <div style={{ textAlign: "right", flexShrink: 0 }}>
+              <div style={{ fontSize: 10.5, fontWeight: 800, color: "#fff", background: "#C23B32", borderRadius: 10, padding: "2px 8px", display: "inline-block" }}>EN VIVO</div>
+              <div style={{ fontSize: 11, color: "var(--wf-muted)", marginTop: 3 }}>{haceCuantoVivo(r.en_vivo_detalle?.desde)}</div>
+            </div>
+          </button>
+        ))}
+      </div>
 
       {/* Panorama */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 12 }}>
@@ -155,8 +188,6 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
           </div>
         ))}
       </div>
-
-      <CodigosInvitacion iglesias={resumen} usuarios={usuariosBasicos} />
 
       {/* Filtros y búsqueda */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", margin: "16px 0 12px" }}>
@@ -196,11 +227,13 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
             <ChevronRight size={18} color="var(--wf-faint)" />
           </div>
           {!sinActividad && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginTop: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(128px, 1fr))", gap: 10, marginTop: 12 }}>
               <Dato icon={Users} color="#5661B3" valor={r.usuarios} label={`usuarios · ${r.ingresaron_7d} entraron esta semana`} />
               <Dato icon={Music} color="#1F8A73" valor={r.canciones} label="canciones" extra={r.canciones_nuevas_7d ? `+${r.canciones_nuevas_7d} esta semana` : null} />
               <Dato icon={CalendarDays} color="#2F5FA8" valor={r.eventos_proximos} label={r.proximo_evento ? `próximos · ${fechaEvento(r.proximo_evento.fecha)}` : "eventos próximos"} />
               <Dato icon={Tv} color="#E8821E" valor={haceCuanto(r.ultima_transmision)} label="última transmisión" />
+              <Dato icon={Radio} color="#C23B32" valor={r.transmisiones_30d ?? 0} label="transmisiones (30 días)" />
+              <Dato icon={Sparkles} color="#B15EA0" valor={planCorto(r)} label={r.en_prueba ? "plan · en prueba" : "plan"} />
             </div>
           )}
           {alertas.length > 0 && (
@@ -212,9 +245,17 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
           )}
         </button>
       ))}
+
+      {/* Códigos de invitación: al final, para que no estorben la lista de iglesias */}
+      <div style={{ marginTop: 16 }}>
+        <CodigosInvitacion iglesias={resumen} usuarios={usuariosBasicos} />
+      </div>
     </>
   );
 }
+
+// Plan corto para el indicador de cada iglesia ("Ministerio · $9.99" → "Ministerio").
+const planCorto = (r) => (NOMBRE_PLAN[r.plan_efectivo] || "—").split(" · ")[0];
 
 // Invitaciones para iglesias nuevas: puede haber VARIOS códigos pendientes al mismo tiempo (uno por
 // iglesia invitada). Cada uno sirve para una sola iglesia; generar otro ya no anula los anteriores.
@@ -234,6 +275,9 @@ function CodigosInvitacion({ iglesias, usuarios = [] }) {
   const [verUsados, setVerUsados] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [detalle, setDetalle] = useState(null); // código que se está viendo completo
+  const [ventana, setVentana] = useState(false); // la lista completa se abre aparte (no ocupa la consola)
+  const cerrarVentana = () => { setVentana(false); setDetalle(null); };
+  useCerrarConAtras(ventana, cerrarVentana); // atrás del teléfono cierra la ventana (ver lib/atras.js)
   const cargar = () => {
     supabase.from("codigos_invitacion").select("codigo, nota, creado_at, vence_at, usado_at, iglesia_id, plan_fundadora").order("creado_at", { ascending: false })
       .then(({ data, error }) => setCodigos(error ? [] : data || []));
@@ -282,11 +326,33 @@ function CodigosInvitacion({ iglesias, usuarios = [] }) {
     </>
   );
 
-  return (
+  const disponibles = (codigos || []).filter((c) => estadoCodigo(c, ahora) === "disponible").length;
+  const usadosOVencidos = (codigos || []).length - disponibles;
+  const resumen = (
     <div style={cardStyle}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
         <div style={{ ...tituloSeccion, marginBottom: 0 }}>Invitar iglesias nuevas</div>
         <button onClick={crear} style={{ ...ghostBtn, marginLeft: "auto", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", border: "none" }}><KeyRound size={14} /> Nuevo código</button>
+      </div>
+      <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 10 }}>
+        {codigos === null ? "Cargando…" : `${disponibles} ${disponibles === 1 ? "código disponible" : "códigos disponibles"} · ${usadosOVencidos} usados o vencidos`}
+      </div>
+      <button onClick={() => setVentana(true)} style={ghostBtn}>Ver y gestionar códigos</button>
+    </div>
+  );
+
+  if (!ventana) return resumen;
+  return (
+    <>
+      {resumen}
+      {createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Códigos de invitación" onClick={cerrarVentana}
+      style={{ position: "fixed", inset: 0, zIndex: 55, background: "rgba(8,10,14,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+    <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(640px, 100%)", maxHeight: "90dvh", overflowY: "auto", borderRadius: 18, padding: 18, boxShadow: "0 20px 60px rgba(0,0,0,0.3)", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+        <KeyRound size={18} color="var(--wf-brand-accent)" />
+        <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 18, fontWeight: 600, flex: 1 }}>Códigos de invitación</span>
+        <button onClick={cerrarVentana} aria-label="Cerrar códigos" style={{ ...ghostBtn, padding: 7 }}><X size={16} /></button>
       </div>
       {(codigos || []).length > 0 && (
         <div style={{ position: "relative", marginBottom: 8 }}>
@@ -329,6 +395,8 @@ function CodigosInvitacion({ iglesias, usuarios = [] }) {
           enlace={enlaceDe(detalle.codigo)} copiar={copiar} onEliminar={() => eliminar(detalle)} onCerrar={() => setDetalle(null)} />
       )}
     </div>
+    </div>, document.body)}
+    </>
   );
 }
 

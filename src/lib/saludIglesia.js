@@ -81,3 +81,16 @@ export function prioridadAtencion(r, ahora = Date.now()) {
   const alertas = alertasIglesia(r, ahora).reduce((s, a) => s + pesos[a.nivel], 0);
   return ESTADOS_SALUD[estadoSalud(r, ahora)].orden * 100 - alertas;
 }
+
+// Para una transmisión en curso: "hace 25 min", "hace 2 horas" (si pasó un día, lo de siempre).
+export function haceCuantoVivo(fecha, ahora = Date.now()) {
+  if (!fecha) return "—";
+  const t = new Date(fecha).getTime();
+  if (!Number.isFinite(t)) return "—";
+  const min = Math.floor((ahora - t) / 60000);
+  if (min < 1) return "hace un momento";
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `hace ${h} ${h === 1 ? "hora" : "horas"}`;
+  return haceCuanto(fecha, ahora);
+}
