@@ -1290,7 +1290,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
               version={bibleVersion} setVersion={setBibleVersion}
               history={bibleHistory} setHistory={setBibleHistory}
               onProject={(b) => onStartAdHocBible(b)}
-              liveVerse={current?.type === "biblia" && current.bookId ? { ref: current.baseReference ?? current.reference, version: current.version, bookId: current.bookId, chapter: current.chapter, verseStart: current.verseStart, parte: current.parte ?? 0 } : null}
+              liveVerse={current?.type === "biblia" && current.bookId ? { ref: current.baseReference ?? current.reference, version: current.version, version2: current.text2 ? current.version2 : null, bookId: current.bookId, bookName: current.bookName, chapter: current.chapter, verseStart: current.verseStart, verseEnd: current.verseEnd ?? current.verseStart, parte: current.parte ?? 0 } : null}
               palabrasPorParte={palabrasPorParte}
             />
           </div>
@@ -1634,7 +1634,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
               version={bibleVersion} setVersion={setBibleVersion}
               history={bibleHistory} setHistory={setBibleHistory}
               onProject={(b) => onStartAdHocBible(b)}
-              liveVerse={current?.type === "biblia" && current.bookId ? { ref: current.baseReference ?? current.reference, version: current.version, bookId: current.bookId, chapter: current.chapter, verseStart: current.verseStart, parte: current.parte ?? 0 } : null}
+              liveVerse={current?.type === "biblia" && current.bookId ? { ref: current.baseReference ?? current.reference, version: current.version, version2: current.text2 ? current.version2 : null, bookId: current.bookId, bookName: current.bookName, chapter: current.chapter, verseStart: current.verseStart, verseEnd: current.verseEnd ?? current.verseStart, parte: current.parte ?? 0 } : null}
               palabrasPorParte={palabrasPorParte}
             />
           </div>

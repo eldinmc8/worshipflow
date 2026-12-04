@@ -72,6 +72,19 @@ export function partesDeVersiculo(texto, palabrasPorParte = 40, maxPartes = 3) {
   return partirEn(t, n);
 }
 
+// Dos versiones a la vez (2026-12-03): las dos comparten la pantalla, así que cada una cabe en la mitad
+// de palabras y las dos se parten en el MISMO número de partes (la parte 2 de una va con la parte 2 de
+// la otra). Sin segunda versión es igual que partesDeVersiculo.
+export function partesDeVersiculoDoble(texto, texto2, palabrasPorParte = 40, maxPartes = 3) {
+  if (!String(texto2 ?? "").trim()) return { partes: partesDeVersiculo(texto, palabrasPorParte, maxPartes), partes2: [] };
+  const limpio = (x) => String(x ?? "").replace(/\s+/g, " ").trim();
+  const t1 = limpio(texto), t2 = limpio(texto2);
+  const mitad = Math.max(1, palabrasPorParte / 2);
+  const contar = (t) => (t ? t.split(" ").length : 0);
+  const n = Math.min(maxPartes, Math.max(1, Math.ceil(contar(t1) / mitad), Math.ceil(contar(t2) / mitad)));
+  return { partes: partirEn(t1, n), partes2: partirEn(t2, n) };
+}
+
 // Toma la lista de diapositivas en vivo y reemplaza cada versículo largo por sus partes. Cada parte
 // guarda de dónde salió (baseSlideId, baseReference, baseText) para que editar o avanzar al siguiente
 // versículo siga trabajando sobre el versículo completo, nunca sobre un pedazo.
@@ -79,17 +92,19 @@ export function expandirVersiculosLargos(slides, palabrasPorParte = 40) {
   const out = [];
   (slides || []).forEach((s) => {
     if (!s || s.type !== "biblia" || !s.text) { out.push(s); return; }
-    const partes = partesDeVersiculo(s.text, palabrasPorParte);
-    if (partes.length <= 1) { out.push(s); return; }
-    partes.forEach((texto, k) => {
+    const { partes, partes2 } = partesDeVersiculoDoble(s.text, s.text2, palabrasPorParte);
+    const total = Math.max(partes.length, partes2.length);
+    if (total <= 1) { out.push(s); return; }
+    for (let k = 0; k < total; k++) {
       out.push({
         ...s,
         slideId: `${s.slideId}~${k}`,
         baseSlideId: s.slideId, baseReference: s.reference, baseText: s.text,
-        text: texto, parte: k, partes: partes.length,
-        reference: `${s.reference} (${k + 1}/${partes.length})`,
+        text: partes[k] || "", parte: k, partes: total,
+        ...(s.text2 ? { baseText2: s.text2, text2: partes2[k] || "" } : {}),
+        reference: `${s.reference} (${k + 1}/${total})`,
       });
-    });
+    }
   });
   return out;
 }

@@ -342,7 +342,10 @@ export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloComple
                   efecto real -- por eso el versículo se seguía viendo chico pase lo que pase. */}
               <div style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", paddingBottom: thumbnail ? 22 : 76 }}>
                 <AutoFitText
-                  lines={`"${slide.text}"`} targetRatio={bibliaRatio} minPx={thumbnail ? 7 : 14} maxWidth="90%" {...ubicacion}
+                  // Dos versiones a la vez: la segunda va debajo, un poco más chica y separada con una raya.
+                  lines={slide.text2 ? [`"${slide.text}"`, `"${slide.text2}"`] : `"${slide.text}"`}
+                  lineStyles={slide.text2 ? [{}, { fontSize: "0.88em", opacity: 0.88, marginTop: "0.5em", paddingTop: "0.5em", borderTop: "1px solid rgba(255,255,255,0.28)" }] : undefined}
+                  targetRatio={bibliaRatio} minPx={thumbnail ? 7 : 14} maxWidth="90%" {...ubicacion}
                   onFontSize={setBibliaFontPx}
                   style={{ fontFamily: font.family, fontWeight: font.weight, textTransform: font.transform, letterSpacing: espaciadoLetras, textAlign: alineacion.text, zIndex: 1, lineHeight: liveStyle?.interlineado ?? 1.4, textShadow: sombraTexto, fontStyle: font.italic || font.family.includes("Fraunces") ? "italic" : "normal", color: liveStyle?.bibliaTextColor || textColor }}
                 />
@@ -355,7 +358,7 @@ export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloComple
                   se achique lo que se achique el versículo. */}
               <div style={{ position: "absolute", left: 0, right: 0, bottom: thumbnail ? 6 : 28, textAlign: "center", fontSize: thumbnail ? 10 : Math.round((bibliaFontPx || 20) * 0.62), color: liveStyle?.bibliaReferenciaColor || "#6E9BD1", fontWeight: 800, zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: "0.3em" }}>
                 {slide.reference}
-                {!thumbnail && slide.version && <span style={{ fontSize: "0.4em", background: "rgba(110,155,209,0.2)", borderRadius: 10, padding: "0.2em 0.6em" }}>{slide.version}</span>}
+                {!thumbnail && slide.version && <span style={{ fontSize: "0.4em", background: "rgba(110,155,209,0.2)", borderRadius: 10, padding: "0.2em 0.6em" }}>{slide.version}{slide.text2 && slide.version2 ? ` · ${slide.version2}` : ""}</span>}
               </div>
             </>
           )}

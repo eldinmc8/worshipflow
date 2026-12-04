@@ -728,7 +728,17 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       const result = await fetchAdjacentBibleVerse(current.version, current.bookId, current.chapter, fromVerse, direction);
       if (!result) { showToast(direction > 0 ? "Ya no hay más versículos después de este en el libro." : "Este ya es el primer versículo del libro."); return; }
       const bookName = result.bookName || current.bookName;
-      applyBibleSlidePatch({ reference: `${bookName} ${result.chapter}:${result.verse}`, text: result.text, chapter: result.chapter, verseStart: result.verse, verseEnd: result.verse, bookName });
+      // Dos versiones a la vez: el versículo de al lado también en la segunda versión (si no carga, se
+      // proyecta solo la primera antes que quedarse con el texto del versículo anterior).
+      let segunda = {};
+      if (current.version2) {
+        try {
+          const cap = await fetchBibleChapter(current.version2, current.bookId, result.chapter);
+          const v = cap.find((x) => x.verse === result.verse);
+          segunda = v ? { text2: stripBibleSearchMarkup(v.text), version2: current.version2 } : { text2: undefined, version2: undefined };
+        } catch { segunda = { text2: undefined, version2: undefined }; }
+      }
+      applyBibleSlidePatch({ reference: `${bookName} ${result.chapter}:${result.verse}`, text: result.text, chapter: result.chapter, verseStart: result.verse, verseEnd: result.verse, bookName, ...segunda });
     } catch {
       showToast("No se pudo cargar el versículo. Revisa tu conexión a internet.", "offline");
     }
@@ -978,7 +988,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   };
   const gotoPlanSlide = (i) => { setAdHoc(null); setAdHocIdx(0); setBlanked(false); setActiveIdx(Math.min(Math.max(i, 0), slides.length - 1)); };
   const exitAdHoc = () => { setAdHoc(null); setAdHocIdx(0); };
-  const startAdHocBible = (b) => { setAdHoc({ label: `Versículo: ${b.ref}`, slides: [{ slideId: "adhoc-biblia", type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd }] }); setAdHocIdx(b.parte || 0); setBlanked(false); }; // b.parte: arrancar en esa parte de un versículo largo
+  const startAdHocBible = (b) => { setAdHoc({ label: `Versículo: ${b.ref}`, slides: [{ slideId: "adhoc-biblia", type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd, ...(b.text2 && b.version2 ? { text2: b.text2, version2: b.version2 } : {}) }] }); setAdHocIdx(b.parte || 0); setBlanked(false); }; // b.parte: arrancar en esa parte de un versículo largo
   const startAdHocSong = (song) => { setAdHoc({ label: `Canción: ${song.title}`, slides: songToSlides("adhoc-cancion", song, song.defaultStructure) }); setAdHocIdx(0); setBlanked(false); };
   // Cuenta regresiva al momento desde la consola (sin agregarla al Setlist).
   const startAdHocCuenta = (config) => { setAdHoc({ label: "Cuenta regresiva", slides: [slideCuentaAlMomento(config, liveEvent)] }); setAdHocIdx(0); setBlanked(false); };

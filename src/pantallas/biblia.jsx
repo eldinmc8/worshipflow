@@ -3,11 +3,12 @@ import { useState, useRef, useEffect } from "react";
 import { contarCapitulosGuardados, descargarBibliaCompleta, borrarVersionOffline, todosLosVersiculosOffline } from "../lib/bibleOfflineStore.js";
 import { showToast, notifyError } from "../lib/toast.js";
 import { confirmDialog } from "../lib/confirm.js";
-import { CloudDownload, ChevronRight, Search, BookOpen, X } from "lucide-react";
+import { CloudDownload, ChevronRight, Search, BookOpen, X, Columns2, Radio } from "lucide-react";
 import { crearIndice, buscarEnIndice, filtrarResultadosApi } from "../lib/buscarBiblia.js";
 import { stripBibleSearchMarkup } from "../lib/textoBiblia.js";
 import { leerCita, normalizar as normalizarBusqueda } from "../lib/busqueda.js";
-import { partesDeVersiculo } from "../lib/dividirTexto.js";
+import { partesDeVersiculoDoble } from "../lib/dividirTexto.js";
+import { leerPestanas, guardarPestanas, abrirPestana, cerrarPestana, leerSegunda, guardarSegunda, segundaSugerida, textoDeVersiculos, alAireEnOtraVersion } from "../lib/pestanasBiblia.js";
 import { fetchBibleBooks, fetchBibleChapter, BIBLE_VERSIONS, CAPITULOS_POR_LIBRO, SelectorVersionBiblia, versionBiblia, addBtnStyle, inputStyle, primaryBtn, ModalShell, iconGhost, BorrarBusqueda } from "./compartido.jsx";
 
 const BIBLE_QUICK = [
@@ -423,6 +424,35 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
   const [vistaVersiculos, setVistaVersiculos] = useState(() => {
     try { return localStorage.getItem(VISTA_VERSICULOS_KEY) === "numeros" ? "numeros" : "texto"; } catch { return "texto"; }
   });
+  // Pestañas de versiones (2026-12-03, ver lib/pestanasBiblia.js) y "Dos versiones a la vez".
+  const existeVersion = (c) => !!versionBiblia(c);
+  const [pestanas, setPestanas] = useState(() => leerPestanas(version, existeVersion));
+  const [segunda, setSegunda] = useState(() => leerSegunda(existeVersion));
+  const [versesSegunda, setVersesSegunda] = useState(null);
+  const [pasandoVersion, setPasandoVersion] = useState(false);
+  useEffect(() => { setPestanas((l) => abrirPestana(l, version)); }, [version]);
+  useEffect(() => { guardarPestanas(pestanas); }, [pestanas]);
+  useEffect(() => { guardarSegunda(segunda); }, [segunda]);
+  const segundaActiva = segunda && segunda !== version ? segunda : null;
+  const cerrarPestanaDe = (code) => {
+    const r = cerrarPestana(pestanas, code, version);
+    setPestanas(r.lista);
+    if (segunda === code) setSegunda(null);
+    if (r.activa !== version) changeVersion(r.activa);
+  };
+  const alternarDos = () => {
+    if (segundaActiva) { setSegunda(null); return; }
+    setSegunda(segundaSugerida(pestanas, version) || (version === "RV1960" ? "NTV" : "RV1960"));
+  };
+  const elegirSegunda = (code) => { setSegunda(code); setPestanas((l) => abrirPestana(l, code)); };
+  // El capítulo abierto también en la segunda versión, para proyectarlas juntas sin esperar.
+  useEffect(() => {
+    if (!segundaActiva || !selectedBook) { setVersesSegunda(null); return; }
+    let vigente = true;
+    setVersesSegunda(null);
+    fetchBibleChapter(segundaActiva, selectedBook.bookid, selectedChapter).then((v) => { if (vigente) setVersesSegunda(v); }).catch(() => { if (vigente) setVersesSegunda(null); });
+    return () => { vigente = false; };
+  }, [segundaActiva, selectedBook?.bookid, selectedChapter]); // eslint-disable-line react-hooks/exhaustive-deps
   const cambiarVistaVersiculos = (val) => {
     setVistaVersiculos(val);
     try { localStorage.setItem(VISTA_VERSICULOS_KEY, val); } catch { /* sin almacenamiento: solo esta vez */ }
@@ -479,13 +509,44 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
     if (!id) return null;
     return books?.find((b) => b.bookid === id) || { bookid: id, name: nombre || `Libro ${id}`, chapters: CAPITULOS_POR_LIBRO[id - 1] || 1 };
   };
-  const changeVersion = (v) => { setVersion(v); if (selectedBook) loadChapter(selectedBook.bookid, selectedChapter, v); };
+  const changeVersion = (v) => { setVersion(v); setPestanas((l) => abrirPestana(l, v)); if (selectedBook) loadChapter(selectedBook.bookid, selectedChapter, v); };
 
-  const rememberAndProject = (entry) => {
-    onProject(entry);
-    const { parte, ...paraHistorial } = entry; // el historial guarda el versículo completo
-    setHistory((h) => [paraHistorial, ...h.filter((x) => x.ref !== entry.ref || x.version !== entry.version)].slice(0, 25));
+  // Con "Dos versiones a la vez" le agrega al versículo el mismo pasaje en la segunda versión. Si no
+  // carga (sin internet y sin guardar), se proyecta solo la primera.
+  const conSegunda = async (entry) => {
+    const otra = segundaActiva && entry.version !== segundaActiva ? segundaActiva : null;
+    if (!otra || !entry.bookId || !entry.chapter || !entry.verseStart) return entry;
+    try {
+      const cap = selectedBook?.bookid === Number(entry.bookId) && selectedChapter === entry.chapter && versesSegunda
+        ? versesSegunda : await fetchBibleChapter(otra, entry.bookId, entry.chapter);
+      const text2 = textoDeVersiculos(cap, entry.verseStart, entry.verseEnd, stripBibleSearchMarkup);
+      return text2 ? { ...entry, text2, version2: otra } : entry;
+    } catch { return entry; }
   };
+  const rememberAndProject = async (entry) => {
+    const { parte, text2, version2, ...paraHistorial } = entry; // el historial guarda el versículo completo, en una versión
+    setHistory((h) => [paraHistorial, ...h.filter((x) => x.ref !== entry.ref || x.version !== entry.version)].slice(0, 25));
+    onProject(await conSegunda(entry));
+  };
+  // "Pasar al aire en esta versión": el versículo que está al aire, en la versión (o las dos) de la pestaña.
+  const pasarAlAireEnEstaVersion = async () => {
+    if (!liveVerse) return;
+    setPasandoVersion(true);
+    try {
+      const cap = await fetchBibleChapter(version, liveVerse.bookId, liveVerse.chapter);
+      const text = textoDeVersiculos(cap, liveVerse.verseStart, liveVerse.verseEnd, stripBibleSearchMarkup);
+      if (!text) { showToast(`Ese versículo no está en ${version}.`); return; }
+      const bookName = books?.find((b) => b.bookid === Number(liveVerse.bookId))?.name || liveVerse.bookName || "";
+      const fin = liveVerse.verseEnd && liveVerse.verseEnd !== liveVerse.verseStart ? `-${liveVerse.verseEnd}` : "";
+      await rememberAndProject({
+        ref: `${bookName} ${liveVerse.chapter}:${liveVerse.verseStart}${fin}`, version, text,
+        bookId: liveVerse.bookId, bookName, chapter: liveVerse.chapter, verseStart: liveVerse.verseStart, verseEnd: liveVerse.verseEnd ?? liveVerse.verseStart,
+      });
+    } catch {
+      showToast("No se pudo cargar esa versión. Revisa tu conexión a internet.", "offline");
+    } finally { setPasandoVersion(false); }
+  };
+  const mostrarPasarVersion = alAireEnOtraVersion(liveVerse, version, segunda);
   // parte: en un versículo largo, en cuál de sus partes arrancar (ver la lista de abajo).
   const pickVerse = (v, parte = 0) => {
     if (!selectedBook) return;
@@ -538,7 +599,53 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
   const newTestament = books ? books.filter((b) => b.bookid >= 40 && matchesFilter(b.name)) : [];
   const bookListStyle = (b) => ({ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "3px 4px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: selectedBook?.bookid === b.bookid ? 700 : 500, color: selectedBook?.bookid === b.bookid ? "var(--wf-brand-accent)" : "var(--wf-azul)" });
 
+  const pestanaStyle = (activa) => ({ display: "flex", alignItems: "center", gap: 4, padding: "5px 6px 5px 11px", borderRadius: 10, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, flexShrink: 0,
+    background: activa ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: activa ? "var(--wf-on-brand-accent, #fff)" : "var(--wf-text-2)" });
   return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, minHeight: 0, minWidth: 0 }}>
+      {/* Pestañas de versiones: se abren al elegir una versión en el menú y se cierran con su X. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", flexShrink: 0 }}>
+        <div role="tablist" aria-label="Versiones abiertas" style={{ display: "flex", gap: 4, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
+          {pestanas.map((code) => {
+            const activa = code === version;
+            const v = versionBiblia(code);
+            return (
+              <div key={code} role="tab" aria-selected={activa} tabIndex={0} title={v ? `${v.code} · ${v.label}` : code}
+                onClick={() => { if (!activa) changeVersion(code); }}
+                onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !activa) { e.preventDefault(); changeVersion(code); } }}
+                style={pestanaStyle(activa)}>
+                {code}{segundaActiva === code && <span style={{ fontSize: 9.5, fontWeight: 800, opacity: 0.8 }}>· 2ª</span>}
+                {pestanas.length > 1 ? (
+                  <button aria-label={`Cerrar ${code}`} title="Cerrar pestaña" onClick={(e) => { e.stopPropagation(); cerrarPestanaDe(code); }}
+                    style={{ display: "flex", background: "transparent", border: "none", padding: 2, borderRadius: 6, cursor: "pointer", color: "inherit", opacity: 0.75 }}><X size={12} /></button>
+                ) : <span style={{ width: 4 }} />}
+              </div>
+            );
+          })}
+        </div>
+        <button onClick={alternarDos} aria-pressed={!!segundaActiva} title="Proyectar el versículo en dos versiones, una debajo de la otra"
+          style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 10, border: segundaActiva ? "1px solid var(--wf-brand-accent)" : "1px solid var(--wf-border)", background: segundaActiva ? "var(--wf-active-bg)" : "var(--wf-card)", color: "var(--wf-text)", fontSize: 11.5, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}>
+          <Columns2 size={13} /> Dos versiones a la vez
+        </button>
+        {segundaActiva && (
+          <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--wf-muted)", flexShrink: 0 }}>
+            <span>{version} arriba, abajo:</span>
+            <div style={{ width: 150 }}><SelectorVersionBiblia value={segundaActiva} onChange={elegirSegunda} compacto /></div>
+          </div>
+        )}
+      </div>
+      {mostrarPasarVersion && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: "var(--wf-active-bg)", border: "1px solid var(--wf-brand-accent)", borderRadius: 12, padding: "7px 10px", flexShrink: 0 }}>
+          <Radio size={14} color="#C23B32" />
+          <div style={{ fontSize: 12, color: "var(--wf-text)", flex: 1, minWidth: 160 }}>
+            Al aire: <b>{liveVerse.ref}</b> en {liveVerse.version}{liveVerse.version2 ? ` + ${liveVerse.version2}` : ""}. La pantalla no cambia hasta que lo pases.
+          </div>
+          <button onClick={pasarAlAireEnEstaVersion} disabled={pasandoVersion}
+            style={{ padding: "6px 12px", borderRadius: 10, border: "none", background: "var(--wf-brand-accent)", color: "#fff", fontSize: 12, fontWeight: 700, cursor: pasandoVersion ? "wait" : "pointer", opacity: pasandoVersion ? 0.7 : 1 }}>
+            {pasandoVersion ? "Cargando…" : `Pasar al aire en ${version}${segundaActiva ? ` + ${segundaActiva}` : ""}`}
+          </button>
+        </div>
+      )}
     <div style={{ display: "flex", gap: 12, flex: 1, minHeight: 0 }}>
       {/* Columna 1: libros AT/NT */}
       <div style={{ width: 220, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: 0 }}>
@@ -569,7 +676,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
 
       {/* Columna 2: versión, capítulos, historial */}
       <div style={{ width: 210, flexShrink: 0, minHeight: 0, overflowY: "auto", paddingBottom: 64 }}>
-        <div style={{ fontSize: 10, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>VERSIÓN</div>
+        <div style={{ fontSize: 10, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>ABRIR VERSIÓN</div>
         <div style={{ marginBottom: 14 }}>
           <SelectorVersionBiblia value={version} onChange={changeVersion} compacto />
         </div>
@@ -669,7 +776,8 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                   // Versículo largo (pedido de Eldin, 2026-10-08): cada parte aparece en la lista como
                   // si fuera su propio versículo — "9 (1/2)", "9 (2/2)" — para tocar directo la que
                   // toque; las flechas siguen avanzando parte por parte. Mismo corte que la proyección.
-                  const partes = partesDeVersiculo(stripBibleSearchMarkup(v.text), palabrasPorParte);
+                  const v2 = segundaActiva ? versesSegunda?.find((x) => x.verse === v.verse) : null;
+                  const { partes } = partesDeVersiculoDoble(stripBibleSearchMarkup(v.text), v2 ? stripBibleSearchMarkup(v2.text) : "", palabrasPorParte);
                   if (partes.length > 1) {
                     return partes.map((texto, k) => {
                       const parteEnVivo = isLive && (liveVerse.parte ?? 0) === k;
@@ -683,6 +791,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                   return (
                     <button key={v.verse} onClick={() => pickVerse(v)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: isLive ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
                       <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> {stripBibleSearchMarkup(v.text)}
+                      {v2 && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 2 }}><b style={{ fontSize: 10 }}>{segundaActiva}</b> {stripBibleSearchMarkup(v2.text)}</div>}
                     </button>
                   );
                 })}
@@ -691,6 +800,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
           </>
         )}
       </div>
+    </div>
     </div>
   );
 }
