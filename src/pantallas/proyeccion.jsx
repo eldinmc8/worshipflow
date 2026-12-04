@@ -52,9 +52,6 @@ export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloComple
   // es largo. La cita se calcula a partir de ESTE valor medido (no del tamaño deseado) para que nunca
   // pueda verse más grande que el propio versículo, sin importar cuánto se haya tenido que achicar.
   const [bibliaFontPx, setBibliaFontPx] = useState(null);
-  // Tamaño real al que quedó el contenido de una diapositiva de texto: el texto pequeño de abajo sigue
-  // ese tamaño (escalaSubtitulo, 65% por defecto) en vez de un px fijo — pedido de Eldin, 2026-10-11.
-  const [slideFontPx, setSlideFontPx] = useState(null);
   // Fondo por canción: solo si quien transmite lo activó y ESTA canción tiene uno propio — si no, el
   // fondo general de siempre (que también es el de la Biblia y las diapositivas).
   const fondoCancion = liveStyle?.fondoPorCancion && slide?.type === "cancion" && slide.songId ? liveStyle.fondosCanciones?.[slide.songId] : null;
@@ -362,26 +359,27 @@ export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloComple
               </div>
             </>
           )}
-          {slide.type === "slide" && (() => { const font = (slide.fuente && LIVE_FONTS[slide.fuente]) || fuenteBase; const textColor = colorLetraValido(slide.colorLetra) || colorBase; return (
+          {slide.type === "slide" && (() => {
+            const font = (slide.fuente && LIVE_FONTS[slide.fuente]) || fuenteBase; const textColor = colorLetraValido(slide.colorLetra) || colorBase;
+            // Un renglón vacío se proyecta como espacio (pedido de Eldin, 2026-10-11): una línea "" medía
+            // 0 de alto y el texto quedaba junto. Solo se quitan los renglones vacíos de las orillas.
+            const renglones = (t) => (t || "").replace(/^\s*\n+|\n+\s*$/g, "").split("\n").map((l) => (l.trim() === "" ? "\u00A0" : l));
+            const arriba = slide.title ? renglones(slide.title) : [];
+            const abajo = slide.subtitle ? renglones(slide.subtitle) : [];
+            // El texto de abajo va DENTRO del mismo ajuste que el de arriba, con su tamaño relativo
+            // (escalaSubtitulo, 40 % a 160 %): así se puede hacer más grande o más pequeño que el de arriba
+            // y los dos siempre caben juntos (pedido de una iglesia, 2026-12-03; antes solo podía ser más
+            // pequeño, hasta 90 %).
+            const escala = slide.escalaSubtitulo ?? 0.65;
+            const estiloAbajo = (i) => ({ fontSize: `${escala}em`, fontWeight: 500, opacity: 0.85, lineHeight: 1.25, ...(i === 0 && arriba.length ? { marginTop: "0.4em" } : {}) });
+            return (
             <div style={{ textAlign: "center", zIndex: 1, width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
               <AutoFitText
-                // Un renglón vacío se proyecta como espacio (pedido de Eldin, 2026-10-11): una línea "" medía
-                // 0 de alto y el texto quedaba junto. Solo se quitan los renglones vacíos de las orillas.
-                lines={(slide.title || "").replace(/^\s*\n+|\n+\s*$/g, "").split("\n").map((l) => (l.trim() === "" ? "\u00A0" : l))} targetRatio={slideRatio} onFontSize={setSlideFontPx} minPx={thumbnail ? 8 : 16} maxPx={thumbnail ? 30 : 130} maxWidth="90%" {...ubicacion}
-                // Con texto pequeño: el contenido se pega a él (abajo de su espacio) y un espacio debajo
-                // los centra juntos como un solo bloque, en vez de quedar uno arriba y otro abajo.
-                {...(slide.subtitle && slide.title && posicion.flex !== "flex-start" ? { alinearV: "flex-end" } : {})}
+                lines={[...arriba, ...abajo]}
+                lineStyles={abajo.length ? [...arriba.map(() => ({})), ...abajo.map((_, i) => estiloAbajo(i))] : undefined}
+                targetRatio={slideRatio} minPx={thumbnail ? (abajo.length ? 5 : 8) : (abajo.length ? 12 : 16)} maxPx={thumbnail ? 30 : 130} maxWidth="90%" {...ubicacion}
                 style={{ fontFamily: font.family, fontWeight: Math.max(font.weight, 600), textTransform: font.transform, letterSpacing: espaciadoLetras, fontStyle: font.italic ? "italic" : "normal", textAlign: alineacion.text, lineHeight: liveStyle?.interlineado ?? undefined, textShadow: sombraTexto, color: textColor }}
               />
-              {slide.subtitle && (
-                <div style={{
-                  fontSize: slide.title && slideFontPx ? Math.max(thumbnail ? 5 : 14, slideFontPx * (slide.escalaSubtitulo ?? 0.65)) : thumbnail ? 9 : 44,
-                  fontFamily: font.family, fontWeight: 500, color: textColor, opacity: 0.85, textShadow: sombraTexto, textAlign: alineacion.text,
-                  marginTop: "0.4em", flexShrink: 0, whiteSpace: "pre-line", maxWidth: "90%", lineHeight: 1.25, zIndex: 1,
-                  display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden",
-                }}>{slide.subtitle}</div>
-              )}
-              {slide.subtitle && slide.title && posicion.flex === "center" && <div style={{ flex: 0.55, minHeight: 0 }} />}
             </div>
           ); })()}
         </CapaTransicion>

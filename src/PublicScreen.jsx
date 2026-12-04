@@ -8,6 +8,7 @@ import { useSesionPublica } from "./lib/usarSesionPublica.js";
 import EnlaceVencido from "./components/EnlaceVencido.jsx";
 import { soportaPantallaCompleta, estaEnPantallaCompleta, pedirPantallaCompleta, salirDePantallaCompleta, alCambiarPantallaCompleta, esFuenteDeTransmision } from "./lib/pantallaCompleta.js";
 import AvisoIphone from "./components/AvisoIphone.jsx";
+import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
 
 const CURSOR_IDLE_MS = 3000;
 // El aviso de "Toca la pantalla para ponerla completa" se quita solo a los pocos segundos (2026-11-15): si
@@ -34,6 +35,7 @@ export default function PublicScreen() {
 
   // Las letras de los estilos animados se descargan al abrir la proyección, antes de que salga la primera diapositiva.
   useEffect(() => { precargarFuentesAnimacion(); }, []);
+  useMantenerPantallaEncendida();
   // Esta pantalla no tiene sesión iniciada: la iglesia y el código secreto vienen del enlace
   // (/p/<iglesia>/<código>). Lo que está al aire llega por el canal local (misma computadora que la
   // consola) o por Supabase con el código, que vence al finalizar cada transmisión — ver useSesionPublica.

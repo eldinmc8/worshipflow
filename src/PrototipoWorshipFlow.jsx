@@ -56,6 +56,7 @@ import { AsistenteChatScreen } from "./pantallas/asistente.jsx";
 import { CancionesList, SongView, SongEditor } from "./pantallas/canciones.jsx";
 import { EventList, EventDetail, puedeVerDiapositivasEvento } from "./pantallas/eventos.jsx";
 import { BibleBrowserBody } from "./pantallas/biblia.jsx";
+import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
 import { MultimediaControl } from "./pantallas/envivo.jsx";
 import { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 import { esPopPropio, cuandoListo, useBloquearAtras } from "./lib/atras.js";
@@ -2040,6 +2041,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   useEffect(() => { pausarActualizacion(transmitiendoAqui || enPractica); }, [transmitiendoAqui, enPractica]);
   // En la consola, mientras ESTE equipo transmite, atrás nunca la cierra (pedido de Eldin, 2026-11-12):
   // primero cierra lo que esté abierto encima, y si no hay nada, avisa cómo salir. Ver lib/atras.js.
+  // La computadora que transmite tampoco debe apagar su pantalla con una diapositiva fija.
+  useMantenerPantallaEncendida(!!transmitiendoAqui);
   useBloquearAtras(tab === "envivo" && transmitiendoAqui, () => showToast("Estás transmitiendo en vivo. Para salir de la consola, toca otra pestaña.", "info"));
 
   // ---- Control remoto (pedido de Eldin, 2026-11-13; ver lib/controlRemoto.js) ----

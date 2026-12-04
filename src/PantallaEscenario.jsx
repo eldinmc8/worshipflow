@@ -10,6 +10,7 @@ import PantallaSinPlan from "./components/PantallaSinPlan.jsx";
 import { usePantallasExtraPermitidas } from "./lib/planPantallas.js";
 import { soportaPantallaCompleta, pedirPantallaCompleta, salirDePantallaCompleta } from "./lib/pantallaCompleta.js";
 import AvisoIphone from "./components/AvisoIphone.jsx";
+import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
 import { segundosRestantes, textoCuenta } from "./lib/cuentaRegresiva.js";
 
 // Pantalla de escenario (stage display, pedido de Eldin, 2026-11-01). Monitor en el piso del escenario
@@ -114,6 +115,7 @@ export default function PantallaEscenario() {
     return () => { window.removeEventListener("mousemove", mover); window.removeEventListener("touchstart", mover); clearTimeout(idleRef.current); };
   }, []);
   useEffect(() => { pedirPantallaCompleta(); }, []);
+  useMantenerPantallaEncendida();
 
   const cambiarTamano = (d) => {
     const i = Math.min(TAMANOS.length - 1, Math.max(0, TAMANOS.indexOf(tamano) + d));
