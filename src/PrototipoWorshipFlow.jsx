@@ -1394,8 +1394,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // serviceOrder: el orden del culto armado en el asistente por pasos (evento especial o plantilla nueva,
   // ver AsistenteEvento). abrir: false para no navegar al evento (ej. "Guardar y publicar en varias fechas").
   // copiaFiel (solo "Duplicar evento"): además del setlist, conserva el orden de cada canción y los bosquejos.
-  const createEvent = ({ templateId, title, dateLabel = "", date, hora, location, esPlantilla, ministryId = null, ministeriosInvitados = [], serviceOrder = null, copiaFiel = false }, { abrir = true } = {}) => {
-    const template = events.find((e) => e.id === templateId);
+  const createEvent = ({ templateId, title, dateLabel = "", date, hora, location, esPlantilla, ministryId = null, ministeriosInvitados = [], serviceOrder = null, copiaFiel = false, templateObj = null }, { abrir = true } = {}) => {
+    const template = templateObj || events.find((e) => e.id === templateId);
     const ordenArmado = serviceOrder ? serviceOrder.map((it) => (it.type === "seccion" && !it.ministryId ? { ...it, ministryId: ministerioParaBloque(it.title) } : it)) : null;
     const ordenClonado = template ? cloneServiceOrder(template.serviceOrder, { conOrdenDelCulto: copiaFiel }) : [];
     const mapaIds = copiaFiel && template ? mapaIdsCopia(template.serviceOrder, ordenClonado) : {};
@@ -1432,10 +1432,21 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // "Duplicar evento" (2026-12-03): copia igual (setlist, equipo, alertas) con título "… (1)".
   // 2026-12-05: también el orden especial de cada canción (y sus cambios de tono) y los bosquejos de los
   // predicadores; las diapositivas del bosquejo siguen ligadas a su bloque en la copia.
-  const duplicarEvento = (ev) => {
+  // 2026-12-05: se copia el evento tal como está en la BASE (no la copia en memoria de este equipo, que puede
+  // estar atrasada): así no se pierde una diapositiva que otro equipo agregó después de cargar la app.
+  const duplicarEvento = async (ev) => {
     if (!ev) return;
     const titulo = tituloDuplicado(ev.title, events.map((e) => e.title));
-    createEvent({ templateId: ev.id, copiaFiel: true, title: titulo, dateLabel: ev.dateLabel || "", date: ev.date || null, hora: ev.hora || null, location: ev.location || "", esPlantilla: !!ev.esPlantilla, ministryId: ev.ministryId || null, ministeriosInvitados: ev.ministeriosInvitados || [] });
+    let origen;
+    try {
+      const todos = await listEventosCompletos();
+      origen = todos.find((e) => e.id === ev.id);
+    } catch (e) {
+      notifyError("No se pudo leer el evento para duplicarlo. Intenta de nuevo.", e);
+      return;
+    }
+    if (!origen) { notifyError("No se encontró el evento para duplicarlo.", new Error("evento no encontrado")); return; }
+    createEvent({ templateId: ev.id, templateObj: origen, copiaFiel: true, title: titulo, dateLabel: ev.dateLabel || "", date: ev.date || null, hora: ev.hora || null, location: ev.location || "", esPlantilla: !!ev.esPlantilla, ministryId: ev.ministryId || null, ministeriosInvitados: ev.ministeriosInvitados || [] });
     setDraftFromTemplateId(null);
   };
   // "Publicar en varias fechas" (2026-11-20): un evento por cada fecha, clonado de la plantilla igual que
