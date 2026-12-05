@@ -16,6 +16,7 @@ import { PREGUNTAS, REDES, CONFIANZA, RESPALDO_PADDLE, DOMINIO, RUTAS_SITIO, TIT
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "./lib/soporte.js";
 import { direccionApp } from "./lib/portada.js";
 import { PADDLE_TOKEN, pagosConfigurados, leerPedidoPago, cargarPaddle, consultarBeneficio, opcionesCheckout } from "./lib/paddle.js";
+import { paisSinPaddle, consultarPais, enlaceOtroMetodoPago } from "./lib/paisesSinPaddle.js";
 import { beneficioPorGrupo, enlaceProrroga, WHATSAPP_BENEFICIO_TEXTO } from "./lib/beneficios.js";
 import { GRUPOS_TUTORIALES, TUTORIALES_INICIO, fotoTutorial, reproductorTutorial } from "./lib/videosTutoriales.js";
 import { useLanzamiento, fechaLanzamientoTexto, fechaLanzamientoCorta } from "./lib/lanzamiento.js";
@@ -733,9 +734,35 @@ function Privacidad() {
   );
 }
 
+// Antes de abrir Paddle se revisa el país (2026-12-05): en Nicaragua, Venezuela, Cuba y Haití Paddle no trabaja, así que
+// se muestra un aviso con el WhatsApp de soporte para pedir otro método de pago. Si no se sabe el país, sigue normal.
+function Pagar() {
+  const [pais, setPais] = useState(undefined); // undefined = preguntando
+  useEffect(() => {
+    let vivo = true;
+    consultarPais().then((p) => { if (vivo) setPais(p); });
+    return () => { vivo = false; };
+  }, []);
+  if (pais === undefined) return <Legal ruta="/web/pagar" titulo="Pagar tu plan"><p style={{ color: SUAVE }}>Cargando…</p></Legal>;
+  const restringido = paisSinPaddle(pais);
+  if (restringido) {
+    return (
+      <Legal ruta="/web/pagar" titulo="Pago no disponible en tu país">
+        <p>Por el momento nuestro socio de pagos tiene restricciones en Nicaragua, Venezuela, Cuba y Haití, así que desde <strong>{restringido}</strong> no se puede pagar aquí con tarjeta.</p>
+        <p>Escríbenos por WhatsApp y te damos otro método de pago para activar tu plan.</p>
+        <p style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <Boton href={enlaceOtroMetodoPago(restringido)}>Pedir otro método de pago por WhatsApp</Boton>
+          <Boton href={URL_APP} mismaPestana tipo="texto">Volver a la app</Boton>
+        </p>
+      </Legal>
+    );
+  }
+  return <PagarConPaddle />;
+}
+
 // Página de pago (2026-11-13): aquí se abre Paddle Checkout. Llega desde la app con ?plan=&periodo=&iglesia=&correo=.
 // Paddle solo deja cobrar desde un dominio aprobado y público, por eso el pago vive aquí y no en app.worshipflowapp.com.
-function Pagar() {
+function PagarConPaddle() {
   const [pedido] = useState(() => leerPedidoPago(window.location.search));
   const [estado, setEstado] = useState(pedido && pagosConfigurados() ? "cargando" : "invalido"); // cargando · abierto · cerrado · listo · error · invalido · sin_beneficio
   const [error, setError] = useState("");

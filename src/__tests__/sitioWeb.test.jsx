@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import React from "react"; // eslint-disable-line no-unused-vars
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, cleanup, screen, fireEvent } from "@testing-library/react";
+import { render, cleanup, screen, fireEvent, waitFor } from "@testing-library/react";
 vi.mock("../lib/supabaseClient.js", () => ({ supabase: {}, callUsersFunction: vi.fn() }));
 import SitioWeb from "../SitioWeb.jsx";
-import { CORREO_SOPORTE } from "../lib/soporte.js";
+import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "../lib/soporte.js";
 import { MOMENTO_LANZAMIENTO, MOMENTO_CIERRE_LISTA } from "../lib/lanzamiento.js";
 import { PLANES } from "../lib/planesDatos.js";
 import { datosEstructurados, etiquetasHead, resumenParaRobots, PREGUNTAS, REDES } from "../lib/sitioWebDatos.js";
@@ -51,11 +51,38 @@ describe("tabla de comparación", () => {
 
 // Página de pago: sin token configurado o con un enlace inválido, no abre nada y manda a la app.
 describe("página de pago", () => {
-  it("con un enlace inválido muestra el aviso y el botón a la app", () => {
+  it("con un enlace inválido muestra el aviso y el botón a la app", async () => {
     const { container } = abrir("/web/pagar?plan=gratis");
-    expect(container.textContent).toMatch(/no es válido o los pagos todavía no están activos/);
+    await waitFor(() => expect(container.textContent).toMatch(/no es válido o los pagos todavía no están activos/));
     // En las pruebas la dirección es localhost, así que "la app" es "/" (en worshipflowapp.com es app.worshipflowapp.com).
     expect(screen.getAllByText("Abrir la app web").some((el) => el.closest("a")?.getAttribute("href") === "/")).toBe(true);
+  });
+});
+
+// Paddle no trabaja en Nicaragua, Venezuela, Cuba y Haití (2026-12-05): ahí no se abre Paddle, sale el WhatsApp de soporte.
+describe("pago en países sin Paddle", () => {
+  const conPais = (pais) => vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ pais }) })));
+  afterEach(() => vi.unstubAllGlobals());
+  it.each([["NI", "Nicaragua"], ["VE", "Venezuela"], ["CU", "Cuba"], ["HT", "Haití"]])("desde %s muestra el aviso y el WhatsApp", async (codigo, nombre) => {
+    conPais(codigo);
+    const { container } = abrir("/web/pagar?plan=iglesia&periodo=mensual&iglesia=x");
+    await screen.findByText("Pago no disponible en tu país");
+    expect(container.textContent).toMatch(/nuestro socio de pagos tiene restricciones/);
+    expect(container.textContent).toContain(nombre);
+    const a = screen.getByText("Pedir otro método de pago por WhatsApp").closest("a");
+    expect(a.getAttribute("href")).toContain(`wa.me/${WHATSAPP_SOPORTE}`);
+    expect(container.textContent).not.toMatch(/Paddle\.com/);
+  });
+  it("desde otro país sigue el pago de siempre", async () => {
+    conPais("GT");
+    const { container } = abrir("/web/pagar?plan=gratis");
+    await waitFor(() => expect(container.textContent).toMatch(/no es válido o los pagos todavía no están activos/));
+    expect(screen.queryByText("Pago no disponible en tu país")).toBeNull();
+  });
+  it("si no se sabe el país, sigue normal", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("sin red"); }));
+    const { container } = abrir("/web/pagar?plan=gratis");
+    await waitFor(() => expect(container.textContent).toMatch(/no es válido/));
   });
 });
 
