@@ -15,6 +15,7 @@ describe("código de invitación solo por enlace", () => {
   });
   it("traduce los errores del servidor", () => {
     expect(mensajeErrorCodigo("Ese código de invitación ya se usó. Deja el campo vacío")).toMatch(/ya se usó.*Crear sin el código/);
+    expect(mensajeErrorCodigo("Ese código de invitación ya venció. Deja el campo vacío")).toMatch(/beneficio.*ya expiró.*Crear sin el código.*forma normal/);
     expect(mensajeErrorCodigo("Código de invitación incorrecto.")).toMatch(/no es válido/);
     expect(mensajeErrorCodigo("Tu sesión venció.")).toBe("Tu sesión venció.");
   });

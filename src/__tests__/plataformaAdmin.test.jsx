@@ -58,9 +58,11 @@ describe("consola de iglesias", () => {
     // Los usados quedan aparte, con la iglesia que lo usó.
     expect(screen.queryByText("999999999999")).toBeNull();
     expect(screen.queryByText("777777777777")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Ver códigos usados o vencidos \(2\)/ }));
+    // Los vencidos sin usar ya no se muestran en la consola (Eldin, 2026-12-05).
+    fireEvent.click(screen.getByRole("button", { name: /Ver códigos usados \(1\)/ }));
     expect(screen.getByText(/por Iglesia Viva/)).toBeTruthy();
-    expect(screen.getByText(/sin usarse/)).toBeTruthy();
+    expect(screen.queryByText(/sin usarse/)).toBeNull();
+    expect(screen.queryByText("777777777777")).toBeNull();
   });
 
   it("abre el perfil de una iglesia con primeros pasos, actividad y su equipo", async () => {
@@ -84,7 +86,7 @@ describe("consola de iglesias", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByRole("dialog", { name: "Detalles del código abc123def456" })).toBeNull();
     // Uno usado: iglesia que lo usó, correo de su administrador y fecha de canje.
-    fireEvent.click(screen.getByRole("button", { name: /Ver códigos usados o vencidos/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ver códigos usados/ }));
     fireEvent.click(screen.getByRole("button", { name: "Ver detalles del código 999999999999" }));
     const usado = screen.getByRole("dialog", { name: "Detalles del código 999999999999" });
     expect(usado.textContent).toContain("Usado");

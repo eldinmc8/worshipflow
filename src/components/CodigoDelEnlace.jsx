@@ -21,6 +21,8 @@ export default function CodigoDelEnlace({ codigo, hayError, onQuitar }) {
 export function mensajeErrorCodigo(mensaje) {
   const m = String(mensaje || "");
   if (!/c[oó]digo de invitaci[oó]n/i.test(m)) return m;
-  const motivo = /ya se us[oó]/i.test(m) ? "ya se usó" : /venci[oó]/i.test(m) ? "ya venció" : "no es válido";
+  // Vencido (Eldin, 2026-12-05: se vencieron todos los códigos sin usar): se dice que el beneficio expiró.
+  if (/venci[oó]/i.test(m)) return `El beneficio de tu enlace ya expiró. Toca "Crear sin el código" para registrarte de forma normal.`;
+  const motivo = /ya se us[oó]/i.test(m) ? "ya se usó" : "no es válido";
   return `El código de tu enlace ${motivo}. Toca "Crear sin el código" para crear tu iglesia de todos modos.`;
 }

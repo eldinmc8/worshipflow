@@ -314,7 +314,10 @@ function CodigosInvitacion({ iglesias, usuarios = [] }) {
   const ahora = Date.now();
   const diasParaVencer = (c) => Math.max(0, Math.ceil((new Date(c.vence_at).getTime() - ahora) / 86400000));
   const q = busqueda.trim();
-  const filtrados = (codigos || []).filter((c) => codigoCoincide(c, q, { nombreIglesia, correosAdmin }));
+  // Los vencidos sin usar ya no se muestran (Eldin, 2026-12-05): siguen en la base para que quien abra ese
+  // enlace vea "el beneficio expiró" (si se borraran, saldría "código incorrecto").
+  const visibles = (codigos || []).filter((c) => estadoCodigo(c, ahora) !== "vencido");
+  const filtrados = visibles.filter((c) => codigoCoincide(c, q, { nombreIglesia, correosAdmin }));
   const pendientes = filtrados.filter((c) => estadoCodigo(c, ahora) === "disponible");
   const usados = filtrados.filter((c) => estadoCodigo(c, ahora) !== "disponible");
   const mostrarUsados = verUsados || !!q; // al buscar se busca en todos
@@ -326,8 +329,8 @@ function CodigosInvitacion({ iglesias, usuarios = [] }) {
     </>
   );
 
-  const disponibles = (codigos || []).filter((c) => estadoCodigo(c, ahora) === "disponible").length;
-  const usadosOVencidos = (codigos || []).length - disponibles;
+  const disponibles = visibles.filter((c) => estadoCodigo(c, ahora) === "disponible").length;
+  const usadosOVencidos = visibles.length - disponibles;
   const resumen = (
     <div style={cardStyle}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
@@ -335,7 +338,7 @@ function CodigosInvitacion({ iglesias, usuarios = [] }) {
         <button onClick={crear} style={{ ...ghostBtn, marginLeft: "auto", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", border: "none" }}><KeyRound size={14} /> Nuevo código</button>
       </div>
       <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 10 }}>
-        {codigos === null ? "Cargando…" : `${disponibles} ${disponibles === 1 ? "código disponible" : "códigos disponibles"} · ${usadosOVencidos} usados o vencidos`}
+        {codigos === null ? "Cargando…" : `${disponibles} ${disponibles === 1 ? "código disponible" : "códigos disponibles"} · ${usadosOVencidos} usados`}
       </div>
       <button onClick={() => setVentana(true)} style={ghostBtn}>Ver y gestionar códigos</button>
     </div>
@@ -378,8 +381,8 @@ function CodigosInvitacion({ iglesias, usuarios = [] }) {
       </div>
       {usados.length > 0 && (
         <>
-          {!q && <button onClick={() => setVerUsados((v) => !v)} style={{ ...ghostBtn, marginTop: 10 }}>{verUsados ? "Ocultar" : "Ver"} códigos usados o vencidos ({usados.length})</button>}
-          {q && <div style={{ ...tituloSeccion, marginTop: 12, marginBottom: 4 }}>Usados o vencidos</div>}
+          {!q && <button onClick={() => setVerUsados((v) => !v)} style={{ ...ghostBtn, marginTop: 10 }}>{verUsados ? "Ocultar" : "Ver"} códigos usados ({usados.length})</button>}
+          {q && <div style={{ ...tituloSeccion, marginTop: 12, marginBottom: 4 }}>Usados</div>}
           {mostrarUsados && usados.map((c) => (
             <div key={c.codigo} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--wf-border)" }}>
               <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--wf-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
