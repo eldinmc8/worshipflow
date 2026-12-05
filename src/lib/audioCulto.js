@@ -381,3 +381,11 @@ export function nuevaDiapositivaAudio() {
 export function tieneAudio(x) {
   return !!x && !!x.audio && typeof x.audio.url === "string" && !!x.audio.url;
 }
+
+// Clave de la diapositiva de audio que suena. Va por ELEMENTO del culto, no por cada parte: si el texto
+// de un audio se divide en varias diapositivas ("id~parte"), pasar de una a otra no debe volver a empezar
+// el audio (2026-12-05). Mismo audio en el mismo elemento = misma clave = sigue sonando.
+export function claveDiapositivaAudio(slideId, url) {
+  const elemento = String(slideId || "").split("~")[0];
+  return `diapositiva|${elemento}|${url}`;
+}

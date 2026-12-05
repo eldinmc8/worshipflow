@@ -30,3 +30,18 @@ describe("audio del culto", () => {
     expect(tieneAudio({ title: "Hola" })).toBe(false);
   });
 });
+
+// Diapositivas divididas de una misma diapositiva de audio (2026-12-05): la clave es por elemento, así que
+// pasar de la parte 1 a la parte 2 no vuelve a empezar el audio.
+import { claveDiapositivaAudio } from "../audioCulto.js";
+describe("claveDiapositivaAudio", () => {
+  it("la misma clave para todas las partes de un elemento con el mismo audio", () => {
+    const url = "https://x.com/a.mp3";
+    expect(claveDiapositivaAudio("abc~d1", url)).toBe(claveDiapositivaAudio("abc~d2", url));
+    expect(claveDiapositivaAudio("abc", url)).toBe(claveDiapositivaAudio("abc~d2", url));
+  });
+  it("otro elemento o otro audio sí es otra clave", () => {
+    expect(claveDiapositivaAudio("abc~d1", "https://x.com/a.mp3")).not.toBe(claveDiapositivaAudio("xyz~d1", "https://x.com/a.mp3"));
+    expect(claveDiapositivaAudio("abc~d1", "https://x.com/a.mp3")).not.toBe(claveDiapositivaAudio("abc~d1", "https://x.com/b.mp3"));
+  });
+});

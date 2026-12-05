@@ -146,3 +146,14 @@ describe("editor tipo Canva", () => {
     P.flatMap((p) => p.crear().capas).filter((c) => c.tipo === "icono").forEach((c) => expect(claves.has(c.icono)).toBe(true));
   });
 });
+
+describe("slidesDeGrupo con audio", () => {
+  it("cada parte lleva el audio del elemento", () => {
+    const item = { ...grupo("g", 2), audio: { url: "https://x.com/a.mp3", alTerminar: "quedarse" } };
+    const s = slidesDeGrupo(item);
+    expect(s.every((x) => x.audio?.url === "https://x.com/a.mp3")).toBe(true);
+  });
+  it("sin audio no agrega el campo", () => {
+    expect(slidesDeGrupo(grupo("g", 2)).every((x) => !("audio" in x))).toBe(true);
+  });
+});

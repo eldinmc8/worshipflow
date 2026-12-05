@@ -179,7 +179,10 @@ export function itemConDiapositivas(item, diapositivas) {
 export function slidesDeGrupo(item) {
   const ds = item.diapositivas || [];
   const n = ds.length;
+  // El audio de la diapositiva de audio (si la tiene) va en cada parte: suena mientras se pasa de una a otra.
+  const audio = item.audio && typeof item.audio.url === "string" && item.audio.url ? { audio: item.audio } : {};
   return ds.map((d, k) => ({
+    ...audio,
     // Con el id propio de cada diapositiva (no su posición): si se borra o se mueve otra del grupo,
     // la que está al aire sigue siendo la misma.
     slideId: n === 1 ? item.id : `${item.id}~${d.id}`,

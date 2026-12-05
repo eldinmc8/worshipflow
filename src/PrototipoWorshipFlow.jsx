@@ -23,7 +23,7 @@ import { puntosDeBosquejo } from "./lib/importarPresentacion.js";
 import { estiloDeBiblia } from "./lib/estiloBiblia.js";
 import { esBloquePredicacion, guardarBosquejo, aplicarBosquejoAlOrden, bosquejoAItems, eliminarBosquejo, quitarBosquejoDelOrden, completarVersosBosquejo, subtituloProyectable, copiarBosquejosAEvento } from "./lib/bosquejos.js";
 import { animacionEfectiva, estiloDeParte } from "./lib/animacionCancion.js";
-import { reproducirAudio, bajarAudio, detenerAudio, estadoAudio, tieneAudio } from "./lib/audioCulto.js";
+import { reproducirAudio, bajarAudio, detenerAudio, estadoAudio, tieneAudio, claveDiapositivaAudio } from "./lib/audioCulto.js";
 import { pistaDeCancion, normalizarPista, itemDeDiapositivaCancion, clavePista } from "./lib/pistaCancion.js";
 import { esCuentaRegresiva, slideCuentaRegresiva, conHoraFinal, arrancarSiHaceFalta, slideCuentaAlMomento, normalizarCuenta, itemCuentaRegresiva } from "./lib/cuentaRegresiva.js";
 import { confirmDialog } from "./lib/confirm.js";
@@ -1926,12 +1926,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // salvo que diga "seguir sonando". Con "pasar a lo siguiente", al terminar el audio la consola avanza. ----
   const sueneAudioAqui = llevoLaTransmision || enPractica;
   const alAireAudio = (() => { const a = fijada || current || null; return a && tieneAudio(a) ? a : null; })();
-  const claveAudio = alAireAudio ? `${alAireAudio.slideId}|${alAireAudio.audio.url}` : null;
+  const claveAudio = alAireAudio ? claveDiapositivaAudio(alAireAudio.slideId, alAireAudio.audio.url) : null;
   const avanzarTrasAudioRef = useRef(null);
   avanzarTrasAudioRef.current = (slideId) => {
     if (fijada) return;
     if (adHoc) return;
-    if (slides[activeIdx]?.slideId === slideId && activeIdx < slides.length - 1) goto(activeIdx + 1);
+    const elementoDe = (id) => String(id || "").split("~")[0];
+    if (elementoDe(slides[activeIdx]?.slideId) === elementoDe(slideId) && activeIdx < slides.length - 1) goto(activeIdx + 1);
   };
   useEffect(() => {
     if (!sueneAudioAqui) { detenerAudio(); return; }
