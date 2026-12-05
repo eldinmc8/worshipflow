@@ -15,6 +15,7 @@ import VisorImagen from "../components/VisorImagen.jsx";
 import { notifyError, showToast } from "../lib/toast.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { cargarNotas, guardarNota, DUENO_EQUIPO } from "../lib/notasSeccion.js";
+import { clavesDeOrden } from "../lib/clavesNota.js";
 import { clearMusicoLive } from "../lib/musicoLive.js";
 import EditorAnimacionCancion from "../components/EditorAnimacionCancion.jsx";
 import EditorTextoCancion from "../components/EditorTextoCancion.jsx";
@@ -733,6 +734,8 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
       : structureOverride && structureOverride.length > 0
         ? structureOverride
         : blockKeys;
+  // Notas y etiquetas por APARICIÓN (un Coro que vuelve dos veces tiene su nota en cada una; ver clavesNota.js).
+  const clavesNota = clavesDeOrden(order);
   // ---- Modo Músico. Dos formas muy distintas de funcionar:
   // · Fuera de una transmisión en vivo (repaso/ensayo): sigue igual que siempre — auto-avance calculado
   //   por tempo (BPM) × compases de cada sección, con "tap tempo", sincronizado por un canal ad-hoc
@@ -1024,8 +1027,12 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
   }, [autoMode, currentSectionIdx, liveBpm, order, song, porMiCuenta, alTerminar]);
   if (!song) return null;
   const scrollTo = (key) => sectionRefs.current[key]?.scrollIntoView({ behavior: "smooth", block: "start" });
-  // Modo "Anotar": cada parte UNA vez (en el orden en que se canta), con sus etiquetas y un renglón.
-  const partesUnicas = [...new Set(order.filter((k) => song.blocks[k])), ...blockKeys.filter((k) => !order.includes(k))];
+  // Modo "Anotar": UNA entrada por cada aparición en el orden (en el orden en que se canta), cada una con
+  // sus etiquetas y su renglón. Las partes que no están en el orden van al final, una vez.
+  const itemsAnotar = [
+    ...clavesNota.filter((c) => song.blocks[c.parte]),
+    ...blockKeys.filter((k) => !order.includes(k)).map((k) => ({ clave: k, parte: k, vez: 1 })),
+  ];
   const campoNota = { width: "100%", boxSizing: "border-box", borderRadius: 12, border: "1.5px solid var(--wf-brand-accent)", background: "var(--wf-card)", color: "var(--wf-text)", padding: "9px 11px", fontSize: 15, fontFamily: "inherit", lineHeight: 1.35, outline: "none", resize: "none" };
   const terminarAnotar = () => { guardarPendientes(); setAnotando(false); };
   const panelAnotar = (
@@ -1043,26 +1050,26 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
       </div>
       <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.5, color: "var(--wf-muted)", margin: "4px 0 6px" }}>NOTA DE TODA LA CANCIÓN</div>
       <div data-anotar="_cancion"><textarea rows={2} value={textoNota(capa, "_cancion")} onChange={(e) => escribirNota(capa, "_cancion", e.target.value)} placeholder="Ej.: intro 4 compases solo guitarra · terminamos en el coro" style={{ ...campoNota, marginBottom: 18 }} /></div>
-      {partesUnicas.map((k) => {
-        const b = song.blocks[k];
+      {itemsAnotar.map(({ clave, parte, vez }) => {
+        const b = song.blocks[parte];
         const color = badgeColor(b.badge);
-        const activas = etiquetasDe(capa, k);
+        const activas = etiquetasDe(capa, clave);
         return (
-          <div key={k} data-anotar={k} style={{ marginBottom: 18 }}>
+          <div key={clave} data-anotar={clave} style={{ marginBottom: 18 }}>
             <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: `${color}22`, borderRadius: 20, padding: "5px 12px", marginBottom: 8 }}>
               <span style={{ width: 22, height: 22, borderRadius: "50%", border: `1.5px solid ${color}`, color, fontSize: 10, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{b.badge}</span>
-              <span style={{ fontSize: 13, fontWeight: 700 }}>{b.label}</span>
+              <span style={{ fontSize: 13, fontWeight: 700 }}>{vez > 1 ? `${b.label} · ${vez}.ª vez` : b.label}</span>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
               {ETIQUETAS_PARTE.map((et) => {
                 const on = activas.includes(et);
                 return (
-                  <button key={et} onClick={() => alternarEtiqueta(capa, k, et)}
+                  <button key={et} onClick={() => alternarEtiqueta(capa, clave, et)}
                     style={{ border: `1.5px solid ${on ? (capa === "equipo" ? "var(--wf-brand-primary)" : "#2F5FA8") : "var(--wf-border)"}`, background: on ? (capa === "equipo" ? "var(--wf-brand-primary)" : "#2F5FA8") : "var(--wf-card)", color: on ? "#fff" : "var(--wf-text)", borderRadius: 14, padding: "7px 12px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{et}</button>
                 );
               })}
             </div>
-            <textarea rows={1} value={textoNota(capa, k)} onChange={(e) => escribirNota(capa, k, e.target.value)} placeholder={`Nota para ${b.label}…`} style={campoNota} />
+            <textarea rows={1} value={textoNota(capa, clave)} onChange={(e) => escribirNota(capa, clave, e.target.value)} placeholder={vez > 1 ? `Nota para ${b.label} (${vez}.ª vez)…` : `Nota para ${b.label}…`} style={campoNota} />
           </div>
         );
       })}
@@ -1322,11 +1329,11 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
                   {textoCambio(semitonosCambio(b), acordeEn(tonoMas(tonoQueLeo, cambios[i])))}
                 </span>
               )}
-              {etiquetasDe("equipo", key).map((et) => <EtiquetaParte key={`e-${et}`} texto={et} />)}
-              {etiquetasDe("mias", key).map((et) => <EtiquetaParte key={`m-${et}`} texto={et} mia />)}
+              {etiquetasDe("equipo", clavesNota[i].clave).map((et) => <EtiquetaParte key={`e-${et}`} texto={et} />)}
+              {etiquetasDe("mias", clavesNota[i].clave).map((et) => <EtiquetaParte key={`m-${et}`} texto={et} mia />)}
             </div>
-            {textoNota("equipo", key).trim() && <TiraNota tipo="equipo" etiqueta="LÍDER" texto={textoNota("equipo", key)} onAbrir={() => abrirAnotarEn("equipo", key)} onBorrar={puedeEditarCapa("equipo") ? () => borrarNota("equipo", key) : null} />}
-            {textoNota("mias", key).trim() && <TiraNota tipo="mias" etiqueta="MI NOTA" texto={textoNota("mias", key)} onAbrir={() => abrirAnotarEn("mias", key)} onBorrar={() => borrarNota("mias", key)} />}
+            {textoNota("equipo", clavesNota[i].clave).trim() && <TiraNota tipo="equipo" etiqueta="LÍDER" texto={textoNota("equipo", clavesNota[i].clave)} onAbrir={() => abrirAnotarEn("equipo", clavesNota[i].clave)} onBorrar={puedeEditarCapa("equipo") ? () => borrarNota("equipo", clavesNota[i].clave) : null} />}
+            {textoNota("mias", clavesNota[i].clave).trim() && <TiraNota tipo="mias" etiqueta="MI NOTA" texto={textoNota("mias", clavesNota[i].clave)} onAbrir={() => abrirAnotarEn("mias", clavesNota[i].clave)} onBorrar={() => borrarNota("mias", clavesNota[i].clave)} />}
             {/* Un "Sube de tono" sin acordes propios es solo el aviso de arriba. */}
             {(!semitonosCambio(b) || b.lines.some((l) => String(l).trim())) && (
             <div style={{ background: isActive ? "var(--wf-active-bg)" : "var(--wf-hover)", borderRadius: 14, padding: 16 }}>
