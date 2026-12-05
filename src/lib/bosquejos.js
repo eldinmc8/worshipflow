@@ -248,3 +248,24 @@ export function pasoAlAire(pasos, serviceOrder, bloqueId, slide, bosquejo = null
   }
   return 0;
 }
+
+// Al duplicar un evento (2026-12-05): guarda en la base los bosquejos de la copia. Corre DESPUÉS de que el
+// setlist de la copia ya existe, porque cada bosquejo apunta a su bloque (item_servicio_id).
+export async function copiarBosquejosAEvento(eventoId, bosquejos = {}) {
+  const ahora = new Date().toISOString();
+  const filas = Object.entries(bosquejos).map(([bloqueId, b]) => ({
+    item_servicio_id: bloqueId,
+    evento_id: eventoId,
+    titulo: b.titulo || "",
+    cita_base: b.citaBase || null,
+    idea_central: b.ideaCentral || "",
+    mostrar_idea: !!b.mostrarIdea,
+    puntos: b.puntos || [],
+    conclusiones: b.conclusiones || [],
+    enviado_at: b.enviadoAt || null,
+    updated_at: b.updatedAt || ahora,
+  }));
+  if (!filas.length) return;
+  const { error } = await supabase.from("bosquejos").insert(filas);
+  if (error) throw error;
+}

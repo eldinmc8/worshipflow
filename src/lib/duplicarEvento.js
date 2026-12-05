@@ -7,3 +7,24 @@ export function tituloDuplicado(titulo, titulosExistentes = []) {
   while (usados.has(`${base} (${n})`)) n++;
   return `${base} (${n})`;
 }
+
+// Al duplicar, cada ítem del culto recibe un id nuevo (ver cloneServiceOrder). Esto dice a qué id nuevo
+// corresponde cada id original, usando que la copia conserva el mismo orden: { [idOriginal]: idNuevo }.
+export function mapaIdsCopia(ordenOriginal = [], ordenCopia = []) {
+  const mapa = {};
+  ordenOriginal.forEach((it, i) => { if (ordenCopia[i]) mapa[it.id] = ordenCopia[i].id; });
+  return mapa;
+}
+
+// Las diapositivas de un bosquejo llevan la marca del bloque de Predicación de donde salen (bosquejoDe).
+// En la copia deben apuntar al bloque NUEVO; si no, el predicador ya no podría editarlas.
+export function reapuntarBosquejosCopia(orden = [], mapa = {}) {
+  return orden.map((it) => (it.bosquejoDe && mapa[it.bosquejoDe] ? { ...it, bosquejoDe: mapa[it.bosquejoDe] } : it));
+}
+
+// Los bosquejos del evento original, con la misma clave pero con el id del bloque nuevo: { [bloqueNuevo]: bosquejo }.
+export function bosquejosDeCopia(bosquejos = {}, mapa = {}) {
+  const out = {};
+  Object.entries(bosquejos || {}).forEach(([id, b]) => { if (mapa[id]) out[mapa[id]] = b; });
+  return out;
+}

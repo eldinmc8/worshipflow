@@ -1,4 +1,4 @@
-import { tituloDuplicado } from "./lib/duplicarEvento.js";
+import { tituloDuplicado, mapaIdsCopia, reapuntarBosquejosCopia, bosquejosDeCopia } from "./lib/duplicarEvento.js";
 import ConPlan, { AvisoPlan } from "./components/ConPlan.jsx";
 import { RepertoriosPane } from "./components/Repertorios.jsx";
 import { listarRepertorios, aplicarCambio, cancionesDeRepertorio, repertorioDeLaUrl, tonoEnRepertorio, tonosDe, ponerTono, guardarRepertorio } from "./lib/repertorios.js";
@@ -21,7 +21,7 @@ import { palabrasPorParteSegun, expandirVersiculosLargos, reorganizarLetra } fro
 import { insertarEnBloque } from "./lib/ordenCulto.js";
 import { puntosDeBosquejo } from "./lib/importarPresentacion.js";
 import { estiloDeBiblia } from "./lib/estiloBiblia.js";
-import { esBloquePredicacion, guardarBosquejo, aplicarBosquejoAlOrden, bosquejoAItems, eliminarBosquejo, quitarBosquejoDelOrden, completarVersosBosquejo, subtituloProyectable } from "./lib/bosquejos.js";
+import { esBloquePredicacion, guardarBosquejo, aplicarBosquejoAlOrden, bosquejoAItems, eliminarBosquejo, quitarBosquejoDelOrden, completarVersosBosquejo, subtituloProyectable, copiarBosquejosAEvento } from "./lib/bosquejos.js";
 import { animacionEfectiva, estiloDeParte } from "./lib/animacionCancion.js";
 import { reproducirAudio, bajarAudio, detenerAudio, estadoAudio, tieneAudio } from "./lib/audioCulto.js";
 import { pistaDeCancion, normalizarPista, itemDeDiapositivaCancion, clavePista } from "./lib/pistaCancion.js";
@@ -232,12 +232,17 @@ export function buildSlides(serviceOrder, library) {
 // Nuevos ids al clonar un evento plantilla: si se copiaran los ids, chocarían en la base de datos real
 // (items_servicio.id es su propia primary key). Los encargados se copian con la misma gente pero
 // confirmación reiniciada a "pendiente" — es una semana distinta, hay que reconfirmar a cada quien.
-function cloneServiceOrder(order) {
-  // El orden de una canción "solo para este culto" no pasa al culto nuevo (ordenEvento fuera).
-  return order.map(({ ordenEvento: _orden, ...item }) => ({
-    ...item, id: nextId(),
-    encargados: (item.encargados || []).map((m) => ({ ...m, id: nextId(), status: "pendiente" })),
-  }));
+function cloneServiceOrder(order, { conOrdenDelCulto = false } = {}) {
+  // Plantillas: el orden de una canción "solo para este culto" no pasa al culto nuevo (ordenEvento fuera).
+  // Duplicar un evento (conOrdenDelCulto) sí lo conserva: es la misma semana con los mismos cambios.
+  return order.map((original) => {
+    const { ordenEvento: _orden, ...sinOrden } = original;
+    const item = conOrdenDelCulto ? original : sinOrden;
+    return {
+      ...item, id: nextId(),
+      encargados: (item.encargados || []).map((m) => ({ ...m, id: nextId(), status: "pendiente" })),
+    };
+  });
 }
 
 // Mismo criterio para el equipo de alabanza compartido entre los bloques de Alabanza y Adoración.
@@ -1388,24 +1393,32 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [draftFromTemplateId, setDraftFromTemplateId] = useState(null);
   // serviceOrder: el orden del culto armado en el asistente por pasos (evento especial o plantilla nueva,
   // ver AsistenteEvento). abrir: false para no navegar al evento (ej. "Guardar y publicar en varias fechas").
-  const createEvent = ({ templateId, title, dateLabel = "", date, hora, location, esPlantilla, ministryId = null, ministeriosInvitados = [], serviceOrder = null }, { abrir = true } = {}) => {
+  // copiaFiel (solo "Duplicar evento"): además del setlist, conserva el orden de cada canción y los bosquejos.
+  const createEvent = ({ templateId, title, dateLabel = "", date, hora, location, esPlantilla, ministryId = null, ministeriosInvitados = [], serviceOrder = null, copiaFiel = false }, { abrir = true } = {}) => {
     const template = events.find((e) => e.id === templateId);
     const ordenArmado = serviceOrder ? serviceOrder.map((it) => (it.type === "seccion" && !it.ministryId ? { ...it, ministryId: ministerioParaBloque(it.title) } : it)) : null;
+    const ordenClonado = template ? cloneServiceOrder(template.serviceOrder, { conOrdenDelCulto: copiaFiel }) : [];
+    const mapaIds = copiaFiel && template ? mapaIdsCopia(template.serviceOrder, ordenClonado) : {};
+    const bosquejosCopia = copiaFiel && template ? bosquejosDeCopia(template.bosquejos, mapaIds) : {};
     const newEvent = {
       id: nextId(),
       title, dateLabel, date, hora: hora || null, location,
       openPositions: template ? template.openPositions : 0,
       cover: template ? template.cover : DEFAULT_COVERS[events.length % DEFAULT_COVERS.length],
-      serviceOrder: ordenArmado || (template ? cloneServiceOrder(template.serviceOrder) : []),
+      serviceOrder: ordenArmado || (copiaFiel ? reapuntarBosquejosCopia(ordenClonado, mapaIds) : ordenClonado),
       worshipRoles: template ? cloneWorshipRoles(template.worshipRoles || []) : [],
       reminders: template ? cloneRecordatorios(template.reminders) : [],
       vistas: [],
       esPlantilla: !!esPlantilla,
       ministryId: ministryId || null,
       ministeriosInvitados: esPlantilla ? [] : limpiarInvitados(ministeriosInvitados, ministryId || null),
+      bosquejos: bosquejosCopia,
     };
     setEventsSynced((evs) => [...evs, newEvent]);
-    crearEventoCompleto(newEvent, userId).catch((e) => notifyError("No se pudo guardar el evento", e));
+    // Los bosquejos van después del setlist: cada uno apunta a un bloque que tiene que existir ya en la base.
+    crearEventoCompleto(newEvent, userId)
+      .then(() => (Object.keys(bosquejosCopia).length ? copiarBosquejosAEvento(newEvent.id, bosquejosCopia) : null))
+      .catch((e) => notifyError("No se pudo guardar el evento", e));
     // Encargados puestos en el asistente de un evento especial: se les avisa como a cualquier asignación.
     // (En una plantilla no: ahí son "encargados fijos" y se avisa al publicarla en fechas.)
     if (ordenArmado && !esPlantilla) {
@@ -1417,10 +1430,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     return newEvent;
   };
   // "Duplicar evento" (2026-12-03): copia igual (setlist, equipo, alertas) con título "… (1)".
+  // 2026-12-05: también el orden especial de cada canción (y sus cambios de tono) y los bosquejos de los
+  // predicadores; las diapositivas del bosquejo siguen ligadas a su bloque en la copia.
   const duplicarEvento = (ev) => {
     if (!ev) return;
     const titulo = tituloDuplicado(ev.title, events.map((e) => e.title));
-    createEvent({ templateId: ev.id, title: titulo, dateLabel: ev.dateLabel || "", date: ev.date || null, hora: ev.hora || null, location: ev.location || "", esPlantilla: !!ev.esPlantilla, ministryId: ev.ministryId || null, ministeriosInvitados: ev.ministeriosInvitados || [] });
+    createEvent({ templateId: ev.id, copiaFiel: true, title: titulo, dateLabel: ev.dateLabel || "", date: ev.date || null, hora: ev.hora || null, location: ev.location || "", esPlantilla: !!ev.esPlantilla, ministryId: ev.ministryId || null, ministeriosInvitados: ev.ministeriosInvitados || [] });
     setDraftFromTemplateId(null);
   };
   // "Publicar en varias fechas" (2026-11-20): un evento por cada fecha, clonado de la plantilla igual que
