@@ -1608,6 +1608,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   }, [planIglesia]); // eslint-disable-line react-hooks/exhaustive-deps
   // Barra arriba: se cierra por hoy (en este equipo) y vuelve al día siguiente.
   const [barraCerradaDia, setBarraCerradaDia] = useState(() => (barraCerradaHoy(perfil?.iglesia_id) ? hoyLocal() : null));
+  // Con una canción abierta (editándola o leyéndola, desde Canciones o desde el setlist) se esconden el
+  // encabezado y la barra del beneficio: en el celular le dejaban muy poco espacio a la letra (Eldin, 2026-12-06).
+  const editandoCancion = !!openSong && (tab === "canciones" || (tab === "eventos" && !!selectedEvent));
   const verBarraBeneficio = puedeActivarBeneficio(planIglesia) && barraCerradaDia !== hoyLocal();
   // Ventana de bienvenida del beneficio: sale cada vez que se abre la app; "Ahora no" la cierra solo hasta que se
   // cierre y se vuelva a abrir (pedido de Eldin, 2026-11-29).
@@ -2629,7 +2632,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {/* Beneficio de lanzamiento sin activar: barra arriba para los administradores (no en la consola en vivo). */}
-      {verBarraBeneficio && tab !== "envivo" && tab !== "proyeccion" && (
+      {/* Con una canción abierta, el encabezado y la barra del beneficio se esconden: en el celular, con el
+          teclado abierto, casi no quedaba espacio para la letra (Eldin, 2026-12-06). Queda solo una franja
+          del color del encabezado detrás de la hora/batería del teléfono. */}
+      {editandoCancion && <div aria-hidden="true" style={{ position: "sticky", top: 0, zIndex: 150, height: "env(safe-area-inset-top)", background: "var(--wf-brand-primary)", flexShrink: 0 }} />}
+      {verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && (
         <div style={{ position: "sticky", top: 0, zIndex: 150, background: "#E8821E", color: "#16324F", padding: "calc(8px + env(safe-area-inset-top)) 10px 8px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700 }}>
           <Gift size={17} style={{ flexShrink: 0 }} />
           <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>{textoBarraBeneficio(planIglesia.beneficio)}</span>
@@ -2708,7 +2715,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           index.css) — así el navy del header llega hasta el borde físico de la pantalla, detrás del
           notch/la muesca, en vez de dejar una franja sin pintar ahí (que en modo oscuro de iOS se veía
           negra en vez de fundirse con la app). */}
-      <div style={{ background: "var(--wf-brand-primary)", padding: "calc(16px + env(safe-area-inset-top)) 20px 26px", borderRadius: "0 0 28px 28px", position: "relative", overflow: "hidden" }}>
+      <div style={{ background: "var(--wf-brand-primary)", padding: "calc(16px + env(safe-area-inset-top)) 20px 26px", borderRadius: "0 0 28px 28px", position: "relative", overflow: "hidden", display: editandoCancion ? "none" : undefined }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", position: "relative", zIndex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
             {/* Fondo blanco detrás del logo (el ícono ya trae su propio fondo blanco, pero el círculo

@@ -1494,7 +1494,8 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
           <button data-tour="cancion-guardar" disabled={!canSave || isSaving} onClick={handleSaveClick} style={{ ...primaryBtn, width: "auto", minHeight: 40, padding: "8px 18px", opacity: canSave && !isSaving ? 1 : 0.4, cursor: canSave && !isSaving ? "pointer" : "not-allowed" }}>{isSaving ? "Guardando…" : "Guardar"}</button>
         </div>
         {/* Los pasos: en una canción nueva marcan el avance (1 de 4…); en una que ya existe son pestañas. */}
-        <div role="tablist" style={{ display: "flex", gap: 4, marginTop: 12 }}>
+        {/* Con el teclado abierto se esconden los pasos: se está escribiendo y así queda más letra a la vista. */}
+        <div role="tablist" style={{ display: keyboardInset > 0 ? "none" : "flex", gap: 4, marginTop: 12 }}>
           {[...PASOS_CANCION, ...(nueva ? [] : [["animacion", "Animación"]])].map(([val, label], i) => {
             const activo = subTab === val;
             const hecho = nueva && i < pasoIdx;
@@ -1571,7 +1572,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
 
       {subTab === "estructura" && <PasoEstructura cancion={draft} setCancion={setDraft} colorDe={badgeColor} />}
       {subTab === "letra" && <PasoLetra cancion={draft} setCancion={setDraft} colorDe={badgeColor} onIrAEstructura={() => irA("estructura")} />}
-      {subTab === "acordes" && <PasoAcordes cancion={draft} setCancion={setDraft} colorDe={badgeColor} grupos={acordesDeTonalidad(draft.key)} abajo={abajoAcordes} />}
+      {subTab === "acordes" && <PasoAcordes cancion={draft} setCancion={setDraft} colorDe={badgeColor} grupos={acordesDeTonalidad(draft.key)} abajo={abajoAcordes} tecladoAbierto={keyboardInset > 0} />}
       {subTab === "animacion" && <EditorAnimacionCancion draft={draft} setDraft={setDraft} />}
 
       {/* Atrás / Siguiente (solo canción nueva). Se esconde mientras el teclado está abierto. */}
