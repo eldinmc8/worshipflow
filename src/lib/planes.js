@@ -18,6 +18,8 @@ const listeners = new Set();
 const avisar = () => listeners.forEach((fn) => fn(actual));
 
 export function recargarPlan() {
+  // Sin rpc (pruebas con la base simulada) se queda sin plan: no se bloquea nada.
+  if (typeof supabase?.rpc !== "function") { pedido = Promise.resolve(null); return pedido; }
   pedido = supabase.rpc("mi_plan").then(({ data, error }) => {
     // Si falla (sin conexión, migración aún no aplicada), no se bloquea nada: la base igual protege.
     actual = error ? null : data;

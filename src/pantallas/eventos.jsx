@@ -1,10 +1,11 @@
 // Eventos: calendario y lista, detalle del evento y su Setlist (bloques, encargados, equipo de alabanza, bosquejo). Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import ConPlan from "../components/ConPlan.jsx";
-import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered } from "lucide-react";
+import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, Lock } from "lucide-react";
 import OrdenCancionEvento from "../components/OrdenCancionEvento.jsx";
 import CopiarDeOtroCulto from "../components/CopiarDeOtroCulto.jsx";
 import { ElegirRepertorio } from "../components/Repertorios.jsx";
 import { AvisoPlan } from "../components/ConPlan.jsx";
+import { usePlan, permite, abrirPlanes } from "../lib/planes.js";
 import { ordenEventoDe, resumenOrden } from "../lib/ordenEvento.js";
 import { bosquejoTieneCambiosSinEnviar, esBloquePredicacion } from "../lib/bosquejos.js";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -1282,6 +1283,8 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
     <button onClick={(e) => abrirMenuItem(e, it)} onPointerDown={(e) => e.stopPropagation()} title="Más opciones" aria-label={`Opciones de ${nombreDeItem(it)}`} style={{ ...iconGhost, width: 32, height: 32, borderRadius: 10, border: "1px solid var(--wf-border)", flexShrink: 0 }}><MoreHorizontal size={16} /></button>
   );
   const cancionesEvento = event.serviceOrder.filter((i) => i.type === "cancion").length;
+  const primeraCancion = event.serviceOrder.find((i) => i.type === "cancion" && library.some((s) => s.id === i.songId)) || null;
+  const modoMusicoPermitido = permite(usePlan(), "modo_musico");
   const bloqueAlabanza = event.serviceOrder.find((i) => isWorshipBlock(i));
   const personasAlabanza = (event.worshipRoles || []).reduce((acc, r) => acc + (r.members || []).length, 0);
   const tieneOtros = event.serviceOrder.some((i) => i.type === "slide" || i.type === "biblia");
@@ -1404,6 +1407,17 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
                 {!p.hecho && <ChevronRight size={16} color="var(--wf-faint)" />}
               </button>
             ))}
+          </div>
+        )}
+        {/* Modo Músico del setlist (2026-12-06, igual que el de un repertorio): abre el primer canto con el
+            auto-avance prendido y al terminar cada canción pasa sola a la siguiente del culto. */}
+        {!ordenando && primeraCancion && (
+          <div style={{ display: "flex", justifyContent: "flex-end", margin: "6px 0 8px" }}>
+            <button onClick={() => (modoMusicoPermitido ? onOpenSong(primeraCancion.songId, primeraCancion.id, { modoMusico: true }) : abrirPlanes())}
+              title={modoMusicoPermitido ? "Acordes con avance automático; al terminar una canción pasa sola a la siguiente" : "Modo Músico es parte de los planes Ministerio e Iglesia"}
+              style={{ display: "flex", alignItems: "center", gap: 6, height: 32, padding: "0 12px", borderRadius: 10, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", ...(modoMusicoPermitido ? { background: "var(--wf-brand-accent)", border: "none", color: "var(--wf-on-brand-accent)" } : { background: "var(--wf-hover)", border: "1px dashed var(--wf-border)", color: "var(--wf-muted)" }) }}>
+              {modoMusicoPermitido ? <Radio size={14} /> : <Lock size={14} />} Modo Músico
+            </button>
           </div>
         )}
         {ordenando ? (
