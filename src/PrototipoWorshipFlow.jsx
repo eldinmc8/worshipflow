@@ -2965,7 +2965,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           onAddEncargado={addEncargado} onSetEncargadoStatus={setEncargadoStatus} onSetEncargadoLead={setEncargadoLead} onRemoveEncargado={removeEncargado}
           onAddWorshipRole={addWorshipRole} onRemoveWorshipRole={removeWorshipRole} onAddWorshipRoleMember={addWorshipRoleMember} onSetWorshipRoleMemberStatus={setWorshipRoleMemberStatus} onSetWorshipRoleMemberLead={setWorshipRoleMemberLead} onRemoveWorshipRoleMember={removeWorshipRoleMember}
           onViewMinistry={(id) => { setTab("ministerios"); setSelectedMinistryId(id); }}
-          onOpenSong={(songId, itemId, op) => setOpenSong({ id: songId, mode: "view", itemId, modoMusico: !!op?.modoMusico })}
+          onOpenSong={(songId, itemId) => setOpenSong({ id: songId, mode: "view", itemId })}
           onAddReminder={(cantidad, unidad) => addReminder(selectedEvent.id, cantidad, unidad)}
           onRemoveReminder={(reminderId) => removeReminder(selectedEvent.id, reminderId)}
           onSetHora={(hora) => setEventHora(selectedEvent.id, hora)}
@@ -3034,11 +3034,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         // Si YO soy el líder ahora mismo y cambio de canción (‹ ›/swipe), el resto tiene que enterarse —
         // se manda ANTES de navegar localmente, con el id del ítem del Setlist al que voy (no el de la
         // canción sola: la misma canción puede repetirse varias veces en el Setlist).
-        const goToItem = (item, enterDir, modoMusico = !!openSong.modoMusico) => {
+        const goToItem = (item, enterDir) => {
           if (isLiveNow && musicoState?.liderId === DEVICE_ID) {
             updateMusicoState({ songItemId: item.id, sectionIdx: 0, heartbeat: new Date().toISOString() });
           }
-          setOpenSong({ id: item.songId, mode: "view", itemId: item.id, enterDir, modoMusico });
+          setOpenSong({ id: item.songId, mode: "view", itemId: item.id, enterDir });
         };
         return (
           <SongView
@@ -3049,8 +3049,6 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             song={displaySong} isAdminViewer={puedeGestionarCanciones} mode="setlist" positionLabel={positionLabel}
             structureOverride={currentItem?.structure}
             enterDirection={openSong.enterDir}
-            autoInicio={!!openSong.modoMusico && !isLiveNow}
-            alTerminar={openSong.modoMusico && !isLiveNow && nextItem ? () => goToItem(nextItem, "next", true) : undefined}
             onBack={() => window.history.back()}
             onEdit={() => { setTab("canciones"); setOpenSong({ id: openSong.id, mode: "edit" }); }}
             onTranspose={transposeSong} onDelete={deleteSong}
