@@ -13,7 +13,6 @@ import { useCerrarConAtras } from "../lib/atras.js";
 import { listarAdjuntos, tipoDeArchivo, subirAdjunto, agregarEnlace, borrarAdjunto, renombrarAdjunto, agruparAdjuntos, esVideo, tituloParaArchivo, SUGERENCIAS_ENLACE, SUGERENCIAS_ARCHIVO } from "../lib/adjuntosCancion.js";
 import VisorImagen from "../components/VisorImagen.jsx";
 import { notifyError, showToast } from "../lib/toast.js";
-import { supabase } from "../lib/supabaseClient.js";
 import { cargarNotas, guardarNota, DUENO_EQUIPO } from "../lib/notasSeccion.js";
 import { clavesDeOrden } from "../lib/clavesNota.js";
 import { clearMusicoLive } from "../lib/musicoLive.js";
@@ -793,31 +792,10 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
   const tonoQueLeo = song ? transposeChordToken(displayedKey, inst.semitonos - cejilla) : null;
   const cambios = song ? cambiosPorPosicion(order, song.blocks) : [];
 
-  // ---- Fuera de una transmisión en vivo (repaso/ensayo): sigue igual que siempre — cualquiera que
-  // tenga la MISMA canción abierta se sincroniza por un canal ad-hoc (song.id), sin un líder fijo,
-  // "cualquiera que ajuste algo se transmite a los demás". ----
-  const musicoChannelRef = useRef(null);
-  // Ensayo juntos es opcional: solo quien lo activa comparte y recibe sección/tempo/auto-avance con
-  // los demás que también lo activaron. Se recuerda en este dispositivo hasta cerrar la app.
-  const [ensayoJuntos, setEnsayoJuntosState] = useState(() => { try { return sessionStorage.getItem("wf-ensayo-juntos") === "1"; } catch { return false; } });
-  const setEnsayoJuntos = (v) => { setEnsayoJuntosState(v); try { sessionStorage.setItem("wf-ensayo-juntos", v ? "1" : "0"); } catch { /* sin storage */ } };
-  useEffect(() => {
-    if (!song || liveSync?.active || !ensayoJuntos) return; // en vivo usa musico_en_vivo (líder/seguidor), no este canal
-    const channel = supabase.channel(`musico-${song.id}`);
-    channel.on("broadcast", { event: "sync" }, ({ payload }) => {
-      setAutoMode(payload.autoMode);
-      setLiveBpm(payload.liveBpm);
-      setCurrentSectionIdx(payload.currentSectionIdx);
-      indexRefs.current[payload.currentSectionIdx]?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }).subscribe();
-    musicoChannelRef.current = channel;
-    return () => { supabase.removeChannel(channel); musicoChannelRef.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [song?.id, liveSync?.active, ensayoJuntos]);
-  const broadcastMusico = (patch) => {
-    musicoChannelRef.current?.send({ type: "broadcast", event: "sync", payload: { autoMode, liveBpm, currentSectionIdx, ...patch } });
-  };
-
+  // ---- Fuera de vivo (ensayo de un culto, repertorio, canción suelta), desde 2026-12-06: ya no existe
+  // "Ensayar juntos". liveSync llega con ensayo: true (canal propio de ese ensayo, src/lib/ensayoDirigido.js)
+  // y se usa la MISMA lógica de líder/seguidor que en vivo: "Dirigir a los músicos" / "Unirme a <nombre>".
+  // Sin liveSync (no debería pasar) cada uno va a su ritmo, con auto-avance y TAP solo para él.
   // ---- En vivo: líder/seguidor por transmisión (ver tabla musico_en_vivo — src/lib/musicoLive.js —,
   // DEVICE_ID/musicoState en el componente principal). El primero que toque "Modo Músico" sin que haya
   // ya un líder activo se vuelve el líder: nada de temporizador por BPM, solo "espejo" — cada vez que
@@ -866,6 +844,14 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
     setCurrentSectionIdx(liveSync.state.sectionIdx || 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveSync?.itemId]);
+
+  // Ensayo (fuera de vivo): si quien dirige abre otra canción desde la lista del culto o del repertorio
+  // (no solo con Anterior/Siguiente), los que se unieron lo siguen a esa canción.
+  useEffect(() => {
+    if (!liveSync?.ensayo || !isLeaderMe || liveSync.itemId == null) return;
+    if (liveSync.state?.songItemId !== liveSync.itemId) liveSync.onUpdate({ songItemId: liveSync.itemId, sectionIdx: 0, heartbeat: new Date().toISOString() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveSync?.itemId, isLeaderMe]);
 
   // Late del líder: mientras este dispositivo sea el líder en vivo, avisa "sigo aquí" cada pocos
   // segundos aunque no haya movido nada — si no, un tramo largo sin cambiar de sección haría ver al
@@ -970,13 +956,11 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
     setCurrentSectionIdx(clamped);
     indexRefs.current[clamped]?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (isLeaderMe) liveSync.onUpdate({ sectionIdx: clamped, heartbeat: new Date().toISOString() });
-    else if (!isLive) broadcastMusico({ currentSectionIdx: clamped }); // seguidor: solo local, no transmite nada
   };
   const toggleAutoMode = () => {
     if (!porMiCuenta) return; // quien dirige o sigue no usa auto-avance: todo va a mano, en espejo
     const next = !autoMode;
     setAutoMode(next);
-    broadcastMusico({ autoMode: next });
   };
   // Unirse a quien dirige: desde ahora este dispositivo refleja su canción y su sección.
   const unirme = () => {
@@ -1004,7 +988,6 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
       const avgMs = intervals.reduce((a, b) => a + b, 0) / intervals.length;
       const bpm = Math.round(60000 / avgMs);
       setLiveBpm(bpm);
-      broadcastMusico({ liveBpm: bpm });
     }
   };
   useEffect(() => {
@@ -1016,7 +999,7 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
     const durationMs = Math.max(1500, ((block.bars || 8) * beatsPerBar / liveBpm) * 60000);
     const timer = setTimeout(() => {
       if (currentSectionIdx >= order.length - 1) { // se acabó la canción
-        setAutoMode(false); broadcastMusico({ autoMode: false });
+        setAutoMode(false);
         alTerminar?.(); // repertorio en Modo Músico: pasa sola a la siguiente
         return;
       }
@@ -1198,8 +1181,8 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
       )}
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, background: (autoMode || isLeaderMe) ? "var(--wf-active-bg)" : "var(--wf-bg)", border: `1px solid ${(autoMode || isLeaderMe) ? "var(--wf-brand-accent)" : "var(--wf-divider)"}`, borderRadius: 16, padding: "8px 10px", marginBottom: 16, flexWrap: "wrap" }}>
-        {/* En vivo, Modo Músico es voluntario: alguien dirige, y cada músico decide si se une o va a su
-            propio ritmo. Fuera de vivo, "Ensayar juntos" hace lo mismo sin un líder fijo.
+        {/* Modo Músico es voluntario: alguien dirige, y cada músico decide si se une o va a su propio
+            ritmo. Igual en vivo y en un ensayo/repertorio/canción suelta (cada ensayo con su canal).
             Plan Gratis: sin Modo Músico (auto-avance, dirigir, ensayar juntos) — se ven los acordes y se
             avanza a mano, y el candado abre la ventana de planes. */}
         {!modoMusicoPermitido ? (
@@ -1231,11 +1214,6 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
             <button onClick={toggleAutoMode} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 6, background: autoMode ? "var(--wf-brand-accent)" : "var(--wf-card)", color: autoMode ? "var(--wf-on-brand-accent)" : "var(--wf-text)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
               {autoMode ? <><Pause size={13} /> Auto-avance: ON</> : <><Play size={13} /> Auto-avance</>}
             </button>
-            {!isLive && (
-              <button onClick={() => setEnsayoJuntos(!ensayoJuntos)} title="Comparte sección y tempo con quienes también lo activen en esta canción" className="hoverable" style={{ display: "flex", alignItems: "center", gap: 6, background: ensayoJuntos ? "var(--wf-active-bg)" : "var(--wf-card)", color: "var(--wf-text)", border: `1px solid ${ensayoJuntos ? "var(--wf-brand-accent)" : "var(--wf-border)"}`, borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
-                <Users size={13} /> {ensayoJuntos ? "Ensayando juntos" : "Ensayar juntos"}
-              </button>
-            )}
           </>
         )}
         {notas.disponible && (
@@ -1255,6 +1233,7 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
           <button
             onClick={async () => {
               if (!(await confirmDialog("¿Reiniciar Modo Músico? Nadie va a quedar dirigiendo, y cualquiera podrá tocar \"Dirigir a los músicos\".", { textoConfirmar: "Reiniciar" }))) return;
+              if (liveSync.ensayo) { liveSync.onReset?.(); return; }
               clearMusicoLive(iglesiaId).catch((e) => notifyError("No se pudo reiniciar Modo Músico", e));
             }}
             title="El líder se quedó pegado (perdió conexión, cerró la app) — esto reinicia Modo Músico para todos"

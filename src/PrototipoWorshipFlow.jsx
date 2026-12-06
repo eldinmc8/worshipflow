@@ -28,6 +28,7 @@ import { pistaDeCancion, normalizarPista, itemDeDiapositivaCancion, clavePista }
 import { esCuentaRegresiva, slideCuentaRegresiva, conHoraFinal, arrancarSiHaceFalta, slideCuentaAlMomento, normalizarCuenta, itemCuentaRegresiva } from "./lib/cuentaRegresiva.js";
 import { confirmDialog } from "./lib/confirm.js";
 import { updateMusicoLive, clearMusicoLive, getMusicoLive, subscribeMusicoLive } from "./lib/musicoLive.js";
+import { canalDeEnsayo, useEnsayoDirigido } from "./lib/ensayoDirigido.js";
 import { escucharEstadoVideo } from "./lib/liveSession.js";
 import { elegirOtraPantalla, medidasVentana, motivoSinSegundaPantalla } from "./lib/segundaPantalla.js";
 import { controlInicial, aplicarAccion } from "./lib/videoControl.js";
@@ -2197,6 +2198,25 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     return () => { unsubscribe(); window.removeEventListener("online", refrescar); };
   }, [myIglesiaId]);
 
+  // ---- Dirigir a los músicos FUERA de vivo (2026-12-06, src/lib/ensayoDirigido.js): ensayo de un culto
+  // que no está en vivo, un repertorio o una canción suelta. Un canal por ensayo (sin base de datos); se
+  // queda abierto al pasar de canción porque vive aquí y no en SongView.
+  // Se mantiene mientras se está dentro de ese culto o repertorio (aunque se vuelva a la lista para elegir
+  // otra canción), así quien dirige no pierde el mando ni los demás quedan en pausa.
+  const viendoCancion = openSong?.mode === "view";
+  const canalEnsayo = !myIglesiaId || (openSong && !viendoCancion) ? null
+    : tab === "eventos" && selectedEvent ? (selectedEvent.id === liveEventId ? null : canalDeEnsayo("evento", selectedEvent.id))
+    : tab === "canciones" && (openSong?.repertorioId || repertorioAbiertoId) ? canalDeEnsayo("repertorio", openSong?.repertorioId || repertorioAbiertoId)
+    : tab === "canciones" && viendoCancion ? canalDeEnsayo("cancion", openSong.id)
+    : null;
+  const ensayo = useEnsayoDirigido(canalEnsayo, DEVICE_ID);
+  // Lo que SongView necesita para líder/seguidor en un ensayo (misma forma que liveSync de vivo).
+  const syncEnsayo = (itemId, onFollowItem) => canalEnsayo ? {
+    active: true, ensayo: true, deviceId: DEVICE_ID, itemId, state: ensayo.estado,
+    onUpdate: ensayo.actualizar, onReset: ensayo.reiniciar, unido: ensayo.unido, setUnido: ensayo.setUnido,
+    myName, onFollowItem,
+  } : null;
+
   // ---- Ministerios ----
   // (ministries se declara más arriba, junto a isEventAssignedToMe — la lista de eventos lo necesita)
   const [selectedMinistryId, setSelectedMinistryId] = useState(null);
@@ -2882,7 +2902,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         const pos = lista.findIndex((s) => s.id === openSong.id);
         const prev = pos > 0 ? lista[pos - 1] : null;
         const next = pos >= 0 && pos < lista.length - 1 ? lista[pos + 1] : null;
-        const ir = (song, enterDir, modoMusico = false) => setOpenSong({ id: song.id, mode: "view", repertorioId: openSong.repertorioId, enterDir, modoMusico });
+        const ir = (song, enterDir, modoMusico = false) => {
+          // Quien dirige el ensayo del repertorio lleva a los que se unieron a la canción a la que pasa.
+          if (ensayo.estado?.liderId === DEVICE_ID) ensayo.actualizar({ songItemId: song.id, sectionIdx: 0, heartbeat: new Date().toISOString() });
+          setOpenSong({ id: song.id, mode: "view", repertorioId: openSong.repertorioId, enterDir, modoMusico });
+        };
         // Orden propio del repertorio (2026-12-06): la misma copia que arma un culto con su "Orden para este culto".
         const itemRep = rep ? itemDeRepertorio(rep, openSong.id) : {};
         // Tono propio del repertorio (2026-11-27): se ve en ese tono; la canción de la biblioteca no cambia.
@@ -2900,11 +2924,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             autoInicio={!!openSong.modoMusico} alTerminar={openSong.modoMusico && next ? () => ir(next, "next", true) : undefined}
             positionLabel={pos >= 0 && lista.length > 1 ? `${pos + 1} de ${lista.length}` : null} positionDonde={rep ? `en ${rep.nombre}` : ""}
             onPrev={prev ? () => ir(prev, "prev", !!openSong.modoMusico) : null} onNext={next ? () => ir(next, "next", !!openSong.modoMusico) : null}
-            prevTitle={prev?.title} nextTitle={next?.title} />
+            prevTitle={prev?.title} nextTitle={next?.title}
+            liveSync={syncEnsayo(openSong.id, (songId) => { const s = lista.find((x) => x.id === songId); if (s) setOpenSong({ id: s.id, mode: "view", repertorioId: openSong.repertorioId }); })} />
         );
       })()}
       {tab === "canciones" && openSong && openSong.mode === "view" && !openSong.repertorioId && (
-        <SongView song={library.find((s) => s.id === openSong.id)} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="biblioteca" onBack={() => window.history.back()} onEdit={() => setOpenSong({ id: openSong.id, mode: "edit" })} onTranspose={transposeSong} onDelete={deleteSong} />
+        <SongView song={library.find((s) => s.id === openSong.id)} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="biblioteca" onBack={() => window.history.back()} onEdit={() => setOpenSong({ id: openSong.id, mode: "edit" })} onTranspose={transposeSong} onDelete={deleteSong}
+          liveSync={syncEnsayo(openSong.id, () => {})} />
       )}
       {tab === "canciones" && openSong && openSong.mode === "edit" && (
         <SongEditor
@@ -3037,6 +3063,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         const goToItem = (item, enterDir) => {
           if (isLiveNow && musicoState?.liderId === DEVICE_ID) {
             updateMusicoState({ songItemId: item.id, sectionIdx: 0, heartbeat: new Date().toISOString() });
+          } else if (!isLiveNow && ensayo.estado?.liderId === DEVICE_ID) {
+            ensayo.actualizar({ songItemId: item.id, sectionIdx: 0, heartbeat: new Date().toISOString() });
           }
           setOpenSong({ id: item.songId, mode: "view", itemId: item.id, enterDir });
         };
@@ -3055,8 +3083,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             onPrev={prevItem ? () => goToItem(prevItem, "prev") : null}
             onNext={nextItem ? () => goToItem(nextItem, "next") : null}
             prevTitle={prevTitle} nextTitle={nextTitle}
-            liveSync={{
-              active: isLiveNow,
+            liveSync={isLiveNow ? {
+              active: true,
               deviceId: DEVICE_ID,
               itemId: currentItem?.id ?? null,
               state: musicoState,
@@ -3068,7 +3096,10 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
                 const item = songItems.find((it) => it.id === itemId);
                 if (item) setOpenSong({ id: item.songId, mode: "view", itemId: item.id });
               },
-            }}
+            } : syncEnsayo(currentItem?.id ?? null, (itemId) => {
+              const item = songItems.find((it) => it.id === itemId);
+              if (item) setOpenSong({ id: item.songId, mode: "view", itemId: item.id });
+            })}
           />
         );
       })()}
