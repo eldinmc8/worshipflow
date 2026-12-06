@@ -393,7 +393,9 @@ function CuadroTextoAcordes({ lineas, onListo, onActivo, insertarRef, barraRef }
   );
 }
 
-export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecladoAbierto = false }) {
+export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecladoAbierto = false, topeTeclado = null }) {
+  // Con el teclado abierto el panel se pega justo encima de él (sin hueco); si no, va abajo como siempre.
+  const sitioPanel = topeTeclado != null ? { top: topeTeclado, bottom: "auto", transform: "translateY(-100%)" } : { bottom: abajo };
   const partes = partesUnicas(cancion);
   const [sel, setSel] = useState(null); // { k, i, n, pos } n = número de palabra o "fin"; pos = antes de qué letra
   const [comoTexto, setComoTexto] = useState(false);
@@ -533,7 +535,7 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecla
       })}
 
       {sel && !comoTexto && (
-        <div ref={barraRef} style={{ position: "fixed", left: 0, right: 0, bottom: abajo, background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.12)", padding: "6px 0 8px", zIndex: 46 }}>
+        <div ref={barraRef} style={{ position: "fixed", left: 0, right: 0, ...sitioPanel, background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.12)", padding: "6px 0 8px", zIndex: 46 }}>
           <div style={{ maxWidth: 820, margin: "0 auto", padding: "0 12px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
               <Music size={14} color="#1F8A73" />
@@ -573,7 +575,7 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecla
       )}
 
       {comoTexto && (
-        <div ref={barraRef} style={{ position: "fixed", left: 0, right: 0, bottom: abajo, background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.12)", padding: tecladoAbierto ? "6px 0" : "8px 0 10px", zIndex: 46 }}>
+        <div ref={barraRef} style={{ position: "fixed", left: 0, right: 0, ...sitioPanel, background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.12)", padding: tecladoAbierto ? "6px 0" : "8px 0 10px", zIndex: 46 }}>
           <div style={{ maxWidth: 820, margin: "0 auto", padding: "0 12px" }}>
             {/* Con el teclado abierto sobra la explicación: queda solo la fila de acordes, delgada. */}
             <div style={{ display: tecladoAbierto ? "none" : "block", fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>

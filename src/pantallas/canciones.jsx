@@ -1414,12 +1414,16 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
   // En celular, el teclado tapa lo que está "fixed" abajo: window.visualViewport dice cuánto ocupa,
   // para subir la barra de acordes justo encima (y esconder Atrás/Siguiente mientras se escribe).
   const [keyboardInset, setKeyboardInset] = useState(0);
+  // Borde de arriba del teclado, medido desde arriba de la pantalla visible. La barra de acordes se
+  // pega ahí (con "top"): medirla desde abajo dejaba un hueco en algunos Android (Eldin, 2026-12-06).
+  const [topeTeclado, setTopeTeclado] = useState(null);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
     const onViewportChange = () => {
       const inset = window.innerHeight - vv.height - vv.offsetTop;
       setKeyboardInset(inset > 100 ? inset : 0);
+      setTopeTeclado(inset > 100 ? vv.offsetTop + vv.height : null);
     };
     vv.addEventListener("resize", onViewportChange);
     vv.addEventListener("scroll", onViewportChange);
@@ -1551,7 +1555,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
 
       {subTab === "estructura" && <PasoEstructura cancion={draft} setCancion={setDraft} colorDe={badgeColor} />}
       {subTab === "letra" && <PasoLetra cancion={draft} setCancion={setDraft} colorDe={badgeColor} onIrAEstructura={() => irA("estructura")} />}
-      {subTab === "acordes" && <PasoAcordes cancion={draft} setCancion={setDraft} colorDe={badgeColor} grupos={acordesDeTonalidad(draft.key)} abajo={abajoAcordes} tecladoAbierto={keyboardInset > 0} />}
+      {subTab === "acordes" && <PasoAcordes cancion={draft} setCancion={setDraft} colorDe={badgeColor} grupos={acordesDeTonalidad(draft.key)} abajo={abajoAcordes} tecladoAbierto={keyboardInset > 0} topeTeclado={topeTeclado} />}
       {subTab === "animacion" && <EditorAnimacionCancion draft={draft} setDraft={setDraft} />}
 
       {/* Atrás / Siguiente (solo canción nueva). Se esconde mientras el teclado está abierto. */}
