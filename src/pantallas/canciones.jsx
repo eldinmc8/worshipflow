@@ -1411,24 +1411,49 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
   const raizRef = useRef(null);
   const sinLetra = Object.values(draft.blocks).every((b) => !(b.lines || []).some((l) => String(l).trim())) && Object.values(draft.letra || {}).every((s) => !(s || []).some((x) => (x || []).some((l) => String(l).trim())));
 
-  // En celular, el teclado tapa lo que está "fixed" abajo: window.visualViewport dice cuánto ocupa,
-  // para subir la barra de acordes justo encima (y esconder Atrás/Siguiente mientras se escribe).
+  // En celular, el teclado tapa lo que está "fixed" abajo: hay que saber si está abierto y dónde empieza,
+  // para pegar la barra de acordes justo encima (y esconder Atrás/Siguiente y la barra de la app).
+  // Ojo (Eldin, 2026-12-06), hay que aguantar dos cosas:
+  // - Unos Android achican toda la página al abrir el teclado y otros solo lo visible: se detecta con un
+  //   cuadro de texto enfocado + que lo visible se achicó mucho frente a lo más alto visto.
+  // - Con el tamaño de letra Grande/Muy grande hay zoom en <html>: los px de "top" se agrandan, por eso
+  //   se divide entre el zoom (antes quedaba un hueco entre el teclado y la barra).
   const [keyboardInset, setKeyboardInset] = useState(0);
-  // Borde de arriba del teclado, medido desde arriba de la pantalla visible. La barra de acordes se
-  // pega ahí (con "top"): medirla desde abajo dejaba un hueco en algunos Android (Eldin, 2026-12-06).
-  const [topeTeclado, setTopeTeclado] = useState(null);
+  const [topeTeclado, setTopeTeclado] = useState(null); // borde de arriba del teclado, en px de la página
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const onViewportChange = () => {
-      const inset = window.innerHeight - vv.height - vv.offsetTop;
-      setKeyboardInset(inset > 100 ? inset : 0);
-      setTopeTeclado(inset > 100 ? vv.offsetTop + vv.height : null);
+    const masAlto = { ancho: window.innerWidth, alto: Math.max(window.innerHeight, vv.height) };
+    const escribiendo = () => {
+      const a = document.activeElement;
+      if (!a) return false;
+      if (a.tagName === "TEXTAREA" || a.isContentEditable) return true;
+      return a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range", "color", "file"].includes(a.type);
     };
-    vv.addEventListener("resize", onViewportChange);
-    vv.addEventListener("scroll", onViewportChange);
-    onViewportChange();
-    return () => { vv.removeEventListener("resize", onViewportChange); vv.removeEventListener("scroll", onViewportChange); };
+    const revisar = () => {
+      if (window.innerWidth !== masAlto.ancho) { masAlto.ancho = window.innerWidth; masAlto.alto = 0; }
+      const tapado = window.innerHeight - vv.height - vv.offsetTop; // teclado encima de la página
+      const enfocado = escribiendo();
+      if (!enfocado) masAlto.alto = Math.max(masAlto.alto, window.innerHeight, vv.height);
+      const abierto = enfocado && (tapado > 100 || masAlto.alto - vv.height > 150);
+      const zoom = parseFloat(document.documentElement.style.zoom) || 1;
+      setKeyboardInset(abierto ? Math.max(tapado, 1) : 0);
+      setTopeTeclado(abierto ? (vv.offsetTop + vv.height) / zoom : null);
+      if (abierto) document.documentElement.dataset.teclado = "1"; else delete document.documentElement.dataset.teclado;
+    };
+    let t;
+    const luego = () => { clearTimeout(t); t = setTimeout(revisar, 120); };
+    vv.addEventListener("resize", revisar);
+    vv.addEventListener("scroll", revisar);
+    document.addEventListener("focusin", luego);
+    document.addEventListener("focusout", luego);
+    revisar();
+    return () => {
+      clearTimeout(t);
+      vv.removeEventListener("resize", revisar); vv.removeEventListener("scroll", revisar);
+      document.removeEventListener("focusin", luego); document.removeEventListener("focusout", luego);
+      delete document.documentElement.dataset.teclado;
+    };
   }, []);
 
   // Avisa al contenedor si hay cambios sin guardar y le deja a mano el borrador actual (ver la

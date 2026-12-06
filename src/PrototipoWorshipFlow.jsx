@@ -3167,7 +3167,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           — solo la isla tapa el fondo y a los lados siguen viéndose el orden del culto y la vista
           previa hasta abajo, como en una app de Office. La consola deja su propio espacio abajo
           (ver paddingBottom en MultimediaControl) para que ninguna diapositiva quede tapada. */}
-      <div ref={bottomNavRef} style={navEncogida
+      <div ref={bottomNavRef} className="wf-nav-inferior" style={navEncogida
         ? { position: "absolute", right: 14, bottom: 0, display: "flex", padding: "0 0 calc(12px + env(safe-area-inset-bottom))", zIndex: 40, pointerEvents: "none" }
         : navFlotante
         ? { position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", justifyContent: "center", alignItems: "center", gap: 8, padding: "0 0 calc(12px + env(safe-area-inset-bottom))", zIndex: 40, pointerEvents: "none" }

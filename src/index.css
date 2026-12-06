@@ -520,3 +520,8 @@ img, svg {
 
 /* Mensaje para la congregación (components/AvisoCongregacion.jsx): entra desde abajo. */
 @keyframes wfAvisoEntra { from { opacity: 0; transform: translateY(40%); } to { opacity: 1; transform: translateY(0); } }
+
+/* Con el teclado abierto en el editor de canciones (lo marca SongEditor en <html data-teclado>), la
+   barra de navegación de la app se esconde: en los Android que achican la página quedaba encima del
+   teclado, debajo de la barra de acordes (Eldin, 2026-12-06). */
+html[data-teclado="1"] .wf-nav-inferior { display: none !important; }

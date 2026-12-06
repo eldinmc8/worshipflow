@@ -353,14 +353,18 @@ function CuadroTextoAcordes({ lineas, onListo, onActivo, insertarRef, barraRef }
     mostrarEntre(el, r.top, r.bottom, barraRef?.current);
   });
   // Cuando sale el teclado (o cambia de tamaño) se vuelve a acomodar el renglón del cursor.
+  // (Se escucha una sola vez: al abrirse el teclado el editor se vuelve a dibujar y, si se volviera a
+  // escuchar en cada dibujo, la espera se cancelaba antes de acomodar.)
+  const verCursorRef = useRef(verCursor);
+  verCursorRef.current = verCursor;
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
     let t;
-    const alCambiar = () => { clearTimeout(t); t = setTimeout(verCursor, 80); };
+    const alCambiar = () => { clearTimeout(t); t = setTimeout(() => verCursorRef.current(), 150); };
     vv.addEventListener("resize", alCambiar);
     return () => { clearTimeout(t); vv.removeEventListener("resize", alCambiar); };
-  });
+  }, []);
   useLayoutEffect(() => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.max(el.scrollHeight, 80)}px`; } }, [texto]);
   const cambiar = (t) => {
     setTexto(t);
