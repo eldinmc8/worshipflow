@@ -1638,29 +1638,33 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
               >
                 {item.type === "cancion" && song ? (
                   <>
-                    {canEdit ? (
-                      <select
-                        value={effectiveKey}
-                        onChange={(e) => onSetSongKey(item.id, e.target.value, song.key)}
-                        title="Tonalidad para este evento"
-                        style={{ width: getNotacion() === "solfeo" ? 96 : 68, borderRadius: 10, border: `1px solid ${item.keyOverride ? "var(--wf-brand-accent)" : "var(--wf-border-soft)"}`, fontSize: 10, fontWeight: 700, padding: "3px 2px", color: item.keyOverride ? "var(--wf-brand-accent)" : "var(--wf-text-2)", background: "var(--wf-card)", flexShrink: 0 }}
-                      >
-                        {(() => {
-                          const opciones = opcionesTonalidadSetlist(song.key);
-                          // Un cambio viejo que no encaje (ej. hecho antes de esta regla) se sigue mostrando tal cual.
-                          // "C / Am": con su relativa al lado, para quien piensa en el menor (pedido de un músico, 2026-11-24).
-                          return (opciones.includes(effectiveKey) ? opciones : [effectiveKey, ...opciones]).map((k) => <option key={k} value={k}>{relativa(k) ? `${acordeEn(k)} / ${acordeEn(relativa(k))}` : acordeEn(k)}</option>);
-                        })()}
-                      </select>
-                    ) : (
-                      <span style={{ minWidth: 22, height: 22, padding: "0 4px", boxSizing: "border-box", borderRadius: 11, border: "1px solid var(--wf-border-soft)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{acordeEn(effectiveKey)}</span>
-                    )}
-                    <span style={{ fontSize: 11, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 16, padding: "3px 8px", flexShrink: 0 }}>{song.tempo} bpm</span>
-                    <span onClick={() => onOpenSong(song.id, item.id)} title="Abrir para tocar en vivo" style={{ flex: 1, minWidth: 0, cursor: "pointer" }}>
-                      <span style={{ display: "block", fontSize: 13, fontWeight: 600 }}>{song.title}</span>
-                      {ordenEventoDe(item) && (
-                        <span style={{ display: "block", fontSize: 11, color: "#1F8A73", fontWeight: 600, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title="Orden solo para este culto">Orden especial: {resumenOrden(song, item, library)}</span>
-                      )}
+                    {/* El título usa todo el ancho; el tono y los bpm van debajo (Eldin, 2026-12-06:
+                        al lado del título lo partían en 3-4 renglones en el celular). */}
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span onClick={() => onOpenSong(song.id, item.id)} title="Abrir para tocar en vivo" style={{ display: "block", fontSize: 14, fontWeight: 600, lineHeight: 1.3, cursor: "pointer", overflowWrap: "anywhere" }}>{song.title}</span>
+                      <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+                        {canEdit ? (
+                            <select
+                              value={effectiveKey}
+                              onChange={(e) => onSetSongKey(item.id, e.target.value, song.key)}
+                              title="Tonalidad para este evento"
+                              style={{ width: getNotacion() === "solfeo" ? 96 : 68, borderRadius: 10, border: `1px solid ${item.keyOverride ? "var(--wf-brand-accent)" : "var(--wf-border-soft)"}`, fontSize: 10, fontWeight: 700, padding: "3px 2px", color: item.keyOverride ? "var(--wf-brand-accent)" : "var(--wf-text-2)", background: "var(--wf-card)", flexShrink: 0 }}
+                            >
+                              {(() => {
+                                const opciones = opcionesTonalidadSetlist(song.key);
+                                // Un cambio viejo que no encaje (ej. hecho antes de esta regla) se sigue mostrando tal cual.
+                                // "C / Am": con su relativa al lado, para quien piensa en el menor (pedido de un músico, 2026-11-24).
+                                return (opciones.includes(effectiveKey) ? opciones : [effectiveKey, ...opciones]).map((k) => <option key={k} value={k}>{relativa(k) ? `${acordeEn(k)} / ${acordeEn(relativa(k))}` : acordeEn(k)}</option>);
+                              })()}
+                            </select>
+                          ) : (
+                            <span style={{ minWidth: 22, height: 22, padding: "0 4px", boxSizing: "border-box", borderRadius: 11, border: "1px solid var(--wf-border-soft)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{acordeEn(effectiveKey)}</span>
+                          )}
+                        <span style={{ fontSize: 11, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 16, padding: "3px 8px", flexShrink: 0 }}>{song.tempo} bpm</span>
+                        {ordenEventoDe(item) && (
+                          <span onClick={() => onOpenSong(song.id, item.id)} style={{ flex: "1 1 120px", minWidth: 0, fontSize: 11, color: "#1F8A73", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: "pointer" }} title="Orden solo para este culto">Orden especial: {resumenOrden(song, item, library)}</span>
+                        )}
+                      </span>
                     </span>
                     {song.hasAttachment && <Paperclip size={14} color="var(--wf-faint)" />}
                     {canEdit && onEditarItem && (

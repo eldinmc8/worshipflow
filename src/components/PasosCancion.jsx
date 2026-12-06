@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronUp, ChevronDown, X, Plus, Pencil, Trash2, Repeat, Music, ListMusic, Keyboard, Hand, MoveHorizontal, ArrowDownToLine, Scissors, ArrowUp } from "lucide-react";
 import { useArrastreLista } from "../lib/arrastreLista.js";
 import { promptDialog, confirmDialog } from "../lib/confirm.js";
@@ -279,6 +279,46 @@ export function PasoLetra({ cancion, setCancion, colorDe, onIrAEstructura }) {
 // - "Escribir como texto" para quien escribe rápido: [G] a mano, pero sin poder cambiar la letra.
 const btnChico = { minHeight: 36, padding: "0 12px", borderRadius: 10, border: "none", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: 5, flexShrink: 0 };
 
+// Que lo que se está editando (el cursor o la palabra elegida) no quede tapado por la barra de acordes
+// de abajo ni por el encabezado de arriba (Eldin, 2026-12-06: con la letra del celular en tamaño
+// mediano y el teclado abierto, el renglón quedaba escondido).
+function contenedorScroll(el) {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement || document.documentElement || null;
+}
+const ARRIBA_LIBRE = 130; // lo que ocupa el título fijo del editor
+function mostrarEntre(el, top, bottom, barra) {
+  if (!el) return;
+  const vv = window.visualViewport;
+  let limite = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  if (barra) limite = Math.min(limite, barra.getBoundingClientRect().top);
+  limite -= 12;
+  const cont = contenedorScroll(el);
+  if (!cont || typeof cont.scrollBy !== "function") return;
+  if (bottom > limite) cont.scrollBy({ top: bottom - limite });
+  else if (top < ARRIBA_LIBRE) cont.scrollBy({ top: top - ARRIBA_LIBRE });
+}
+// Dónde está el cursor dentro de un cuadro de texto (con una copia invisible del cuadro).
+function rectoDelCursor(ta) {
+  const cs = getComputedStyle(ta);
+  const d = document.createElement("div");
+  for (const k of ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "paddingTop", "paddingLeft", "paddingRight", "borderTopWidth", "borderLeftWidth", "borderRightWidth", "boxSizing", "tabSize"]) d.style[k] = cs[k];
+  Object.assign(d.style, { position: "absolute", visibility: "hidden", top: "0", left: "-9999px", whiteSpace: "pre-wrap", overflowWrap: "break-word", width: `${ta.offsetWidth}px` });
+  d.textContent = ta.value.slice(0, ta.selectionEnd ?? ta.value.length);
+  const marca = document.createElement("span");
+  marca.textContent = "\u200b";
+  d.appendChild(marca);
+  document.body.appendChild(d);
+  const y = marca.offsetTop;
+  d.remove();
+  const alto = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5 || 24;
+  const r = ta.getBoundingClientRect();
+  return { top: r.top + y, bottom: r.top + y + alto };
+}
+
 // La palabra con sus acordes encima, cada acorde sobre su letra.
 function PalabraConAcordes({ texto }) {
   const { plano, acordes } = partirPalabra(texto);
@@ -300,12 +340,27 @@ function PalabraConAcordes({ texto }) {
   );
 }
 
-function CuadroTextoAcordes({ lineas, onListo, onActivo, insertarRef }) {
+function CuadroTextoAcordes({ lineas, onListo, onActivo, insertarRef, barraRef }) {
   const [texto, setTexto] = useState(() => lineas.filter((l) => String(l).trim()).join("\n"));
   const [error, setError] = useState(null);
   const ref = useRef(null);
   const cursor = useRef(null); // dónde estaba el cursor la última vez (el celular lo pierde al tocar la barra)
   const recordar = () => { const el = ref.current; if (el) cursor.current = [el.selectionStart, el.selectionEnd]; };
+  const verCursor = () => requestAnimationFrame(() => {
+    const el = ref.current;
+    if (!el || document.activeElement !== el) return;
+    const r = rectoDelCursor(el);
+    mostrarEntre(el, r.top, r.bottom, barraRef?.current);
+  });
+  // Cuando sale el teclado (o cambia de tamaño) se vuelve a acomodar el renglón del cursor.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    let t;
+    const alCambiar = () => { clearTimeout(t); t = setTimeout(verCursor, 80); };
+    vv.addEventListener("resize", alCambiar);
+    return () => { clearTimeout(t); vv.removeEventListener("resize", alCambiar); };
+  });
   useLayoutEffect(() => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.max(el.scrollHeight, 80)}px`; } }, [texto]);
   const cambiar = (t) => {
     setTexto(t);
@@ -321,12 +376,12 @@ function CuadroTextoAcordes({ lineas, onListo, onActivo, insertarRef }) {
     cambiar(texto.slice(0, ini) + ins + texto.slice(fin));
     const pos = ini + ins.length;
     cursor.current = [pos, pos];
-    requestAnimationFrame(() => { const el = ref.current; if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(pos, pos); } });
+    requestAnimationFrame(() => { const el = ref.current; if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(pos, pos); verCursor(); } });
   };
-  const activar = () => { recordar(); if (insertarRef) insertarRef.current = insertar; onActivo?.(); };
+  const activar = () => { recordar(); if (insertarRef) insertarRef.current = insertar; onActivo?.(); verCursor(); };
   return (
     <div>
-      <textarea ref={ref} value={texto} onChange={(e) => { cambiar(e.target.value); recordar(); }} onFocus={activar} onSelect={activar} onKeyUp={recordar} onClick={activar} spellCheck={false} aria-label="Acordes como texto"
+      <textarea ref={ref} value={texto} onChange={(e) => { cambiar(e.target.value); recordar(); verCursor(); }} onFocus={activar} onSelect={activar} onKeyUp={recordar} onClick={activar} spellCheck={false} aria-label="Acordes como texto"
         style={{ width: "100%", boxSizing: "border-box", resize: "none", overflow: "hidden", border: `1px solid ${error ? "#C23B32" : "var(--wf-border)"}`, borderRadius: 12, padding: "10px 12px", fontSize: 15, lineHeight: 1.55, fontFamily: "'JetBrains Mono', monospace", background: "var(--wf-bg)", color: "var(--wf-text)", outline: "none" }} />
       {error && (
         <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 6, background: "rgba(194,59,50,0.1)", borderRadius: 10, padding: "8px 10px", fontSize: 12.5, color: "var(--wf-text)" }}>
@@ -338,12 +393,24 @@ function CuadroTextoAcordes({ lineas, onListo, onActivo, insertarRef }) {
   );
 }
 
-export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
+export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecladoAbierto = false }) {
   const partes = partesUnicas(cancion);
   const [sel, setSel] = useState(null); // { k, i, n, pos } n = número de palabra o "fin"; pos = antes de qué letra
   const [comoTexto, setComoTexto] = useState(false);
   const insertarRef = useRef(null); // el cuadro de texto donde está el cursor (modo texto)
   const [cuadroActivo, setCuadroActivo] = useState(null);
+  const barraRef = useRef(null); // el panel fijo de abajo (para que no tape lo que se edita)
+  const [altoBarra, setAltoBarra] = useState(0);
+  useLayoutEffect(() => {
+    const el = barraRef.current;
+    if (!el) { setAltoBarra(0); return; }
+    const medir = () => setAltoBarra(el.offsetHeight);
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   const cambiarLineas = (k, fn) => { setCancion((c) => ({ ...c, blocks: { ...c.blocks, [k]: { ...c.blocks[k], lines: fn(lineasParaAcordes(c, k).filter((x) => String(x).trim())) } } })); setSel(null); };
 
   const lineasDe = (k) => {
@@ -360,10 +427,11 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
   const partida = palabraSel ? partirPalabra(palabraSel.texto) : null;
   const acordeEnPos = partida?.acordes.find((a) => a.pos === sel?.pos);
 
-  const elegirPalabra = (k, i, n, texto) => {
+  const elegirPalabra = (k, i, n, texto, boton) => {
     if (sel && sel.k === k && sel.i === i && sel.n === n) { setSel(null); return; }
     const { acordes } = partirPalabra(texto || "");
     setSel({ k, i, n, pos: n === "fin" ? 0 : (acordes[0]?.pos ?? 0) });
+    if (boton) setTimeout(() => { const r = boton.getBoundingClientRect(); mostrarEntre(boton, r.top, r.bottom, barraRef.current); }, 60);
   };
   const poner = (acorde) => {
     const a = String(acorde || "").trim();
@@ -401,7 +469,7 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
     );
   }
   return (
-    <div style={{ paddingBottom: comoTexto ? 120 : sel ? 300 : 0 }}>
+    <div style={{ paddingBottom: (comoTexto || sel) ? Math.max(altoBarra, 80) + 40 : 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <h2 style={{ ...tituloPaso, flex: 1 }}>Acordes <span style={{ fontSize: 13, fontWeight: 600, color: "var(--wf-muted)", fontFamily: "var(--wf-font-ui)" }}>· opcional</span></h2>
         <button type="button" onClick={() => { setComoTexto((v) => !v); setSel(null); setCuadroActivo(null); insertarRef.current = null; }} style={{ ...btnChico, background: "var(--wf-hover)", color: "var(--wf-text)" }}>
@@ -426,7 +494,7 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
               </label>
             </div>
             {comoTexto ? (
-              <CuadroTextoAcordes key={`${k}-texto`} lineas={lines} insertarRef={insertarRef} onActivo={() => setCuadroActivo(k)} onListo={(nuevas) => setCancion((c) => ({ ...c, blocks: { ...c.blocks, [k]: { ...c.blocks[k], lines: nuevas } } }))} />
+              <CuadroTextoAcordes key={`${k}-texto`} lineas={lines} insertarRef={insertarRef} barraRef={barraRef} onActivo={() => setCuadroActivo(k)} onListo={(nuevas) => setCancion((c) => ({ ...c, blocks: { ...c.blocks, [k]: { ...c.blocks[k], lines: nuevas } } }))} />
             ) : (
               <>
                 {sinLetra && <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 8 }}>Esta parte no tiene letra. Puedes poner sus acordes aquí:</div>}
@@ -438,14 +506,14 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
                         const { plano } = partirPalabra(p.texto);
                         const activo = esSel(k, i, n);
                         return (
-                          <button key={n} type="button" onClick={() => elegirPalabra(k, i, n, p.texto)}
+                          <button key={n} type="button" onClick={(e) => elegirPalabra(k, i, n, p.texto, e.currentTarget)}
                             style={{ display: "inline-flex", alignItems: "flex-end", minHeight: 40, padding: "2px 5px", margin: plano ? 0 : "0 3px", borderRadius: 8, border: "none", cursor: "pointer", fontFamily: "inherit", textAlign: "left",
                               background: activo ? "color-mix(in srgb, var(--wf-brand-accent) 22%, transparent)" : plano ? "transparent" : "var(--wf-hover)", outline: activo ? "2px solid var(--wf-brand-accent)" : "none" }}>
                             <PalabraConAcordes texto={p.texto} />
                           </button>
                         );
                       })}
-                      <button type="button" aria-label={sinLetra ? "Agregar acorde" : "Agregar acorde al final del renglón"} title="Acorde al final del renglón" onClick={() => elegirPalabra(k, i, "fin")}
+                      <button type="button" aria-label={sinLetra ? "Agregar acorde" : "Agregar acorde al final del renglón"} title="Acorde al final del renglón" onClick={(e) => elegirPalabra(k, i, "fin", undefined, e.currentTarget)}
                         style={{ minHeight: 34, minWidth: 34, marginLeft: 4, borderRadius: 8, border: "1.5px dashed var(--wf-border)", background: esSel(k, i, "fin") ? "color-mix(in srgb, var(--wf-brand-accent) 22%, transparent)" : "transparent", color: "var(--wf-faint)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 4, fontSize: 13, fontWeight: 700, padding: sinLetra ? "0 10px" : 0, fontFamily: "inherit", alignSelf: "flex-end" }}>
                         <Plus size={14} />{sinLetra && " Acorde"}
                       </button>
@@ -465,14 +533,14 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
       })}
 
       {sel && !comoTexto && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: abajo, background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.12)", padding: "10px 0 12px", zIndex: 46 }}>
+        <div ref={barraRef} style={{ position: "fixed", left: 0, right: 0, bottom: abajo, background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.12)", padding: "6px 0 8px", zIndex: 46 }}>
           <div style={{ maxWidth: 820, margin: "0 auto", padding: "0 12px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
               <Music size={14} color="#1F8A73" />
               <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {sel.n === "fin" ? "Acorde al final del renglón" : partida?.plano ? "Toca la letra donde cae el acorde" : "Cambiar este acorde"}
               </span>
-              <BotonIcono etiqueta="Cerrar acordes" onClick={() => setSel(null)}><X size={18} /></BotonIcono>
+              <button type="button" aria-label="Cerrar acordes" title="Cerrar" onClick={() => setSel(null)} style={{ width: 32, height: 32, borderRadius: 10, border: "none", background: "var(--wf-hover)", color: "var(--wf-text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}><X size={16} /></button>
             </div>
             {partida?.plano && (
               <>
@@ -482,7 +550,7 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
                     const elegida = sel.pos === j;
                     return (
                       <button key={j} type="button" aria-label={`Letra ${j + 1}: ${letra}`} onClick={() => setSel({ ...sel, pos: j })}
-                        style={{ flexShrink: 0, minWidth: 34, height: 54, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 1, padding: "3px 4px", borderRadius: 10, cursor: "pointer", fontFamily: "inherit",
+                        style={{ flexShrink: 0, minWidth: 34, height: 46, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 1, padding: "3px 4px", borderRadius: 10, cursor: "pointer", fontFamily: "inherit",
                           border: elegida ? "2px solid var(--wf-brand-accent)" : "1px solid var(--wf-border)", background: elegida ? "color-mix(in srgb, var(--wf-brand-accent) 16%, var(--wf-card))" : "var(--wf-hover)" }}>
                         <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 700, color: "#1F8A73", minHeight: 14, whiteSpace: "nowrap" }}>{ac.map((a) => acordeEn(a.acorde)).join(" ")}</span>
                         <span style={{ fontSize: 18, fontWeight: 600, color: "var(--wf-text)", lineHeight: 1.1 }}>{letra}</span>
@@ -490,7 +558,7 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
                     );
                   })}
                 </div>
-                <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
                   <button type="button" onClick={alargar} disabled={!puedeAlargar(palabraSel.texto, sel.pos)} title="Estira esta letra solo para los músicos" style={{ ...btnChico, background: "var(--wf-hover)", color: "var(--wf-text)", opacity: puedeAlargar(palabraSel.texto, sel.pos) ? 1 : 0.35 }}><MoveHorizontal size={14} /> Alargar</button>
                   <button type="button" onClick={acortar} disabled={!puedeAcortar(palabraSel.texto, sel.pos)} style={{ ...btnChico, background: "var(--wf-hover)", color: "var(--wf-text)", opacity: puedeAcortar(palabraSel.texto, sel.pos) ? 1 : 0.35 }}>Acortar</button>
                   {sel.n > 0 && <button type="button" onClick={() => cambiarLineas(sel.k, (ls) => partirRenglon(ls, sel.i, sel.n))} title="Empieza un renglón nuevo en esta palabra (solo para el músico)" style={{ ...btnChico, background: "var(--wf-hover)", color: "var(--wf-text)" }}><Scissors size={14} /> Partir aquí</button>}
@@ -499,18 +567,19 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
               </>
             )}
             {partida && !partida.plano && <div style={{ marginBottom: 8 }}><button type="button" onClick={quitar} style={{ ...btnChico, background: "rgba(194,59,50,0.12)", color: "#C23B32" }}>Quitar acorde</button></div>}
-            <BarraAcordes grupos={grupos} onAcorde={poner} />
+            <BarraAcordes grupos={grupos} onAcorde={poner} compacta={tecladoAbierto} />
           </div>
         </div>
       )}
 
       {comoTexto && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: abajo, background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.12)", padding: "8px 0 10px", zIndex: 46 }}>
+        <div ref={barraRef} style={{ position: "fixed", left: 0, right: 0, bottom: abajo, background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.12)", padding: tecladoAbierto ? "6px 0" : "8px 0 10px", zIndex: 46 }}>
           <div style={{ maxWidth: 820, margin: "0 auto", padding: "0 12px" }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>
+            {/* Con el teclado abierto sobra la explicación: queda solo la fila de acordes, delgada. */}
+            <div style={{ display: tecladoAbierto ? "none" : "block", fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>
               {cuadroActivo ? <>Toca un acorde y se pone donde está el cursor en <b>{cancion.blocks[cuadroActivo]?.label}</b></> : "Toca dentro de una parte y luego un acorde: se pone donde está el cursor"}
             </div>
-            <BarraAcordes grupos={grupos} onAcorde={(a) => insertarRef.current?.(a)} desactivada={!cuadroActivo} />
+            <BarraAcordes grupos={grupos} onAcorde={(a) => insertarRef.current?.(a)} desactivada={!cuadroActivo} compacta={tecladoAbierto} />
           </div>
         </div>
       )}
@@ -519,7 +588,8 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo }) {
 }
 
 // Barra de acordes de la tonalidad (deslizable) + "Otro" para escribir uno que no esté.
-function BarraAcordes({ grupos, onAcorde, desactivada = false }) {
+// "compacta" (con el teclado abierto): botones más bajos y sin el grado, para no robarle espacio a la letra.
+function BarraAcordes({ grupos, onAcorde, desactivada = false, compacta = false }) {
   const [otro, setOtro] = useState("");
   return (
     <>
@@ -527,9 +597,9 @@ function BarraAcordes({ grupos, onAcorde, desactivada = false }) {
         {grupos.map((g, gi) => (
           <div key={g.titulo} style={{ display: "flex", gap: 6, flexShrink: 0, alignItems: "stretch", paddingLeft: gi === 0 ? 0 : 8, borderLeft: gi === 0 ? "none" : "1px solid var(--wf-divider)" }}>
             {g.acordes.map((c) => (
-              <button key={c.chord + c.grado} type="button" disabled={desactivada} onMouseDown={(e) => e.preventDefault()} onClick={() => onAcorde(c.chord)} className="hoverable" style={{ flexShrink: 0, minWidth: 52, minHeight: 50, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 10px", cursor: desactivada ? "default" : "pointer" }}>
+              <button key={c.chord + c.grado} type="button" disabled={desactivada} onMouseDown={(e) => e.preventDefault()} onClick={() => onAcorde(c.chord)} className="hoverable" style={{ flexShrink: 0, minWidth: compacta ? 48 : 52, minHeight: compacta ? 40 : 46, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: compacta ? "4px 10px" : "5px 10px", cursor: desactivada ? "default" : "pointer" }}>
                 <span style={{ fontSize: 15, fontWeight: 700, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace", whiteSpace: "nowrap" }}>{acordeEn(c.chord)}</span>
-                <span style={{ fontSize: 10, color: "var(--wf-faint)", whiteSpace: "nowrap" }}>{c.grado}</span>
+                {!compacta && <span style={{ fontSize: 10, color: "var(--wf-faint)", whiteSpace: "nowrap" }}>{c.grado}</span>}
               </button>
             ))}
           </div>
