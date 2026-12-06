@@ -44,3 +44,20 @@ describe("repertorios", () => {
     expect(aplicarCambio(l, { id: "1", borrado: true }).map((r) => r.id)).toEqual(["2"]);
   });
 });
+
+describe("orden propio de una canción en el repertorio (2026-12-06)", () => {
+  it("guarda, conserva y quita el orden sin perder el tono", async () => {
+    const { ponerOrden, ponerTono, itemDeRepertorio, entradasDe, armarCanciones, extrasDe, idsDe } = await import("../repertorios.js");
+    let rep = { canciones: ["a", { id: "b", tono: "D" }] };
+    rep = { canciones: ponerOrden(rep, "b", ["C", "otra~a~C"]) };
+    expect(itemDeRepertorio(rep, "b")).toEqual({ keyOverride: "D", ordenEvento: ["C", "otra~a~C"] });
+    rep = { canciones: ponerTono(rep, "b", "C", "C") };
+    expect(rep.canciones[1]).toEqual({ id: "b", orden: ["C", "otra~a~C"] });
+    // Reordenar las canciones no pierde el orden propio.
+    expect(armarCanciones(["b", "a"], extrasDe(rep))[0]).toEqual({ id: "b", orden: ["C", "otra~a~C"] });
+    rep = { canciones: ponerOrden(rep, "b", null) };
+    expect(entradasDe(rep)).toEqual(["a", "b"]);
+    expect(idsDe(rep)).toEqual(["a", "b"]);
+    expect(itemDeRepertorio(rep, "a")).toEqual({});
+  });
+});

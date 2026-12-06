@@ -1,7 +1,7 @@
 import { tituloDuplicado, mapaIdsCopia, reapuntarBosquejosCopia, bosquejosDeCopia } from "./lib/duplicarEvento.js";
 import ConPlan, { AvisoPlan } from "./components/ConPlan.jsx";
 import { RepertoriosPane } from "./components/Repertorios.jsx";
-import { listarRepertorios, aplicarCambio, cancionesDeRepertorio, repertorioDeLaUrl, tonoEnRepertorio, tonosDe, ponerTono, guardarRepertorio } from "./lib/repertorios.js";
+import { listarRepertorios, aplicarCambio, cancionesDeRepertorio, repertorioDeLaUrl, tonoEnRepertorio, itemDeRepertorio, ponerTono, guardarRepertorio } from "./lib/repertorios.js";
 import { lazy, useState, useEffect, useRef, useMemo, Suspense } from "react";
 import { esGrupoDiapositivas, slidesDeGrupo, itemConDiapositivas, tituloBase, diapositivasDeItem, nuevaDiapositiva, moverDiapositiva, quitarDiapositiva as quitarDiapositivaDeGrupo, reordenarEnGrupo } from "./lib/diapositivas.js";
 import { usePreferencias } from "./lib/preferencias.js";
@@ -2883,6 +2883,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         const prev = pos > 0 ? lista[pos - 1] : null;
         const next = pos >= 0 && pos < lista.length - 1 ? lista[pos + 1] : null;
         const ir = (song, enterDir, modoMusico = false) => setOpenSong({ id: song.id, mode: "view", repertorioId: openSong.repertorioId, enterDir, modoMusico });
+        // Orden propio del repertorio (2026-12-06): la misma copia que arma un culto con su "Orden para este culto".
+        const itemRep = rep ? itemDeRepertorio(rep, openSong.id) : {};
         // Tono propio del repertorio (2026-11-27): se ve en ese tono; la canción de la biblioteca no cambia.
         const base = library.find((s) => s.id === openSong.id);
         const tonoRep = rep ? tonoEnRepertorio(rep, openSong.id) : null;
@@ -2892,7 +2894,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             .then(cambioRepertorio).catch((e) => notifyError("No se pudo guardar el tono del repertorio", e));
         };
         return (
-          <SongView key={openSong.id} song={songWithKeyOverride(base, tonoRep)} keyOriginal={base?.key} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="repertorio"
+          <SongView key={openSong.id} song={songWithKeyOverride(cancionParaElEvento(base, itemRep, library), tonoRep)} keyOriginal={base?.key} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="repertorio"
             onBack={() => window.history.back()} onEdit={() => setOpenSong({ id: openSong.id, mode: "edit" })} onTranspose={guardarTonoRep} onDelete={deleteSong}
             enterDirection={openSong.enterDir}
             autoInicio={!!openSong.modoMusico} alTerminar={openSong.modoMusico && next ? () => ir(next, "next", true) : undefined}
@@ -2950,7 +2952,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           onStart={() => startEvent(selectedEvent.id)} onPracticar={() => empezarPractica(selectedEvent.id)} onGoLive={() => setTab("envivo")} onDelete={deleteEvent} onDuplicar={duplicarEvento}
           onAddSong={addSong} onCrearCancion={puedeGestionarCanciones ? crearCancionEnSetlist : null} onAddSeccion={addSeccion}
           eventosParaCopiar={realEvents} onCopiarCantos={(items) => items.forEach((it) => addSong(it.songId, null, it))}
-          repertorios={repertorios} repertoriosBloqueados={!tiene(planIglesia, "repertorios")} onAgregarRepertorio={(ids, rep) => { const tonos = tonosDe(rep); ids.forEach((id) => addSong(id, null, tonos[id] ? { keyOverride: tonos[id] } : null)); }}
+          repertorios={repertorios} repertoriosBloqueados={!tiene(planIglesia, "repertorios")} onAgregarRepertorio={(ids, rep) => { ids.forEach((id) => { const it = itemDeRepertorio(rep, id); addSong(id, null, Object.keys(it).length ? it : null); }); }}
           onAddBibleClick={() => setShowBibleForm(true)} onAddSlideClick={() => setShowSlideForm(true)} onAddItems={(items) => updateOrder((o) => colocar(o, items))}
           onAddCuenta={(config) => updateOrder((o) => { const it = itemCuentaRegresiva(nextId(), config); return destinoSetlist ? colocar(o, [it]) : [it, ...o]; })}
           destinoAgregar={destinoSetlist} onDestinoAgregar={setDestinoSetlist}

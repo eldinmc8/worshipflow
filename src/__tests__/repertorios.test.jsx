@@ -120,3 +120,35 @@ describe("Tono propio de una canción en el repertorio", () => {
     expect(armarCanciones(quitarCancion(idsDe(rep), "a"), tonosDe(rep))).toEqual([{ id: "b", tono: "A" }, "x"]);
   });
 });
+
+describe("Orden para este repertorio (2026-12-06)", () => {
+  const libConPartes = [
+    { id: "a", title: "Agnus Dei", artist: "", key: "A", tempo: 70, blocks: { V1: { label: "Estrofa 1", lines: ["[A]Agnus"] }, C: { label: "Coro", lines: ["[D]Santo"] } }, defaultStructure: ["V1", "C"] },
+    { id: "b", title: "Bueno es alabarte", artist: "", key: "G", tempo: 120, blocks: { C: { label: "Coro", lines: ["[G]Bueno"] } }, defaultStructure: ["C"] },
+  ];
+  it("quien administra deja solo el coro y se guarda en el repertorio (no en la canción)", async () => {
+    const onCambio = vi.fn();
+    const sb = (await import("../lib/supabaseClient.js")).supabase;
+    let guardado = null;
+    sb.from = () => ({ update: (fila) => { guardado = fila; return { eq: () => ({ select: () => ({ single: () => Promise.resolve({ data: { id: "r1", nombre: "L", canciones: fila.canciones }, error: null }) }) }) }; } });
+    const rep = { id: "r1", nombre: "Lista 1", descripcion: "", canciones: ["a"] };
+    render(<RepertoriosPane repertorios={[rep]} library={libConPartes} puedeEditar abiertoId="r1" onAbrir={vi.fn()} onCerrar={vi.fn()} onAbrirCancion={vi.fn()} onCambio={onCambio} />);
+    fireEvent.click(screen.getByRole("button", { name: /Orden para este repertorio de Agnus Dei/ }));
+    expect(screen.getByText(/Solo para este repertorio/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Quitar Estrofa 1" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Guardar$/ }));
+    await vi.waitFor(() => expect(onCambio).toHaveBeenCalled());
+    expect(guardado.canciones).toEqual([{ id: "a", orden: ["C"] }]);
+  });
+});
+
+describe("Quitar una canción del repertorio sin entrar a Ordenar (2026-12-06)", () => {
+  it("el bote de basura está a la vista para quien administra y no para el músico", () => {
+    const rep = { id: "r1", nombre: "Lista 1", descripcion: "", canciones: ["a", "b"] };
+    const { unmount } = render(<RepertoriosPane repertorios={[rep]} library={library} puedeEditar abiertoId="r1" onAbrir={vi.fn()} onCerrar={vi.fn()} onAbrirCancion={vi.fn()} onCambio={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Quitar Agnus Dei del repertorio/ })).toBeTruthy();
+    unmount();
+    render(<RepertoriosPane repertorios={[rep]} library={library} puedeEditar={false} abiertoId="r1" onAbrir={vi.fn()} onCerrar={vi.fn()} onAbrirCancion={vi.fn()} onCambio={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /Quitar Agnus Dei del repertorio/ })).toBeNull();
+  });
+});

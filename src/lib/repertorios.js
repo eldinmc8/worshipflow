@@ -6,6 +6,9 @@ import { supabase } from "./supabaseClient.js";
 // Fila: { id, nombre, descripcion, canciones: [idCanción, …] } (el orden del arreglo es el del repertorio).
 // Tono propio (2026-11-27): una canción con tono para ESTE repertorio va como { id, tono } en vez del id
 // solo (sin cambio de base: la columna ya es un arreglo JSON). La canción de la biblioteca no cambia.
+// Orden propio (2026-12-06): igual que "Orden para este culto" de un evento (lib/ordenEvento.js), una
+// canción puede llevar { id, orden: [...] } con sus partes acomodadas (repetir, quitar, solo el coro,
+// partes de otra canción "otra~<id>~<parte>", "Sube de tono" "tono~n"). Tampoco cambia la base.
 
 const comparar = (a, b) => (a || "").localeCompare(b || "", "es", { sensitivity: "base", numeric: true });
 
@@ -16,20 +19,36 @@ export function ordenarRepertorios(lista) {
 
 const idDeEntrada = (x) => (typeof x === "string" ? x : x && typeof x === "object" && typeof x.id === "string" ? x.id : "");
 
-// Deja solo entradas válidas: "id" o { id, tono }.
+const ordenValido = (o) => (Array.isArray(o) ? o.filter((k) => typeof k === "string" && k).slice(0, 200) : []);
+
+// Deja solo entradas válidas: "id" o { id, tono?, orden? } (sin extras queda el id solo).
 export function entradasDe(rep) {
   const lista = Array.isArray(rep?.canciones) ? rep.canciones : Array.isArray(rep) ? rep : [];
-  return lista.filter((x) => idDeEntrada(x)).map((x) => (typeof x === "string" ? x : x.tono ? { id: x.id, tono: String(x.tono) } : x.id));
+  return lista.filter((x) => idDeEntrada(x)).map((x) => {
+    if (typeof x === "string") return x;
+    const e = { id: x.id };
+    if (x.tono) e.tono = String(x.tono);
+    const orden = ordenValido(x.orden);
+    if (orden.length) e.orden = orden;
+    return e.tono || e.orden ? e : x.id;
+  });
 }
 
 export function idsDe(rep) {
   return entradasDe(rep).map(idDeEntrada);
 }
 
+// { idCanción: { tono?, orden? } } con lo propio de cada canción en el repertorio.
+export function extrasDe(rep) {
+  const res = {};
+  entradasDe(rep).forEach((x) => { if (typeof x === "object") { const { id, ...resto } = x; res[id] = resto; } });
+  return res;
+}
+
 // { idCanción: tono } con los tonos propios del repertorio.
 export function tonosDe(rep) {
   const res = {};
-  entradasDe(rep).forEach((x) => { if (typeof x === "object") res[x.id] = x.tono; });
+  entradasDe(rep).forEach((x) => { if (typeof x === "object" && x.tono) res[x.id] = x.tono; });
   return res;
 }
 
@@ -37,17 +56,52 @@ export function tonoEnRepertorio(rep, songId) {
   return tonosDe(rep)[songId] || null;
 }
 
-// Arma el arreglo que se guarda: los ids en su orden, con su tono donde lo tengan.
-export function armarCanciones(ids, tonos = {}) {
-  return (ids || []).map((id) => (tonos[id] ? { id, tono: tonos[id] } : id));
+// El orden propio de una canción en el repertorio, o null si se canta como en el cancionero.
+export function ordenEnRepertorio(rep, songId) {
+  return extrasDe(rep)[songId]?.orden || null;
+}
+
+// Lo que la canción lleva en el repertorio con la forma de un ítem del setlist ({ keyOverride, ordenEvento }):
+// así la vista del músico, "Orden para…" y "Agregar repertorio" al culto usan lo mismo que un evento.
+export function itemDeRepertorio(rep, songId) {
+  const e = extrasDe(rep)[songId] || {};
+  const item = {};
+  if (e.tono) item.keyOverride = e.tono;
+  if (e.orden) item.ordenEvento = e.orden;
+  return item;
+}
+
+// Arma el arreglo que se guarda: los ids en su orden, con lo propio donde lo tengan. `extras` puede ser
+// { id: { tono, orden } } o, como antes, { id: "tono" }.
+export function armarCanciones(ids, extras = {}) {
+  return (ids || []).map((id) => {
+    const x = typeof extras[id] === "string" ? { tono: extras[id] } : extras[id] || {};
+    const e = { id };
+    if (x.tono) e.tono = x.tono;
+    const orden = ordenValido(x.orden);
+    if (orden.length) e.orden = orden;
+    return e.tono || e.orden ? e : id;
+  });
 }
 
 // Pone (o quita, si es el tono de la canción o vacío) el tono propio de una canción del repertorio.
 export function ponerTono(rep, songId, tono, tonoOriginal) {
-  const tonos = tonosDe(rep);
-  if (!tono || tono === tonoOriginal) delete tonos[songId];
-  else tonos[songId] = tono;
-  return armarCanciones(idsDe(rep), tonos);
+  const extras = extrasDe(rep);
+  const e = { ...(extras[songId] || {}) };
+  if (!tono || tono === tonoOriginal) delete e.tono;
+  else e.tono = tono;
+  extras[songId] = e;
+  return armarCanciones(idsDe(rep), extras);
+}
+
+// Pone (o quita, con null) el orden propio de una canción del repertorio.
+export function ponerOrden(rep, songId, orden) {
+  const extras = extrasDe(rep);
+  const e = { ...(extras[songId] || {}) };
+  if (ordenValido(orden).length) e.orden = ordenValido(orden);
+  else delete e.orden;
+  extras[songId] = e;
+  return armarCanciones(idsDe(rep), extras);
 }
 
 // Las canciones del repertorio que siguen en la biblioteca, en su orden.

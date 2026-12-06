@@ -4,7 +4,9 @@
 // administra canciones crear, renombrar, agregar/quitar/ordenar canciones y compartir el enlace.
 // ElegirRepertorio es la ventana "Agregar repertorio" del setlist de un culto.
 import { useMemo, useState } from "react";
-import { Radio, ListMusic, Plus, ChevronRight, ArrowLeft, Pencil, Trash2, ChevronUp, ChevronDown, X, Search, Check, Link2, Share2, Lock, Paperclip, Music, ArrowUpDown } from "lucide-react";
+import { Radio, ListMusic, Plus, ChevronRight, ArrowLeft, Pencil, Trash2, ChevronUp, ChevronDown, X, Search, Check, Link2, Share2, Lock, Paperclip, Music, ArrowUpDown, ListOrdered } from "lucide-react";
+import OrdenCancionEvento from "./OrdenCancionEvento.jsx";
+import { resumenOrden } from "../lib/ordenEvento.js";
 import { ModalShell, primaryBtn, inputStyle, iconGhost, BorrarBusqueda } from "../pantallas/compartido.jsx";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { acordeEn } from "../lib/preferencias.js";
@@ -13,7 +15,7 @@ import { useCerrarConAtras } from "../lib/atras.js";
 import { notifyError, showToast } from "../lib/toast.js";
 import { NOTES } from "../lib/musicTheory.js";
 import { usePlan, permite, abrirPlanes } from "../lib/planes.js";
-import { cancionesDeRepertorio, idsDe, tonosDe, armarCanciones, ponerTono, agregarCanciones, quitarCancion, moverCancion, crearRepertorio, guardarRepertorio, borrarRepertorio, enlaceRepertorio, textoWhatsApp } from "../lib/repertorios.js";
+import { cancionesDeRepertorio, idsDe, tonosDe, extrasDe, itemDeRepertorio, ponerOrden, armarCanciones, ponerTono, agregarCanciones, quitarCancion, moverCancion, crearRepertorio, guardarRepertorio, borrarRepertorio, enlaceRepertorio, textoWhatsApp } from "../lib/repertorios.js";
 
 const VERDE = "#1F8A73";
 const chip = { fontSize: 11, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 20, padding: "3px 10px", color: "var(--wf-text-2)", flexShrink: 0 };
@@ -81,6 +83,7 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
   const [agregando, setAgregando] = useState(false);
   const [compartiendo, setCompartiendo] = useState(false);
   const [ordenando, setOrdenando] = useState(false);
+  const [ordenCancion, setOrdenCancion] = useState(null); // id de la canción con "Orden para este repertorio" abierto
   const canciones = cancionesDeRepertorio(rep, library);
   const tonos = tonosDe(rep);
   const modoMusicoPermitido = permite(usePlan(), "modo_musico");
@@ -88,7 +91,7 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
   const guardarCanciones = async (lista) => {
     try { onCambio?.(await guardarRepertorio(rep.id, { canciones: lista })); } catch (e) { notifyError("No se pudo guardar el repertorio", e); }
   };
-  const guardarIds = (ids) => guardarCanciones(armarCanciones(ids, tonosDe(rep))); // los tonos propios se quedan
+  const guardarIds = (ids) => guardarCanciones(armarCanciones(ids, extrasDe(rep))); // los tonos y órdenes propios se quedan
   const cambiarTono = (song, tono) => guardarCanciones(ponerTono(rep, song.id, tono, song.key));
   const quitar = async (song) => {
     if (!(await confirmDialog(`¿Quitar "${song.title}" de este repertorio? La canción sigue en la biblioteca.`, { danger: true, textoConfirmar: "Quitar" }))) return;
@@ -144,8 +147,19 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "block", fontSize: 14, fontWeight: 700 }}>{s.title}</span>
             <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>{s.artist || "Unknown"}</span>
+            {itemDeRepertorio(rep, s.id).ordenEvento && (
+              <span title="Orden solo para este repertorio" style={{ display: "block", fontSize: 11.5, color: VERDE, fontWeight: 600, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Orden especial: {resumenOrden(s, itemDeRepertorio(rep, s.id), library)}</span>
+            )}
           </span>
           {s.hasAttachment && !ordenando && <Paperclip size={14} color="var(--wf-faint)" />}
+          {puedeEditar && !ordenando && (
+            <button onClick={(e) => { e.stopPropagation(); setOrdenCancion(s.id); }} title="Orden para este repertorio (partes, solo el coro, partes de otra canción)" aria-label={`Orden para este repertorio de ${s.title}`}
+              style={{ ...iconGhost, width: 32, height: 32, flexShrink: 0, color: itemDeRepertorio(rep, s.id).ordenEvento ? VERDE : "var(--wf-muted)" }}><ListOrdered size={16} /></button>
+          )}
+          {puedeEditar && !ordenando && (
+            <button onClick={(e) => { e.stopPropagation(); quitar(s); }} title="Quitar del repertorio" aria-label={`Quitar ${s.title} del repertorio`}
+              style={{ ...iconGhost, width: 32, height: 32, flexShrink: 0 }}><Trash2 size={15} color="#C23B32" /></button>
+          )}
           {!ordenando && (puedeEditar ? (
             <select value={tonos[s.id] || s.key} onClick={(e) => e.stopPropagation()} onChange={(e) => cambiarTono(s, e.target.value)}
               title="Tono en este repertorio (la canción no cambia)" aria-label={`Tono de ${s.title} en este repertorio`}
@@ -174,6 +188,14 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
         <ElegirCanciones library={library} yaEstan={idsDe(rep)} onCerrar={() => setAgregando(false)}
           onElegir={async (ids) => { setAgregando(false); await guardarIds(agregarCanciones(idsDe(rep), ids)); showToast(ids.length === 1 ? "Se agregó 1 canción." : `Se agregaron ${ids.length} canciones.`, "info"); }} />
       )}
+      {ordenCancion && (() => {
+        const song = canciones.find((x) => x.id === ordenCancion);
+        if (!song) return null;
+        return (
+          <OrdenCancionEvento donde="repertorio" song={song} item={itemDeRepertorio(rep, song.id)} library={library} onCerrar={() => setOrdenCancion(null)}
+            onGuardar={async (orden) => { setOrdenCancion(null); await guardarCanciones(ponerOrden(rep, song.id, orden)); showToast(orden ? "Orden guardado solo para este repertorio" : "Vuelve al orden del cancionero", "info"); }} />
+        );
+      })()}
       {compartiendo && <CompartirRepertorio rep={rep} onCerrar={() => setCompartiendo(false)} />}
     </div>
   );
@@ -318,7 +340,10 @@ export function ElegirRepertorio({ repertorios, library, onCerrar, onAgregar }) 
                   <span aria-hidden style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: marcada ? VERDE : "transparent", border: marcada ? "none" : "1.5px solid var(--wf-faint)" }}>
                     {marcada && <Check size={15} color="#fff" strokeWidth={3} />}
                   </span>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600 }}>{s.title}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{s.title}</span>
+                    {itemDeRepertorio(rep, s.id).ordenEvento && <span style={{ display: "block", fontSize: 11.5, color: VERDE, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Orden especial: {resumenOrden(s, itemDeRepertorio(rep, s.id), library)}</span>}
+                  </span>
                   <span style={{ ...chip, color: tonosDe(rep)[s.id] ? "var(--wf-brand-accent)" : VERDE, fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(tonosDe(rep)[s.id] || s.key)}</span>
                 </button>
               );

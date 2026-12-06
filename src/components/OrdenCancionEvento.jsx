@@ -37,7 +37,9 @@ function BotonIcono({ etiqueta: et, onClick, disabled, color = "var(--wf-muted)"
 
 const chip = { minHeight: 36, display: "inline-flex", alignItems: "center", gap: 6, padding: "0 12px 0 5px", borderRadius: 18, border: "1px solid var(--wf-divider)", background: "var(--wf-card)", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "var(--wf-text)", fontFamily: "inherit" };
 
-export default function OrdenCancionEvento({ song, item, library, onGuardar, onCerrar }) {
+// `donde` = "culto" (setlist de un evento) o "repertorio" (Canciones → Repertorios, 2026-12-06): lo mismo,
+// solo cambian los textos.
+export default function OrdenCancionEvento({ song, item, library, onGuardar, onCerrar, donde = "culto" }) {
   const [orden, setOrden] = useState(() => ordenInicial(song, item));
   const [buscandoOtra, setBuscandoOtra] = useState(false);
   const [query, setQuery] = useState("");
@@ -70,10 +72,10 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
   };
 
   return (
-    <ModalShell title="Orden para este culto" icon={ListMusic} color="#1F8A73" onClose={onCerrar}>
+    <ModalShell title={`Orden para este ${donde}`} icon={ListMusic} color="#1F8A73" onClose={onCerrar}>
       <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{song.title}</div>
       <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 2, lineHeight: 1.45 }}>
-        Solo para este evento. La canción del cancionero no cambia.
+        {donde === "repertorio" ? "Solo para este repertorio: repite, quita o deja solo una parte (por ejemplo solo el coro). La canción del cancionero no cambia." : "Solo para este evento. La canción del cancionero no cambia."}
       </div>
 
       <div style={etiqueta}><ListMusic size={13} /> ASÍ SE VA A CANTAR</div>
