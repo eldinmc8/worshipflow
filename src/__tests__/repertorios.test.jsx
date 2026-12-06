@@ -68,13 +68,11 @@ describe("Repertorios", () => {
     expect(onAgregar).toHaveBeenCalledWith(["b"], repertorios[0]);
   });
 
-  it("Modo Músico abre la primera canción del repertorio con el avance automático", () => {
-    const onAbrirCancion = vi.fn();
-    render(<Pantalla onAbrirCancion={onAbrirCancion} />);
+  it("igual que el setlist, el repertorio no tiene botón propio de Modo Músico (Eldin, 2026-12-06)", () => {
+    render(<Pantalla />);
     fireEvent.click(screen.getByRole("tab", { name: /Repertorios/ }));
     fireEvent.click(screen.getByText("Lista 1 Alabanza"));
-    fireEvent.click(screen.getByRole("button", { name: /Modo Músico/ }));
-    expect(onAbrirCancion).toHaveBeenCalledWith(repertorios[0], "b", { modoMusico: true });
+    expect(screen.queryByRole("button", { name: /Modo Músico/ })).toBeNull();
   });
 
   it("el músico ve el tono del repertorio; quien administra lo cambia sin abrir la canción", () => {

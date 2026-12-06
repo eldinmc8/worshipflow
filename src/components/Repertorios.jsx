@@ -4,7 +4,7 @@
 // administra canciones crear, renombrar, agregar/quitar/ordenar canciones y compartir el enlace.
 // ElegirRepertorio es la ventana "Agregar repertorio" del setlist de un culto.
 import { useMemo, useState } from "react";
-import { Radio, ListMusic, Plus, ChevronRight, ArrowLeft, Pencil, Trash2, ChevronUp, ChevronDown, X, Search, Check, Link2, Share2, Lock, Paperclip, Music, ArrowUpDown, ListOrdered } from "lucide-react";
+import { ListMusic, Plus, ChevronRight, ArrowLeft, Pencil, Trash2, ChevronUp, ChevronDown, X, Search, Check, Link2, Share2, Lock, Paperclip, Music, ArrowUpDown, ListOrdered } from "lucide-react";
 import OrdenCancionEvento from "./OrdenCancionEvento.jsx";
 import { resumenOrden } from "../lib/ordenEvento.js";
 import { ModalShell, primaryBtn, inputStyle, iconGhost, BorrarBusqueda } from "../pantallas/compartido.jsx";
@@ -14,7 +14,6 @@ import { confirmDialog } from "../lib/confirm.js";
 import { useCerrarConAtras } from "../lib/atras.js";
 import { notifyError, showToast } from "../lib/toast.js";
 import { NOTES } from "../lib/musicTheory.js";
-import { usePlan, permite, abrirPlanes } from "../lib/planes.js";
 import { cancionesDeRepertorio, idsDe, tonosDe, extrasDe, itemDeRepertorio, ponerOrden, armarCanciones, ponerTono, agregarCanciones, quitarCancion, moverCancion, crearRepertorio, guardarRepertorio, borrarRepertorio, enlaceRepertorio, textoWhatsApp } from "../lib/repertorios.js";
 
 const VERDE = "#1F8A73";
@@ -86,7 +85,6 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
   const [ordenCancion, setOrdenCancion] = useState(null); // id de la canción con "Orden para este repertorio" abierto
   const canciones = cancionesDeRepertorio(rep, library);
   const tonos = tonosDe(rep);
-  const modoMusicoPermitido = permite(usePlan(), "modo_musico");
 
   const guardarCanciones = async (lista) => {
     try { onCambio?.(await guardarRepertorio(rep.id, { canciones: lista })); } catch (e) { notifyError("No se pudo guardar el repertorio", e); }
@@ -123,13 +121,6 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
         {canciones.length > 0 && (
           <button onClick={() => onAbrirCancion(rep, canciones[0].id)} style={{ ...botonSuave, background: VERDE, border: "none", color: "#fff" }}>
             <Music size={14} /> Ensayar desde el inicio
-          </button>
-        )}
-        {canciones.length > 0 && (
-          <button onClick={() => (modoMusicoPermitido ? onAbrirCancion(rep, canciones[0].id, { modoMusico: true }) : abrirPlanes())}
-            title={modoMusicoPermitido ? "Acordes con avance automático; al terminar una canción pasa sola a la siguiente" : "Modo Músico es parte de los planes Ministerio e Iglesia"}
-            style={modoMusicoPermitido ? { ...botonSuave, background: "var(--wf-brand-accent)", border: "none", color: "var(--wf-on-brand-accent)" } : { ...botonSuave, borderStyle: "dashed", color: "var(--wf-muted)" }}>
-            {modoMusicoPermitido ? <Radio size={14} /> : <Lock size={14} />} Modo Músico
           </button>
         )}
         {puedeEditar && <button onClick={() => setAgregando(true)} style={botonSuave}><Plus size={14} /> Agregar canciones</button>}
