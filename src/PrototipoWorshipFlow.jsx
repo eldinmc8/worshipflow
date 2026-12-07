@@ -1217,12 +1217,21 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // Transmitir sin un evento del calendario detrás — para anuncios, oración u otro contenido suelto que
   // no amerita crear/usar un evento planificado. Todo el contenido sale de "Improvisar" (Biblia/canción/
   // video) o de diapositivas agregadas a mano (ver libreServiceOrder) — nunca de un setlist real.
-  const startFreeEvent = async () => {
+  const startFreeEvent = async (inicial) => {
     if (!(await confirmReplaceLive(null))) return;
     setPractica(null);
     inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo());
-    setLiveEventId(null); setLiveLibre(true); setLiveOwnerId(userId); setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); setLibreServiceOrder([]); resetMusicoLive(); setTab("envivo");
+    setLiveEventId(null); setLiveLibre(true); setLiveOwnerId(userId); setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); setLibreServiceOrder(Array.isArray(inicial) ? inicial : []); resetMusicoLive(); setTab("envivo");
     startPresentation();
+  };
+  // "Prueba la proyección ahora" (Inicio, computadora; Eldin 2026-12-07): transmisión libre con una diapositiva de
+  // bienvenida y una canción del cancionero, para ver en un minuto cómo sale en la pantalla.
+  const probarProyeccion = () => {
+    const cancion = [...library].filter((s) => s.defaultStructure?.length)
+      .sort((a, b) => (a.title || "").localeCompare(b.title || "", "es"))[0];
+    const items = [{ id: nextId(), type: "slide", title: "¡Bienvenidos!", subtitle: myIglesia?.nombre || "", bg: "#16324F", bgType: "color" }];
+    if (cancion) items.push({ id: nextId(), type: "cancion", songId: cancion.id, structure: cancion.defaultStructure });
+    startFreeEvent(items);
   };
   const endEvent = () => {
     setEquipoEnVivo(null);
@@ -2802,7 +2811,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       {!["envivo", "proyeccion"].includes(tab) && (
       <div style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "inicio" && (
-        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} />
+        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null} />
       )}
       {controlRemotoAbierto && puedeControlRemoto && (
         <ControlRemoto evento={liveEvent} slideAlAire={slideAlAireRemoto} negro={negroRemoto} library={library} onCerrar={() => setControlRemotoAbierto(false)} />

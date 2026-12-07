@@ -105,7 +105,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
             </div>
             <CodigoDelEnlace codigo={codigo} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigo(""); setError(""); }} />
             {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas en el plan Gratis y puedes probar 30 días el plan Iglesia completo.</div>
+            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas con 14 días gratis del plan Iglesia completo, sin tarjeta. Después pasas solo al plan Gratis.</div>
             <button type="submit" disabled={cargando} style={{ ...primaryBtn, opacity: cargando ? 0.6 : 1 }}>{cargando ? "Creando…" : "Crear mi iglesia"}</button>
             <button type="button" onClick={() => (abrirCrear ? salir() : setModo("elegir"))} style={enlaceBtn}>{abrirCrear ? "Cancelar" : "Volver"}</button>
           </form>

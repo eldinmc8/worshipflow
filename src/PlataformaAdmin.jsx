@@ -65,7 +65,7 @@ export default function PlataformaAdmin({ onExit }) {
     setCargando(true);
     Promise.all([
       supabase.rpc("resumen_plataforma"),
-      supabase.from("iglesias").select("id, nombre, slug, activa, created_at, logo_url").order("created_at"),
+      supabase.from("iglesias").select("id, nombre, slug, activa, created_at, logo_url, ayuda_enviada_en").order("created_at"),
       supabase.from("usuarios").select("id, nombre, email, rol, iglesia_id"),
       supabase.rpc("planes_plataforma"),
       supabase.rpc("en_vivo_plataforma"), // quién transmite ahora (si la migración no corrió, la consola sigue sin el detalle)
@@ -74,10 +74,11 @@ export default function PlataformaAdmin({ onExit }) {
       // Planes de suscripción (si la migración de planes ya corrió; si no, la consola sigue igual).
       const planes = new Map((pla.error ? [] : pla.data || []).map((p) => [p.iglesia_id, p]));
       const enVivo = new Map((vivo.error ? [] : vivo.data || []).map((v) => [v.iglesia_id, v]));
+      const ayuda = new Map((igl.data || []).map((i) => [i.id, i.ayuda_enviada_en]));
       const conPlan = (fila) => {
         const p = planes.get(fila.id);
         const base = p ? { ...fila, plan: p.plan, plan_efectivo: p.plan_efectivo, plan_vence: p.plan_vence, plan_nota: p.plan_nota, en_prueba: p.en_prueba } : fila;
-        return { ...base, en_vivo_detalle: enVivo.get(fila.id) || null };
+        return { ...base, en_vivo_detalle: enVivo.get(fila.id) || null, ayuda_enviada_en: ayuda.get(fila.id) || null };
       };
       if (!res.error && Array.isArray(res.data)) {
         setResumen(res.data.map(conPlan));
@@ -113,6 +114,58 @@ export default function PlataformaAdmin({ onExit }) {
         <ListaIglesias resumen={resumen} sinActividad={sinActividad} usuariosBasicos={usuariosBasicos}
           filtro={filtro} setFiltro={setFiltro} busqueda={busqueda} setBusqueda={setBusqueda} onAbrir={setAbierta} />
       )}
+    </div>
+  );
+}
+
+// Iglesias nuevas de la semana (Eldin, 2026-12-07): para escribirles a mano. Muestra el correo de sus administradores
+// y si ya proyectaron alguna vez. El correo automático del día 3 (función ayuda-primer-culto) solo va a las que no.
+const ASUNTO_AYUDA = "¿Te ayudo con tu primer culto en WorshipFlow?";
+function NuevasDeLaSemana({ resumen, usuariosBasicos, onAbrir }) {
+  const hace7 = Date.now() - 7 * 86400000;
+  const nuevas = ordenarPor(resumen.filter((r) => r.creada && new Date(r.creada).getTime() >= hace7), (r) => r.nombre);
+  const adminsDe = (id) => ordenarPor(usuariosBasicos.filter((u) => u.iglesia_id === id && u.rol === "admin" && u.email), (u) => u.nombre);
+  const copiar = (texto) => navigator.clipboard?.writeText(texto).then(() => showToast("Copiado")).catch(() => showToast("No se pudo copiar", "error"));
+  const sinProyectar = nuevas.filter((r) => !r.ultima_transmision);
+  return (
+    <div style={cardStyle}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: nuevas.length ? 10 : 0 }}>
+        <Sparkles size={15} color="#E8821E" />
+        <div style={{ ...tituloSeccion, marginBottom: 0 }}>Nuevas esta semana · {nuevas.length}{nuevas.length ? ` · ${sinProyectar.length} sin proyectar` : ""}</div>
+        {sinProyectar.length > 0 && (
+          <button onClick={() => copiar(sinProyectar.flatMap((r) => adminsDe(r.id).map((u) => u.email)).join(", "))} style={{ ...ghostBtn, marginLeft: "auto" }}>
+            <Copy size={12} /> Copiar correos sin proyectar
+          </button>
+        )}
+      </div>
+      {nuevas.length === 0 ? (
+        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>Ninguna iglesia nueva en los últimos 7 días.</div>
+      ) : nuevas.map((r) => {
+        const admins = adminsDe(r.id);
+        return (
+          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--wf-border)", flexWrap: "wrap" }}>
+            <button onClick={() => onAbrir(r.id)} aria-label={`Ver perfil de ${r.nombre}`} style={{ flex: "1 1 200px", minWidth: 0, display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", cursor: "pointer", padding: 0, textAlign: "left", color: "var(--wf-text)", fontFamily: "inherit" }}>
+              <Inicial igl={r} size={30} />
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 13.5, fontWeight: 700 }}>{r.nombre}</span>
+                <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>Creada {fechaCorta(r.creada)}{r.ayuda_enviada_en ? " · correo de ayuda enviado" : ""}</span>
+              </span>
+            </button>
+            <span style={{ fontSize: 11, fontWeight: 800, borderRadius: 10, padding: "2px 8px", background: r.ultima_transmision ? "rgba(31,138,115,0.14)" : "rgba(194,59,50,0.12)", color: r.ultima_transmision ? "#1F8A73" : "#C23B32" }}>
+              {r.ultima_transmision ? "Ya proyectó" : "No ha proyectado"}
+            </span>
+            <span style={{ flex: "1 1 100%", display: "flex", gap: 6, flexWrap: "wrap", paddingLeft: 40 }}>
+              {admins.length === 0 && <span style={{ fontSize: 12, color: "var(--wf-faint)" }}>Sin administrador con correo</span>}
+              {admins.map((u) => (
+                <span key={u.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <a href={`mailto:${u.email}?subject=${encodeURIComponent(ASUNTO_AYUDA)}`} style={{ fontSize: 12.5, color: "#2F5FA8", fontWeight: 600 }}>{u.nombre ? `${u.nombre} · ` : ""}{u.email}</a>
+                  <button onClick={() => copiar(u.email)} aria-label={`Copiar ${u.email}`} style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: "var(--wf-muted)", display: "flex" }}><Copy size={12} /></button>
+                </span>
+              ))}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -173,6 +226,8 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
           </button>
         ))}
       </div>
+
+      <NuevasDeLaSemana resumen={resumen} usuariosBasicos={usuariosBasicos} onAbrir={onAbrir} />
 
       {/* Panorama */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 12 }}>

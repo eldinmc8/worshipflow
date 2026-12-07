@@ -154,7 +154,7 @@ function BarraAviso() {
   const { lanzado, dias, horas, minutos } = useEstadoLanzamiento();
   return (
     <div style={{ background: OSCURO, color: "#fff", padding: "10px 16px", textAlign: "center", fontSize: 12.5, fontWeight: 500, lineHeight: 1.5 }}>
-      {!lanzado ? <>Lanzamiento oficial en {dias} {dias === 1 ? "día" : "días"}, {horas} h y {minutos} min.{" "}</> : <>Cada iglesia nueva puede probar 30 días gratis el plan Iglesia completo.{" "}</>}
+      {!lanzado ? <>Lanzamiento oficial en {dias} {dias === 1 ? "día" : "días"}, {horas} h y {minutos} min.{" "}</> : <>Cada iglesia nueva tiene 14 días gratis del plan Iglesia completo, sin tarjeta.{" "}</>}
       <Enlace ruta="/web/precios" style={{ color: NARANJA, fontWeight: 700 }}>Ver planes →</Enlace>
     </div>
   );
@@ -392,7 +392,7 @@ function Inicio() {
           <PreguntasFrecuentes />
         </section>
 
-        <LlamadoFinal titulo="Empieza gratis." texto="Crea tu iglesia en minutos y prueba 30 días el plan Iglesia completo." />
+        <LlamadoFinal titulo="Empieza gratis." texto="Crea tu iglesia en minutos y usa 14 días el plan Iglesia completo, sin tarjeta." />
       </main>
       <Pie />
     </>
@@ -619,7 +619,7 @@ function Precios() {
           <PreguntasFrecuentes />
         </section>
 
-        <LlamadoFinal gris titulo="Prueba el plan Iglesia 30 días." texto="Si cancelas antes de que terminen, no se te cobra nada. O quédate en el plan Gratis para siempre." />
+        <LlamadoFinal gris titulo="Prueba el plan Iglesia 14 días." texto="Sin tarjeta. Al terminar pasas solo al plan Gratis, sin perder nada." />
       </main>
       <Pie />
     </>
@@ -692,7 +692,7 @@ function Terminos() {
       <p>Nuestro proceso de compra lo realiza nuestro revendedor en línea, <strong>Paddle.com</strong>. Paddle.com es el comerciante registrado (Merchant of Record) de todos nuestros pedidos: cobra los pagos, emite los recibos, calcula y entrega los impuestos que correspondan, y atiende las consultas sobre cobros y las devoluciones. Al comprar un plan también aceptas los <a href="https://www.paddle.com/legal/checkout-buyer-terms" target="_blank" rel="noopener" style={{ color: TINTA, textDecoration: "underline" }}>términos para compradores de Paddle</a>.</p>
       <p>WorshipFlow ofrece un plan Gratis y planes de pago (Ministerio, Crecimiento e Iglesia) con los límites y precios publicados en la página de <Enlace ruta="/web/precios" style={{ color: TINTA, textDecoration: "underline" }}>precios</Enlace>. Los planes de pago son suscripciones que se cobran por adelantado y se renuevan solas, de forma mensual o anual, en dólares estadounidenses, hasta que las canceles. Si un plan de pago vence o no se renueva, la iglesia pasa al plan Gratis: no se borra ningún dato, pero no se puede agregar más de lo que permite ese plan. Podemos cambiar los precios avisando con al menos 30 días de anticipación; el cambio aplica a partir de la siguiente renovación.</p>
       <H>Prueba gratis</H>
-      <p>Las iglesias nuevas pueden probar el plan Iglesia durante 30 días registrando una tarjeta. Si cancelan antes de que termine la prueba, no se les cobra nada; si no, al terminar se cobra el plan Iglesia mensual. Sin tarjeta pueden usar el plan Gratis.</p>
+      <p>Cada iglesia nueva empieza con 14 días del plan Iglesia sin costo y sin registrar una tarjeta. Al terminar la prueba, la iglesia pasa sola al plan Gratis: no se cobra nada ni se borra ningún dato. Para seguir con un plan de pago hay que elegirlo y pagarlo.</p>
       <H>Cancelación y reembolsos</H>
       <p>Puedes cancelar cuando quieras desde la app, desde el enlace del recibo de Paddle o escribiéndonos; el plan sigue activo hasta el final del periodo pagado y no se te vuelve a cobrar. Puedes pedir el reembolso completo de cualquier pago dentro de los 14 días siguientes, como explica nuestra <Enlace ruta="/web/reembolsos" style={{ color: TINTA, textDecoration: "underline" }}>política de reembolsos</Enlace>.</p>
       <H>Uso aceptable</H>

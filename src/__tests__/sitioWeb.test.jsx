@@ -109,8 +109,8 @@ describe("registro abierto", () => {
     const crear = screen.getAllByText("Crear mi iglesia gratis")[0].closest("a");
     expect(crear.getAttribute("href")).toMatch(/[?&]crear-iglesia$/);
     expect(container.textContent).not.toMatch(/Pedir mi código/);
-    expect(container.textContent).not.toMatch(/14 días del plan Iglesia/);
-    expect(container.textContent).toMatch(/30 días gratis (del|el) plan Iglesia/);
+    expect(container.textContent).not.toMatch(/30 días gratis (del|el) plan Iglesia/);
+    expect(container.textContent).toMatch(/14 días gratis del plan Iglesia completo, sin tarjeta/);
   });
 });
 

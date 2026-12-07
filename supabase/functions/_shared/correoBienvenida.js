@@ -39,16 +39,22 @@ function pill([id, titulo]) {
 }
 
 // Qué dice el cuadro del plan. Beneficio: solo si está en Gratis, tiene grupo, no lo activó y el plazo no venció.
-export function cuadroPlan({ plan, grupoBeneficio, beneficioActivadoEn, beneficioPlazoHasta }, ahora = Date.now()) {
-  if (plan && plan !== "gratis") {
+export function cuadroPlan({ plan, grupoBeneficio, beneficioActivadoEn, beneficioPlazoHasta, enPrueba, planVence }, ahora = Date.now()) {
+  const plazoBeneficio = !beneficioPlazoHasta || new Date(beneficioPlazoHasta).getTime() > ahora;
+  const beneficioDisponible = grupoBeneficio && !beneficioActivadoEn && plazoBeneficio;
+  // Prueba de 14 días sin tarjeta (2026-12-07): las iglesias nuevas arrancan en el plan Iglesia con vencimiento.
+  if (enPrueba && plan === "iglesia" && planVence && new Date(planVence).getTime() > ahora && !beneficioDisponible) {
+    const dias = Math.max(1, Math.ceil((new Date(planVence).getTime() - ahora) / 86400000));
+    return { titulo: `Tienes ${dias} días del plan Iglesia completo, gratis`, texto: "Sin tarjeta: usa todo WorshipFlow sin límites. Al terminar, tu iglesia pasa sola al plan Gratis sin perder nada, y en <b>Ajustes &rarr; Plan</b> puedes elegir un plan cuando quieras.", enlace: ["https://worshipflowapp.com/web/precios", "Ver los planes →"] };
+  }
+  if (plan && plan !== "gratis" && !(enPrueba && beneficioDisponible)) {
     const nombre = NOMBRE_PLAN[plan] || plan;
     return { titulo: `Tu iglesia tiene el plan ${nombre}`, texto: "Ya puedes usar todo lo que incluye tu plan. Lo ves y lo administras en <b>Ajustes &rarr; Plan</b>.", enlace: null };
   }
-  const plazoVigente = !beneficioPlazoHasta || new Date(beneficioPlazoHasta).getTime() > ahora;
-  if (grupoBeneficio && !beneficioActivadoEn && plazoVigente) {
+  if (beneficioDisponible) {
     return { titulo: "Tienes un beneficio de lanzamiento esperando", texto: "Por ser de los primeros en WorshipFlow, tu iglesia tiene meses gratis y un precio especial. Actívalo con un toque.", enlace: ["https://app.worshipflowapp.com/?suscribirse", "Activar mi beneficio →"] };
   }
-  return { titulo: "Tu iglesia empieza en el plan Gratis", texto: "Incluye hasta 20 canciones y 5 miembros. Cuando quieran más (canciones ilimitadas, pantalla de escenario, salida para OBS, Modo Músico), en <b>Ajustes &rarr; Plan</b> puedes probar el plan Iglesia un mes gratis (con tarjeta, cancelas cuando quieras).", enlace: ["https://worshipflowapp.com/web/precios", "Ver los planes →"] };
+  return { titulo: "Tu iglesia empieza en el plan Gratis", texto: "Incluye hasta 20 canciones y 5 miembros. Cuando quieran más (canciones ilimitadas, pantalla de escenario, salida para OBS, Modo Músico), en <b>Ajustes &rarr; Plan</b> eliges el plan que les sirva.", enlace: ["https://worshipflowapp.com/web/precios", "Ver los planes →"] };
 }
 
 // datos: { nombre, iglesia, plan, grupoBeneficio, beneficioActivadoEn, beneficioPlazoHasta }
@@ -158,7 +164,7 @@ export async function mandarPorResend(apiKey, destino, correo, fetchFn = fetch) 
 // Devuelve "enviado", "ya_enviado", "sin_admin" o lanza error. Si el envío falla, se libera la marca para reintentar.
 export async function enviarBienvenidaIglesia(admin, iglesiaId, apiKey, fetchFn = fetch) {
   const { data: iglesia, error } = await admin.from("iglesias")
-    .select("id, nombre, plan, grupo_beneficio, beneficio_activado_en, beneficio_plazo_hasta, bienvenida_enviada_en")
+    .select("id, nombre, plan, plan_vence, en_prueba, grupo_beneficio, beneficio_activado_en, beneficio_plazo_hasta, bienvenida_enviada_en")
     .eq("id", iglesiaId).maybeSingle();
   if (error) throw error;
   if (!iglesia) return "sin_iglesia";
@@ -175,6 +181,7 @@ export async function enviarBienvenidaIglesia(admin, iglesiaId, apiKey, fetchFn 
   const correo = armarCorreoBienvenida({
     nombre: destino.nombre, iglesia: iglesia.nombre, plan: iglesia.plan, grupoBeneficio: iglesia.grupo_beneficio,
     beneficioActivadoEn: iglesia.beneficio_activado_en, beneficioPlazoHasta: iglesia.beneficio_plazo_hasta,
+    enPrueba: iglesia.en_prueba, planVence: iglesia.plan_vence,
   });
   try {
     await mandarPorResend(apiKey, destino.email, correo, fetchFn);

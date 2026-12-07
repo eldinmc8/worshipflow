@@ -164,7 +164,7 @@ export default function CrearIglesia() {
             <div style={{ marginTop: 8 }}><MedidorPassword password={adminPassword} /></div>
           </div>
           {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-          <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas en el plan Gratis y puedes probar 30 días el plan Iglesia completo.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas con 14 días gratis del plan Iglesia completo, sin tarjeta. Después pasas solo al plan Gratis.</div>
           <button type="submit" disabled={loading} style={{ ...primaryBtn, opacity: loading ? 0.6 : 1, marginTop: 4 }}>{loading ? "Creando…" : "Crear mi iglesia"}</button>
           <a href={window.location.origin + "/"} style={{ fontSize: 13, color: "var(--wf-muted)", textAlign: "center" }}>Ya tengo cuenta: iniciar sesión</a>
         </form>

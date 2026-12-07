@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, ChevronLeft, Heart, Radio, Smartphone } from "lucide-react";
 import { misProximosServicios, cancionesParaEnsayar, companeros, indicaciones, necesitaAtencion, estaSemana, cuandoEs } from "../lib/inicio.js";
 import { acordeEn } from "../lib/preferencias.js";
+import { AvisoPrueba, ProbarProyeccion } from "../components/PruebaPlan.jsx";
 import { EVENTO_LIBRE, textoEnsayo, quienDirigeAlabanza, iconGhost, ghostToggleBtn, DEFAULT_COVERS, ModalShell } from "./compartido.jsx";
 
 // ---------------- INICIO ----------------
@@ -128,7 +129,7 @@ function Iniciales({ nombre, fondo = "var(--wf-hover)", color = "var(--wf-text)"
   return <span style={{ width: 36, height: 36, borderRadius: 18, background: fondo, color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{ini}</span>;
 }
 
-export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null }) {
+export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, onProbarProyeccion = null }) {
   const liveEvent = liveLibre ? EVENTO_LIBRE : events.find((e) => e.id === liveEventId);
   const [showFavorites, setShowFavorites] = useState(false);
   const [verMes, setVerMes] = useState(false);
@@ -439,6 +440,9 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
             </span>
           </button>
         )}
+        {/* Prueba de 14 días (2026-12-07): días que quedan, y en computadora probar la proyección con un ejemplo. */}
+        <AvisoPrueba />
+        {!liveEvent && !isCompact && <ProbarProyeccion onProbar={onProbarProyeccion} />}
         {/* Control remoto (2026-11-13): quien controla el en vivo mueve las diapositivas desde su celular. */}
         {liveEvent && onControlRemoto && (
           <button onClick={onControlRemoto} aria-label="Controlar las diapositivas desde este teléfono"
