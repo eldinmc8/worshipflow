@@ -127,19 +127,23 @@ function NuevasDeLaSemana({ resumen, usuariosBasicos, onAbrir }) {
   const adminsDe = (id) => ordenarPor(usuariosBasicos.filter((u) => u.iglesia_id === id && u.rol === "admin" && u.email), (u) => u.nombre);
   const copiar = (texto) => navigator.clipboard?.writeText(texto).then(() => showToast("Copiado")).catch(() => showToast("No se pudo copiar", "error"));
   const sinProyectar = nuevas.filter((r) => !r.ultima_transmision);
+  const [abierta, setAbierta] = useState(false);
   return (
     <div style={cardStyle}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: nuevas.length ? 10 : 0 }}>
-        <Sparkles size={15} color="#E8821E" />
-        <div style={{ ...tituloSeccion, marginBottom: 0 }}>Nuevas esta semana · {nuevas.length}{nuevas.length ? ` · ${sinProyectar.length} sin proyectar` : ""}</div>
-        {sinProyectar.length > 0 && (
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: abierta && nuevas.length ? 10 : 0 }}>
+        <button onClick={() => setAbierta((v) => !v)} aria-expanded={abierta} style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", color: "var(--wf-text)" }}>
+          <Sparkles size={15} color="#E8821E" />
+          <span style={{ ...tituloSeccion, marginBottom: 0 }}>Nuevas esta semana · {nuevas.length}{nuevas.length ? ` · ${sinProyectar.length} sin proyectar` : ""}</span>
+          <ChevronRight size={15} color="var(--wf-muted)" style={{ transform: abierta ? "rotate(90deg)" : "none", transition: "transform .15s" }} />
+        </button>
+        {abierta && sinProyectar.length > 0 && (
           <button onClick={() => copiar(sinProyectar.flatMap((r) => adminsDe(r.id).map((u) => u.email)).join(", "))} style={{ ...ghostBtn, marginLeft: "auto" }}>
             <Copy size={12} /> Copiar correos sin proyectar
           </button>
         )}
       </div>
-      {nuevas.length === 0 ? (
-        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>Ninguna iglesia nueva en los últimos 7 días.</div>
+      {!abierta ? null : nuevas.length === 0 ? (
+        <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginTop: 8 }}>Ninguna iglesia nueva en los últimos 7 días.</div>
       ) : nuevas.map((r) => {
         const admins = adminsDe(r.id);
         return (
@@ -227,8 +231,6 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
         ))}
       </div>
 
-      <NuevasDeLaSemana resumen={resumen} usuariosBasicos={usuariosBasicos} onAbrir={onAbrir} />
-
       {/* Panorama */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 12 }}>
         {[
@@ -243,6 +245,9 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
           </div>
         ))}
       </div>
+
+      {/* Nuevas esta semana: cerrada en una línea, debajo del resumen (Eldin, 2026-12-07). */}
+      <NuevasDeLaSemana resumen={resumen} usuariosBasicos={usuariosBasicos} onAbrir={onAbrir} />
 
       {/* Filtros y búsqueda */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", margin: "16px 0 12px" }}>
