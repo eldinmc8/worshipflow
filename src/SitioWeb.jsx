@@ -11,6 +11,7 @@ import { Radio, Music, ListMusic, BookOpen, Users, Tv, Check, MessageCircle, Men
 import { Analytics } from "@vercel/analytics/react";
 import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
 import CarruselPortada from "./CarruselPortada.jsx";
+import ComentariosUsuarios from "./components/ComentariosUsuarios.jsx";
 import { PLANES, COMPARATIVO } from "./lib/planesDatos.js";
 import { PREGUNTAS, REDES, CONFIANZA, RESPALDO_PADDLE, DOMINIO, RUTAS_SITIO, TITULO_SITIO, DESCRIPCION_SITIO, DESCRIPCIONES_RUTA } from "./lib/sitioWebDatos.js";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "./lib/soporte.js";
@@ -298,6 +299,9 @@ function Inicio() {
           </div>
           <div style={{ flex: "1 1 480px", minWidth: 0 }}><CarruselPortada /></div>
         </section>
+
+        {/* Comentarios reales de usuarios (Eldin, 2026-12-08): justo debajo de la portada, sin tener que buscarlos. */}
+        <div style={{ ...contenedor, paddingBottom: "clamp(48px, 7vw, 72px)" }}><ComentariosUsuarios /></div>
 
         {/* Dispositivos */}
         <section style={{ background: NIEBLA, padding: "56px 0" }}>
@@ -610,6 +614,7 @@ function Precios() {
         </section>
 
         <section style={{ ...contenedor, paddingTop: 28 }}><RespaldoPaddle /></section>
+        <section style={{ ...contenedor, paddingTop: "clamp(48px, 7vw, 72px)" }}><ComentariosUsuarios /></section>
         <section style={{ ...contenedor, paddingTop: "clamp(56px, 8vw, 80px)", display: "flex", flexDirection: "column", gap: 24 }}>
           <h2 style={{ ...h2, fontSize: "clamp(28px, 4vw, 40px)" }}>Compara los planes</h2>
           <Comparativo />

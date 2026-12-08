@@ -223,3 +223,21 @@ describe("tutoriales en video", () => {
     expect(container.querySelectorAll("button[aria-label^='Ver el video']").length).toBe(3);
   });
 });
+
+// Comentarios reales de TikTok (Eldin, 2026-12-08): como texto en la portada, en el HTML para robots y en el JSON-LD.
+import { COMENTARIOS } from "../lib/sitioWebDatos.js";
+describe("comentarios de usuarios", () => {
+  it("salen en la portada con el autor y TikTok", () => {
+    const { container } = abrir("/web");
+    for (const c of COMENTARIOS) { expect(container.textContent).toContain(c.texto); expect(container.textContent).toContain(c.autor); }
+    expect(container.textContent).toMatch(/Comentarios reales en TikTok/);
+  });
+  it("los leen los robots sin JavaScript y van como Review en los datos para Google, sin calificación inventada", () => {
+    const html = resumenParaRobots();
+    for (const c of COMENTARIOS) expect(html).toContain(c.autor);
+    const app = datosEstructurados().find((d) => d["@type"] === "SoftwareApplication");
+    expect(app.review).toHaveLength(COMENTARIOS.length);
+    expect(app.review[0]).toMatchObject({ "@type": "Review", author: { "@type": "Person", name: COMENTARIOS[0].autor } });
+    expect(JSON.stringify(app)).not.toMatch(/aggregateRating|reviewRating/);
+  });
+});

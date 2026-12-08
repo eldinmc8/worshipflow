@@ -33,6 +33,22 @@ export const DESCRIPCIONES_RUTA = {
   "/web/reembolsos": "Política de reembolsos de WorshipFlow: reembolso completo dentro de los 14 días siguientes a cualquier pago, procesado por Paddle.com.",
 };
 
+// Comentarios REALES de usuarios en los videos de TikTok de WorshipFlow (Eldin mandó las capturas, 2026-12-08).
+// Las palabras son las de cada persona (sin inventar ni "mejorar"): solo se corrigieron mayúsculas, tildes y comas,
+// se quitó un emoji y el "Si se puede." con el que Daniel Arias
+// contestaba otra pregunta. Van como TEXTO (no captura) para que Google y las IAs los lean, en la portada, en
+// Crear mi iglesia y en los datos para Google (schema.org Review, sin estrellas: nadie puso una calificación).
+// Fecha = mes del comentario (TikTok solo dice "hace N días"). Solo nombre de usuario público, sin fotos.
+export const COMENTARIOS = [
+  { autor: "edithraxon23", texto: "Que alegre!!! La verdad vale la pena, los precios están muy accesibles. Dios les bendiga equipo de worshipflow, la asistencia es muy inmediata.", fecha: "2026-12" },
+  { autor: "Elvis paz", texto: "Gracias a Dios por esta app, tiene muy buenas funciones, se le hace mucho más fácil a uno desde la cabina.", fecha: "2026-12" },
+  { autor: "Daniel Arias", texto: "Recomendado. Me facilitó mucho el trabajo a mí.", fecha: "2026-12" },
+  { autor: "Abdias", texto: "Lo recomiendo.", fecha: "2026-12" },
+];
+export const FUENTE_COMENTARIOS = REDES.find((r) => r.nombre === "TikTok");
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+export const fechaComentario = (f) => { const [a, m] = f.split("-").map(Number); return `${MESES[m - 1]} de ${a}`; };
+
 export const PREGUNTAS = [
   ["¿Puedo usar WorshipFlow gratis y sin tarjeta?", "Sí. El plan Gratis es para siempre y no pide tarjeta: proyección en vivo de letras, la Biblia y diapositivas de texto, control desde el celular, eventos y setlist, con hasta 5 miembros y 20 canciones. Desde el plan Ministerio las canciones son ilimitadas."],
   ["¿Necesito instalar algo o una computadora potente?", "No hay que instalar programas. WorshipFlow funciona en el navegador del celular, tablet o computadora, y se puede instalar como app desde el mismo navegador. Para proyectar basta una computadora sencilla o una pantalla con navegador conectada al proyector o la TV; desde el celular controlas las diapositivas."],
@@ -64,6 +80,15 @@ export function datosEstructurados() {
       inLanguage: "es",
       featureList: ["Proyección en vivo de letras y la Biblia", "Control desde el celular", "Eventos y setlist", "Modo Músico con acordes", "Equipos y grupos con confirmaciones", "Pantalla de escenario", "Letras para transmisión en OBS con fondo transparente (fuente de navegador)", "Uso sin conexión en la computadora que proyecta"],
       image: `${DOMINIO}/pwa-512x512.png`,
+      review: COMENTARIOS.map((c) => ({
+        "@type": "Review",
+        author: { "@type": "Person", name: c.autor },
+        reviewBody: c.texto,
+        datePublished: c.fecha,
+        inLanguage: "es",
+        publisher: { "@type": "Organization", name: "TikTok", url: "https://www.tiktok.com" },
+        url: FUENTE_COMENTARIOS.url,
+      })),
       publisher: { "@type": "Organization", name: "WorshipFlow", url: `${DOMINIO}/` },
       offers: PLANES.map((p) => ({
         "@type": "Offer",
@@ -125,6 +150,9 @@ export function resumenParaRobots() {
       <p>${esc(CONFIANZA.join(" · "))}.</p>
       <h2>Qué hace</h2>
       <ul>${["Proyección en vivo de letras, versículos y diapositivas en el proyector o la TV, controlada desde el celular", "Biblia integrada para buscar un pasaje y proyectarlo al instante", "Eventos y setlist con canciones, versículos, diapositivas y bloques", "Modo Músico con acordes, cambio de tono y avance según el tempo", "Equipos y grupos con roles, confirmaciones y recordatorios", "Pantalla de escenario para quien está en la plataforma", "Letras para la transmisión en vivo: un enlace con fondo transparente y solo la letra, para agregarlo en OBS como fuente de navegador (YouTube, Facebook)"].map(li).join("")}</ul>
+      <h2>Lo que dicen las iglesias que ya la usan</h2>
+      <p>Comentarios reales de usuarios en los videos de WorshipFlow en <a href="${esc(FUENTE_COMENTARIOS.url)}">TikTok</a>:</p>
+      ${COMENTARIOS.map((c) => `<blockquote><p>“${esc(c.texto)}”</p><footer>${esc(c.autor)}, en TikTok, ${esc(fechaComentario(c.fecha))}</footer></blockquote>`).join("")}
       <h2>Planes y precios (USD)</h2>
       <ul>${planes}</ul>
       <h2>Pagos seguros con Paddle.com</h2>
