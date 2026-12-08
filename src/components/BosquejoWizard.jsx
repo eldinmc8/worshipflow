@@ -101,7 +101,10 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
   useEffect(() => { contenido.current?.scrollTo?.({ top: 0 }); }, [paso]);
 
   const cerrar = async () => { await guardar(); onClose(); };
-  useCerrarConAtras(true, cerrar); // atrás guarda el borrador y cierra, igual que la ✕ (ver lib/atras.js)
+  // Atrás regresa al paso anterior (pedido de Eldin, 2026-12-07); desde el primer paso, o si se abrió
+  // ya enviado directo en "Revisar", guarda el borrador y cierra, igual que la ✕ (ver lib/atras.js).
+  const abrioEnRevisar = useRef(!!inicial?.enviadoAt).current;
+  useCerrarConAtras(true, () => (paso > 0 && !soloLectura && !(abrioEnRevisar && paso === 4) ? irA(paso - 1) : cerrar()));
 
   const enviar = async () => {
     if (!bosquejoListoParaEnviar(b) || bloqueado) return;

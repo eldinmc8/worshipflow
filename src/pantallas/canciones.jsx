@@ -1480,6 +1480,8 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
     requestAnimationFrame(() => raizRef.current?.scrollIntoView?.({ block: "start" }));
   };
   const pasoIdx = PASOS_CANCION.findIndex(([v]) => v === subTab);
+  // Canción nueva (asistente): atrás del teléfono regresa al paso anterior; desde Datos sale como siempre.
+  useCerrarConAtras(nueva && pasoIdx > 0, () => irA(PASOS_CANCION[Math.max(0, pasoIdx - 1)][0]));
   const aplicarPegado = ({ blocks, letra, defaultStructure, key, title }) => {
     // Los renglones vacíos solo cortan diapositivas: a los músicos les queda la estrofa corrida.
     const corridos = Object.fromEntries(Object.entries(blocks).map(([k, b]) => { const l = (b.lines || []).filter((x) => String(x).trim()); return [k, { ...b, lines: l.length ? l : [""] }]; }));

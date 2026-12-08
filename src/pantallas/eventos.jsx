@@ -34,7 +34,7 @@ import { esVideoSolo } from "../lib/videoEnlace.js";
 import { limpiarInvitados, eventoEsDelGrupo, invitadosDelEvento, resumenGrupos } from "../lib/gruposEvento.js";
 import { ordenarPor } from "../lib/orden.js";
 import { SongEditor } from "./canciones.jsx";
-import { useCerrarConAtras } from "../lib/atras.js";
+import { useCerrarConAtras, useSubpantalla } from "../lib/atras.js";
 import { confirmDialog } from "../lib/confirm.js";
 import { relativa } from "../lib/cambioTono.js";
 
@@ -276,7 +276,7 @@ function EtiquetasInvitados({ ev, ministries, claro = false }) {
 }
 
 export function EventList({ events, plantillas, isAdminViewer, liveEventId, liveLibre, onSelect, onCreate, onPublicarVarias = null, canStartLive, onStartFree, library, myUserId, ministries = [], gruposQueLidero = new Set(), usuarios = [], isCompact = false }) {
-  const [viewMode, setViewMode] = useState("eventos");
+  const [viewMode, setViewMode] = useSubpantalla("eventos", "eventos"); // "plantillas": atrás regresa a los eventos
   const [publicarDe, setPublicarDe] = useState(null); // plantilla abierta en "Publicar en varias fechas"
   const [step, setStep] = useState(null); // null | "nuevo": asistente por pasos (Nueva plantilla / Nuevo evento)
   const [ministerioInicial, setMinisterioInicial] = useState(null);

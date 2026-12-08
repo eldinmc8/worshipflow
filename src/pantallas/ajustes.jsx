@@ -1,6 +1,7 @@
 // Ajustes: perfil, iglesia, miembros, pantallas y TV, apariencia y ayuda. Separada de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import ConPlan from "../components/ConPlan.jsx";
 import { useState, useEffect, useMemo } from "react";
+import { useSubpantalla } from "../lib/atras.js";
 import { getInstallState, subscribeInstallState, promptInstall, isIosSafari } from "../lib/pwaInstall.js";
 import { showToast, notifyError } from "../lib/toast.js";
 import { getTema, setTema } from "../lib/theme.js";
@@ -179,7 +180,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   // administrador queda guardado en "Opciones avanzadas" para que nadie lo toque sin querer.
   const { tamanoLetra, notacion, instrumento } = usePreferencias();
   const plan = usePlan();
-  const [seccion, setSeccion] = useState(null); // null = portada · "cuenta" · "apariencia" · …
+  const [seccion, setSeccion] = useSubpantalla("ajustes", null); // null = portada · "cuenta" · "apariencia" · … (atrás regresa a la portada)
   const chevron = <ChevronRight size={16} color="var(--wf-faint)" />;
   const tarjeta = { background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "12px 16px", marginBottom: 8 };
   const opcion = (activa) => ({ flex: 1, fontSize: 12.5, fontWeight: 700, padding: "9px 6px", borderRadius: 12, border: "none", cursor: "pointer", background: activa ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: activa ? "var(--wf-brand-primary)" : "var(--wf-text)" });

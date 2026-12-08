@@ -58,6 +58,7 @@ export default function PlataformaAdmin({ onExit }) {
   const [sinActividad, setSinActividad] = useState(false); // falta correr la migración de la consola
   const [usuariosBasicos, setUsuariosBasicos] = useState([]);
   const [abierta, setAbierta] = useState(null); // id de la iglesia cuyo perfil se está viendo
+  useCerrarConAtras(!!abierta, () => setAbierta(null)); // atrás regresa a la lista (con el mismo filtro y búsqueda)
   const [filtro, setFiltro] = useState("atencion");
   const [busqueda, setBusqueda] = useState("");
 

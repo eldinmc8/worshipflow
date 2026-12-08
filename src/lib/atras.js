@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 // Botón "atrás" del teléfono o del navegador (pedido de Eldin, 2026-11-12: "a veces estoy en la consola,
 // le doy atrás y me lleva hasta Inicio; no quiero eso en ninguna parte, pero con una lógica").
@@ -32,6 +32,10 @@ function alPop(e) {
     if (retrocesosPendientes === 0) enEspera.splice(0).forEach((fn) => fn());
     return;
   }
+  // Se volvió A la entrada de la capa de arriba (desde una pantalla que se abrió encima sin cerrarla,
+  // ej. la Consola general o Miembros con una sección de Ajustes abierta debajo): esa capa sigue
+  // abierta y la navegación atiende el atrás normal.
+  if (capas.length && e?.state?.capa === capas[capas.length - 1].id) return;
   const arriba = capas.pop();
   if (arriba) {
     ultimoPopPropio = true;
@@ -124,7 +128,28 @@ export function useBloquearAtras(activo, alIntentar) {
   }, [activo]);
 }
 
+// Sub-pantallas de una pestaña (ej. una sección de Ajustes, la vista Plantillas de Eventos), pedido de
+// Eldin (2026-12-07): "atrás" no debe saltarse esa sub-pantalla y llevar a la pestaña anterior.
+// useSubpantalla(clave, base) funciona como useState, pero:
+//  - mientras el valor no es `base`, atrás lo regresa a `base` (es una capa más, ver arriba);
+//  - el valor se recuerda mientras la app esté abierta, así al volver a esa pestaña (o al regresar de
+//    Miembros / la Consola general, que desmontan la app) se sigue donde se estaba, como en una app.
+const subpantallas = new Map();
+export function useSubpantalla(clave, base) {
+  const [valor, setValorEstado] = useState(() => (subpantallas.has(clave) ? subpantallas.get(clave) : base));
+  const setValor = useCallback((v) => {
+    setValorEstado((prev) => {
+      const nuevo = typeof v === "function" ? v(prev) : v;
+      subpantallas.set(clave, nuevo);
+      return nuevo;
+    });
+  }, [clave]);
+  useCerrarConAtras(valor !== base, () => setValor(base));
+  return [valor, setValor];
+}
+
 // Solo para pruebas: deja el módulo como recién cargado.
 export function _reiniciarAtras() {
+  subpantallas.clear();
   capas.length = 0; retrocesosPendientes = 0; enEspera.length = 0; ultimoPopPropio = false;
 }

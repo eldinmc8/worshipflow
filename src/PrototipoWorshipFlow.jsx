@@ -60,7 +60,7 @@ import { BibleBrowserBody } from "./pantallas/biblia.jsx";
 import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
 import { MultimediaControl } from "./pantallas/envivo.jsx";
 import { ProjectionPanel } from "./pantallas/proyeccion.jsx";
-import { esPopPropio, cuandoListo, useBloquearAtras } from "./lib/atras.js";
+import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras } from "./lib/atras.js";
 import { suscribirComandos, resolverComando, TEXTO_ACCION } from "./lib/controlRemoto.js";
 import ControlRemoto from "./components/ControlRemoto.jsx";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
@@ -2315,6 +2315,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     eliminarMinisterio(ministry.id).catch((e) => notifyError("No se pudo eliminar el grupo", e));
   };
 
+  // Canciones → pestaña Repertorios: atrás regresa a la lista de canciones (Eldin, 2026-12-07). Solo con
+  // la lista de repertorios a la vista: un repertorio abierto ya tiene su propio atrás (Repertorios.jsx) y,
+  // al cerrarlo, esta capa vuelve a ponerse debajo, así el orden siempre es repertorio → lista → canciones.
+  useCerrarConAtras(tab === "canciones" && openSong === null && vistaCanciones === "repertorios" && !repertorioAbiertoId, () => setVistaCanciones("canciones"));
+
   // ---- Botón "atrás" real ----
   // Cada pantalla dentro de la app (una pestaña, un evento abierto, una canción abierta, un ministerio
   // abierto) se empuja como su propia entrada del historial del navegador. Así, el botón/gesto "atrás"
@@ -2355,10 +2360,34 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // claro que el cambio no se perdió aunque no haya salido la alerta de guardar/descartar.
   const [songAutoSaveToast, setSongAutoSaveToast] = useState(false);
   const songAutoSaveToastTimeoutRef = useRef(null);
+  // Al volver con atrás a una lista (canciones, eventos…), queda donde se iba y no hasta arriba (Eldin,
+  // 2026-12-07): antes de apilar una pantalla nueva se anota en la entrada de la anterior cuánto se había
+  // bajado, y al regresar a ella se baja otra vez a ese punto. Lo que se desplaza es el área de contenido
+  // (areaScrollRef), no la ventana. scrollYRef guarda la última posición ANTES de que la pantalla nueva
+  // cambie el largo del área.
+  const areaScrollRef = useRef(null);
+  const scrollYRef = useRef(0);
+  useEffect(() => {
+    try { history.scrollRestoration = "manual"; } catch { /* navegador viejo */ }
+    const area = areaScrollRef.current;
+    if (!area) return undefined;
+    const alBajar = () => { scrollYRef.current = area.scrollTop; };
+    area.addEventListener("scroll", alBajar, { passive: true });
+    return () => area.removeEventListener("scroll", alBajar);
+  }, [datosListos]); // el área existe hasta que terminan de cargar los datos
+  const apilarPantalla = (next) => {
+    const y = scrollYRef.current;
+    cuandoListo(() => {
+      history.replaceState({ ...(history.state || {}), scrollY: y }, "");
+      history.pushState(next, "");
+    });
+  };
   useEffect(() => {
     const onPopState = (e) => {
       if (esPopPropio()) return; // lo resolvió una ventana abierta (ver lib/atras.js)
       if (!e.state || e.state.screen !== "app-nav") return;
+      const yGuardada = Number(e.state.scrollY) || 0;
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (areaScrollRef.current) areaScrollRef.current.scrollTop = yGuardada; }));
       const editingSongNow = tabRef.current === "canciones" && openSongRef.current?.mode === "edit";
       if (editingSongNow && songEditDirtyRef.current) {
         const draft = songDraftGetterRef.current?.();
@@ -2418,7 +2447,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       // (2026-11-12): atrás regresa a la pantalla donde estabas antes. Cada cambio de pestaña se apila;
       // volver a la misma pestaña (o salir de algo abierto a la raíz de la misma) reemplaza.
       const mismaPestana = prev.tab === tab;
-      cuandoListo(() => (mismaPestana ? history.replaceState(next, "") : history.pushState(next, "")));
+      if (mismaPestana) cuandoListo(() => history.replaceState(next, "")); else apilarPantalla(next);
       isAtHomeRootRef.current = tab === "inicio";
     } else {
       // Moverse de UNA canción abierta a OTRA sin cambiar de evento/pestaña/ministerio (deslizar o
@@ -2430,7 +2459,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       // deslizar lateral y REEMPLAZABA la entrada de "ver" en vez de apilar un paso real, así que "atrás"
       // desde el editor se saltaba la vista de solo lectura en vez de volver a ella.
       const isLateralSongSwap = !!prev.openSong && !!openSong && prev.openSong.mode === openSong.mode && prev.tab === tab && prev.selectedEventId === selectedEventId && prev.selectedMinistryId === selectedMinistryId;
-      cuandoListo(() => (isLateralSongSwap ? history.replaceState(next, "") : history.pushState(next, "")));
+      if (isLateralSongSwap) cuandoListo(() => history.replaceState(next, "")); else apilarPantalla(next);
       isAtHomeRootRef.current = false;
     }
     prevNavRef.current = next;
@@ -2807,7 +2836,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           corte, el navegador cuenta ese ancho "de más" como parte de la página y el celular (sobre
           todo iPhone) dejaba que todo se corriera/rebotara de lado, incluyendo cosas fijas como el
           badge "EN VIVO" del header, que terminaba saliéndose del borde visible. */}
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column", alignItems: "stretch" }}>
+      <div ref={areaScrollRef} style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column", alignItems: "stretch" }}>
       {!["envivo", "proyeccion"].includes(tab) && (
       <div style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "inicio" && (

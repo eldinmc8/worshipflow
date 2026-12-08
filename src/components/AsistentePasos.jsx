@@ -12,8 +12,14 @@ import { useCerrarConAtras } from "../lib/atras.js";
 // textoFinal: lo que dice el botón del último paso; ocupado: deshabilita todo (ej. publicando).
 export const botonPie = { minHeight: 48, borderRadius: 14, fontWeight: 800, fontSize: 15, cursor: "pointer", fontFamily: "inherit", padding: "0 16px", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 };
 
-export default function AsistentePasos({ titulo, pasos, paso, onPaso, onCerrar, puedeSeguir = true, falta = "", omitir = false, onFinal, textoFinal = "Listo", ocupado = false, children }) {
-  useCerrarConAtras(true, () => { if (!ocupado) onCerrar(); });
+// atrasRegresaPaso: el atrás del teléfono regresa un paso (y solo cierra desde el primero). En false
+// (ej. la pantalla final de "listo"), atrás cierra.
+export default function AsistentePasos({ titulo, pasos, paso, onPaso, onCerrar, puedeSeguir = true, falta = "", omitir = false, onFinal, textoFinal = "Listo", ocupado = false, atrasRegresaPaso = true, children }) {
+  useCerrarConAtras(true, () => {
+    if (ocupado) return;
+    if (atrasRegresaPaso && paso > 0) ir(paso - 1);
+    else onCerrar();
+  });
   const cuerpoRef = useRef(null);
   const ir = (i) => {
     onPaso(i);

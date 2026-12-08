@@ -1,5 +1,6 @@
 // Grupos (ministerios): lista y detalle con planificación y recursos. Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import { useState, useRef, useEffect } from "react";
+import { useCerrarConAtras } from "../lib/atras.js";
 import { monthKey, monthLabelFromKey } from "../lib/dates.js";
 import { Plus, Users, LayoutGrid, ArrowLeft, Trash2, ChevronLeft, ChevronRight, CalendarDays, StickyNote, ChevronDown, ChevronUp, ClipboardList, FolderOpen, ExternalLink, Pencil, Paperclip, X } from "lucide-react";
 import { subirArchivoRecurso, getResumenMensual, guardarResumenMensual } from "../lib/ministerios.js";
@@ -153,6 +154,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
   };
   // Mes (planificar semana a semana) o Año (plan anual de un vistazo).
   const [vista, setVista] = useState("mes");
+  useCerrarConAtras(vista !== "mes", () => setVista("mes")); // atrás desde Año regresa a Mes
   const anioSel = Number(selectedMonth.slice(0, 4));
   const cambiarAnio = (delta) => setSelectedMonth(`${anioSel + delta}${selectedMonth.slice(4)}`);
   // Nuevo evento del ministerio (Retiro, Vigilia, Reunión de damas…).

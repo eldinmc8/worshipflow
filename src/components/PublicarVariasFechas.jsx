@@ -77,7 +77,7 @@ export default function PublicarVariasFechas({ plantilla, eventos, onPublicar, o
 
   if (listo) {
     return (
-      <AsistentePasos titulo="Publicar en varias fechas" pasos={PASOS} paso={1} onPaso={() => {}} onCerrar={onCerrar} onFinal={onCerrar} textoFinal="Cerrar">
+      <AsistentePasos titulo="Publicar en varias fechas" pasos={PASOS} paso={1} onPaso={() => {}} atrasRegresaPaso={false} onCerrar={onCerrar} onFinal={onCerrar} textoFinal="Cerrar">
         <div style={{ textAlign: "center", padding: "30px 8px" }}>
           <CheckCircle2 size={54} color="#1F8A73" />
           <h2 style={{ fontFamily: "var(--wf-font-titulo)", fontSize: 21, margin: "12px 0 6px" }}>¡Listo! Se publicaron {listo.creados} servicios</h2>
