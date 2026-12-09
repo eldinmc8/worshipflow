@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { escalaPagina } from "../lib/preferencias";
 
 // Recorrido guiado: oscurece la app, deja "iluminado" el elemento real del paso (buscado por su
 // atributo data-tour) y muestra una tarjeta con la explicación al lado. Los pasos vienen de
@@ -32,7 +33,11 @@ export default function Tour({ pasos, onTerminar }) {
   const [visibles] = useState(() => pasos.filter((p) => !p.target || buscarTarget(p.target)));
   const [idx, setIdx] = useState(0);
   const [rect, setRect] = useState(null);
-  const [viewport, setViewport] = useState({ w: window.innerWidth, h: window.innerHeight });
+  // Todo se pasa a píxeles de la página (con el tamaño de letra "Grande" no son los de la pantalla).
+  const medirViewport = () => { const f = escalaPagina(); return { w: window.innerWidth / f, h: window.innerHeight / f, f }; };
+  const [viewport, setViewport] = useState(medirViewport);
+  const escalaRef = useRef(viewport.f);
+  escalaRef.current = viewport.f;
   const cardRef = useRef(null);
   const [cardH, setCardH] = useState(180);
   const terminadoRef = useRef(false);
@@ -68,7 +73,8 @@ export default function Tour({ pasos, onTerminar }) {
     const medir = () => {
       const el = buscarTarget(paso?.target);
       const r = el ? el.getBoundingClientRect() : null;
-      const nuevo = r ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
+      const f = escalaRef.current;
+      const nuevo = r ? { top: r.top / f, left: r.left / f, width: r.width / f, height: r.height / f } : null;
       if (!mismoRect(nuevo, ultimo)) { ultimo = nuevo; setRect(nuevo); }
       frame = requestAnimationFrame(medir);
     };
@@ -77,14 +83,14 @@ export default function Tour({ pasos, onTerminar }) {
   }, [paso]);
 
   useEffect(() => {
-    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    const onResize = () => setViewport(medirViewport());
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
   useLayoutEffect(() => {
-    if (cardRef.current) setCardH(cardRef.current.getBoundingClientRect().height);
-  }, [idx, viewport.w]);
+    if (cardRef.current) setCardH(cardRef.current.getBoundingClientRect().height / viewport.f);
+  }, [idx, viewport.w, viewport.f]);
 
   const siguiente = () => (esUltimo ? terminar() : setIdx((i) => i + 1));
   const anterior = () => setIdx((i) => Math.max(0, i - 1));
@@ -153,6 +159,7 @@ export default function Tour({ pasos, onTerminar }) {
         aria-live="polite"
         style={{
           position: "absolute", top: cardTop, left: cardLeft, width: cardW, boxSizing: "border-box",
+          maxHeight: viewport.h - GUTTER * 2, overflowY: "auto",
           background: "var(--wf-card)", color: "var(--wf-text)", borderRadius: 18, padding: "16px 18px 14px",
           boxShadow: "0 18px 44px rgba(10,18,30,0.35)",
         }}
@@ -180,13 +187,13 @@ export default function Tour({ pasos, onTerminar }) {
         )}
         {paso.texto && <div style={{ fontSize: 13, color: "var(--wf-text-2)", lineHeight: 1.5 }}>{paso.texto}</div>}
 
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14, gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", marginTop: 14, gap: 10 }}>
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap", minWidth: 0 }}>
             {visibles.map((_, i) => (
               <span key={i} style={{ width: i === idx ? 14 : 6, height: 6, borderRadius: 3, background: i === idx ? "var(--wf-brand-accent)" : "var(--wf-border)", transition: "width .2s" }} />
             ))}
           </div>
-          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+          <div style={{ display: "flex", gap: 6, flexShrink: 0, marginLeft: "auto" }}>
             {idx > 0 && (
               <button onClick={anterior} style={{ background: "var(--wf-hover)", border: "none", borderRadius: 12, padding: "9px 12px", fontSize: 13, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer" }}>
                 Atrás

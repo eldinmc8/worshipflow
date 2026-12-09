@@ -9,7 +9,7 @@ import { ordenEventoDe, resumenOrden } from "../lib/ordenEvento.js";
 import { bosquejoTieneCambiosSinEnviar, esBloquePredicacion } from "../lib/bosquejos.js";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { todayLocal, monthKey, monthLabelFromKey, parseIsoDateLocal, isUpcoming, compareByDay, MONTH_ABBR, formatFullDate, horaDeEvento } from "../lib/dates.js";
-import { acordeEn, getNotacion } from "../lib/preferencias.js";
+import { acordeEn, getNotacion, escalaPagina } from "../lib/preferencias.js";
 import { useArrastreLista } from "../lib/arrastreLista.js";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { showToast } from "../lib/toast.js";
@@ -1275,8 +1275,10 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
   };
   const abrirMenuItem = (e, it) => {
     e.stopPropagation();
+    // Con el tamaño de letra "Grande" se pasa a píxeles de la página (ver escalaPagina).
+    const f = escalaPagina();
     const r = e.currentTarget.getBoundingClientRect();
-    setMenuItem({ id: it.id, x: Math.min(r.right - 210, window.innerWidth - 220), y: Math.min(r.bottom + 4, window.innerHeight - 260) });
+    setMenuItem({ id: it.id, x: Math.min(r.right / f - 210, window.innerWidth / f - 220), y: Math.min(r.bottom / f + 4, window.innerHeight / f - 260) });
   };
   const botonMenu = (it) => (
     <button onClick={(e) => abrirMenuItem(e, it)} onPointerDown={(e) => e.stopPropagation()} title="Más opciones" aria-label={`Opciones de ${nombreDeItem(it)}`} style={{ ...iconGhost, width: 32, height: 32, borderRadius: 10, border: "1px solid var(--wf-border)", flexShrink: 0 }}><MoreHorizontal size={16} /></button>

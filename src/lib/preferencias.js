@@ -130,3 +130,19 @@ export function lineaEn(linea, notacion = getNotacion()) {
   if (!linea || notacion !== "solfeo") return linea;
   return linea.replace(/\[([^\]]+)\]/g, (_, c) => `[${acordeEn(c, notacion)}]`);
 }
+
+// Con el tamaño de letra "Grande" (zoom en <html>) las medidas de getBoundingClientRect y de la
+// ventana salen en píxeles de la pantalla, pero un elemento fijo con left/top se coloca en píxeles
+// "con zoom" (se multiplican por el zoom), y queda corrido o fuera de la pantalla. Esto mide de verdad
+// cuánto se estira un píxel (cada navegador lo hace distinto) para dividir entre eso.
+export function escalaPagina() {
+  if (typeof document === "undefined" || !document.body) return 1;
+  if (!document.documentElement.style.zoom) return 1;
+  const prueba = document.createElement("div");
+  prueba.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;width:100px;height:1px;";
+  document.body.appendChild(prueba);
+  const ancho = prueba.getBoundingClientRect().width;
+  prueba.remove();
+  const f = ancho / 100;
+  return f > 0.2 && f < 5 ? f : 1;
+}

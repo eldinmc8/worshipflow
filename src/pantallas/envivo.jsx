@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { Pause, Square, Volume2, VolumeX, Speaker } from "lucide-react";
 import { Music, Search, Image as ImgIcon, ChevronLeft, ChevronRight, MonitorOff, Radio, BookOpen, Type, PenTool, FileUp, Plus, Pencil, MoreHorizontal, Trash2, GraduationCap, Pin, MessageSquare, AlertTriangle, PinOff, ListMusic, Palette, Play, SkipBack, SkipForward, X, Sparkles, Tv, EyeOff, Eye, ArrowRightLeft, CopyPlus, Ungroup, Timer, RotateCcw, Megaphone } from "lucide-react";
-import { acordeEn } from "../lib/preferencias.js";
+import { acordeEn, escalaPagina } from "../lib/preferencias.js";
 import { loadCache, saveCache } from "../lib/offlineCache.js";
 import { escucharProyeccion } from "../lib/liveSession.js";
 import { confirmDialog, promptDialog } from "../lib/confirm.js";
@@ -1151,7 +1151,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
           {/* "⋯" visible: el mismo menú del clic derecho (mover, copiar, sacar del grupo...). */}
           {puedeDisenar && s.type === "slide" && (
             <button
-              onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenuDiap({ x: r.left, y: r.bottom + 4, s, sub: null }); }}
+              onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); const f = escalaPagina(); setMenuDiap({ x: r.left / f, y: r.bottom / f + 4, s, sub: null }); }}
               onPointerDown={(e) => e.stopPropagation()}
               title="Más opciones: mover, copiar, sacar del grupo"
               style={{ position: "absolute", top: 4, right: 56, width: 22, height: 22, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 7, padding: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1 }}
@@ -1584,7 +1584,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
             }
             const mover = partesDelCulto.length > 0 && (
               <button
-                className="orden-quitar" onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenuMover({ x: r.left, y: r.bottom + 4, id: it.id }); }}
+                className="orden-quitar" onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); const f = escalaPagina(); setMenuMover({ x: r.left / f, y: r.bottom / f + 4, id: it.id }); }}
                 title="Mover a otra parte del culto" aria-label="Mover a otra parte del culto"
                 style={{ ...iconGhost, padding: 2, color: "var(--wf-faint)", flexShrink: 0 }}
               ><ArrowRightLeft size={13} /></button>
@@ -1738,8 +1738,8 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
             {Icon && <Icon size={14} />}<span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>{extra.flecha && <ChevronRight size={13} />}
           </button>
         );
-        const x = Math.min(menuDiap.x, window.innerWidth - 250);
-        const y = Math.min(menuDiap.y, window.innerHeight - 280);
+        const x = Math.min(menuDiap.x, window.innerWidth / escalaPagina() - 250);
+        const y = Math.min(menuDiap.y, window.innerHeight / escalaPagina() - 280);
         return (
           <div onPointerDown={(e) => e.stopPropagation()} role="menu" style={{ position: "fixed", left: x, top: y, zIndex: 3000, background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: 4, width: 240, maxHeight: 360, overflowY: "auto", boxShadow: "0 12px 30px rgba(0,0,0,0.35)" }}>
             {!menuDiap.sub ? (
@@ -1765,8 +1765,8 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
       })()}
       {menuMover && (() => {
         const actual = parteDe(menuMover.id);
-        const x = Math.min(menuMover.x, window.innerWidth - 250);
-        const y = Math.min(menuMover.y, window.innerHeight - Math.min(340, 60 + partesDelCulto.length * 34));
+        const x = Math.min(menuMover.x, window.innerWidth / escalaPagina() - 250);
+        const y = Math.min(menuMover.y, window.innerHeight / escalaPagina() - Math.min(340, 60 + partesDelCulto.length * 34));
         return (
           <div onPointerDown={(e) => e.stopPropagation()} role="menu" aria-label="Mover a otra parte del culto" style={{ position: "fixed", left: x, top: y, zIndex: 3000, background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: 4, width: 240, maxHeight: 340, overflowY: "auto", boxShadow: "0 12px 30px rgba(0,0,0,0.35)" }}>
             <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, padding: "6px 10px 4px" }}>MOVER A…</div>
