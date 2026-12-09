@@ -2,6 +2,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { yaLanzamos } from "../_shared/lanzamiento.js";
 import { datosBeneficioDeLista } from "../_shared/beneficioPorCorreo.js";
 import { enviarBienvenidaIglesia } from "../_shared/correoBienvenida.js";
+import { crearCultoDemo } from "../_shared/cultoDemo.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -199,6 +200,14 @@ Deno.serve(async (req: Request) => {
     // los roles: si falla, la iglesia queda funcionando con el cancionero vacío y queda en los logs.
     const { error: cancionesError } = await admin.rpc("sembrar_canciones_default", { p_iglesia_id: iglesia.id });
     if (cancionesError) console.error(`sembrar_canciones_default falló para iglesia ${iglesia.id}:`, cancionesError);
+
+    // 5b) Culto de ejemplo para el próximo domingo (2026-12-09, _shared/cultoDemo.js): bloques, esas canciones,
+    // una lectura y un sermón sencillo, para proyectar el primer culto sin armar nada. Si falla, la iglesia queda igual.
+    try {
+      await crearCultoDemo(admin, { iglesiaId: iglesia.id, creadoPor: userId, zonaHoraria });
+    } catch (e) {
+      console.error(`culto de ejemplo falló para iglesia ${iglesia.id}:`, e);
+    }
 
     // 6) Beneficio de lanzamiento por correo (2026-11-26): si el correo está en beneficios_por_correo (fase 1,
     // fase 2 o lista de espera), la iglesia queda con ese grupo y su plazo. Si la tabla no existe todavía o algo
