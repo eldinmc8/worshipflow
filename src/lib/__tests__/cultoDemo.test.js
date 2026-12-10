@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../supabaseClient.js", () => ({ supabase: {} }));
 import { filasCultoDemo, proximoDomingo, TITULO_CULTO_DEMO, SERMON_DEMO } from "../../../supabase/functions/_shared/cultoDemo.js";
@@ -17,7 +18,9 @@ describe("culto de ejemplo para iglesias nuevas", () => {
   });
 
   it("arma bloques, las canciones en orden, la lectura y el sermón marcado como bosquejo", () => {
-    const { evento, items, bosquejo } = filasCultoDemo({ iglesiaId: "ig", fecha: "2026-12-13", cancionIds: ["c1", "c2", "c3", "c4", "c5"], nuevoId });
+    const { evento, items, bosquejo, roles } = filasCultoDemo({ iglesiaId: "ig", fecha: "2026-12-13", cancionIds: ["c1", "c2", "c3", "c4", "c5"], nuevoId });
+    expect(roles.map((r) => r.nombre)).toEqual(["Dirige la alabanza", "Voz", "Piano"]);
+    expect(roles.every((r) => r.evento_id === evento.id && r.iglesia_id === "ig")).toBe(true);
     expect(evento).toMatchObject({ titulo: TITULO_CULTO_DEMO, fecha: "2026-12-13", hora: "10:00:00", es_plantilla: false, iglesia_id: "ig" });
     expect(items.map((f) => f.orden)).toEqual(items.map((_, i) => i));
     expect(items.every((f) => f.evento_id === evento.id && f.iglesia_id === "ig" && f.estructura != null)).toBe(true);
@@ -51,5 +54,34 @@ describe("culto de ejemplo para iglesias nuevas", () => {
     const { items } = filasCultoDemo({ iglesiaId: "ig", fecha: "2026-12-13", nuevoId });
     expect(items.some((f) => f.tipo === "cancion")).toBe(false);
     expect(items.some((f) => f.titulo === "Alabanza")).toBe(true);
+  });
+});
+
+describe("guía del culto de ejemplo", async () => {
+  const { esCultoDemo, pasosGuiaDemo, soloYoEnLaIglesia, marcarPasoGuia, leerGuia, ocultarGuia } = await import("../guiaCultoDemo.js");
+  it("reconoce el culto de ejemplo (no plantillas ni otros cultos)", () => {
+    expect(esCultoDemo({ title: "Culto de ejemplo" })).toBe(true);
+    expect(esCultoDemo({ title: "Culto de ejemplo", esPlantilla: true })).toBe(false);
+    expect(esCultoDemo({ title: "Culto dominical" })).toBe(false);
+  });
+  it("cinco pasos que se cumplen con lo que la persona hace", () => {
+    expect(pasosGuiaDemo({}).map((p) => p.clave)).toEqual(["orden", "equipo", "cancion", "sermon", "transmitir"]);
+    expect(pasosGuiaDemo({}).some((p) => p.hecho)).toBe(false);
+    const p = pasosGuiaDemo({ hechos: ["orden", "cancion"], personasAsignadas: 1, enVivo: true });
+    expect(p.filter((x) => x.hecho).map((x) => x.clave)).toEqual(["orden", "equipo", "cancion", "transmitir"]);
+    expect(pasosGuiaDemo({ esCelular: true }).at(-1).detalle).toMatch(/computadora/);
+  });
+  it("recuerda lo hecho en el equipo y se puede ocultar", () => {
+    localStorage.clear();
+    marcarPasoGuia("ev1", "orden");
+    marcarPasoGuia("ev1", "orden");
+    expect(leerGuia("ev1")).toEqual({ hechos: ["orden"], oculta: false });
+    expect(ocultarGuia("ev1").oculta).toBe(true);
+    expect(leerGuia("ev2")).toEqual({ hechos: [], oculta: false });
+  });
+  it("sabe cuando la persona está sola en su iglesia", () => {
+    expect(soloYoEnLaIglesia([{ id: "yo" }], "yo")).toBe(true);
+    expect(soloYoEnLaIglesia([], "yo")).toBe(true);
+    expect(soloYoEnLaIglesia([{ id: "yo" }, { id: "otra" }], "yo")).toBe(false);
   });
 });

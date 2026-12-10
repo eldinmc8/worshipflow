@@ -8,6 +8,9 @@
 
 export const TITULO_CULTO_DEMO = "Culto de ejemplo";
 export const HORA_CULTO_DEMO = "10:00:00";
+// Roles del equipo de alabanza ya puestos (vacíos), para que el paso "Asigna quién dirige la alabanza" de la
+// guía (src/lib/guiaCultoDemo.js) sea solo elegir a la persona.
+export const ROLES_CULTO_DEMO = ["Dirige la alabanza", "Voz", "Piano"];
 
 const NOTA_BIENVENIDA =
   "Este es un culto de ejemplo para que veas lo fácil que es proyectar. Ábrelo en la consola (En vivo) y pasa las diapositivas. Puedes cambiarlo, usarlo de verdad o borrarlo.";
@@ -53,7 +56,7 @@ export function proximoDomingo(zonaHoraria, ahora = new Date()) {
   return hoy.toISOString().slice(0, 10);
 }
 
-// Filas para la base: { evento, items, bosquejo }. cancionIds = ids de las canciones (en su orden) para el
+// Filas para la base: { evento, items, bosquejo, roles }. cancionIds = ids de las canciones (en su orden) para el
 // setlist; nuevoId genera los uuid (así las diapositivas del sermón pueden apuntar a su bloque).
 export function filasCultoDemo({ iglesiaId, creadoPor = null, fecha, cancionIds = [], nuevoId = () => crypto.randomUUID(), ahora = new Date() }) {
   const eventoId = nuevoId();
@@ -89,7 +92,9 @@ export function filasCultoDemo({ iglesiaId, creadoPor = null, fecha, cancionIds 
   texto("Dios les bendiga", "¡Los esperamos el próximo domingo!");
 
   const momento = ahora.toISOString();
+  const roles = ROLES_CULTO_DEMO.map((nombre, orden) => ({ id: nuevoId(), evento_id: eventoId, iglesia_id: iglesiaId, nombre, orden }));
   return {
+    roles,
     evento: { id: eventoId, iglesia_id: iglesiaId, titulo: TITULO_CULTO_DEMO, fecha, hora: HORA_CULTO_DEMO, es_plantilla: false, creado_por: creadoPor },
     items,
     bosquejo: {
@@ -109,12 +114,14 @@ export async function crearCultoDemo(admin, { iglesiaId, creadoPor = null, zonaH
   const porTitulo = new Map((propias || []).map((c) => [clave(c.titulo), c.id]));
   const cancionIds = (fabrica || []).map((f) => porTitulo.get(clave(f.canciones?.titulo))).filter(Boolean);
 
-  const { evento, items, bosquejo } = filasCultoDemo({ iglesiaId, creadoPor, fecha: proximoDomingo(zonaHoraria), cancionIds });
+  const { evento, items, bosquejo, roles } = filasCultoDemo({ iglesiaId, creadoPor, fecha: proximoDomingo(zonaHoraria), cancionIds });
   const { error: e1 } = await admin.from("eventos").insert(evento);
   if (e1) throw e1;
   const { error: e2 } = await admin.from("items_servicio").insert(items);
   if (e2) { await admin.from("eventos").delete().eq("id", evento.id); throw e2; }
   const { error: e3 } = await admin.from("bosquejos").insert(bosquejo);
   if (e3) console.error(`culto de ejemplo: el bosquejo no se guardó para iglesia ${iglesiaId}:`, e3); // las diapositivas ya están
+  const { error: e4 } = await admin.from("roles_evento").insert(roles);
+  if (e4) console.error(`culto de ejemplo: los roles no se guardaron para iglesia ${iglesiaId}:`, e4);
   return evento.id;
 }

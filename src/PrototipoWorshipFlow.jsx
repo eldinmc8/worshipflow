@@ -41,6 +41,7 @@ import { listMisNotificaciones, subscribeNotificaciones, marcarLeida, marcarToda
 import { estaEnPredicacion, perteneceA, temporizadorActivo, iniciarTemporizador, armarEscenario } from "./lib/escenario.js";
 import { isUpcoming, compareByDay, formatFullDate, formatHora } from "./lib/dates.js";
 import { CLAVES_TUTORIAL, pasosBienvenida, pasosEventos, pasosEvento, pasosCanciones, pasosEditorCancion, pasosEnVivo, marcarTutorialVisto, reiniciarTutoriales } from "./lib/tutoriales.js";
+import { esCultoDemo } from "./lib/guiaCultoDemo.js";
 import { Eye, WifiOff, EyeOff, ChevronRight, Bell, Pencil, Check, LayoutGrid, Home, Music, Calendar, MessageCircle, Radio, Image as ImgIcon, Settings, X, Gift } from "lucide-react";
 import AppLogo from "./AppLogo.jsx";
 import Tour from "./components/Tour.jsx";
@@ -2582,6 +2583,14 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       default: return null;
     }
   })();
+  // Guía del culto de ejemplo (2026-12-09): al transmitirlo desde la guía, la consola enseña su recorrido corto
+  // aunque esa persona ya lo hubiera visto.
+  const tourConsolaDemoRef = useRef(false);
+  useEffect(() => {
+    if (!tourConsolaDemoRef.current || tab !== "envivo" || !liveEvent || isCompact || tourActivo) return undefined;
+    const t = setTimeout(() => { tourConsolaDemoRef.current = false; setTourActivo(CLAVES_TUTORIAL.envivo); }, 900);
+    return () => clearTimeout(t);
+  }, [tab, liveEvent, isCompact, tourActivo]);
   const terminarTour = () => {
     const clave = tourActivo;
     setTourActivo(null);
@@ -3020,7 +3029,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           onBack={() => window.history.back()}
           isDraftFromTemplate={selectedEvent.id === draftFromTemplateId}
           onPublish={() => { setDraftFromTemplateId(null); window.history.back(); }}
-          onStart={() => startEvent(selectedEvent.id)} onPracticar={() => empezarPractica(selectedEvent.id)} onGoLive={() => setTab("envivo")} onDelete={deleteEvent} onDuplicar={duplicarEvento}
+          onStart={() => startEvent(selectedEvent.id)} onPracticar={() => empezarPractica(selectedEvent.id)}
+          onTransmitirDemo={esCultoDemo(selectedEvent) ? () => { tourConsolaDemoRef.current = true; startEvent(selectedEvent.id); } : null}
+          onInvitarEquipo={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : null} onGoLive={() => setTab("envivo")} onDelete={deleteEvent} onDuplicar={duplicarEvento}
           onAddSong={addSong} onCrearCancion={puedeGestionarCanciones ? crearCancionEnSetlist : null} onAddSeccion={addSeccion}
           eventosParaCopiar={realEvents} onCopiarCantos={(items) => items.forEach((it) => addSong(it.songId, null, it))}
           repertorios={repertorios} repertoriosBloqueados={!tiene(planIglesia, "repertorios")} onAgregarRepertorio={(ids, rep) => { ids.forEach((id) => { const it = itemDeRepertorio(rep, id); addSong(id, null, Object.keys(it).length ? it : null); }); }}
