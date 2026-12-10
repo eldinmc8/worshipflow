@@ -61,7 +61,7 @@ export function proximoDomingo(zonaHoraria, ahora = new Date()) {
 export function filasCultoDemo({ iglesiaId, creadoPor = null, fecha, cancionIds = [], nuevoId = () => crypto.randomUUID(), ahora = new Date() }) {
   const eventoId = nuevoId();
   const items = [];
-  const base = () => ({ id: nuevoId(), evento_id: eventoId, iglesia_id: iglesiaId, orden: items.length });
+  const base = () => ({ id: nuevoId(), evento_id: eventoId, iglesia_id: iglesiaId, orden: items.length, es_punto_bosquejo: false });
   const bloque = (titulo, descripcion = "") => { const f = { ...base(), tipo: "bloque", titulo, descripcion, estructura: [] }; items.push(f); return f; };
   const texto = (titulo, subtitulo = "", marca = null, esPunto = false) => {
     items.push({ ...base(), tipo: "slide", titulo, descripcion: "", subtitulo, fondo_tipo: "color", fondo_color: "#1B2029", es_punto_bosquejo: esPunto, estructura: marca || [] });

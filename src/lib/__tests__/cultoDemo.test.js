@@ -50,6 +50,16 @@ describe("culto de ejemplo para iglesias nuevas", () => {
     expect(orden.find((it) => it.reference === "Juan 3:16")).toMatchObject({ version: "RV1960", bookId: 43, chapter: 3, verseStart: 16 });
   });
 
+  it("cada fila lleva las columnas obligatorias (al insertar varias juntas, la que falta llega vacía)", () => {
+    const { items } = filasCultoDemo({ iglesiaId: "ig", fecha: "2026-12-13", cancionIds: ["c1"] });
+    for (const f of items) {
+      for (const col of ["id", "evento_id", "iglesia_id", "tipo", "orden", "es_punto_bosquejo", "estructura"]) {
+        expect(f[col], `${f.tipo} ${f.titulo || ""} sin ${col}`).not.toBeUndefined();
+        expect(f[col]).not.toBeNull();
+      }
+    }
+  });
+
   it("sin canciones también se arma (iglesia que las borró)", () => {
     const { items } = filasCultoDemo({ iglesiaId: "ig", fecha: "2026-12-13", nuevoId });
     expect(items.some((f) => f.tipo === "cancion")).toBe(false);
