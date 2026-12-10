@@ -273,7 +273,7 @@ export default SelectorAnimacion;
 
 // Fondos en movimiento (2026-11-06): los mismos fondos animados de la letra animada, como fondo de la
 // proyección para todo (letra normal, versículos y diapositivas). valor = liveStyle.theme.
-const ORDEN_MOVIMIENTO = ["aura", "arcos", "cortina", "horizonte", "portal", "franjas", "vitral", "radial", "hazdivino", "marea", "palabra", "nubes", "nubestarde", "nubesnoche", "oceano", "oceanonoche", "vidrio", "ecos", "cruz", "estrella", "auroranavidad"];
+const ORDEN_MOVIMIENTO = ["mosaiconavidad", "vitralarcos", "pesebre", "aura", "arcos", "cortina", "horizonte", "portal", "franjas", "vitral", "radial", "hazdivino", "marea", "palabra", "nubes", "nubestarde", "nubesnoche", "oceano", "oceanonoche", "vidrio", "ecos", "cruz", "estrella", "auroranavidad"];
 function SelectorFondoMovimientoInterno({ valor, onElegir, columnas = 4 }) {
   const actual = fondoEnMovimiento(valor);
   const lista = [...ORDEN_MOVIMIENTO.map((k) => FONDOS_DISPONIBLES.find(([x]) => x === k)).filter(Boolean), ...FONDOS_DISPONIBLES.filter(([k]) => !ORDEN_MOVIMIENTO.includes(k))];

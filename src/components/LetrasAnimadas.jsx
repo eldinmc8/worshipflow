@@ -3,6 +3,7 @@ import { cssAnimacion, cssSombraReceta, recetaCompleta, listaPalabrasClave, trat
 import { ESTILOS_RECETA, GRUPOS_NUEVOS } from "../lib/estilosAnimados.js";
 import { efectosDePalabra } from "../lib/animacionCancion.js";
 import { familiaDe } from "../lib/diapositivas.js";
+import { FONDOS_NAVIDAD, LISTA_FONDOS_NAVIDAD, MUESTRAS_NAVIDAD } from "../lib/fondosNavidad.js";
 
 // Letras animadas para la proyección (pedido de Eldin, 2026-10-18): "que las letras pasen como en los
 // videos", con un clic desde Estilo. Cada estilo trae su propia letra, sus colores, su forma de entrar
@@ -133,10 +134,12 @@ export const FONDOS_DISPONIBLES = [
   ["horizonte", "Amanecer"], ["radial", "Rayos que giran"], ["hazdivino", "Rayo de luz"], ["marea", "Marea"], ["palabra", "Palabra gigante"],
   ["nubes", "Cielo de día"], ["nubestarde", "Cielo al atardecer"], ["nubesnoche", "Cielo de noche"], ["aura", "Aura"], ["oceano", "Océano"],
   ["oceanonoche", "Océano de noche"], ["vidrio", "Vidrio"], ["ecos", "Ecos"], ["cruz", "La cruz"], ["estrella", "Estrella de Belén"], ["auroranavidad", "Aurora navideña"],
+  // Navidad (2026-12-10, lib/fondosNavidad.js)
+  ...LISTA_FONDOS_NAVIDAD,
 ];
 
 // Muestra (miniatura quieta) de un fondo animado, para los selectores.
-export const muestraFondo = (k) => MUESTRA_FONDO[k] || "#111";
+export const muestraFondo = (k) => MUESTRA_FONDO[k] || MUESTRAS_NAVIDAD[k] || "#111";
 // Fondos en movimiento como fondo de la proyección, sin letra animada (2026-11-06): liveStyle.theme =
 // "mov:<fondo>". Los de adoración moderna primero.
 export const PREFIJO_MOVIMIENTO = "mov:";
@@ -482,6 +485,7 @@ function mar(ctx, W, H, t, e, noche) {
 }
 
 const FONDOS = {
+  ...FONDOS_NAVIDAD,
   aurora(ctx, W, H, t) {
     ctx.fillStyle = "#070B18"; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.globalCompositeOperation = "lighter";
