@@ -5,6 +5,7 @@ import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, 
 import { misProximosServicios, cancionesParaEnsayar, companeros, indicaciones, necesitaAtencion, estaSemana, cuandoEs } from "../lib/inicio.js";
 import { acordeEn } from "../lib/preferencias.js";
 import { AvisoPrueba, ProbarProyeccion } from "../components/PruebaPlan.jsx";
+import BurbujaOpinion from "../components/BurbujaOpinion.jsx";
 import { EVENTO_LIBRE, textoEnsayo, quienDirigeAlabanza, iconGhost, ghostToggleBtn, DEFAULT_COVERS, ModalShell } from "./compartido.jsx";
 
 // ---------------- INICIO ----------------
@@ -450,6 +451,9 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
             <Smartphone size={17} /> Controlar diapositivas desde aquí
           </button>
         )}
+
+        {/* Califica WorshipFlow (Eldin, 2026-12-10): solo si ya lleva 7 días y su iglesia proyectó; nunca con un culto en vivo. */}
+        {!liveEvent && <BurbujaOpinion miNombre={myName} miIglesia={teamName} />}
 
         {avisoPush && <AvisoActivarPush estado={avisoPush} onActivar={onActivarPush} onCerrar={onOcultarPush} />}
 

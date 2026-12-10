@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Shield, Copy, RefreshCw, KeyRound, Power, Radio, Search, Users, Music, CalendarDays, Tv, ChevronRight, AlertTriangle, CheckCircle2, Circle, Mail, Sparkles, Link2, Bot, LayoutGrid, Eye, Trash2, X } from "lucide-react";
+import { ArrowLeft, Shield, Copy, RefreshCw, KeyRound, Power, Radio, Search, Users, Music, CalendarDays, Tv, ChevronRight, AlertTriangle, CheckCircle2, Circle, Mail, Sparkles, Link2, Bot, LayoutGrid, Eye, Trash2, X, Star } from "lucide-react";
 import { createPortal } from "react-dom";
 import { supabase, callUsersFunction } from "./lib/supabaseClient.js";
 import { showToast } from "./lib/toast.js";
@@ -10,6 +10,8 @@ import { estadoCodigo, codigoCoincide } from "./lib/codigosInvitacion.js";
 import { ESTADOS_SALUD, estadoSalud, alertasIglesia, pasosArranque, ultimaActividad, haceCuanto, haceCuantoVivo, prioridadAtencion } from "./lib/saludIglesia.js";
 
 import { useCerrarConAtras } from "./lib/atras.js";
+import { listarOpiniones, revisarOpinion } from "./lib/opiniones.js";
+import { Estrellas } from "./components/BurbujaOpinion.jsx";
 const cardStyle = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "14px 16px", marginBottom: 12 };
 const ghostBtn = { background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "7px 11px", fontSize: 12, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontFamily: "inherit" };
 const dangerBtn = { ...ghostBtn, color: "#C23B32" };
@@ -114,6 +116,65 @@ export default function PlataformaAdmin({ onExit }) {
       {cargando ? <div style={{ fontSize: 13, color: "var(--wf-faint)" }}>Cargando…</div> : (
         <ListaIglesias resumen={resumen} sinActividad={sinActividad} usuariosBasicos={usuariosBasicos}
           filtro={filtro} setFiltro={setFiltro} busqueda={busqueda} setBusqueda={setBusqueda} onAbrir={setAbierta} />
+      )}
+    </div>
+  );
+}
+
+// Opiniones con estrellas (Eldin, 2026-12-10): las de la burbuja de Inicio. Las de 4-5 con permiso se aprueban aquí
+// para que salgan en la página web; "Esconder" las saca. Las de 1-3 solo se leen (son para mejorar).
+const ESTADO_OPINION = { pendiente: { label: "Por revisar", color: "#E8821E" }, aprobada: { label: "En la web", color: "#1F8A73" }, oculta: { label: "Escondida", color: "#8996A6" } };
+function OpinionesUsuarios({ resumen, usuariosBasicos }) {
+  const [abierta, setAbierta] = useState(false);
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState(false);
+  const cargar = () => listarOpiniones().then((d) => { setLista(d); setError(false); }).catch(() => { setLista([]); setError(true); });
+  useEffect(() => { cargar(); }, []);
+  const porRevisar = (lista || []).filter((o) => o.estado === "pendiente" && o.permite_publicar);
+  const promedio = lista?.length ? (lista.reduce((a, o) => a + o.estrellas, 0) / lista.length).toFixed(1) : null;
+  const nombreIglesia = (id) => resumen.find((r) => r.id === id)?.nombre || "—";
+  const usuario = (id) => usuariosBasicos.find((u) => u.id === id);
+  const cambiar = (o, estado) => revisarOpinion(o.id, estado)
+    .then(() => { showToast(estado === "aprobada" ? "Aprobada: ya sale en la página web" : "Escondida de la página web"); cargar(); })
+    .catch(() => showToast("No se pudo guardar", "error"));
+  return (
+    <div style={cardStyle}>
+      <button onClick={() => setAbierta((v) => !v)} aria-expanded={abierta} style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", color: "var(--wf-text)" }}>
+        <Star size={15} color="#E8A21E" fill="#F0B429" />
+        <span style={{ ...tituloSeccion, marginBottom: 0 }}>Opiniones · {lista ? lista.length : "…"}{promedio ? ` · ${promedio} estrellas` : ""}{porRevisar.length ? ` · ${porRevisar.length} por aprobar` : ""}</span>
+        <ChevronRight size={15} color="var(--wf-muted)" style={{ transform: abierta ? "rotate(90deg)" : "none", transition: "transform .15s" }} />
+      </button>
+      {abierta && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
+          {error && <div style={{ fontSize: 12.5, color: "#C23B32" }}>No se pudieron cargar. ¿Ya se corrió el SQL de opiniones?</div>}
+          {!error && lista?.length === 0 && <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>Todavía no hay opiniones.</div>}
+          {(lista || []).map((o) => {
+            const u = usuario(o.usuario_id);
+            const est = ESTADO_OPINION[o.estado] || ESTADO_OPINION.pendiente;
+            return (
+              <div key={o.id} style={{ border: "1px solid var(--wf-border)", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <Estrellas valor={o.estrellas} tam={15} />
+                  <span style={{ fontSize: 12, color: "var(--wf-muted)" }}>{fechaCorta(o.creada_en)}</span>
+                  {o.permite_publicar
+                    ? <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 9px", borderRadius: 20, background: `${est.color}1F`, color: est.color }}>{est.label}</span>
+                    : <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 9px", borderRadius: 20, background: "var(--wf-hover)", color: "var(--wf-muted)" }}>{o.estrellas >= 4 ? "No quiso que se publique" : "Para mejorar"}</span>}
+                </div>
+                <div style={{ fontSize: 13.5, lineHeight: 1.45, whiteSpace: "pre-wrap" }}>{o.texto ? `“${o.texto}”` : <i style={{ color: "var(--wf-muted)" }}>Sin texto</i>}</div>
+                <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>
+                  {u ? `${u.nombre}${u.email ? ` · ${u.email}` : ""}` : "Usuario borrado"} · {nombreIglesia(o.iglesia_id)}
+                  {o.permite_publicar && <> · En la web saldría como <b>{[o.nombre_publico, o.iglesia_publica].filter(Boolean).join(", ") || "Anónimo"}</b></>}
+                </div>
+                {o.permite_publicar && (
+                  <div style={{ display: "flex", gap: 6 }}>
+                    {o.estado !== "aprobada" && <button onClick={() => cambiar(o, "aprobada")} disabled={!o.texto?.trim()} style={{ ...ghostBtn, color: "#1F8A73" }}><CheckCircle2 size={14} /> Aprobar</button>}
+                    {o.estado !== "oculta" && <button onClick={() => cambiar(o, "oculta")} style={ghostBtn}><Eye size={14} /> Esconder</button>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );
@@ -249,6 +310,7 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
 
       {/* Nuevas esta semana: cerrada en una línea, debajo del resumen (Eldin, 2026-12-07). */}
       <NuevasDeLaSemana resumen={resumen} usuariosBasicos={usuariosBasicos} onAbrir={onAbrir} />
+      <OpinionesUsuarios resumen={resumen} usuariosBasicos={usuariosBasicos} />
 
       {/* Filtros y búsqueda */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", margin: "16px 0 12px" }}>
