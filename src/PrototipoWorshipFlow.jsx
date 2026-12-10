@@ -1,7 +1,7 @@
 import { tituloDuplicado, mapaIdsCopia, reapuntarBosquejosCopia, bosquejosDeCopia } from "./lib/duplicarEvento.js";
 import ConPlan, { AvisoPlan } from "./components/ConPlan.jsx";
 import { RepertoriosPane } from "./components/Repertorios.jsx";
-import { listarRepertorios, aplicarCambio, cancionesDeRepertorio, repertorioDeLaUrl, tonoEnRepertorio, itemDeRepertorio, ponerTono, guardarRepertorio } from "./lib/repertorios.js";
+import { listarRepertorios, aplicarCambio, cancionesDeRepertorio, repertorioDeLaUrl, tonoEnRepertorio, itemDeRepertorio, ponerTono, guardarRepertorio, idsDe, extrasDe, armarCanciones } from "./lib/repertorios.js";
 import { lazy, useState, useEffect, useRef, useMemo, Suspense } from "react";
 import { esGrupoDiapositivas, slidesDeGrupo, itemConDiapositivas, tituloBase, diapositivasDeItem, nuevaDiapositiva, moverDiapositiva, quitarDiapositiva as quitarDiapositivaDeGrupo, reordenarEnGrupo } from "./lib/diapositivas.js";
 import { usePreferencias } from "./lib/preferencias.js";
@@ -29,6 +29,10 @@ import { esCuentaRegresiva, slideCuentaRegresiva, conHoraFinal, arrancarSiHaceFa
 import { confirmDialog } from "./lib/confirm.js";
 import { updateMusicoLive, clearMusicoLive, getMusicoLive, subscribeMusicoLive } from "./lib/musicoLive.js";
 import { canalDeEnsayo, useEnsayoDirigido } from "./lib/ensayoDirigido.js";
+import { useEspejo } from "./lib/espejoMusicos.js";
+import AvisoDirigir from "./components/AvisoDirigir.jsx";
+import AgregarCancionRapido from "./components/AgregarCancionRapido.jsx";
+import { insertarDespues } from "./lib/agregarRapido.js";
 import { escucharEstadoVideo } from "./lib/liveSession.js";
 import { elegirOtraPantalla, medidasVentana, motivoSinSegundaPantalla } from "./lib/segundaPantalla.js";
 import { controlInicial, aplicarAccion } from "./lib/videoControl.js";
@@ -119,7 +123,18 @@ const LIVE_SESSION_TOUCH_MS = 10 * 60 * 1000;
 // ---- Modo Músico líder/seguidor durante una transmisión en vivo (ver SongView, tabla musico_en_vivo) ----
 // Identifica esta pestaña/dispositivo para saber si el líder que aparece en musico_en_vivo soy yo o
 // alguien más — se genera una sola vez por carga de página, no hace falta que sobreviva a un refresh.
-const DEVICE_ID = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `dev-${Math.random().toString(36).slice(2)}`;
+// Se guarda por pestaña (sessionStorage): si el celular recarga la app al volver de otra (la de la
+// mixer, por ejemplo), quien dirigía sigue siendo reconocido como el mismo equipo y no pierde el mando.
+const DEVICE_ID = (() => {
+  const nuevo = () => ((typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `dev-${Math.random().toString(36).slice(2)}`);
+  try {
+    const guardado = sessionStorage.getItem("wf-equipo-musico");
+    if (guardado) return guardado;
+    const id = nuevo();
+    sessionStorage.setItem("wf-equipo-musico", id);
+    return id;
+  } catch { return nuevo(); }
+})();
 
 function filaAMusicoState(fila) {
   if (!fila) return null;
@@ -2223,9 +2238,15 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     : tab === "canciones" && viendoCancion ? canalDeEnsayo("cancion", openSong.id)
     : null;
   const ensayo = useEnsayoDirigido(canalEnsayo, DEVICE_ID);
+  // Modo espejo (2026-12-10, src/lib/espejoMusicos.js): el arrastre de quien dirige, en vivo y en ensayos.
+  const enCultoEnVivo = tab === "eventos" && !!selectedEvent && selectedEvent.id === liveEventId && !!myIglesiaId;
+  const canalEspejo = enCultoEnVivo ? `espejo-vivo-${myIglesiaId}` : canalEnsayo ? `${canalEnsayo}-espejo` : null;
+  const espejo = useEspejo(canalEspejo);
+  // "+ Canción" dentro de la canción abierta (2026-12-10): null | { tipo: "evento", itemId } | { tipo: "repertorio", repId, songId }.
+  const [agregandoRapido, setAgregandoRapido] = useState(null);
   // Lo que SongView necesita para líder/seguidor en un ensayo (misma forma que liveSync de vivo).
   const syncEnsayo = (itemId, onFollowItem) => canalEnsayo ? {
-    active: true, ensayo: true, deviceId: DEVICE_ID, itemId, state: ensayo.estado,
+    active: true, ensayo: true, deviceId: DEVICE_ID, itemId, state: ensayo.estado, espejo,
     onUpdate: ensayo.actualizar, onReset: ensayo.reiniciar, unido: ensayo.unido, setUnido: ensayo.setUnido,
     myName, onFollowItem,
   } : null;
@@ -2973,6 +2994,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         };
         return (
           <SongView key={openSong.id} song={songWithKeyOverride(cancionParaElEvento(base, itemRep, library), tonoRep)} keyOriginal={base?.key} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="repertorio"
+            onAgregarCancion={puedeGestionarCanciones && rep ? () => setAgregandoRapido({ tipo: "repertorio", repId: rep.id, songId: openSong.id }) : null}
             onBack={() => window.history.back()} onEdit={() => setOpenSong({ id: openSong.id, mode: "edit" })} onTranspose={guardarTonoRep} onDelete={deleteSong}
             enterDirection={openSong.enterDir}
             autoInicio={!!openSong.modoMusico} alTerminar={openSong.modoMusico && next ? () => ir(next, "next", true) : undefined}
@@ -3131,6 +3153,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             iglesiaId={myIglesiaId}
             onAdjuntosChange={marcarAdjuntos}
             song={displaySong} isAdminViewer={puedeGestionarCanciones} mode="setlist" positionLabel={positionLabel}
+            onAgregarCancion={puedeEditarSetlistEvento && currentItem ? () => setAgregandoRapido({ tipo: "evento", itemId: currentItem.id }) : null}
             structureOverride={currentItem?.structure}
             enterDirection={openSong.enterDir}
             onBack={() => window.history.back()}
@@ -3140,7 +3163,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             onNext={nextItem ? () => goToItem(nextItem, "next") : null}
             prevTitle={prevTitle} nextTitle={nextTitle}
             liveSync={isLiveNow ? {
-              active: true,
+              active: true, espejo,
               deviceId: DEVICE_ID,
               itemId: currentItem?.id ?? null,
               state: musicoState,
@@ -3161,6 +3184,46 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       })()}
       </div>
       )}
+
+      {agregandoRapido && (() => {
+        const repRapido = agregandoRapido.tipo === "repertorio" ? repertorios.find((r) => r.id === agregandoRapido.repId) : null;
+        const elegir = (songId, donde) => {
+          const song = library.find((x) => x.id === songId);
+          if (!song) return;
+          if (agregandoRapido.tipo === "evento") {
+            const despuesDe = donde === "final" ? null : agregandoRapido.itemId;
+            if (selectedEvent && selectedEvent.id === liveEventId) agregarCancionEnVivo(songId, despuesDe);
+            else updateOrder((o) => insertarDespues(o, { structure: song.defaultStructure, id: nextId(), type: "cancion", songId }, despuesDe));
+          } else if (repRapido) {
+            const ids = insertarDespues(idsDe(repRapido), songId, donde === "final" ? null : agregandoRapido.songId, (x) => x);
+            guardarRepertorio(repRapido.id, { canciones: armarCanciones(ids, extrasDe(repRapido)) })
+              .then(cambioRepertorio).catch((e) => notifyError("No se pudo agregar al repertorio", e));
+          }
+          showToast(`"${song.title}" se agregó ${donde === "final" ? "al final" : "después de esta"}.`, "info");
+          setAgregandoRapido(null);
+        };
+        return <AgregarCancionRapido library={library} donde={agregandoRapido.tipo === "repertorio" ? "repertorio" : "setlist"}
+          yaEstan={repRapido ? new Set(idsDe(repRapido)) : null} onElegir={elegir} onCerrar={() => setAgregandoRapido(null)} />;
+      })()}
+      {(enCultoEnVivo || canalEnsayo) && (() => {
+        // Aviso abajo "Ana está dirigiendo · Unirme" (2026-12-10, components/AvisoDirigir.jsx).
+        const estadoDir = enCultoEnVivo ? musicoState : ensayo.estado;
+        const unidoDir = enCultoEnVivo ? unidoAlLider : ensayo.unido;
+        const setUnidoDir = enCultoEnVivo ? setUnidoAlLider : ensayo.setUnido;
+        const unirmeDir = () => {
+          setUnidoDir(true);
+          const destino = estadoDir?.songItemId;
+          if (!destino) return;
+          if (tab === "eventos" && selectedEvent) {
+            const item = (selectedEvent.serviceOrder || []).find((it) => it.id === destino && it.type === "cancion");
+            if (item && openSong?.itemId !== item.id) setOpenSong({ id: item.songId, mode: "view", itemId: item.id });
+          } else if (tab === "canciones" && (openSong?.repertorioId || repertorioAbiertoId) && openSong?.id !== destino) {
+            setOpenSong({ id: destino, mode: "view", repertorioId: openSong?.repertorioId || repertorioAbiertoId });
+          }
+        };
+        const conBarraAbajo = viendoCancion && (tab === "eventos" || !!openSong?.repertorioId);
+        return <AvisoDirigir estado={estadoDir} deviceId={DEVICE_ID} unido={unidoDir} onUnirme={unirmeDir} onMiRitmo={() => setUnidoDir(false)} encima={conBarraAbajo ? 62 : 0} />;
+      })()}
 
       {tab === "envivo" && liveEvent && (
         <div style={{ width: "100%", flex: 1, minHeight: 0, display: "flex" }}>

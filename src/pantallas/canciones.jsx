@@ -16,6 +16,8 @@ import { notifyError, showToast } from "../lib/toast.js";
 import { cargarNotas, guardarNota, DUENO_EQUIPO } from "../lib/notasSeccion.js";
 import { clavesDeOrden } from "../lib/clavesNota.js";
 import { clearMusicoLive } from "../lib/musicoLive.js";
+import { liderFresco, liderAusente } from "../lib/liderMusicos.js";
+import { puntoDeLectura, desplazamientoPara, contenedorDeScroll } from "../lib/espejoMusicos.js";
 import EditorAnimacionCancion from "../components/EditorAnimacionCancion.jsx";
 import EditorTextoCancion from "../components/EditorTextoCancion.jsx";
 import { PasoEstructura, PasoLetra, PasoAcordes } from "../components/PasosCancion.jsx";
@@ -72,19 +74,10 @@ function acordesDeTonalidad(keyStr) {
 
 const KEY_OPTIONS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "Cm", "C#m", "Dm", "D#m", "Em", "Fm", "F#m", "Gm", "G#m", "Am", "A#m", "Bm"];
 
-// Si el líder no manda un "sigo aquí" (heartbeat, o cualquier acción — ambos tocan la columna heartbeat)
-// en más de esto, se da por perdido: el siguiente que toque "Modo Músico" puede tomar el mando sin
-// quedar nadie bloqueado a mitad de un culto. 10s (el valor original) era demasiado poco — un músico
-// que se sale un instante sin querer (toca "atrás", el teléfono se bloquea solo, cambia de app un
-// segundo) ya alcanzaba a marcar al líder como "caído" y exponía el botón para que cualquier otro
-// tomara el mando por error, aunque el líder de verdad volviera enseguida. Con más margen, mientras
-// tanto todos quedan simplemente pausados en su sección actual (ver "leaderStale" en SongView) sin
-// que nadie tome el mando solo, y si el líder vuelve antes de este tiempo, nada se movió ni cambió.
-const MUSICO_LEADER_STALE_MS = 25000;
-
-function isMusicoLeaderFresh(musicoState) {
-  return !!(musicoState?.liderId && musicoState?.heartbeat && Date.now() - new Date(musicoState.heartbeat).getTime() < MUSICO_LEADER_STALE_MS);
-}
+// Si el líder no manda un "sigo aquí" en 25 s, los demás quedan en pausa donde iban ("salió un
+// momento"); recién a los 3 min se da por ido y otro puede tomar el mando (Eldin, 2026-12-10: sale a la
+// app de la mixer y al volver debe seguir dirigiendo). Ver src/lib/liderMusicos.js.
+const isMusicoLeaderFresh = (musicoState) => liderFresco(musicoState);
 
 const nextSongId = () => crypto.randomUUID();
 
@@ -683,7 +676,7 @@ function AdjuntosModal({ song, iglesiaId, puedeEditar, onClose, onCambio }) {
   );
 }
 
-export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal, autoInicio = false, alTerminar, onBack, onEdit, onTranspose, onDelete, onPrev, onNext, prevTitle, nextTitle, positionLabel, positionDonde = "en el setlist", enterDirection, structureOverride, liveSync, iglesiaId, notasCtx, onAdjuntosChange }) {
+export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = "biblioteca", keyOriginal, autoInicio = false, alTerminar, onBack, onEdit, onTranspose, onDelete, onPrev, onNext, prevTitle, nextTitle, positionLabel, positionDonde = "en el setlist", enterDirection, structureOverride, liveSync, iglesiaId, notasCtx, onAdjuntosChange }) {
   const modoMusicoPermitido = permite(usePlan(), "modo_musico");
   const sectionRefs = useRef({});
   const [showAdjuntos, setShowAdjuntos] = useState(false);
@@ -820,6 +813,8 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
   // error). Apenas el líder vuelve a mandar un heartbeat, esto se apaga solo y sigue como si nada.
   const leaderStale = isLive && !!liveSync.state?.liderId && liveSync.state.liderId !== liveSync.deviceId && !otherLeaderFresh;
   const wasFollowingStaleLeader = siguiendo && leaderStale;
+  // Salió un momento (menos de 3 min): nadie puede quitarle el mando todavía.
+  const leaderAway = leaderStale && liderAusente(liveSync.state);
 
   // BUG real (2026-08-30, culto en vivo): si el líder pierde la conexión, jamás vuelve a llegar un
   // heartbeat por Realtime — así que este componente no tiene ningún motivo para volver a renderizar,
@@ -876,9 +871,87 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
     const state = liveSync.state;
     if (state.songItemId !== liveSync.itemId) { liveSync.onFollowItem(state.songItemId); return; }
     setCurrentSectionIdx(state.sectionIdx || 0);
+    // Con el espejo andando, la posición exacta ya llega por ahí: saltar al inicio de la parte lo movería de más.
+    if (Date.now() - ultimoEspejoRef.current < 2000) return;
     indexRefs.current[state.sectionIdx || 0]?.scrollIntoView({ behavior: "smooth", block: "start" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [otherLeaderFresh, siguiendo, liveSync?.state?.sectionIdx, liveSync?.state?.songItemId]);
+
+  // ---- Modo espejo (Eldin, 2026-12-10, src/lib/espejoMusicos.js): quien dirige arrastra la pantalla y a
+  // los que se unieron se les mueve igual, al mismo renglón aunque su pantalla sea de otro tamaño. ----
+  const espejo = liveSync?.espejo || null;
+  const ultimoEspejoRef = useRef(0);
+  const saltoRef = useRef(0); // tocó una parte o una flecha: la marca la puso él, no el arrastre
+  const marcaRef = useRef(currentSectionIdx);
+  marcaRef.current = currentSectionIdx;
+  const liveSyncRef = useRef(liveSync);
+  liveSyncRef.current = liveSync;
+  const orderRef = useRef(order);
+  orderRef.current = order;
+  const esPagina = (cont) => cont === document.scrollingElement || cont === document.documentElement;
+  const lineaDeLectura = (cont) => (esPagina(cont) ? 0 : cont.getBoundingClientRect().top) + 12;
+  const rectsDelOrden = () => orderRef.current.map((_, i) => {
+    const el = indexRefs.current[i];
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { top: r.top, height: r.height };
+  });
+  // Quien dirige: manda su punto de lectura mientras arrastra (unas 8 veces por segundo) y la parte
+  // marcada arriba sigue a la que está en el primer tercio de su pantalla.
+  useEffect(() => {
+    if (!espejo || !isLeaderMe || !containerRef.current) return undefined;
+    const cont = contenedorDeScroll(containerRef.current);
+    const blanco = esPagina(cont) ? window : cont;
+    let timer = null;
+    let ultimo = 0;
+    const mandar = () => {
+      timer = null;
+      ultimo = Date.now();
+      const ls = liveSyncRef.current;
+      const linea = lineaDeLectura(cont);
+      const rects = rectsDelOrden();
+      const punto = puntoDeLectura(rects, linea);
+      if (!punto || !ls) return;
+      const alto = esPagina(cont) ? window.innerHeight : cont.clientHeight;
+      const marca = puntoDeLectura(rects, linea + alto / 3)?.idx ?? punto.idx;
+      espejo.enviar({ lider: ls.deviceId, itemId: ls.itemId, idx: punto.idx, frac: punto.frac, marca });
+      if (marca !== marcaRef.current && Date.now() - saltoRef.current > 900) {
+        marcaRef.current = marca;
+        setCurrentSectionIdx(marca);
+        ls.onUpdate({ sectionIdx: marca, heartbeat: new Date().toISOString() });
+      }
+    };
+    const alMover = () => {
+      if (timer) return;
+      timer = setTimeout(mandar, Math.max(0, 120 - (Date.now() - ultimo)));
+    };
+    blanco.addEventListener("scroll", alMover, { passive: true });
+    return () => { blanco.removeEventListener("scroll", alMover); if (timer) clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [espejo, isLeaderMe, liveSync?.itemId]);
+  // Quien se unió: va al mismo punto. Si mueve su pantalla con el dedo se queda ahí hasta que quien
+  // dirige se vuelva a mover.
+  useEffect(() => {
+    if (!espejo) return undefined;
+    return espejo.escuchar((p) => {
+      const ls = liveSyncRef.current;
+      if (!p || !ls?.unido || !ls.state?.liderId || ls.state.liderId === ls.deviceId) return;
+      if (p.lider !== ls.state.liderId || p.itemId !== ls.itemId || !containerRef.current) return;
+      ultimoEspejoRef.current = Date.now();
+      const cont = contenedorDeScroll(containerRef.current);
+      const delta = desplazamientoPara(rectsDelOrden(), p, lineaDeLectura(cont));
+      if (Math.abs(delta) > 1) (esPagina(cont) ? window : cont).scrollBy({ top: delta });
+      if (typeof p.marca === "number" && p.marca !== marcaRef.current) setCurrentSectionIdx(p.marca);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [espejo]);
+  // Al volver de otra app (la de la mixer), quien dirige avisa de una vez que sigue ahí.
+  useEffect(() => {
+    if (!isLeaderMe) return undefined;
+    const alVolver = () => { if (document.visibilityState === "visible") liveSyncRef.current?.onUpdate({ heartbeat: new Date().toISOString() }); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [isLeaderMe]);
 
   // ---- Notas por parte (pedido de Eldin, 2026-10-14): la del líder la ven todos; "mi nota" solo yo. ----
   const [notas, setNotas] = useState({ disponible: false, equipo: {}, mias: {} });
@@ -953,6 +1026,7 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
   }, [currentSectionIdx]);
   const goToSectionIdx = (i) => {
     const clamped = Math.max(0, Math.min(order.length - 1, i));
+    saltoRef.current = Date.now();
     setCurrentSectionIdx(clamped);
     indexRefs.current[clamped]?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (isLeaderMe) liveSync.onUpdate({ sectionIdx: clamped, heartbeat: new Date().toISOString() });
@@ -1147,6 +1221,13 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
               onGuardarLocal={(nuevaTonalidad) => { setTonalidadLocal(nuevaTonalidad === song.key ? null : nuevaTonalidad); setShowTonalidadModal(false); }}
             />
           )}
+          {/* "+ Canción" (2026-12-10): agregar al setlist / repertorio sin salir de la canción. */}
+          {onAgregarCancion && (
+            <button onClick={onAgregarCancion} title="Agregar una canción sin salir de esta" className="hoverable"
+              style={{ display: "flex", alignItems: "center", gap: 4, height: 32, padding: "0 10px", background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 10, cursor: "pointer", color: "var(--wf-text-2)", fontSize: 12, fontWeight: 700, fontFamily: "inherit" }}>
+              <Plus size={15} /> Canción
+            </button>
+          )}
           {(song.hasAttachment || notasCtx?.puedeEquipo) && (
             <button onClick={() => setShowAdjuntos(true)} title="Material: videos, tutoriales y partituras" className="hoverable"
               style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, height: 32, padding: "0 10px", background: song.hasAttachment ? "var(--wf-active-bg)" : "var(--wf-hover)", border: `1px solid ${song.hasAttachment ? "var(--wf-brand-accent)" : "var(--wf-border)"}`, borderRadius: 10, cursor: "pointer", color: song.hasAttachment ? "var(--wf-brand-accent)" : "var(--wf-text-2)", fontSize: 12, fontWeight: 700, fontFamily: "inherit" }}>
@@ -1197,7 +1278,7 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
         ) : siguiendo ? (
           <>
             {wasFollowingStaleLeader ? (
-              <span style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-hover)", color: "var(--wf-muted)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700 }}><Pause size={13} /> Pausado: {nombreLider} se desconectó</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-hover)", color: "var(--wf-muted)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700 }}><Pause size={13} /> {leaderAway ? `${nombreLider} salió un momento` : `Pausado: ${nombreLider} se desconectó`}</span>
             ) : (
               <span style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700 }}><Radio size={13} /> Siguiendo a {nombreLider}</span>
             )}
@@ -1208,7 +1289,10 @@ export function SongView({ song, isAdminViewer, mode = "biblioteca", keyOriginal
             {isLive && otherLeaderFresh && (
               <button onClick={unirme} className="hoverable" style={{ ...{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-card)", color: "var(--wf-text)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", border: "none" }}><Users size={13} /> Unirme a {nombreLider}</button>
             )}
-            {isLive && !otherLeaderFresh && (
+            {isLive && leaderAway && (
+              <span style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-hover)", color: "var(--wf-muted)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700 }}><Pause size={13} /> {nombreLider} salió un momento</span>
+            )}
+            {isLive && !otherLeaderFresh && !leaderAway && (
               <button onClick={dirigir} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-card)", color: "var(--wf-text)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}><Radio size={13} /> Dirigir a los músicos</button>
             )}
             <button onClick={toggleAutoMode} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 6, background: autoMode ? "var(--wf-brand-accent)" : "var(--wf-card)", color: autoMode ? "var(--wf-on-brand-accent)" : "var(--wf-text)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>

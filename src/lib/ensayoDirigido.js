@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient.js";
+import { edadDelLider, LIDER_AUSENTE_MS } from "./liderMusicos.js";
 
 // "Dirigir a los músicos" fuera de vivo (Eldin, 2026-12-06): en el ensayo de un culto que no está en
 // vivo, en un repertorio y en una canción suelta de la biblioteca, el líder toca "Dirigir" y los demás
@@ -16,14 +17,24 @@ export function canalDeEnsayo(tipo, id) {
   return id ? `ensayo-${tipo}-${id}` : null;
 }
 
+// Lo que viaja: el estado + "edadMs" (hace cuánto supo de vida del líder quien lo manda). Así quien lo
+// recibe calcula el heartbeat con SU reloj, y un equipo que solo repite lo que sabe no hace ver fresco a
+// un líder que en realidad se fue.
+export function estadoParaEnviar(estado, ahora = Date.now()) {
+  if (!estado?.liderId) return { liderId: null };
+  const edad = edadDelLider(estado, ahora);
+  return { liderId: estado.liderId, liderNombre: estado.liderNombre || null, songItemId: estado.songItemId ?? null, sectionIdx: estado.sectionIdx || 0, edadMs: Number.isFinite(edad) ? edad : 0 };
+}
+
 export function estadoRecibido(payload, ahora = new Date()) {
   if (!payload || !payload.liderId) return null;
+  const edad = Math.max(0, Number(payload.edadMs) || 0);
   return {
     liderId: payload.liderId,
     liderNombre: payload.liderNombre || null,
     songItemId: payload.songItemId ?? null,
     sectionIdx: payload.sectionIdx || 0,
-    heartbeat: ahora.toISOString(),
+    heartbeat: new Date(ahora.getTime() - edad).toISOString(),
   };
 }
 
@@ -45,10 +56,13 @@ export function useEnsayoDirigido(canal, deviceId) {
       setEstado(nuevo);
       if (!nuevo) setUnido(false);
     });
-    // Alguien recién llegado pregunta quién dirige: solo el líder contesta.
+    // Alguien recién llegado (o el mismo líder que volvió y se le recargó la app) pregunta quién dirige:
+    // contesta cualquiera que lo sepa, con la edad real de lo que sabe.
     ch.on("broadcast", { event: "pedir" }, () => {
       const e = estadoRef.current;
-      if (e?.liderId === deviceId) ch.send({ type: "broadcast", event: "estado", payload: e });
+      if (!e?.liderId) return;
+      const yo = e.liderId === deviceId ? { ...e, heartbeat: new Date().toISOString() } : e;
+      if (edadDelLider(yo) < LIDER_AUSENTE_MS) ch.send({ type: "broadcast", event: "estado", payload: estadoParaEnviar(yo) });
     });
     ch.subscribe((status) => {
       if (status === "SUBSCRIBED") ch.send({ type: "broadcast", event: "pedir", payload: {} });
@@ -63,7 +77,7 @@ export function useEnsayoDirigido(canal, deviceId) {
     if (!soyLider) return undefined;
     const id = setInterval(() => {
       const e = estadoRef.current;
-      if (e?.liderId === deviceId) canalRef.current?.send({ type: "broadcast", event: "estado", payload: e });
+      if (e?.liderId === deviceId) canalRef.current?.send({ type: "broadcast", event: "estado", payload: estadoParaEnviar({ ...e, heartbeat: new Date().toISOString() }) });
     }, 5000);
     return () => clearInterval(id);
   }, [soyLider, deviceId]);
@@ -77,7 +91,7 @@ export function useEnsayoDirigido(canal, deviceId) {
     setEstado(final);
     // Solo el líder (o quien deja de dirigir) avisa a los demás.
     if (base.liderId === deviceId || sig.liderId === deviceId || ("liderId" in patch && !patch.liderId)) {
-      canalRef.current?.send({ type: "broadcast", event: "estado", payload: final || { liderId: null } });
+      canalRef.current?.send({ type: "broadcast", event: "estado", payload: estadoParaEnviar(final?.liderId === deviceId ? { ...final, heartbeat: new Date().toISOString() } : final) });
     }
   }, [deviceId]);
 
