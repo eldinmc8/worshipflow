@@ -38,6 +38,8 @@ import { SongEditor } from "./canciones.jsx";
 import { useCerrarConAtras, useSubpantalla } from "../lib/atras.js";
 import { confirmDialog } from "../lib/confirm.js";
 import { relativa } from "../lib/cambioTono.js";
+import CalendarioEventos from "../components/CalendarioEventos.jsx";
+import { leerVistaEventos, guardarVistaEventos } from "../lib/calendarioEventos.js";
 
 // Tonalidades para cambiar una canción dentro del Setlist: solo las 12 notas. Si la canción original
 // es menor, las 12 salen en menor (Em pasa a Fm, nunca a F), así nunca se cambia sin querer de
@@ -284,6 +286,10 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
   const [monthFilter, setMonthFilter] = useState("proximos"); // 'proximos' | mes (para revisar eventos pasados)
   // Eventos por ministerio: filtro (todos | general | id del ministerio) y quién puede crear qué.
   const [ministerioFiltro, setMinisterioFiltro] = useState("todos");
+  // Lista o Calendario por mes (pedido de Eldin, 2026-12-10); cada equipo recuerda la última.
+  const [vista, setVistaState] = useState(leerVistaEventos);
+  const setVista = (v) => { setVistaState(v); guardarVistaEventos(v); };
+  const esCalendario = vista === "calendario";
   const ministerioDe = (ev) => (ev.ministryId ? ministries.find((m) => m.id === ev.ministryId) : null);
   // Ministerios para los que esta persona puede crear eventos: todos si organiza eventos; si no, los que lidera.
   const ministeriosParaCrear = isAdminViewer ? ministries : ministries.filter((m) => gruposQueLidero.has(m.id));
@@ -337,9 +343,44 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
     return list.slice().sort(compareByDay);
   }, [events, monthFilter, isProximos, ministerioFiltro]);
 
+  const eventosDelGrupo = useMemo(() => events.filter((ev) => ministerioFiltro === "todos" || (ministerioFiltro === "general" ? !ev.ministryId : eventoEsDelGrupo(ev, ministerioFiltro))), [events, ministerioFiltro]);
   const hero = isProximos ? visibleEvents[0] : null;
   const rest = isProximos ? visibleEvents.slice(1) : visibleEvents;
   const heroDate = hero ? parseIsoDateLocal(hero.date) : null;
+
+  // Tarjeta de un evento: la usan la lista y los días del calendario.
+  const filaEvento = (ev, isPast) => {
+        const totalMembers = ev.serviceOrder.reduce((acc, item) => acc + (item.encargados?.length || 0), 0);
+        const isLive = ev.id === liveEventId;
+        const d = parseIsoDateLocal(ev.date);
+        const misCargos = misAsignacionesEnEvento(ev, myUserId, library);
+        return (
+          <button key={ev.id} onClick={() => onSelect(ev.id)} className="hoverable" style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", textAlign: "left", background: "var(--wf-card)", border: isLive ? "2px solid #C23B32" : "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 20, padding: 14, marginBottom: 10, cursor: "pointer", opacity: isPast ? 0.7 : 1 }}>
+            <div style={{ width: 48, height: 48, borderRadius: 18, background: "var(--wf-hover)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: "var(--wf-heading)", lineHeight: 1.1 }}>{d ? d.getDate() : "–"}</div>
+              <div style={{ fontSize: 9, fontWeight: 700, color: "#2F5FA8" }}>{d ? MONTH_ABBR[d.getMonth()] : ""}</div>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.title}</div>
+                {isLive && <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, fontWeight: 700, color: "#B5342C", flexShrink: 0 }}><span className="live-dot" style={{ width: 6, height: 6, borderRadius: "50%", background: "#C23B32" }} /> EN VIVO</span>}
+                {isPast && <span style={{ fontSize: 10, fontWeight: 700, color: "var(--wf-faint)", flexShrink: 0 }}>PASADO</span>}
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--wf-muted)", fontSize: 12 }}>
+                <MapPin size={11} /> <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.location}</span>
+                <span style={{ marginLeft: 8, display: "flex", alignItems: "center", gap: 4 }}><Users size={11} /> {totalMembers}</span>
+                <EtiquetaMinisterio ministerio={ministerioDe(ev)} />
+                <EtiquetasInvitados ev={ev} ministries={ministries} />
+              </div>
+              {misCargos.length > 0 && (
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-brand-accent)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  Te toca: {misCargos.join(", ")}
+                </div>
+              )}
+            </div>
+          </button>
+        );
+  };
 
   if (isPlantillaMode) {
     return (
@@ -395,7 +436,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
         <h2 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, margin: 0 }}>Eventos</h2>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {isAdminViewer && <button data-tour="eventos-plantillas" onClick={() => setViewMode("plantillas")} style={ghostToggleBtn}>Plantillas</button>}
-          <select
+          {!esCalendario && <select
             data-tour="eventos-filtro"
             value={monthFilter}
             onChange={(e) => setMonthFilter(e.target.value)}
@@ -405,8 +446,21 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
             {monthOptions.map((m) => (
               <option key={m.value} value={m.value}>{m.label}</option>
             ))}
-          </select>
+          </select>}
         </div>
+      </div>
+
+      <div role="tablist" aria-label="Cómo ver los eventos" style={{ display: "flex", background: "var(--wf-hover)", borderRadius: 14, padding: 3, marginBottom: 14 }}>
+        {[["lista", "Lista"], ["calendario", "Calendario"]].map(([v, nombre]) => {
+          const on = vista === v;
+          return (
+            <button key={v} role="tab" aria-selected={on} onClick={() => setVista(v)}
+              style={{ flex: 1, minHeight: 36, borderRadius: 11, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700,
+                background: on ? "var(--wf-card)" : "transparent", color: on ? "var(--wf-heading)" : "var(--wf-muted)", boxShadow: on ? "0 1px 3px rgba(22,50,79,0.12)" : "none" }}>
+              {nombre}
+            </button>
+          );
+        })}
       </div>
 
       {ministeriosConEventos.length > 0 && (
@@ -433,6 +487,9 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
         </button>
       )}
 
+      {esCalendario ? (
+        <CalendarioEventos events={eventosDelGrupo} ministries={ministries} renderEvento={(ev) => filaEvento(ev, !isUpcoming(ev))} />
+      ) : (<>
       {hero && (
         <div data-tour="eventos-primero" style={{ position: "relative", marginBottom: 26 }}>
           <div style={{ position: "absolute", inset: "12px -8px 0 8px", background: "var(--wf-card)", borderRadius: 22, transform: "rotate(-3deg)", boxShadow: "0 4px 10px rgba(22,50,79,0.05)" }} />
@@ -473,39 +530,8 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
           {isProximos ? "No hay eventos próximos." : "No hay eventos en este mes."}
         </div>
       )}
-      {rest.map((ev) => {
-        const totalMembers = ev.serviceOrder.reduce((acc, item) => acc + (item.encargados?.length || 0), 0);
-        const isLive = ev.id === liveEventId;
-        const isPast = !isProximos && !isUpcoming(ev);
-        const d = parseIsoDateLocal(ev.date);
-        const misCargos = misAsignacionesEnEvento(ev, myUserId, library);
-        return (
-          <button key={ev.id} onClick={() => onSelect(ev.id)} className="hoverable" style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", textAlign: "left", background: "var(--wf-card)", border: isLive ? "2px solid #C23B32" : "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 20, padding: 14, marginBottom: 10, cursor: "pointer", opacity: isPast ? 0.7 : 1 }}>
-            <div style={{ width: 48, height: 48, borderRadius: 18, background: "var(--wf-hover)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: "var(--wf-heading)", lineHeight: 1.1 }}>{d ? d.getDate() : "–"}</div>
-              <div style={{ fontSize: 9, fontWeight: 700, color: "#2F5FA8" }}>{d ? MONTH_ABBR[d.getMonth()] : ""}</div>
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                <div style={{ fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.title}</div>
-                {isLive && <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, fontWeight: 700, color: "#B5342C", flexShrink: 0 }}><span className="live-dot" style={{ width: 6, height: 6, borderRadius: "50%", background: "#C23B32" }} /> EN VIVO</span>}
-                {isPast && <span style={{ fontSize: 10, fontWeight: 700, color: "var(--wf-faint)", flexShrink: 0 }}>PASADO</span>}
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--wf-muted)", fontSize: 12 }}>
-                <MapPin size={11} /> <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.location}</span>
-                <span style={{ marginLeft: 8, display: "flex", alignItems: "center", gap: 4 }}><Users size={11} /> {totalMembers}</span>
-                <EtiquetaMinisterio ministerio={ministerioDe(ev)} />
-                <EtiquetasInvitados ev={ev} ministries={ministries} />
-              </div>
-              {misCargos.length > 0 && (
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-brand-accent)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  Te toca: {misCargos.join(", ")}
-                </div>
-              )}
-            </div>
-          </button>
-        );
-      })}
+      {rest.map((ev) => filaEvento(ev, !isProximos && !isUpcoming(ev)))}
+      </>)}
 
       {/* Botón flotante circular para crear evento — quien organiza eventos, o el líder de un ministerio
           (para los eventos de su ministerio). */}
