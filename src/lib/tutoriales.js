@@ -236,6 +236,11 @@ export function pasosEnVivo() {
       texto: "Con 4 cosas ya puedes llevar todo el culto. Si estás en Modo práctica, nada de lo que toques sale en la pantalla de la iglesia.",
     },
     {
+      target: "envivo-proyeccion",
+      titulo: "La pantalla de la iglesia",
+      texto: "Aquí se abre la proyección. Si no se abrió sola, tócalo y pásala al proyector o al televisor. También puedes abrirla en otro equipo desde Pantallas y TV.",
+    },
+    {
       target: "envivo-orden",
       titulo: "1 · Toca para proyectar",
       texto: "Este es el orden del culto. Un clic en cualquier cosa (Bienvenida, un canto, la despedida) y sale de una vez en la pantalla.",

@@ -1,12 +1,13 @@
 // Eventos: calendario y lista, detalle del evento y su Setlist (bloques, encargados, equipo de alabanza, bosquejo). Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import ConPlan from "../components/ConPlan.jsx";
-import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered } from "lucide-react";
+import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, Monitor, MessageCircle } from "lucide-react";
 import OrdenCancionEvento from "../components/OrdenCancionEvento.jsx";
 import CopiarDeOtroCulto from "../components/CopiarDeOtroCulto.jsx";
 import { ElegirRepertorio } from "../components/Repertorios.jsx";
 import { AvisoPlan } from "../components/ConPlan.jsx";
 import { ordenEventoDe, resumenOrden } from "../lib/ordenEvento.js";
 import { bosquejoTieneCambiosSinEnviar, esBloquePredicacion } from "../lib/bosquejos.js";
+import { esCultoDemo, leerGuia, marcarPasoGuia, ocultarGuia, pasosGuiaDemo, soloYoEnLaIglesia, enlaceParaComputadora, mensajeParaComputadora } from "../lib/guiaCultoDemo.js";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { todayLocal, monthKey, monthLabelFromKey, parseIsoDateLocal, isUpcoming, compareByDay, MONTH_ABBR, formatFullDate, horaDeEvento } from "../lib/dates.js";
 import { acordeEn, getNotacion } from "../lib/preferencias.js";
@@ -594,6 +595,7 @@ function EnsayoAlabanzaCard({ event, userId, isAdminViewer, onGuardar }) {
 
 // ---------------- DETALLE DE EVENTO ----------------
 export function EventDetail({
+  onInvitarEquipo = null, onTransmitirDemo = null,
   myIglesiaId, onAbrirEditor, onDisenarNueva,
   event, library, ministries, isCompact, isLive, canStartLive, isAdminViewer, puedeEditarSetlist, userId, usuariosReales, onBack, onStart, onPracticar, onGoLive, onDelete,
   isDraftFromTemplate, onPublish, onDuplicar = null,
@@ -895,6 +897,8 @@ export function EventDetail({
         </div>
       )}
       <SetlistPane
+        onInvitarEquipo={onInvitarEquipo}
+        transmitir={!event.esPlantilla && canStartLive ? { enVivo: isLive, iniciar: isLive ? onGoLive : (onTransmitirDemo || onStart) } : (isLive ? { enVivo: true, iniciar: null } : null)}
         onAbrirEditor={onAbrirEditor}
         onDisenarNueva={onDisenarNueva}
         myIglesiaId={myIglesiaId}
@@ -964,7 +968,25 @@ const STATUS_STYLE = {
 // "encargado principal" y selector para agregar de entre los usuarios ya registrados en la app (no
 // texto libre). Solo quien tiene permiso sobre este bloque (admin, o el líder del ministerio vinculado)
 // puede editar la lista — para los demás se muestra de solo lectura.
-function EncargadosList({ encargados, canEdit, allUsuarios, onSetStatus, onSetLead, onAddEncargado, onRemove, vistasPorUsuario, showVistas }) {
+// Pista cuando la persona todavía está sola en su iglesia (Eldin, 2026-12-09): en vez de una lista vacía, la invita
+// a traer a su equipo. Puede asignarse a sí misma mientras tanto (sale en el selector de abajo).
+function InvitaATuEquipo({ onInvitar }) {
+  return (
+    <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 12, background: "var(--wf-active-bg)", border: "1px solid var(--wf-brand-accent)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, color: "var(--wf-active-text)" }}><UserPlus size={15} /> Todavía estás solo en tu iglesia</div>
+      <div style={{ fontSize: 12, color: "var(--wf-text-2)", margin: "4px 0 8px" }}>
+        {onInvitar ? "Invita a tu equipo para asignarle a cada quien su parte. Mientras tanto puedes asignarte a ti mismo para probar." : "Pídele al administrador que invite al equipo. Mientras tanto puedes asignarte a ti mismo para probar."}
+      </div>
+      {onInvitar && (
+        <button onClick={onInvitar} className="hoverable" style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "var(--wf-brand-accent)", color: "#fff", border: "none", borderRadius: 10, padding: "8px 12px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+          <UserPlus size={14} /> Invitar a mi equipo
+        </button>
+      )}
+    </div>
+  );
+}
+
+function EncargadosList({ encargados, canEdit, allUsuarios, onSetStatus, onSetLead, onAddEncargado, onRemove, vistasPorUsuario, showVistas, userId = null, onInvitar = null }) {
   // Id seleccionado en el desplegable de "agregar persona" — se vuelve a "" apenas se agrega a alguien,
   // así el desplegable queda listo para la siguiente persona en vez de quedarse mostrando a la última.
   const [seleccionId, setSeleccionId] = useState("");
@@ -1011,6 +1033,7 @@ function EncargadosList({ encargados, canEdit, allUsuarios, onSetStatus, onSetLe
       {/* Tocar el nombre agrega a esa persona de una vez — sin un segundo botón "Añadir" aparte, que
           antes se prestaba a elegir a alguien del selector y no darle a añadir, dejando la impresión
           de que la asignación "no se guardó". */}
+      {canEdit && userId && soloYoEnLaIglesia(allUsuarios, userId) && <InvitaATuEquipo onInvitar={onInvitar} />}
       {canEdit && (
         <div style={{ marginTop: 10 }}>
           <select
@@ -1037,10 +1060,12 @@ function EncargadosList({ encargados, canEdit, allUsuarios, onSetStatus, onSetLe
 // Equipo de alabanza: roles con nombre fijo (Guitarra, Batería, Voz...) en vez de una lista libre de
 // encargados — el mismo roster se muestra y se edita igual desde el bloque de Alabanza que desde el de
 // Adoración (es un solo array compartido a nivel de evento, no una copia por bloque).
-function WorshipRolesEditor({ roles, canEdit, allUsuarios, onAddRole, onRemoveRole, onAddMember, onSetStatus, onSetLead, onRemoveMember, vistasPorUsuario, showVistas }) {
+function WorshipRolesEditor({ roles, canEdit, allUsuarios, onAddRole, onRemoveRole, onAddMember, onSetStatus, onSetLead, onRemoveMember, vistasPorUsuario, showVistas, userId = null, onInvitar = null }) {
   const [newRoleName, setNewRoleName] = useState("");
   return (
     <div>
+      {/* Una sola pista para todo el equipo (no una por rol). */}
+      {canEdit && userId && soloYoEnLaIglesia(allUsuarios, userId) && <div style={{ marginBottom: 12 }}><InvitaATuEquipo onInvitar={onInvitar} /></div>}
       {roles.map((r) => (
         <div key={r.id} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: "1px solid var(--wf-divider)" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
@@ -1113,7 +1138,7 @@ function CrearCancionEnSetlist({ titulo, onCerrar, onGuardar, iglesiaId = null }
   );
 }
 
-function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCopiar = null, onCopiarCantos = null, repertorios = null, repertoriosBloqueados = false, onAgregarRepertorio = null, event, library, ministries, isCompact, isAdminViewer, userId, usuariosReales, onAddSong, onCrearCancion = null, onAddSeccion, onAddBibleClick, onAddSlideClick, onAddItems, onAddCuenta = null, destinoAgregar = null, onDestinoAgregar, onEditarItem, onRemove, onRestaurar, onDuplicate, onReorder, onLinkMinistry, onUpdateSeccionText, onViewMinistry, onOpenSong, onSetSongKey, canAddBibleReading, canAddSermonPoints, bosquejoInfo = null, verDiapositivas = true, onAddEncargado, onSetEncargadoStatus, onSetEncargadoLead, onRemoveEncargado, onAddWorshipRole, onRemoveWorshipRole, onAddWorshipRoleMember, onSetWorshipRoleMemberStatus, onSetWorshipRoleMemberLead, onRemoveWorshipRoleMember, showBibleForm, setShowBibleForm, addBible, showSlideForm, setShowSlideForm, slideDraft, setSlideDraft, addSlide, showSermonForm, setShowSermonForm, sermonPointText, setSermonPointText, addSermonPoint }) {
+function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCopiar = null, onCopiarCantos = null, repertorios = null, repertoriosBloqueados = false, onAgregarRepertorio = null, event, library, ministries, isCompact, isAdminViewer, userId, usuariosReales, onAddSong, onCrearCancion = null, onAddSeccion, onAddBibleClick, onAddSlideClick, onAddItems, onAddCuenta = null, destinoAgregar = null, onDestinoAgregar, onEditarItem, onRemove, onRestaurar, onDuplicate, onReorder, onLinkMinistry, onUpdateSeccionText, onViewMinistry, onOpenSong, onSetSongKey, canAddBibleReading, canAddSermonPoints, bosquejoInfo = null, verDiapositivas = true, onAddEncargado, onSetEncargadoStatus, onSetEncargadoLead, onRemoveEncargado, onAddWorshipRole, onRemoveWorshipRole, onAddWorshipRoleMember, onSetWorshipRoleMemberStatus, onSetWorshipRoleMemberLead, onRemoveWorshipRoleMember, showBibleForm, setShowBibleForm, addBible, showSlideForm, setShowSlideForm, slideDraft, setSlideDraft, addSlide, showSermonForm, setShowSermonForm, sermonPointText, setSermonPointText, addSermonPoint }) {
   const [showImportar, setShowImportar] = useState(false); // Importar presentación (ver ImportarPresentacion)
   // Editar el Setlist (estructura, encargados, equipo de alabanza) es solo de administradores — la
   // única excepción a "solo admin" en todo el Setlist es agregar un versículo, que puede hacerlo además
@@ -1167,6 +1192,10 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
     showToast(`"${draft.title}" se guardó en la biblioteca y se agregó al culto.`, "info");
   };
   const [menuItem, setMenuItem] = useState(null); // { id, x, y } — menú "⋯" de un elemento
+  // Guía del "Culto de ejemplo" (ver más abajo, accionesGuia). Aquí arriba por las reglas de los hooks.
+  const [guiaDemo, setGuiaDemo] = useState(() => leerGuia(event.id));
+  useEffect(() => { setGuiaDemo(leerGuia(event.id)); }, [event.id]);
+  const [paraComputadora, setParaComputadora] = useState(false);
   // "Empieza aquí" se puede ocultar por evento (por si esta iglesia no usa el equipo de alabanza, etc.).
   const claveOcultarPasos = `worshipflow_pasos_ocultos_${event.id}`;
   const [pasosOcultos, setPasosOcultos] = useState(() => { try { return localStorage.getItem(claveOcultarPasos) === "1"; } catch { return false; } });
@@ -1285,7 +1314,31 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
   const bloqueAlabanza = event.serviceOrder.find((i) => isWorshipBlock(i));
   const personasAlabanza = (event.worshipRoles || []).reduce((acc, r) => acc + (r.members || []).length, 0);
   const tieneOtros = event.serviceOrder.some((i) => i.type === "slide" || i.type === "biblia");
-  const pasosInicio = isAdminViewer && !event.esPlantilla && !pasosOcultos && (cancionesEvento === 0 || (bloqueAlabanza && personasAlabanza === 0)) ? [
+  // Guía del "Culto de ejemplo" (2026-12-09, lib/guiaCultoDemo.js): reemplaza a "Empieza aquí" en ese culto.
+  const marcarGuia = (paso) => setGuiaDemo(marcarPasoGuia(event.id, paso));
+  const irAItem = (it) => setTimeout(() => document.querySelector(`[data-item-id="${it.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  const verGuiaDemo = isAdminViewer && esCultoDemo(event) && !guiaDemo.oculta;
+  const personasAsignadas = personasAlabanza + event.serviceOrder.reduce((acc, i) => acc + (i.encargados || []).length, 0);
+  const accionesGuia = {
+    orden: () => { marcarGuia("orden"); if (event.serviceOrder[0]) irAItem(event.serviceOrder[0]); },
+    equipo: () => { if (!bloqueAlabanza) return; setExpandedSections((e) => ({ ...e, [bloqueAlabanza.id]: true })); irAItem(bloqueAlabanza); },
+    cancion: () => { const c = event.serviceOrder.find((i) => i.type === "cancion"); marcarGuia("cancion"); if (c) onOpenSong(c.songId, c.id); },
+    sermon: () => {
+      marcarGuia("sermon");
+      const pred = event.serviceOrder.find((i) => i.type === "seccion" && esBloquePredicacion(i));
+      if (!pred) return;
+      if (bosquejoInfo && (bosquejoInfo.puede?.(pred) || bosquejoInfo.puedeVer?.(pred)) && bosquejoInfo.bosquejos?.[pred.id]) bosquejoInfo.abrir(pred.id);
+      else irAItem(pred);
+    },
+    transmitir: () => {
+      if (isCompact) { marcarGuia("transmitir"); setParaComputadora(true); return; }
+      if (transmitir?.iniciar) { marcarGuia("transmitir"); transmitir.iniciar(); }
+    },
+  };
+  const pasosDemo = verGuiaDemo ? pasosGuiaDemo({ hechos: guiaDemo.hechos, personasAsignadas, enVivo: !!transmitir?.enVivo, esCelular: isCompact })
+    .filter((p) => p.clave !== "transmitir" || isCompact || transmitir?.iniciar)
+    .map((p) => ({ ...p, accion: accionesGuia[p.clave] })) : null;
+  const pasosInicio = !verGuiaDemo && isAdminViewer && !event.esPlantilla && !pasosOcultos && (cancionesEvento === 0 || (bloqueAlabanza && personasAlabanza === 0)) ? [
     { clave: "canciones", titulo: "Agrega las canciones", detalle: cancionesEvento ? `${cancionesEvento} ${cancionesEvento === 1 ? "canción" : "canciones"}` : "Búscalas en la biblioteca", hecho: cancionesEvento > 0, accion: () => setPickerCancion(true) },
     ...(bloqueAlabanza ? [{
       clave: "equipo", titulo: "Asigna quién toca y canta", detalle: personasAlabanza ? `${personasAlabanza} personas` : "Piano, voz, batería…", hecho: personasAlabanza > 0,
@@ -1383,6 +1436,52 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
         <div style={{ height: 10 }} />
         {/* Evento nuevo: en vez de verse vacío, dice por dónde empezar. Cada paso se toca para hacerlo
             y se tacha solo cuando ya está listo; desaparece cuando lo principal está hecho. */}
+        {pasosDemo && (
+          <div data-tour="guia-culto-demo" style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", border: "1.5px solid var(--wf-brand-accent)", marginBottom: 14, overflow: "hidden" }}>
+            <div style={{ padding: "12px 14px 8px", display: "flex", alignItems: "flex-start", gap: 8 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 14.5, fontWeight: 700 }}>Tu primer culto en {pasosDemo.length} pasos</div>
+                <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>
+                  {pasosDemo.every((p) => p.hecho) ? "¡Listo! Ya sabes armar y transmitir un culto. Puedes usar este o crear el tuyo." : `Este es un culto de ejemplo. Llevas ${pasosDemo.filter((p) => p.hecho).length} de ${pasosDemo.length}.`}
+                </div>
+              </div>
+              <button onClick={() => setGuiaDemo(ocultarGuia(event.id))} title="No mostrar más" aria-label="No mostrar más la guía" style={{ ...iconGhost, width: 26, height: 26 }}><X size={14} /></button>
+            </div>
+            {pasosDemo.map((p, i) => {
+              const siguiente = i === pasosDemo.findIndex((x) => !x.hecho);
+              return (
+                <button key={p.clave} onClick={p.accion} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "11px 14px", border: "none", borderTop: "1px solid var(--wf-divider)", background: siguiente ? "var(--wf-active-bg)" : "transparent", cursor: "pointer", color: "var(--wf-text)", fontFamily: "inherit" }}>
+                  <span style={{ width: 28, height: 28, borderRadius: 14, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, background: p.hecho ? "#E1F5EE" : siguiente ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: p.hecho ? "#1F8A73" : siguiente ? "#fff" : "var(--wf-active-text)" }}>
+                    {p.hecho ? <Check size={15} /> : i + 1}
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 14, fontWeight: 600, color: p.hecho ? "var(--wf-muted)" : "var(--wf-text)" }}>{p.titulo}</span>
+                    <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>{p.detalle}</span>
+                  </span>
+                  {p.clave === "transmitir" && !p.hecho ? (isCompact ? <Monitor size={16} color="var(--wf-brand-accent)" /> : <Play size={16} color="var(--wf-brand-accent)" />) : <ChevronRight size={16} color="var(--wf-faint)" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {paraComputadora && (
+          <ModalShell title="Transmite desde la computadora" icon={Monitor} color="var(--wf-brand-accent)" onClose={() => setParaComputadora(false)}>
+            <div style={{ fontSize: 14, color: "var(--wf-text-2)", lineHeight: 1.5 }}>
+              La transmisión se maneja desde la <b>computadora conectada al proyector o al televisor</b> de la iglesia. Abre WorshipFlow ahí, entra con tu misma cuenta y abre este <b>Culto de ejemplo</b> en Eventos.
+            </div>
+            <div style={{ fontSize: 13, color: "var(--wf-muted)", margin: "10px 0 14px" }}>Después, desde este celular puedes pasar las diapositivas como control remoto.</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <button className="hoverable" onClick={() => { navigator.clipboard?.writeText(enlaceParaComputadora()).then(() => showToast("Enlace copiado. Ábrelo en la computadora.", "info"), () => showToast(enlaceParaComputadora(), "info")); }}
+                style={{ ...primaryBtn, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                <Copy size={15} /> Copiar el enlace
+              </button>
+              <a href={`https://wa.me/?text=${encodeURIComponent(mensajeParaComputadora(enlaceParaComputadora()))}`} target="_blank" rel="noopener noreferrer" className="hoverable"
+                style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 14, fontWeight: 700, padding: "11px 14px", borderRadius: 14, border: "1.5px solid #1F8A73", color: "#1F8A73", textDecoration: "none" }}>
+                <MessageCircle size={15} /> Mandármelo por WhatsApp
+              </a>
+            </div>
+          </ModalShell>
+        )}
         {pasosInicio && (
           <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", marginBottom: 14, overflow: "hidden" }}>
             <div style={{ padding: "12px 14px 6px", display: "flex", alignItems: "flex-start", gap: 8 }}>
@@ -1592,6 +1691,8 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
                           onRemoveMember={onRemoveWorshipRoleMember}
                           vistasPorUsuario={vistasPorUsuario}
                           showVistas={isAdminViewer}
+                          userId={userId}
+                          onInvitar={onInvitarEquipo}
                         />
                       </>
                     ) : (
@@ -1607,6 +1708,8 @@ function SetlistPane({ onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCo
                           onRemove={(mi) => onRemoveEncargado(item.id, mi)}
                           vistasPorUsuario={vistasPorUsuario}
                           showVistas={isAdminViewer}
+                          userId={userId}
+                          onInvitar={onInvitarEquipo}
                         />
                       </>
                     )}
