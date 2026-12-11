@@ -102,7 +102,7 @@ export default function ImportarCancionesPdf({ library = [], clasificaciones = [
 
   return createPortal(
     <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(8,10,14,0.55)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(900px, 100%)", height: "min(92dvh, 100%)", borderRadius: 18, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+      <div style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(900px, 100%)", height: "92%", borderRadius: 18, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 18px", borderBottom: `1px solid ${C.borde}` }}>
           <FileUp size={20} color="var(--wf-brand-accent)" />
           <div style={{ flex: 1, minWidth: 0 }}>

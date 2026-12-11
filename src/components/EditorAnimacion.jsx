@@ -131,7 +131,7 @@ export default function EditorAnimacion({ inicial, iglesiaId, iglesiaNombre, usu
 
   return createPortal(
     <div style={{ position: "fixed", inset: 0, zIndex: 9000, background: "rgba(10,16,28,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div role="dialog" aria-label="Crear animación" style={{ width: "min(1100px, 100%)", maxHeight: "min(760px, calc(100vh - 32px))", background: "var(--wf-bg, #F4F6FA)", borderRadius: 18, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 24px 60px rgba(0,0,0,.35)" }}>
+      <div role="dialog" aria-label="Crear animación" style={{ width: "min(1100px, 100%)", maxHeight: "min(760px, 100%)", background: "var(--wf-bg, #F4F6FA)", borderRadius: 18, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 24px 60px rgba(0,0,0,.35)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", background: C.panel, borderBottom: `1px solid ${C.borde}` }}>
           <Sparkles size={18} color="#B15EA0" />
           <span style={{ fontSize: 15, fontWeight: 700, color: "var(--wf-heading)", flex: 1 }}>{inicial?.id ? "Editar animación" : "Crear animación"}</span>

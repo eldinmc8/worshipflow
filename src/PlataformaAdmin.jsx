@@ -474,7 +474,7 @@ function CodigosInvitacion({ iglesias, usuarios = [] }) {
       {createPortal(
     <div role="dialog" aria-modal="true" aria-label="Códigos de invitación" onClick={cerrarVentana}
       style={{ position: "fixed", inset: 0, zIndex: 55, background: "rgba(8,10,14,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-    <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(640px, 100%)", maxHeight: "90dvh", overflowY: "auto", borderRadius: 18, padding: 18, boxShadow: "0 20px 60px rgba(0,0,0,0.3)", boxSizing: "border-box" }}>
+    <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(640px, 100%)", maxHeight: "90%", overflowY: "auto", borderRadius: 18, padding: 18, boxShadow: "0 20px 60px rgba(0,0,0,0.3)", boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
         <KeyRound size={18} color="var(--wf-brand-accent)" />
         <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 18, fontWeight: 600, flex: 1 }}>Códigos de invitación</span>
@@ -539,7 +539,7 @@ function DetalleCodigo({ c, iglesia, correos, enlace, copiar, onEliminar, onCerr
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={`Detalles del código ${c.codigo}`} onClick={onCerrar}
       style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(8,10,14,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(460px, 100%)", maxHeight: "90dvh", overflowY: "auto", borderRadius: 18, padding: 20, boxShadow: "0 20px 60px rgba(0,0,0,0.3)", boxSizing: "border-box" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(460px, 100%)", maxHeight: "90%", overflowY: "auto", borderRadius: 18, padding: 20, boxShadow: "0 20px 60px rgba(0,0,0,0.3)", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <KeyRound size={18} color="var(--wf-brand-accent)" />
           <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 18, fontWeight: 600, flex: 1 }}>Código de invitación</span>

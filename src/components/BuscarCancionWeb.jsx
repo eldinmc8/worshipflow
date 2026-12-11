@@ -106,7 +106,7 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
 
   return createPortal(
     <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(8,10,14,0.55)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(900px, 100%)", height: "min(92dvh, 100%)", borderRadius: 18, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+      <div style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(900px, 100%)", height: "92%", borderRadius: 18, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 18px", borderBottom: "1px solid var(--wf-divider)" }}>
           {borrador
             ? <button onClick={() => { setBorrador(null); setError(null); }} aria-label="Volver a los resultados" style={{ background: "var(--wf-hover)", border: "none", borderRadius: 10, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--wf-text)", flexShrink: 0 }}><ArrowLeft size={18} /></button>

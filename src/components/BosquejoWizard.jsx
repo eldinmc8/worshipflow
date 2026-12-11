@@ -415,8 +415,8 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
   }
 
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60 }}>
-      <div role="dialog" aria-modal="true" aria-label="Bosquejo del sermón" style={{ background: "var(--wf-bg, #F4F6FA)", borderRadius: 20, width: "min(480px, calc(100vw - 16px))", height: "calc(100dvh - 16px)", maxHeight: 760, boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", boxSizing: "border-box" }}>
+      <div role="dialog" aria-modal="true" aria-label="Bosquejo del sermón" style={{ background: "var(--wf-bg, #F4F6FA)", borderRadius: 20, width: "min(480px, calc(100% - 16px))", height: "calc(100% - 16px)", maxHeight: 760, boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
         {/* Encabezado */}
         <div style={{ background: "var(--wf-card)", padding: "14px 16px 12px", boxShadow: "0 2px 10px rgba(22,50,79,0.06)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
