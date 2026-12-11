@@ -38,6 +38,8 @@ export const ENTRADAS = [
   { clave: "latigazo", nombre: "Latigazo", dur: 0.6, rebote: true },
   { clave: "explosion", nombre: "Armarse (explosión)", dur: 1, rebote: true },
   { clave: "papel", nombre: "Pegar papel", dur: 0.6, rebote: true },
+  // Estilos modernos (Eldin, 2026-12-11): palabras que esperan apagadas y se encienden al cantarlas.
+  { clave: "encender", nombre: "Encenderse de a poco", dur: 0.9 },
 ];
 export const PERMANENCIAS = [
   { clave: "quieta", nombre: "Quieta" },
@@ -66,6 +68,8 @@ export const TRATAMIENTOS = [
   { clave: "calado", nombre: "Letra calada (se ve el fondo)", mezcla: true },
   { clave: "invertido", nombre: "Invertido", mezcla: true },
   { clave: "sombralarga", nombre: "3D (sombra larga)" },
+  // Letra calada que se llena de su color de izquierda a derecha (Eldin, 2026-12-11).
+  { clave: "rellenar", nombre: "Contorno que se llena" },
 ];
 // Efectos de toda la pantalla al entrar cada diapositiva.
 export const PANTALLAS = [
@@ -128,6 +132,7 @@ export const SOMBRAS_RECETA = [
   { clave: "ninguna", nombre: "Ninguna" },
   { clave: "suave", nombre: "Sombra suave" },
   { clave: "solida", nombre: "Sombra sólida" },
+  { clave: "fuerte", nombre: "Sombra fuerte (sobre fondos de color)" },
   { clave: "contorno", nombre: "Contorno" },
   { clave: "brillo", nombre: "Brillo" },
   { clave: "neon", nombre: "Neón" },
@@ -136,6 +141,7 @@ export function cssSombraReceta(tipo, color = "#FFB45C") {
   switch (tipo) {
     case "suave": return "0 0.06em 0.3em rgba(0,0,0,.55)";
     case "solida": return "0.06em 0.06em 0 rgba(0,0,0,.85)";
+    case "fuerte": return "0 0.03em 0.08em rgba(0,0,0,.85), 0 0.08em 0.5em rgba(0,0,0,.7)";
     case "contorno": return "0.04em 0.04em 0 #000, -0.04em 0.04em 0 #000, 0.04em -0.04em 0 #000, -0.04em -0.04em 0 #000, 0.08em 0.08em 0 #000";
     case "brillo": return `0 0 0.3em ${color}, 0 0 0.9em ${color}88`;
     case "neon": return `0 0 0.05em #fff, 0 0 0.15em ${color}, 0 0 0.35em ${color}, 0 0 0.7em ${color}`;
@@ -154,6 +160,8 @@ export const RECETA_VACIA = {
   destello: false,
   // 2026-11-06: cómo se ve cada palabra, efecto de pantalla, acomodo y latido al compás (tempo de la canción).
   tratamiento: "ninguno", pantalla: "ninguno", acomodo: "centro", compas: false,
+  // 2026-12-11: color propio del segundo renglón de cada diapositiva ("" = el mismo de la letra).
+  colorSegunda: "",
 };
 
 // Normaliza lo que venga guardado (versiones viejas, campos faltantes) a una receta completa.
@@ -169,6 +177,7 @@ export function recetaCompleta(r) {
   if (!PANTALLAS.some((t) => t.clave === base.pantalla)) base.pantalla = "ninguno";
   if (!ACOMODOS.some((t) => t.clave === base.acomodo)) base.acomodo = "centro";
   base.compas = !!base.compas;
+  base.colorSegunda = /^#[0-9a-f]{6}$/i.test(base.colorSegunda || "") ? base.colorSegunda : "";
   return base;
 }
 

@@ -120,6 +120,15 @@ const MUESTRA_FONDO = {
   cruz: "radial-gradient(circle at 50% 48%, #FFE6C8 0%, transparent 30%), linear-gradient(180deg, #07050C, #2A1030)",
   estrella: "radial-gradient(circle at 50% 30%, #FFF2D0 0%, transparent 18%), linear-gradient(180deg, #030716, #14235A)",
   auroranavidad: "linear-gradient(170deg, #06120C 30%, #28C86E55 45%, #DC283C55 60%, #06120C 80%)",
+  plano: "linear-gradient(180deg, #0A0E13 94%, #E8821E 94%)",
+  vidrios: "conic-gradient(from 20deg at 30% 40%, #1F8A73, #B15EA0, #E8821E, #2F5FA8, #5661B3, #1F8A73), #0B1113",
+  vidriosnavidad: "conic-gradient(from 20deg at 30% 40%, #B3202E, #1E6B47, #E8B04A, #F3EBDD, #7A1622, #B3202E)",
+  colinas: "radial-gradient(ellipse at 50% 0%, #AAFFEC 0%, transparent 45%), linear-gradient(180deg, #031B1B 60%, #0E4A47 61%, #062725 100%)",
+  belenminimo: "radial-gradient(circle at 50% 25%, #FFF5DC 0 3%, transparent 12%), linear-gradient(180deg, #041420 62%, #0E4A47 63%, #062725 100%)",
+  mosaico: "conic-gradient(#16324F 0 25%, #E8821E 0 50%, #1F8A73 0 75%, #2F5FA8 0) 0 0 / 50% 50%",
+  mosaiconavidad: "conic-gradient(#0E3B2E 0 25%, #F3F7F4 0 50%, #1F8A73 0 75%, #2BC4A0 0) 0 0 / 50% 50%",
+  doradonavidad: "repeating-linear-gradient(-45deg, #070605 0 10%, #B8862F 10% 13%, #FFF0C2 13% 14%, #B8862F 14% 17%, #070605 17% 22%)",
+  nieve: "radial-gradient(circle at 20% 30%, #fff 0 1%, transparent 2%), radial-gradient(circle at 70% 60%, #fff 0 1.5%, transparent 2.5%), linear-gradient(180deg, #050E22, #143563)",
 };
 export const FONDOS_DISPONIBLES = [
   ["aurora", "Aurora"], ["bokeh", "Destellos dorados"], ["estrellas", "Cielo estrellado"], ["foco", "Foco de luz"],
@@ -133,6 +142,9 @@ export const FONDOS_DISPONIBLES = [
   ["horizonte", "Amanecer"], ["radial", "Rayos que giran"], ["hazdivino", "Rayo de luz"], ["marea", "Marea"], ["palabra", "Palabra gigante"],
   ["nubes", "Cielo de día"], ["nubestarde", "Cielo al atardecer"], ["nubesnoche", "Cielo de noche"], ["aura", "Aura"], ["oceano", "Océano"],
   ["oceanonoche", "Océano de noche"], ["vidrio", "Vidrio"], ["ecos", "Ecos"], ["cruz", "La cruz"], ["estrella", "Estrella de Belén"], ["auroranavidad", "Aurora navideña"],
+  // Modernos y Navidad (2026-12-11)
+  ["plano", "Liso con línea"], ["vidrios", "Vidrios de color"], ["colinas", "Colinas"], ["mosaico", "Mosaico de color"],
+  ["belenminimo", "Belén minimalista"], ["vidriosnavidad", "Vitral navideño"], ["mosaiconavidad", "Mosaico navideño"], ["doradonavidad", "Dorado navideño"], ["nieve", "Nieve"],
 ];
 
 // Muestra (miniatura quieta) de un fondo animado, para los selectores.
@@ -240,6 +252,7 @@ export function armarLineasAnimadas(clave, lineas, idDiapositiva, vel = 1, opcio
       if (a.colores) vars.color = a.colores[iPal % a.colores.length];
       if (r) {
         // Receta propia: cada palabra (o letra, o línea) lleva su propia animación, con su turno.
+        if (r.colorSegunda && li % 2 === 1) vars.color = r.colorSegunda;
         if (esClave) vars.color = a.colorClave;
         if (r.unidad === "palabra") vars.animation = cssAnimacion({ entrada: r.entrada, permanencia: r.permanencia, velocidad: r.velocidad, retraso: 0.15 * tiempo + iPal * r.separacion });
       }
@@ -479,6 +492,87 @@ function mar(ctx, W, H, t, e, noche) {
   }
   ctx.restore();
   grano(ctx, W, H, e, .06);
+}
+
+// Vidrios de color con formas de ángulo que respiran (estilo vitral moderno). Más apagados al centro para
+// que la letra se lea sin placa.
+function panelesVidrio(ctx, W, H, t, e, cols, fondo) {
+  ctx.fillStyle = fondo; ctx.fillRect(0, 0, W, H);
+  const nx = 8, ny = Math.max(3, Math.round(nx * H / W)), cw = W / nx, ch = H / ny, gap = Math.max(2, W / 200);
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const k = y * nx + x, j = (n) => (((Math.sin(k * 12.9898 + n * 78.233) * 43758.5453) % 1) + 1) % 1;
+    const x0 = x * cw + gap, y0 = y * ch + gap, x1 = (x + 1) * cw - gap, y1 = (y + 1) * ch - gap, d = cw * .12;
+    const dx = (x + .5) / nx - .5, dy = (y + .5) / ny - .5, lejos = Math.min(1, Math.hypot(dx * 1.6, dy * 2.2));
+    const luz = .5 + .5 * Math.sin(t / (1400 + j(1) * 1800) + j(2) * 6.28);
+    ctx.globalAlpha = (.18 + .55 * luz) * (.3 + .7 * lejos) + e.pulso * .15;
+    ctx.fillStyle = cols[Math.floor(j(3) * cols.length) % cols.length];
+    ctx.beginPath();
+    ctx.moveTo(x0 + j(4) * d, y0 + j(5) * d); ctx.lineTo(x1 - j(6) * d, y0 + j(7) * d);
+    ctx.lineTo(x1 - j(8) * d, y1 - j(9) * d); ctx.lineTo(x0 + j(10) * d, y1 - j(11) * d);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  radial(ctx, W / 2, H / 2, W * .4, "0,0,0", .45);
+  grano(ctx, W, H, e, .06);
+}
+
+// Paisaje mínimo: colinas que se mueven despacio y una luz arriba. Con belen = true, el pesebre y la estrella.
+function colinasDe(ctx, W, H, t, e, belen) {
+  fondoOscuro(ctx, W, H, belen ? "#041420" : "#031B1B", belen ? "#0B2E3A" : "#0A2E2C");
+  if (belen) for (let k = 0; k < 70; k++) { ctx.fillStyle = `rgba(220,245,255,${.2 + .5 * Math.abs(Math.sin(t / 1600 + k))})`; ctx.fillRect(((k * 97.3) % 100) / 100 * W, ((k * 57.7) % 45) / 100 * H, Math.max(1, W / 1200), Math.max(1, W / 1200)); }
+  const b = 1 + .06 * Math.sin(t / 2400) + e.pulso * .15;
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  radial(ctx, W / 2, belen ? H * .1 : -H * .05, W * .5 * b, "170,255,236", belen ? .35 : .55);
+  ctx.restore();
+  const capas = [[.62, "#0E4A47", .05], [.72, "#0A3836", .035], [.84, "#062725", .02]];
+  capas.forEach(([base, color, amp], k) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += W / 60) ctx.lineTo(x, H * (base + amp * Math.sin(x / W * (2.4 + k) + t / (9000 + k * 3000) + k * 1.7)));
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  });
+  if (belen) {
+    const cx = W / 2, by = H * (.72 + .035 * Math.sin(.5 * (2.4 + 1) + t / 12000 + 1.7)), s = H * .07;
+    ctx.fillStyle = "#03181A";
+    ctx.beginPath(); ctx.moveTo(cx - s * .75, by); ctx.lineTo(cx - s * .75, by - s * .6); ctx.lineTo(cx, by - s * 1.15); ctx.lineTo(cx + s * .75, by - s * .6); ctx.lineTo(cx + s * .75, by); ctx.closePath(); ctx.fill();
+    radial(ctx, cx, by - s * .3, s * 1.4, "255,214,150", .35 + .1 * Math.sin(t / 900));
+    ctx.fillStyle = "rgba(255,226,170,.9)"; ctx.fillRect(cx - s * .4, by - s * .55, s * .8, s * .55);
+    ctx.fillStyle = "#03181A"; ctx.fillRect(cx - s * .28, by - s * .45, s * .08, s * .45); ctx.beginPath(); ctx.arc(cx + s * .18, by - s * .18, s * .14, 0, 6.2832); ctx.fill();
+    const sy = H * .13, rl = H * .07 * b;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    radial(ctx, cx, sy, W * .06 * b, "255,245,220", .7);
+    ctx.strokeStyle = "rgba(255,250,235,.85)"; ctx.lineWidth = Math.max(1.5, W / 500);
+    [[0, rl * 1.3], [Math.PI, rl], [Math.PI / 2, rl], [-Math.PI / 2, rl]].forEach(([a, len]) => { ctx.beginPath(); ctx.moveTo(cx, sy); ctx.lineTo(cx + Math.sin(a) * len, sy + Math.cos(a) * len); ctx.stroke(); });
+    ctx.restore();
+  }
+  grano(ctx, W, H, e, .06);
+}
+
+// Pared de bloques de color que voltean de vez en cuando. Con formas = true, cada bloque lleva una figura
+// geométrica navideña (estrella, esfera, árbol, rombo, corona) en trazo limpio.
+function mosaicoDe(ctx, W, H, t, e, cols, formas) {
+  const nx = 6, ny = Math.max(3, Math.round(nx * H / W)), cw = W / nx, ch = H / ny;
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    const k = y * nx + x, fase = t / 4200 + ((k * 7) % 11) * .37, n = Math.floor(fase), f = fase - n;
+    const giro = f > .88 ? Math.abs(Math.cos((f - .88) / .12 * Math.PI)) : 1;
+    const ci = (k * 3 + (f > .94 ? n + 1 : n)) % cols.length;
+    const h = ch * giro;
+    ctx.fillStyle = cols[ci]; ctx.fillRect(x * cw, y * ch + (ch - h) / 2, cw + 1, h + 1);
+    if (formas && giro > .3) {
+      const cx = x * cw + cw / 2, cy = y * ch + ch / 2, r = Math.min(cw, h) * .26, claro = cols[ci] === "#F3F7F4";
+      ctx.strokeStyle = ctx.fillStyle = claro ? "#14634C" : "rgba(243,247,244,.9)"; ctx.lineWidth = Math.max(2, W / 400);
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(1, giro);
+      const forma = (k + n) % 5;
+      ctx.beginPath();
+      if (forma === 0) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .35 : r; ctx.lineTo(Math.sin(a) * rr, -Math.cos(a) * rr); } ctx.closePath(); ctx.fill(); }
+      else if (forma === 1) { ctx.arc(0, r * .15, r * .8, 0, 6.2832); ctx.stroke(); ctx.fillRect(-r * .2, -r * .95, r * .4, r * .25); }
+      else if (forma === 2) { ctx.moveTo(0, -r); ctx.lineTo(r * .8, r * .6); ctx.lineTo(-r * .8, r * .6); ctx.closePath(); ctx.stroke(); ctx.fillRect(-r * .1, r * .6, r * .2, r * .35); }
+      else if (forma === 3) { ctx.moveTo(0, -r); ctx.lineTo(r * .65, 0); ctx.lineTo(0, r); ctx.lineTo(-r * .65, 0); ctx.closePath(); ctx.stroke(); }
+      else { ctx.arc(0, 0, r * .8, 0, 6.2832); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r * .45, 0, 6.2832); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  ctx.fillStyle = `rgba(4,8,12,${.22 - e.pulso * .1})`; ctx.fillRect(0, 0, W, H);
+  grano(ctx, W, H, e, .05);
 }
 
 const FONDOS = {
@@ -1091,6 +1185,56 @@ const FONDOS = {
     for (const p of ps) radial(ctx, p.x * W, p.y * H, W * .004, "255,235,180", .6 * Math.abs(Math.sin(t / 900 + p.f)));
     ctx.restore();
     grano(ctx, W, H, e, .07);
+  },
+
+  // ---- Modernos y Navidad (Eldin, 2026-12-11: "letras modernas y de aplicación fuerte, no diseños
+  // de chiquitos", inspirados en vitrales, minimalismo y mosaicos). Diseños propios de WorshipFlow. ----
+  plano(ctx, W, H, t, e) {
+    ctx.fillStyle = "#0A0E13"; ctx.fillRect(0, 0, W, H);
+    radial(ctx, W * .5, H * .45, W * .55, "40,60,90", .22 + .05 * Math.sin(t / 2600));
+    const alto = Math.max(3, H * .009) * (1 + e.pulso * .6);
+    ctx.fillStyle = "#E8821E"; ctx.fillRect(0, H - alto, W, alto);
+    grano(ctx, W, H, e, .06);
+  },
+  vidrios(ctx, W, H, t, e) { panelesVidrio(ctx, W, H, t, e, ["#1F8A73", "#B15EA0", "#E8821E", "#2F5FA8", "#5661B3", "#C23B32", "#2BB59A", "#F2C14E"], "#0B1113"); },
+  vidriosnavidad(ctx, W, H, t, e) { panelesVidrio(ctx, W, H, t, e, ["#B3202E", "#1E6B47", "#E8B04A", "#F3EBDD", "#7A1622", "#2E8B57", "#C9962E"], "#0A0D0B"); },
+  colinas(ctx, W, H, t, e) { colinasDe(ctx, W, H, t, e, false); },
+  belenminimo(ctx, W, H, t, e) { colinasDe(ctx, W, H, t, e, true); },
+  mosaico(ctx, W, H, t, e) { mosaicoDe(ctx, W, H, t, e, ["#16324F", "#E8821E", "#1F8A73", "#2F5FA8", "#5661B3", "#B15EA0", "#0D1B2A"], false); },
+  mosaiconavidad(ctx, W, H, t, e) { mosaicoDe(ctx, W, H, t, e, ["#0E3B2E", "#1F8A73", "#2BC4A0", "#F3F7F4", "#0A2A21", "#14634C"], true); },
+  doradonavidad(ctx, W, H, t, e) {
+    ctx.fillStyle = "#070605"; ctx.fillRect(0, 0, W, H);
+    const paso = W * .12, off = (t * .012) % (paso * 2);
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-Math.PI / 4);
+    const L = Math.hypot(W, H);
+    for (let x = -L - paso * 2 + off, k = 0; x < L; x += paso, k++) {
+      if (k % 2) continue;
+      const g = ctx.createLinearGradient(x, 0, x + paso * .55, 0);
+      g.addColorStop(0, "#5E4316"); g.addColorStop(.35, "#E9C46A"); g.addColorStop(.55, "#FFF0C2"); g.addColorStop(.8, "#B8862F"); g.addColorStop(1, "#4A3410");
+      ctx.fillStyle = g; ctx.globalAlpha = .85;
+      ctx.fillRect(x, -L / 2, paso * .55, L);
+      // Bordes de pincel: rayitas que se salen de la franja.
+      ctx.globalAlpha = .45;
+      for (let r = 0; r < 18; r++) { const y = -L / 2 + ((r * 97.1 + k * 31) % 100) / 100 * L; ctx.fillRect(x - paso * .05, y, paso * .65, Math.max(1, H * .004)); }
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+    // Luz que recorre el dorado y centro más oscuro para que la letra se lea.
+    radial(ctx, ((t / 7000) % 1.6 - .3) * W, H * .5, W * .35, "255,235,180", .18 + e.pulso * .2);
+    radial(ctx, W / 2, H / 2, W * .45, "6,5,4", .82);
+    grano(ctx, W, H, e, .08);
+  },
+  nieve(ctx, W, H, t, e) {
+    fondoOscuro(ctx, W, H, "#050E22", "#143563");
+    radial(ctx, W / 2, H * 1.05, W * .6, "120,170,255", .3 + e.pulso * .15);
+    const ps = particulas(e, 140, () => ({ x: Math.random(), y: Math.random(), s: Math.random(), f: Math.random() * 6.28 }));
+    for (const p of ps) {
+      const vel = .00002 + p.s * .00005;
+      const y = (p.y + t * vel) % 1.05, x = p.x + Math.sin(t / 2200 + p.f) * .015;
+      const r = Math.max(1, W / 900) * (1 + p.s * 2.4);
+      ctx.fillStyle = `rgba(240,246,255,${.35 + p.s * .55})`;
+      ctx.beginPath(); ctx.arc(x * W, y * H, r, 0, 6.2832); ctx.fill();
+    }
+    grano(ctx, W, H, e, .05);
   },
 
 };

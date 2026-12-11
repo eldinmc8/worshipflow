@@ -374,6 +374,7 @@ img, svg {
    un azar estable por palabra (si no hay, valores fijos). */
 @keyframes wfx-aparecer { from { opacity: 0 } to { opacity: 1 } }
 @keyframes wfx-subir { from { opacity: 0; transform: translateY(calc(var(--m, 1em) * .5)); filter: blur(.08em) } to { opacity: 1; transform: none; filter: none } }
+@keyframes wfx-encender { from { opacity: .22 } 55% { opacity: 1; filter: brightness(1.5) } to { opacity: 1; filter: none } }
 @keyframes wfx-bajar { from { opacity: 0; transform: translate(calc(var(--dx, .2) * var(--m, 1em) * .4), calc(var(--m, 1em) * -1.2)) rotate(calc(var(--r, .3) * 12deg)) } to { opacity: 1; transform: none } }
 @keyframes wfx-deslizar { from { opacity: 0; transform: translateX(calc(var(--m, 1em) * -1.5)) skewX(-20deg) } to { opacity: 1; transform: none } }
 @keyframes wfx-volar { 0% { opacity: 0; transform: translate(calc(var(--dx, .6) * var(--m, 1em) * 3), calc(var(--dy, -.5) * var(--m, 1em) * 2)) scale(.3) rotate(calc(var(--r, .5) * 40deg)) } 60% { opacity: 1 } 100% { opacity: 1; transform: none } }
@@ -442,6 +443,12 @@ img, svg {
 .wft-calado .wft-in { background: #FFFFFF; color: #000000; padding: 0 .14em; margin: .03em .035em; text-shadow: none; }
 .wfr .wft-invertido { color: #FFFFFF !important; text-shadow: none; }
 .wft-sombralarga .wft-in { text-shadow: .02em .02em 0 var(--wft-sombra, #8A3B12), .04em .04em 0 var(--wft-sombra, #8A3B12), .06em .06em 0 var(--wft-sombra, #8A3B12), .08em .08em 0 var(--wft-sombra, #8A3B12), .1em .1em 0 var(--wft-sombra, #8A3B12), .12em .12em .08em rgba(0,0,0,.5); }
+/* Contorno que se llena (2026-12-11): se dibuja con el color de la palabra (currentColor), así el color del
+   segundo renglón, las palabras clave y el color propio de Estilo también le aplican. */
+.wft-rellenar .wft-in { -webkit-text-fill-color: transparent; -webkit-text-stroke: .03em currentColor; text-shadow: none;
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 0 / 0% 100%; -webkit-background-clip: text; background-clip: text;
+  animation: wft-llenar calc(1.1s * var(--wfv, 1)) cubic-bezier(.6,0,.2,1) calc((.35s + var(--i, 0) * .16s) * var(--wfv, 1)) both; }
+@keyframes wft-llenar { from { background-size: 0% 100% } to { background-size: 100% 100% } }
 
 /* ---- Acomodo: márgenes y rotate suelto (no chocan con las animaciones de transform; escalonado y cascada
    con márgenes para no crear una capa aparte, que rompería la mezcla con el fondo) ---- */

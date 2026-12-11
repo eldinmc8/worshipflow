@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ANIMACIONES, GRUPOS_ANIMACION, armarLineasAnimadas, claseAnimacion, EfectoPantalla, FONDOS_DISPONIBLES } from "../../components/LetrasAnimadas.jsx";
 import { ESTILOS_RECETA } from "../estilosAnimados.js";
-import { ENTRADAS, PERMANENCIAS, TRATAMIENTOS, PANTALLAS, ACOMODOS, recetaCompleta } from "../animaciones.js";
+import { ENTRADAS, PERMANENCIAS, TRATAMIENTOS, PANTALLAS, ACOMODOS, SOMBRAS_RECETA, recetaCompleta } from "../animaciones.js";
 import { FUENTES } from "../diapositivas.js";
 import fs from "node:fs";
 
@@ -14,11 +14,11 @@ const buscar = (n, fn, out = []) => {
 };
 
 describe("estilos nuevos de letra animada (etapa 1)", () => {
-  it("hay 91 estilos nuevos, 106 en total, sin claves repetidas", () => {
-    expect(ESTILOS_RECETA).toHaveLength(91);
-    expect(new Set(ESTILOS_RECETA.map((e) => e.clave)).size).toBe(91);
-    expect(Object.keys(ANIMACIONES)).toHaveLength(106);
-    for (const g of ["Atmósfera", "Concierto", "Collage", "Pantalla partida", "Temporadas", "Minimalista"]) expect(GRUPOS_ANIMACION).toContain(g);
+  it("hay 117 estilos de receta, 132 en total, sin claves repetidas", () => {
+    expect(ESTILOS_RECETA).toHaveLength(117);
+    expect(new Set(ESTILOS_RECETA.map((e) => e.clave)).size).toBe(117);
+    expect(Object.keys(ANIMACIONES)).toHaveLength(132);
+    for (const g of ["Moderno", "Navidad", "Atmósfera", "Concierto", "Collage", "Pantalla partida", "Temporadas", "Minimalista"]) expect(GRUPOS_ANIMACION).toContain(g);
   });
 
   it("cada estilo usa piezas que existen (sin caer a valores por defecto por un error de dedo)", () => {
@@ -31,6 +31,7 @@ describe("estilos nuevos de letra animada (etapa 1)", () => {
       expect(TRATAMIENTOS.some((x) => x.clave === r.tratamiento), `${e.clave}: tratamiento`).toBe(true);
       expect(PANTALLAS.some((x) => x.clave === r.pantalla), `${e.clave}: pantalla`).toBe(true);
       expect(ACOMODOS.some((x) => x.clave === r.acomodo), `${e.clave}: acomodo`).toBe(true);
+      expect(SOMBRAS_RECETA.some((x) => x.clave === r.sombra), `${e.clave}: sombra ${r.sombra}`).toBe(true);
       if (r.fondo.tipo !== "propio") expect(FONDOS_DISPONIBLES.some(([k]) => k === r.fondo.tipo), `${e.clave}: fondo ${r.fondo.tipo}`).toBe(true);
       expect(recetaCompleta(r)).toMatchObject({ entrada: r.entrada, tratamiento: r.tratamiento, pantalla: r.pantalla });
     }
@@ -76,5 +77,20 @@ describe("estilos nuevos de letra animada (etapa 1)", () => {
     expect(EfectoPantalla({ tipo: "destellos", beat: 0.4 }).props.style["--beat"]).toBe("0.4s");
     expect(EfectoPantalla({ tipo: "espejo" })).toBeNull();
     expect(EfectoPantalla({ tipo: "ninguno" })).toBeNull();
+  });
+
+  it("estilos modernos y de Navidad: grupos, variantes y color del segundo renglón", () => {
+    const de = (g) => Object.values(ANIMACIONES).filter((a) => a.grupo === g);
+    expect(de("Moderno").length).toBe(17);
+    expect(de("Navidad").length).toBe(9);
+    const { lineas } = armarLineasAnimadas(ANIMACIONES.modimpacto, ["Santo santo", "es el Señor"], "m1");
+    const pal = buscar(lineas, (n) => /wfa-p/.test(n.props.className || ""));
+    expect(pal[0].props.style.color).toBeUndefined();
+    expect(pal[2].props.style.color).toBe("#E8821E");
+    expect(texto(lineas[1])).toBe("es el Señor");
+    // Contorno que se llena: un papel por palabra con la clase del tratamiento.
+    const c = armarLineasAnimadas(ANIMACIONES.modcontorno, ["Dios es fiel"], "m2");
+    expect(buscar(c.lineas, (n) => /wft-rellenar/.test(n.props.className || ""))).toHaveLength(3);
+    expect(recetaCompleta({ colorSegunda: "rojo" }).colorSegunda).toBe("");
   });
 });

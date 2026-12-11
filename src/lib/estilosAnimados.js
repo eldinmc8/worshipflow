@@ -8,7 +8,7 @@
 // "adoración moderna" (degradados vivos con grano, arcos de luz, vitral, nubes, océano, temporadas): 106.
 import { RECETA_VACIA } from "./animaciones.js";
 
-export const GRUPOS_NUEVOS = ["Atmósfera", "Concierto", "Collage", "Pantalla partida", "Temporadas", "Minimalista"];
+export const GRUPOS_NUEVOS = ["Moderno", "Navidad", "Atmósfera", "Concierto", "Collage", "Pantalla partida", "Temporadas", "Minimalista"];
 
 const F = (tipo, extra = {}) => ({ ...RECETA_VACIA.fondo, tipo, ...extra });
 // Letra ancha y espaciada en mayúsculas, como los títulos de los fondos de adoración moderna.
@@ -16,6 +16,38 @@ const ANCHA = { fuente: "montserrat", negrita: true, mayusculas: true, espaciado
 const e = (clave, nombre, grupo, desc, receta) => ({ clave, nombre, grupo, desc, receta: { ...RECETA_VACIA, ...receta } });
 
 export const ESTILOS_RECETA = [
+
+  // ---------------- Moderno (Eldin, 2026-12-11) ----------------
+  // "Letras interactivas modernas y de aplicación fuerte, no diseños de chiquitos". Cada estilo trae
+  // variantes de color para que cada iglesia tenga opciones bonitas y variadas.
+  e("modimpacto", "Impacto", "Moderno", "Mayúsculas firmes que suben; segundo renglón en naranja", { fuente: "montserrat", negrita: true, mayusculas: true, espaciado: 0.02, entrada: "subir", unidad: "palabra", separacion: 0.1, colorSegunda: "#E8821E", sombra: "suave", fondo: F("plano") }),
+  e("modimpactoblanco", "Impacto blanco", "Moderno", "Todo en blanco, sobrio y fuerte", { fuente: "montserrat", negrita: true, mayusculas: true, espaciado: 0.02, entrada: "subir", unidad: "palabra", separacion: 0.1, sombra: "suave", fondo: F("plano", { tono: 180 }) }),
+  e("modimpactorojo", "Impacto rojo", "Moderno", "Mayúsculas con el segundo renglón en rojo", { fuente: "archivo", negrita: false, mayusculas: true, espaciado: 0.01, entrada: "golpe", unidad: "palabra", separacion: 0.09, colorSegunda: "#FF4D4D", sombra: "suave", fondo: F("plano", { tono: 330 }) }),
+  e("modvitral", "Vitral moderno", "Moderno", "Vidrios de color que respiran detrás de la letra", { fuente: "poppins", negrita: true, entrada: "subir", unidad: "palabra", separacion: 0.09, sombra: "fuerte", fondo: F("vidrios") }),
+  e("modvitralfrio", "Vitral frío", "Moderno", "Vidrios azules y verdes", { fuente: "poppins", negrita: true, entrada: "desenfoque", unidad: "linea", separacion: 0.25, sombra: "fuerte", fondo: F("vidrios", { tono: 160 }) }),
+  e("modvitralcalido", "Vitral cálido", "Moderno", "Vidrios en tonos de fuego", { fuente: "montserrat", negrita: true, mayusculas: true, espaciado: 0.06, entrada: "barrido", unidad: "linea", separacion: 0.25, colorEfecto: "#FFD9A0", sombra: "fuerte", fondo: F("vidrios", { tono: 40 }) }),
+  e("modhorizonte", "Horizonte", "Moderno", "Paisaje mínimo con luz arriba; la letra aparece suave", { fuente: "raleway", negrita: false, entrada: "desenfoque", unidad: "linea", separacion: 0.3, colorSegunda: "#C9FFF1", sombra: "suave", fondo: F("colinas") }),
+  e("modhorizonterosa", "Horizonte rosa", "Moderno", "Colinas en rosa y violeta", { fuente: "montserrat", negrita: true, mayusculas: true, espaciado: 0.12, entrada: "aparecer", unidad: "linea", separacion: 0.3, sombra: "suave", fondo: F("colinas", { tono: 150 }) }),
+  e("modhorizonteazul", "Horizonte azul", "Moderno", "Colinas azules de madrugada", { fuente: "raleway", negrita: false, entrada: "emerger", unidad: "palabra", separacion: 0.12, sombra: "suave", fondo: F("colinas", { tono: 40, brillo: 0.9 }) }),
+  e("modenfoque", "Enfoque", "Moderno", "La letra espera apagada y se enciende palabra por palabra", { fuente: "poppins", negrita: true, entrada: "encender", unidad: "palabra", separacion: 0.32, sombra: "ninguna", fondo: F("foco") }),
+  e("modenfoquedorado", "Enfoque dorado", "Moderno", "Se enciende en dorado, palabra por palabra", { fuente: "fraunces", negrita: true, color: "#FFE2A8", entrada: "encender", unidad: "palabra", separacion: 0.32, sombra: "brillo", colorEfecto: "#FFB45C", fondo: F("plano", { tono: 200, brillo: 0.85 }) }),
+  e("modcontorno", "Contorno", "Moderno", "Letra calada grande que se llena de color", { fuente: "archivo", negrita: false, entrada: "aparecer", unidad: "palabra", separacion: 0.05, tratamiento: "rellenar", colorSegunda: "#E8821E", sombra: "ninguna", fondo: F("plano", { brillo: 0.8 }) }),
+  e("modcontornoverde", "Contorno verde", "Moderno", "Contorno blanco y verde que se llena", { fuente: "archivo", negrita: false, mayusculas: true, entrada: "aparecer", unidad: "palabra", separacion: 0.05, tratamiento: "rellenar", colorSegunda: "#2BD4B0", sombra: "ninguna", fondo: F("colinas", { brillo: 0.7 }) }),
+  e("modcontornovitral", "Contorno y vitral", "Moderno", "Se llena de blanco sobre vidrios de color", { fuente: "anton", negrita: false, mayusculas: true, espaciado: 0.02, entrada: "aparecer", unidad: "palabra", separacion: 0.05, tratamiento: "rellenar", sombra: "ninguna", fondo: F("vidrios", { brillo: 0.8 }) }),
+  e("modmosaico", "Mosaico", "Moderno", "Bloques de color que voltean y la letra en cajas oscuras", { fuente: "archivo", negrita: false, entrada: "voltear", unidad: "palabra", separacion: 0.08, tratamiento: "caja", colorEfecto: "#16324F", sombra: "ninguna", fondo: F("mosaico") }),
+  e("modmosaicocalado", "Mosaico calado", "Moderno", "Cajas blancas donde se ve el color a través de la letra", { fuente: "archivo", negrita: false, mayusculas: true, entrada: "papel", unidad: "palabra", separacion: 0.08, tratamiento: "calado", sombra: "ninguna", fondo: F("mosaico") }),
+  e("modmosaicofrio", "Mosaico frío", "Moderno", "Bloques fríos y la letra en cajas naranjas", { fuente: "montserrat", negrita: true, mayusculas: true, entrada: "voltear", unidad: "palabra", separacion: 0.08, tratamiento: "caja", colorEfecto: "#E8821E", sombra: "ninguna", fondo: F("mosaico", { tono: 180 }) }),
+
+  // ---------------- Navidad (Eldin, 2026-12-11: "algún estilo navideño para la época") ----------------
+  e("navbelen", "Belén minimalista", "Navidad", "Colinas, el pesebre y la estrella", { fuente: "raleway", negrita: false, entrada: "desenfoque", unidad: "linea", separacion: 0.3, colorSegunda: "#FFE6A8", sombra: "suave", fondo: F("belenminimo") }),
+  e("navbelendorado", "Belén al atardecer", "Navidad", "El pesebre con cielo dorado", { fuente: "cinzel", negrita: false, mayusculas: true, espaciado: 0.08, entrada: "barrido", unidad: "linea", separacion: 0.3, colorEfecto: "#FFE6A8", sombra: "brillo", fondo: F("belenminimo", { tono: 190 }) }),
+  e("navvitral", "Vitral navideño", "Navidad", "Vidrios rojos, verdes y dorados", { fuente: "cinzel", negrita: false, mayusculas: true, espaciado: 0.06, entrada: "barrido", unidad: "linea", separacion: 0.25, colorEfecto: "#FFE6A8", sombra: "fuerte", fondo: F("vidriosnavidad") }),
+  e("navmosaico", "Mosaico navideño", "Navidad", "Bloques verdes con figuras de Navidad", { fuente: "archivo", negrita: false, entrada: "voltear", unidad: "palabra", separacion: 0.08, tratamiento: "caja", colorEfecto: "#0E3B2E", sombra: "ninguna", fondo: F("mosaiconavidad") }),
+  e("navmosaicorojo", "Mosaico rojo", "Navidad", "Bloques rojos con figuras de Navidad", { fuente: "archivo", negrita: false, mayusculas: true, entrada: "voltear", unidad: "palabra", separacion: 0.08, tratamiento: "caja", colorEfecto: "#5A0F18", sombra: "ninguna", fondo: F("mosaiconavidad", { tono: 200 }) }),
+  e("navdorado", "Dorado", "Navidad", "Franjas doradas de pincel y letra elegante", { fuente: "playfair", negrita: false, color: "#FFF1CC", entrada: "desenfoque", unidad: "linea", separacion: 0.3, colorSegunda: "#E9C46A", sombra: "brillo", colorEfecto: "#E9C46A", fondo: F("doradonavidad") }),
+  e("navdoradocontorno", "Dorado y contorno", "Navidad", "Letra dorada que se llena sobre franjas", { fuente: "anton", negrita: false, mayusculas: true, espaciado: 0.03, color: "#F4D58D", entrada: "aparecer", unidad: "palabra", separacion: 0.05, tratamiento: "rellenar", sombra: "ninguna", fondo: F("doradonavidad") }),
+  e("navnieve", "Nieve", "Navidad", "Nieve que cae despacio en la noche", { fuente: "montserrat", negrita: false, mayusculas: true, espaciado: 0.14, entrada: "bajar", unidad: "palabra", separacion: 0.12, sombra: "brillo", colorEfecto: "#9CC4FF", fondo: F("nieve") }),
+  e("navnieveenfoque", "Nieve y enfoque", "Navidad", "Se enciende palabra por palabra mientras nieva", { fuente: "poppins", negrita: true, entrada: "encender", unidad: "palabra", separacion: 0.32, colorSegunda: "#FFD86B", sombra: "suave", fondo: F("nieve") }),
   // ---------------- Concierto ----------------
   e("estadio", "Estadio", "Concierto", "Golpes de letra con luces de escenario", { fuente: "bebas", negrita: false, mayusculas: true, espaciado: 0.03, entrada: "golpe", unidad: "palabra", separacion: 0.09, claves: true, colorClave: "#FFD23F", pantalla: "destellos", compas: true, sombra: "suave", fondo: F("haces") }),
   e("coromasivo", "Coro de estadio", "Concierto", "Cada línea llega desde la cámara", { fuente: "anton", negrita: false, mayusculas: true, entrada: "zoomatras", unidad: "linea", separacion: 0.12, pantalla: "acercar", compas: true, sombra: "suave", fondo: F("humo") }),
