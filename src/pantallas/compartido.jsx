@@ -397,13 +397,15 @@ export function ModalShell({ title, icon: Icon, color, onClose, children, alto =
   // vista, a veces cortado a la mitad. Un portal a <body> lo saca del todo de ese árbol, así que
   // siempre se ve completo y centrado en la pantalla real, sin importar desde dónde se abra.
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)", boxSizing: "border-box" }}>
+      {/* Áreas seguras (2026-12-11): en Android la barra de navegación/gestos tapaba el botón de abajo de
+          una ventana "alto" (ej. "Listo · N canciones agregadas" en Agregar canciones). Se resta su alto. */}
       {/* alto: usa casi toda la pantalla y deja que una lista de adentro (flex: 1) llene el espacio. */}
       {/* ancho: ventana horizontal de computadora (dos columnas), p. ej. el texto rápido con su vista previa. */}
       <div style={ancho
         ? { background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 16, padding: 20, width: "min(1000px, calc(100vw - 32px))", maxHeight: "90vh", overflowY: "auto", boxSizing: "border-box" }
         : alto
-        ? { background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 16, padding: 18, width: "min(440px, calc(100vw - 20px))", height: "calc(100dvh - 24px)", maxHeight: "calc(100vh - 24px)", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "hidden" }
+        ? { background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 16, padding: 18, width: "min(440px, calc(100vw - 20px))", height: "calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))", maxHeight: "calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "hidden" }
         : { background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 16, padding: 20, width: 360, maxHeight: "80vh", overflowY: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Icon size={16} color={color} /><span style={{ fontWeight: 700, fontSize: 14 }}>{title}</span></div>
