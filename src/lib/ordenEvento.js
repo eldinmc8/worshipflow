@@ -123,3 +123,14 @@ export function insertarDespues(orden, idx, clave) {
   if (idx == null || idx < 0 || idx >= orden.length) return [...orden, clave];
   return [...orden.slice(0, idx + 1), clave, ...orden.slice(idx + 1)];
 }
+
+// Canciones de las que este ítem toma partes prestadas (mezcla), sin repetir y sin la canción misma.
+// Al tocar "Editar" en una canción mezclada se pregunta cuál editar (Eldin, 2026-12-12).
+export function cancionesPrestadas(item) {
+  const vistas = [];
+  for (const clave of ordenEventoDe(item) || []) {
+    const otra = leerClaveOtra(clave);
+    if (otra && otra.cancionId !== String(item?.songId) && !vistas.includes(otra.cancionId)) vistas.push(otra.cancionId);
+  }
+  return vistas;
+}

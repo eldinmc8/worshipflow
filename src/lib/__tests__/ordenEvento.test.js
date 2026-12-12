@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   claveDeOtra, leerClaveOtra, ordenEventoDe, ordenInicial, esIgualAlOriginal, cancionParaElEvento, resumenOrden,
   moverParte, quitarParte, repetirAqui, agregarAlFinal,
+  cancionesPrestadas,
 } from "../ordenEvento.js";
 import { armarEscenario } from "../escenario.js";
 
@@ -102,5 +103,16 @@ describe("pantalla de escenario con una parte de otra canción", () => {
     expect(e.acordes.sigue.lineas).toEqual(["[A]Grande es tu [E]fidelidad"]); // D → G (canción) → A (culto)
     const e2 = armarEscenario({ slides, indice: 1, serviceOrder: [item], library });
     expect(e2.acordes.ahora.etiqueta).toBe("Coro · Grande es tu fidelidad");
+  });
+});
+
+describe("cancionesPrestadas", () => {
+  it("da las otras canciones de la mezcla, una vez cada una", () => {
+    const item = { songId: "a", ordenEvento: ["V1", "otra~b~C", "C", "otra~b~P", "otra~c~C", "otra~a~C"] };
+    expect(cancionesPrestadas(item)).toEqual(["b", "c"]);
+  });
+  it("sin orden especial o sin partes prestadas da una lista vacía", () => {
+    expect(cancionesPrestadas({ songId: "a" })).toEqual([]);
+    expect(cancionesPrestadas({ songId: "a", ordenEvento: ["V1", "C"] })).toEqual([]);
   });
 });

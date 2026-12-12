@@ -53,7 +53,8 @@ import ImportarCancionesPdf from "./components/ImportarCancionesPdf.jsx";
 import BuscarCancionWeb from "./components/BuscarCancionWeb.jsx";
 import BosquejoWizard from "./components/BosquejoWizard.jsx";
 import { stripBibleSearchMarkup } from "./lib/textoBiblia.js";
-import { cancionParaElEvento, leerClaveOtra } from "./lib/ordenEvento.js";
+import { cancionParaElEvento, leerClaveOtra, cancionesPrestadas } from "./lib/ordenEvento.js";
+import OrdenCancionEvento from "./components/OrdenCancionEvento.jsx";
 import { semitoneShift, transposeLine, CLASIFICACIONES_DEFAULT, fijarClasificacionesActuales, EVENTO_LIBRE, isWorshipBlock, serviceItemLabel, DEFAULT_COVERS, lideraBloque, nextMinistryChildId, misAsignacionesEnEvento, ModalShell, ghostToggleBtn, primaryBtn, fetchBibleChapter, fetchBibleBooks } from "./pantallas/compartido.jsx";
 import { InicioView } from "./pantallas/inicio.jsx";
 import { SettingsView } from "./pantallas/ajustes.jsx";
@@ -2383,6 +2384,10 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const songEditDirtyRef = useRef(false);
   // Recién guardada con "Guardar" y saliendo al setlist: el atrás que sigue no debe volver a guardarla.
   const recienGuardadaRef = useRef(false);
+  // "Editar" en una canción mezclada del setlist (Eldin, 2026-12-12): ventanita para elegir qué editar
+  // (la canción, la otra de la mezcla o el orden de este culto). ordenDesdeLector = ítem cuyo orden se abre.
+  const [elegirEdicion, setElegirEdicion] = useState(null);
+  const [ordenDesdeLector, setOrdenDesdeLector] = useState(null);
   const songDraftGetterRef = useRef(null);
   const [songExitPrompt, setSongExitPrompt] = useState(false);
   const pendingNavigateRef = useRef(null);
@@ -3028,6 +3033,34 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           draftGetterRef={songDraftGetterRef}
         />
       )}
+      {elegirEdicion && (() => {
+        const titulo = (id) => library.find((s) => String(s.id) === String(id))?.title || "Canción";
+        const editar = (id) => { setElegirEdicion(null); setTab("canciones"); setOpenSong({ id: library.find((s) => String(s.id) === String(id))?.id ?? id, mode: "edit", desdeSetlist: true }); };
+        const opcion = { ...primaryBtn, background: "var(--wf-hover)", color: "var(--wf-text)", boxShadow: "none", justifyContent: "flex-start", textAlign: "left" };
+        return (
+          <ModalShell title="¿Qué quieres editar?" icon={Pencil} color="var(--wf-brand-accent)" onClose={() => setElegirEdicion(null)}>
+            <div style={{ fontSize: 13, color: "var(--wf-text-2)", marginBottom: 14 }}>En este culto, "{titulo(elegirEdicion.songId)}" lleva partes de otra canción. Lo que edites en una canción se ve en todos los cultos que la usan.</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <button onClick={() => editar(elegirEdicion.songId)} style={opcion}>Editar "{titulo(elegirEdicion.songId)}"</button>
+              {elegirEdicion.otras.map((id) => (
+                <button key={id} onClick={() => editar(id)} style={opcion}>Editar "{titulo(id)}"</button>
+              ))}
+              {puedeEditarSetlistEvento && (
+                <button onClick={() => { setOrdenDesdeLector(elegirEdicion.itemId); setElegirEdicion(null); }} style={opcion}>Cambiar el orden de este culto</button>
+              )}
+            </div>
+          </ModalShell>
+        );
+      })()}
+      {ordenDesdeLector && selectedEvent && (() => {
+        const it = (selectedEvent.serviceOrder || []).find((x) => x.id === ordenDesdeLector);
+        const song = it ? library.find((x) => x.id === it.songId) : null;
+        if (!song) return null;
+        return (
+          <OrdenCancionEvento song={song} item={it} library={library} onCerrar={() => setOrdenDesdeLector(null)}
+            onGuardar={(orden) => { updateOrder((o) => o.map((i) => (i.id === it.id ? { ...i, ordenEvento: orden } : i))); setOrdenDesdeLector(null); showToast(orden ? "Orden guardado solo para este culto" : "Vuelve al orden del cancionero"); }} />
+        );
+      })()}
       {songExitPrompt && (
         <ModalShell title="Cambios sin guardar" icon={Pencil} color="var(--wf-brand-accent)" onClose={handleKeepEditingSong}>
           <div style={{ fontSize: 13, color: "var(--wf-text-2)", marginBottom: 16 }}>Esta canción tiene cambios sin guardar. ¿Qué quieres hacer antes de salir?</div>
@@ -3166,7 +3199,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             structureOverride={currentItem?.structure}
             enterDirection={openSong.enterDir}
             onBack={() => window.history.back()}
-            onEdit={() => { setTab("canciones"); setOpenSong({ id: openSong.id, mode: "edit", desdeSetlist: true }); }}
+            onEdit={() => {
+              // Canción mezclada (partes de otra canción en "Orden para este culto"): se pregunta cuál editar.
+              const otras = cancionesPrestadas(currentItem).filter((id) => library.some((s) => String(s.id) === id));
+              if (currentItem && otras.length) { setElegirEdicion({ itemId: currentItem.id, songId: openSong.id, otras }); return; }
+              setTab("canciones"); setOpenSong({ id: openSong.id, mode: "edit", desdeSetlist: true });
+            }}
             onTranspose={transposeSong} onDelete={deleteSong}
             onPrev={prevItem ? () => goToItem(prevItem, "prev") : null}
             onNext={nextItem ? () => goToItem(nextItem, "next") : null}
