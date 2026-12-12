@@ -63,6 +63,44 @@ export function setInstrumento(v) {
   avisar();
 }
 
+// Tamaño de la letra y los acordes en la vista del músico (Eldin, 2026-12-12: en una tablet sobre el
+// atril de la batería se veía chiquita). "auto" = más grande en pantallas anchas (tablet/computadora);
+// con A− / A+ cada quien lo ajusta y queda guardado en ese equipo. Solo la canción, no toda la app.
+const K_LETRA_CANCION = "worshipflow_letra_cancion";
+export const LETRA_CANCION_MIN = 0.8;
+export const LETRA_CANCION_MAX = 2.4;
+export const LETRA_CANCION_PASO = 0.15;
+let letraCancionActual = null; // null = sin leer; "auto" o un número
+
+export function letraCancionAuto(ancho = typeof window !== "undefined" ? window.innerWidth : 0) {
+  if (ancho >= 1100) return 1.3;
+  if (ancho >= 700) return 1.45;
+  if (ancho >= 560) return 1.2;
+  return 1;
+}
+function leerLetraCancion() {
+  if (letraCancionActual !== null) return letraCancionActual;
+  let v = "auto";
+  try {
+    const n = parseFloat(localStorage.getItem(K_LETRA_CANCION));
+    if (Number.isFinite(n)) v = Math.min(LETRA_CANCION_MAX, Math.max(LETRA_CANCION_MIN, n));
+  } catch { /* sin localStorage */ }
+  letraCancionActual = v;
+  return v;
+}
+export function getEscalaLetraCancion(ancho) {
+  const v = leerLetraCancion();
+  return v === "auto" ? letraCancionAuto(ancho) : v;
+}
+export function cambiarLetraCancion(pasos, ancho) {
+  const actual = getEscalaLetraCancion(ancho);
+  const n = Math.round(Math.min(LETRA_CANCION_MAX, Math.max(LETRA_CANCION_MIN, actual + pasos * LETRA_CANCION_PASO)) * 100) / 100;
+  letraCancionActual = n;
+  guardar(K_LETRA_CANCION, String(n));
+  avisar();
+  return n;
+}
+
 export function zoomDe(tamano) {
   return TAMANOS_LETRA.find((t) => t.value === tamano)?.zoom || 1;
 }
@@ -112,7 +150,7 @@ export function usePreferencias() {
     listeners.add(fn);
     return () => listeners.delete(fn);
   }, []);
-  return { tamanoLetra: getTamanoLetra(), notacion: getNotacion(), instrumento: getInstrumento() };
+  return { tamanoLetra: getTamanoLetra(), notacion: getNotacion(), instrumento: getInstrumento(), letraCancion: getEscalaLetraCancion() };
 }
 
 // ---- Do Re Mi ----

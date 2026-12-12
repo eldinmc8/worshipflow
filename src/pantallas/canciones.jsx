@@ -5,7 +5,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { FileUp, Globe, Plus, Search, Heart, Pencil, Paperclip, Trash2, ListMusic, Music, Minus, FileText, Image as ImgIcon, Link2, ArrowLeft, ChevronDown, Radio, Pause, Users, Play, PencilLine, ChevronLeft, ChevronRight, RefreshCw, X, Check, ClipboardPaste, Lock, CheckSquare, Square } from "lucide-react";
 import { usePlan, permite, abrirPlanes } from "../lib/planes.js";
-import { acordeEn, usePreferencias, lineaEn, setInstrumento } from "../lib/preferencias.js";
+import { acordeEn, usePreferencias, lineaEn, setInstrumento, cambiarLetraCancion, LETRA_CANCION_MIN, LETRA_CANCION_MAX } from "../lib/preferencias.js";
 import { cambiosPorPosicion, semitonosCambio, tonoMas, textoCambio, INSTRUMENTOS, instrumentoPorValor } from "../lib/cambioTono.js";
 import { COLOR_CAMBIO } from "../components/CambioTono.jsx";
 import { confirmDialog } from "../lib/confirm.js";
@@ -353,15 +353,15 @@ function ChordsAboveLyrics({ raw, semitones = 0 }) {
   const transposed = lineaEn(transposeLine(raw, semitones), notacion);
   const tokens = transposed.split(/(\s+)/).filter((t) => t !== "" && !/^\s+$/.test(t));
   if (tokens.length === 0) {
-    return <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 13, marginBottom: 10, minHeight: "2.6em" }}>&nbsp;</div>;
+    return <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: "calc(13px * var(--wf-letra-cancion, 1))", marginBottom: "0.75em", minHeight: "2.6em" }}>&nbsp;</div>;
   }
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", rowGap: 6, marginBottom: 10 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", rowGap: "calc(6px * var(--wf-letra-cancion, 1))", marginBottom: "calc(10px * var(--wf-letra-cancion, 1))" }}>
       {tokens.map((token, i) => {
         const { plain, positions } = parseChordLine(token);
         const chordRow = buildChordRow(positions);
         return (
-          <span key={i} style={{ display: "inline-flex", flexDirection: "column", marginRight: "0.5em", fontFamily: "'JetBrains Mono', monospace", whiteSpace: "pre", fontSize: 13 }}>
+          <span key={i} style={{ display: "inline-flex", flexDirection: "column", marginRight: "0.5em", fontFamily: "'JetBrains Mono', monospace", whiteSpace: "pre", fontSize: "calc(13px * var(--wf-letra-cancion, 1))" }}>
             <span style={{ color: "#1F8A73", fontWeight: 700, minHeight: "1.3em" }}>{chordRow || "\u00A0"}</span>
             <span style={{ color: "var(--wf-text)" }}>{plain || "\u00A0"}</span>
           </span>
@@ -678,6 +678,14 @@ function AdjuntosModal({ song, iglesiaId, puedeEditar, onClose, onCambio }) {
 
 export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = "biblioteca", keyOriginal, autoInicio = false, alTerminar, onBack, onEdit, onTranspose, onDelete, onPrev, onNext, prevTitle, nextTitle, positionLabel, positionDonde = "en el setlist", enterDirection, structureOverride, liveSync, iglesiaId, notasCtx, onAdjuntosChange }) {
   const modoMusicoPermitido = permite(usePlan(), "modo_musico");
+  // Letra y acordes más grandes en tablet (Eldin, 2026-12-12); A− / A+ lo ajusta y se guarda en el equipo.
+  const { letraCancion } = usePreferencias();
+  const [, setAnchoVentana] = useState(0);
+  useEffect(() => {
+    const fn = () => setAnchoVentana(window.innerWidth);
+    window.addEventListener("resize", fn);
+    return () => window.removeEventListener("resize", fn);
+  }, []);
   const sectionRefs = useRef({});
   const [showAdjuntos, setShowAdjuntos] = useState(false);
   // Ref aparte, por POSICIÓN en el orden (no por clave de sección): si una sección se repite (V1, V2,
@@ -1326,6 +1334,13 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
             <RefreshCw size={14} />
           </button>
         )}
+        {!anotando && (
+          <div title="Tamaño de la letra y los acordes (se guarda en este equipo)" style={{ display: "flex", alignItems: "center", border: "1px solid var(--wf-border)", borderRadius: 12, background: "var(--wf-card)", overflow: "hidden" }}>
+            <button onClick={() => cambiarLetraCancion(-1)} disabled={letraCancion <= LETRA_CANCION_MIN} aria-label="Letra más pequeña" style={{ border: "none", background: "none", padding: "6px 10px", fontSize: 12, fontWeight: 800, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit", opacity: letraCancion <= LETRA_CANCION_MIN ? 0.35 : 1 }}>A−</button>
+            <span style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", minWidth: 34, textAlign: "center" }}>{Math.round(letraCancion * 100)}%</span>
+            <button onClick={() => cambiarLetraCancion(1)} disabled={letraCancion >= LETRA_CANCION_MAX} aria-label="Letra más grande" style={{ border: "none", background: "none", padding: "6px 10px", fontSize: 15, fontWeight: 800, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit", opacity: letraCancion >= LETRA_CANCION_MAX ? 0.35 : 1 }}>A+</button>
+          </div>
+        )}
         {/* TAP tempo y el bpm ya no aplican en vivo — ahí no hay compases/BPM, solo el líder avanzando a
             mano y todos reflejándolo. */}
         {porMiCuenta && modoMusicoPermitido && (
@@ -1336,7 +1351,7 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
         )}
       </div>
 
-      {anotando ? panelAnotar : (<>
+      {anotando ? panelAnotar : (<div style={{ "--wf-letra-cancion": letraCancion }}>
       {(["equipo", "mias"]).map((c) => textoNota(c, "_cancion").trim() && (
         <TiraNota key={c} tipo={c} etiqueta={c === "equipo" ? "NOTA DE LA CANCIÓN · LÍDER" : "NOTA DE LA CANCIÓN · MÍA"} texto={textoNota(c, "_cancion")}
           onAbrir={() => abrirAnotarEn(c, "_cancion")} onBorrar={puedeEditarCapa(c) ? () => borrarNota(c, "_cancion") : null} />
@@ -1385,7 +1400,7 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: `${color}22`, borderRadius: 20, padding: "5px 12px", marginRight: 2 }}>
                 <span style={{ width: 22, height: 22, borderRadius: "50%", border: `1.5px solid ${color}`, color, fontSize: 10, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{semitonosCambio(b) ? "↑" : b.badge}</span>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>{b.label}</span>
+                <span style={{ fontSize: "calc(13px * var(--wf-letra-cancion, 1))", fontWeight: 700 }}>{b.label}</span>
               </div>
               {semitonosCambio(b) > 0 && (
                 <span style={{ fontSize: 13, fontWeight: 800, color: "#fff", background: COLOR_CAMBIO, borderRadius: 20, padding: "5px 12px" }}>
@@ -1409,7 +1424,7 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
         );
       })}
 
-      </>)}
+      </div>)}
 
       {/* Fija abajo (como la barra de acordes del editor): para saber qué sigue en Modo Músico sin
           tener que bajar hasta el final de la canción actual ni cambiar de pantalla — antes esta
@@ -1462,7 +1477,7 @@ function TiraNota({ tipo, etiqueta, texto, onAbrir, onBorrar }) {
   const parar = (e) => e.stopPropagation(); // no "saltar a esta parte" ni arrastrar de canción
   return (
     <div onClick={(e) => { parar(e); onAbrir?.(); }} onPointerDown={parar} role="button" title="Tocar para editar"
-      style={{ display: "flex", gap: 8, alignItems: "flex-start", background: lider ? "#F6C94526" : "#2F5FA81F", borderLeft: `3px solid ${lider ? "#E0A800" : "#2F5FA8"}`, borderRadius: 10, padding: "8px 6px 8px 10px", marginBottom: 8, fontSize: 13.5, lineHeight: 1.4, cursor: onAbrir ? "pointer" : "default" }}>
+      style={{ display: "flex", gap: 8, alignItems: "flex-start", background: lider ? "#F6C94526" : "#2F5FA81F", borderLeft: `3px solid ${lider ? "#E0A800" : "#2F5FA8"}`, borderRadius: 10, padding: "8px 6px 8px 10px", marginBottom: 8, fontSize: "calc(13.5px * var(--wf-letra-cancion, 1))", lineHeight: 1.4, cursor: onAbrir ? "pointer" : "default" }}>
       <span style={{ flexShrink: 0, fontSize: 9.5, fontWeight: 800, letterSpacing: 0.4, color: lider ? "#B58500" : "#2F5FA8", background: lider ? "#F6C94540" : "#2F5FA826", borderRadius: 8, padding: "2px 6px", marginTop: 1 }}>{etiqueta}</span>
       <span style={{ whiteSpace: "pre-wrap", flex: 1 }}>{texto}</span>
       {onBorrar && (
