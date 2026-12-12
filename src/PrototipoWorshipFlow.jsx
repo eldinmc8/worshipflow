@@ -1383,8 +1383,14 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     .then((idReal) => { addSong(idReal, { ...draft, id: idReal }); return idReal; })
     .catch((e) => { notifyError("No se pudo guardar la canción", e); throw e; });
   const saveSong = (draft) => {
+    // Abierta con "Editar" desde el setlist (Eldin, 2026-12-12): al guardar se regresa al setlist (la
+    // entrada anterior del historial), igual que la flecha de atrás, en vez de quedarse en la biblioteca.
+    const desdeSetlist = !!openSong?.desdeSetlist;
     return persistSongDraft(draft)
-      .then((idReal) => setOpenSong({ id: idReal, mode: "view" }))
+      .then((idReal) => {
+        if (desdeSetlist) { songEditDirtyRef.current = false; recienGuardadaRef.current = true; window.history.back(); return; }
+        setOpenSong({ id: idReal, mode: "view" });
+      })
       .catch((e) => { notifyError("No se pudo guardar la canción", e); throw e; });
   };
   const deleteSong = async (song) => {
@@ -2375,6 +2381,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // quedaba a medias y la pantalla se trababa sin dejar salir del editor. En su lugar se guarda solo,
   // sin preguntar, y se deja pasar la navegación normal — así nunca se pierde nada de todas formas.
   const songEditDirtyRef = useRef(false);
+  // Recién guardada con "Guardar" y saliendo al setlist: el atrás que sigue no debe volver a guardarla.
+  const recienGuardadaRef = useRef(false);
   const songDraftGetterRef = useRef(null);
   const [songExitPrompt, setSongExitPrompt] = useState(false);
   const pendingNavigateRef = useRef(null);
@@ -2411,6 +2419,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       const yGuardada = Number(e.state.scrollY) || 0;
       requestAnimationFrame(() => requestAnimationFrame(() => { if (areaScrollRef.current) areaScrollRef.current.scrollTop = yGuardada; }));
       const editingSongNow = tabRef.current === "canciones" && openSongRef.current?.mode === "edit";
+      if (recienGuardadaRef.current) { recienGuardadaRef.current = false; songEditDirtyRef.current = false; }
       if (editingSongNow && songEditDirtyRef.current) {
         const draft = songDraftGetterRef.current?.();
         if (draft) {
@@ -3157,7 +3166,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             structureOverride={currentItem?.structure}
             enterDirection={openSong.enterDir}
             onBack={() => window.history.back()}
-            onEdit={() => { setTab("canciones"); setOpenSong({ id: openSong.id, mode: "edit" }); }}
+            onEdit={() => { setTab("canciones"); setOpenSong({ id: openSong.id, mode: "edit", desdeSetlist: true }); }}
             onTranspose={transposeSong} onDelete={deleteSong}
             onPrev={prevItem ? () => goToItem(prevItem, "prev") : null}
             onNext={nextItem ? () => goToItem(nextItem, "next") : null}
