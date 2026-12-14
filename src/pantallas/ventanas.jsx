@@ -17,7 +17,7 @@ import { nombreDeAudio, avisoEnlaceAudio } from "../lib/audioCulto.js";
 import { colorPropioDe, fondoFijo, tipoDeFondo, COLORES_LISOS, COLORES_LETRA, colorLetraValido } from "../lib/fondoDiapositiva.js";
 import GaleriaDisenos from "../components/GaleriaDisenos.jsx";
 
-// +502 4054 4813, sin "+" ni espacios para wa.me
+// +502 3981 6407, sin "+" ni espacios para wa.me
 
 // Cambiar la propia contraseña sin depender de un administrador — a diferencia de "Reiniciar
 // contraseña" en Usuarios (que un admin usa para OTRA persona), esto es autoservicio: updateUser()

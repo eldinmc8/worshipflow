@@ -5,7 +5,7 @@ import { supabase } from "./supabaseClient.js";
 
 export const MAX_TEXTO = 600;
 export const DIAS_APLAZAR = 30;
-export const WHATSAPP_SOPORTE = "https://wa.me/50240544813";
+export const WHATSAPP_SOPORTE = "https://wa.me/50239816407";
 const CLAVE_APLAZADA = "wf-opinion-aplazada-hasta";
 
 export const esPositiva = (estrellas) => estrellas >= 4;
