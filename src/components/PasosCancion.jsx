@@ -599,7 +599,7 @@ function BarraAcordes({ grupos, onAcorde, desactivada = false, compacta = false 
   const [otro, setOtro] = useState("");
   return (
     <>
-      <div className="chordbar-scroll" style={{ display: "flex", gap: 8, overflowX: "auto", WebkitOverflowScrolling: "touch", alignItems: "stretch", opacity: desactivada ? 0.5 : 1 }}>
+      <div className="chordbar-scroll barra-acordes-tonalidad" style={{ display: "flex", gap: 8, overflowX: "auto", WebkitOverflowScrolling: "touch", alignItems: "stretch", opacity: desactivada ? 0.5 : 1 }}>
         {grupos.map((g, gi) => (
           <div key={g.titulo} style={{ display: "flex", gap: 6, flexShrink: 0, alignItems: "stretch", paddingLeft: gi === 0 ? 0 : 8, borderLeft: gi === 0 ? "none" : "1px solid var(--wf-divider)" }}>
             {g.acordes.map((c) => (
