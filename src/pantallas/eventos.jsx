@@ -1,8 +1,9 @@
 // Eventos: calendario y lista, detalle del evento y su Setlist (bloques, encargados, equipo de alabanza, bosquejo). Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import ConPlan from "../components/ConPlan.jsx";
-import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, Monitor, MessageCircle } from "lucide-react";
+import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, Monitor, MessageCircle, History } from "lucide-react";
 import OrdenCancionEvento from "../components/OrdenCancionEvento.jsx";
 import CopiarDeOtroCulto from "../components/CopiarDeOtroCulto.jsx";
+import { arreglosAnteriores, arreglosPorCancion, fechaCorta } from "../lib/copiarCantos.js";
 import { ElegirRepertorio } from "../components/Repertorios.jsx";
 import { AvisoPlan } from "../components/ConPlan.jsx";
 import { ordenEventoDe, resumenOrden } from "../lib/ordenEvento.js";
@@ -1204,6 +1205,8 @@ function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor,
     setElegidasPicker((l) => [...l, ...ids]);
     showToast(`Se ${ids.length === 1 ? "agregó 1 canción" : `agregaron ${ids.length} canciones`} de "${rep.nombre}".`, "info");
   };
+  // El arreglo más reciente de cada canción en otros cultos, para "Con el arreglo del…" en Agregar canciones.
+  const arreglosDelPicker = useMemo(() => (pickerCancion && eventosParaCopiar ? arreglosPorCancion(eventosParaCopiar, event.id) : new Map()), [pickerCancion, eventosParaCopiar, event.id]);
   const copiarCantos = (items, culto) => {
     onCopiarCantos(items);
     setCopiandoCantos(false);
@@ -1845,7 +1848,8 @@ function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor,
         if (!song) return null;
         return (
           <OrdenCancionEvento song={song} item={it} library={library} onCerrar={() => setOrdenCancion(null)}
-            onGuardar={(orden) => { onEditarItem(it.id, { ordenEvento: orden }); setOrdenCancion(null); showToast(orden ? "Orden guardado solo para este culto" : "Vuelve al orden del cancionero"); }} />
+            anteriores={arreglosAnteriores(eventosParaCopiar, song.id, event.id)}
+            onGuardar={(orden, extra) => { onEditarItem(it.id, { ordenEvento: orden, ...(extra || {}) }); setOrdenCancion(null); showToast(orden ? "Orden guardado solo para este culto" : "Vuelve al orden del cancionero"); }} />
         );
       })()}
       {animEvento && (() => {
@@ -2013,14 +2017,37 @@ function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor,
             {filtered.map((s) => {
               const veces = event.serviceOrder.filter((i) => i.type === "cancion" && i.songId === s.id).length;
               const numeros = numerosElegida(s.id);
-              return (
-                <button key={s.id} onClick={() => { if (!handleAddSong(s.id)) return; setElegidasPicker((l) => [...l, s.id]); showToast(`"${s.title}" se agregó al culto (${elegidasPicker.length + 1}).`, "info"); }} className="hoverable" style={{ width: "100%", textAlign: "left", padding: "10px 10px", marginBottom: 6, borderRadius: 12, background: numeros.length ? "var(--wf-active-bg)" : "transparent", border: numeros.length ? "1px solid #1F8A73" : "1px solid var(--wf-border)", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, color: "var(--wf-text)", fontFamily: "inherit" }}>
+              // Si esta canción ya se cantó con un orden especial en otro culto, se ofrece repetirlo
+              // (Eldin, 2026-12-15): el más reciente, con su orden y su tono.
+              const arreglo = arreglosDelPicker.get(String(s.id));
+              const fila = (
+                <button key={s.id} onClick={() => { if (!handleAddSong(s.id)) return; setElegidasPicker((l) => [...l, s.id]); showToast(`"${s.title}" se agregó al culto (${elegidasPicker.length + 1}).`, "info"); }} className="hoverable" style={{ width: "100%", textAlign: "left", padding: "10px 10px", marginBottom: arreglo ? 0 : 6, borderRadius: arreglo ? "12px 12px 0 0" : 12, background: numeros.length ? "var(--wf-active-bg)" : "transparent", border: numeros.length ? "1px solid #1F8A73" : "1px solid var(--wf-border)", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, color: "var(--wf-text)", fontFamily: "inherit" }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>{numeros.length > 0 && <span aria-label={`elegida en el lugar ${numeros.join(" y ")}`} style={{ color: "#1F8A73", fontWeight: 800, marginRight: 6 }}>({numeros.join(", ")})</span>}{s.title}</span>
                     <span style={{ display: "block", fontSize: 11.5, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(s.key)} · {s.tempo} bpm{veces ? <span style={{ color: "var(--wf-muted)", fontFamily: "'Poppins', sans-serif" }}> · ya está en el culto</span> : null}</span>
                   </span>
                   <Plus size={18} color="var(--wf-brand-accent)" />
                 </button>
+              );
+              if (!arreglo) return fila;
+              const tonoArreglo = arreglo.keyOverride || s.key;
+              return (
+                <div key={s.id} style={{ marginBottom: 6 }}>
+                  {fila}
+                  <button onClick={() => {
+                    const copia = { ordenEvento: [...arreglo.ordenEvento], keyOverride: arreglo.keyOverride && arreglo.keyOverride !== s.key ? arreglo.keyOverride : null };
+                    onAddSong(s.id, null, copia);
+                    setElegidasPicker((l) => [...l, s.id]);
+                    showToast(`"${s.title}" se agregó con el arreglo del ${fechaCorta(arreglo.fecha) || "otro culto"}.`, "info");
+                  }} className="hoverable" style={{ width: "100%", textAlign: "left", padding: "7px 10px", borderRadius: "0 0 12px 12px", border: numeros.length ? "1px solid #1F8A73" : "1px solid var(--wf-border)", borderTop: "1px dashed var(--wf-border)", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, color: "var(--wf-text)", fontFamily: "inherit" }}>
+                    <History size={15} color="#1F8A73" style={{ flexShrink: 0 }} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: 12, fontWeight: 700 }}>Con el arreglo del {fechaCorta(arreglo.fecha) || "otro culto"}{tonoArreglo ? <span style={{ color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace", marginLeft: 6 }}>{acordeEn(tonoArreglo)}</span> : null}</span>
+                      <span style={{ display: "block", fontSize: 11, color: "var(--wf-muted)", overflowWrap: "anywhere" }}>{resumenOrden(s, arreglo, library)}</span>
+                    </span>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: "#1F8A73", flexShrink: 0 }}>Usar</span>
+                  </button>
+                </div>
               );
             })}
             {filtered.length === 0 && <div style={{ color: "var(--wf-faint)", fontSize: 12, padding: "6px 0" }}>Ninguna canción coincide.</div>}

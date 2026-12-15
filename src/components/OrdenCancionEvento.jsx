@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ListMusic, ChevronUp, ChevronDown, X, Plus, Repeat, Search, ArrowLeft, RotateCcw, ArrowUp } from "lucide-react";
+import { ListMusic, ChevronUp, ChevronDown, X, Plus, Repeat, Search, ArrowLeft, RotateCcw, ArrowUp, History, Check } from "lucide-react";
 import { ModalShell, primaryBtn, BorrarBusqueda } from "../pantallas/compartido.jsx";
 import { badgeColor } from "../pantallas/canciones.jsx";
 import { useArrastreLista } from "../lib/arrastreLista.js";
@@ -8,8 +8,9 @@ import { distintivoDe } from "../lib/textoCancion.js";
 import { acordeEn } from "../lib/preferencias.js";
 import {
   cancionParaElEvento, ordenInicial, ordenEventoDe, esIgualAlOriginal, claveDeOtra, leerClaveOtra,
-  moverParte, quitarParte, repetirAqui, agregarAlFinal,
+  moverParte, quitarParte, repetirAqui, agregarAlFinal, resumenOrden,
 } from "../lib/ordenEvento.js";
+import { fechaCorta } from "../lib/copiarCantos.js";
 import { semitonosCambio, leerClaveCambio, claveCambioEvento, cambiosPorPosicion, tonoMas, textoCambio } from "../lib/cambioTono.js";
 import { ElegirCambioTono, COLOR_CAMBIO } from "./CambioTono.jsx";
 
@@ -39,8 +40,14 @@ const chip = { minHeight: 36, display: "inline-flex", alignItems: "center", gap:
 
 // `donde` = "culto" (setlist de un evento) o "repertorio" (Canciones → Repertorios, 2026-12-06): lo mismo,
 // solo cambian los textos.
-export default function OrdenCancionEvento({ song, item, library, onGuardar, onCerrar, donde = "culto" }) {
+// `anteriores` (Eldin, 2026-12-15): arreglos de esta canción en otros cultos (lib/copiarCantos.js,
+// arreglosAnteriores). Tocar uno pone su orden y su tono; se puede ajustar antes de Guardar. Guardar
+// llama onGuardar(orden, { keyOverride }) solo si se eligió uno de esos arreglos.
+export default function OrdenCancionEvento({ song, item, library, onGuardar, onCerrar, donde = "culto", anteriores = [] }) {
   const [orden, setOrden] = useState(() => ordenInicial(song, item));
+  // Índice del arreglo anterior que se usó (null = ninguno) y su tono.
+  const [usado, setUsado] = useState(null);
+  const tonoUsado = usado != null ? anteriores[usado]?.keyOverride || null : undefined;
   const [buscandoOtra, setBuscandoOtra] = useState(false);
   const [query, setQuery] = useState("");
   const [otraElegida, setOtraElegida] = useState(null);
@@ -55,7 +62,7 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
   const teniaEspecial = !!ordenEventoDe(item);
   // "Sube de tono" solo para este culto: null | { nuevo: true } | { idx } (cambiar uno puesto aquí).
   const [eligiendoTono, setEligiendoTono] = useState(null);
-  const tonoBase = item?.keyOverride || song.key;
+  const tonoBase = (tonoUsado !== undefined ? tonoUsado : item?.keyOverride) || song.key;
   const cambios = cambiosPorPosicion(visibles, bloques);
   const tonoAl = (n) => tonoMas(tonoBase, n);
   const arrastre = useArrastreLista({ habilitado: true, onReorder: (desde, destino) => setOrden((o) => moverParte(o, desde, destino)) });
@@ -68,7 +75,14 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
 
   const guardar = () => {
     if (!visibles.length) return;
-    onGuardar(esIgualAlOriginal(song, visibles) ? null : visibles);
+    const ordenFinal = esIgualAlOriginal(song, visibles) ? null : visibles;
+    if (tonoUsado !== undefined) onGuardar(ordenFinal, { keyOverride: tonoUsado && tonoUsado !== song.key ? tonoUsado : null });
+    else onGuardar(ordenFinal);
+  };
+  const usarArreglo = (i) => {
+    setEligiendoTono(null);
+    setOrden([...anteriores[i].ordenEvento]);
+    setUsado(i);
   };
 
   return (
@@ -77,6 +91,34 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
       <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 2, lineHeight: 1.45 }}>
         {donde === "repertorio" ? "Solo para este repertorio: repite, quita o deja solo una parte (por ejemplo solo el coro). La canción del cancionero no cambia." : "Solo para este evento. La canción del cancionero no cambia."}
       </div>
+
+      {anteriores.length > 0 && (
+        <>
+          <div style={etiqueta}><History size={13} /> USAR UN ARREGLO DE OTRO CULTO</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {anteriores.map((a, i) => {
+              const activo = usado === i;
+              const fecha = fechaCorta(a.fecha);
+              const titulo = a.titulo && !a.titulo.includes(fecha.split(" ")[0] + " de") ? a.titulo : "";
+              const tono = a.keyOverride || song.key;
+              return (
+                <button key={`${a.eventoId}-${i}`} type="button" onClick={() => usarArreglo(i)} className="hoverable" aria-pressed={activo}
+                  style={{ width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", minHeight: TOQUE + 4, borderRadius: 12, border: activo ? "1.5px solid #1F8A73" : "1px solid var(--wf-divider)", background: activo ? "var(--wf-active-bg)" : "var(--wf-card)", cursor: "pointer", fontFamily: "inherit", color: "var(--wf-text)" }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 13, fontWeight: 700 }}>
+                      {fecha || titulo || "Otro culto"}{fecha && titulo ? <span style={{ fontWeight: 600, color: "var(--wf-muted)" }}> · {titulo}</span> : null}
+                      {tono && <span style={{ marginLeft: 6, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace", fontSize: 12 }}>{acordeEn(tono)}</span>}
+                    </span>
+                    <span style={{ display: "block", fontSize: 11.5, color: "var(--wf-muted)", lineHeight: 1.35, overflowWrap: "anywhere" }}>{resumenOrden(song, a, library)}</span>
+                  </span>
+                  {activo ? <Check size={17} color="#1F8A73" style={{ flexShrink: 0 }} /> : <span style={{ fontSize: 12, fontWeight: 800, color: "#1F8A73", flexShrink: 0 }}>Usar</span>}
+                </button>
+              );
+            })}
+          </div>
+          {usado != null && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 6 }}>Listo: abajo puedes ajustarlo. Se guarda al tocar Guardar{tonoUsado && tonoUsado !== (item?.keyOverride || song.key) ? `, con el tono ${acordeEn(tonoUsado)}` : ""}.</div>}
+        </>
+      )}
 
       <div style={etiqueta}><ListMusic size={13} /> ASÍ SE VA A CANTAR</div>
       {visibles.length === 0 ? (
