@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useCerrarConAtras } from "../lib/atras.js";
 import { monthKey, monthLabelFromKey } from "../lib/dates.js";
-import { Plus, Users, LayoutGrid, ArrowLeft, Trash2, ChevronLeft, ChevronRight, CalendarDays, StickyNote, ChevronDown, ChevronUp, ClipboardList, FolderOpen, ExternalLink, Pencil, Paperclip, X } from "lucide-react";
+import { Plus, Users, LayoutGrid, ArrowLeft, Trash2, ChevronLeft, ChevronRight, CalendarDays, StickyNote, ChevronDown, ChevronUp, ClipboardList, FolderOpen, ExternalLink, Pencil, Paperclip, X, Settings } from "lucide-react";
 import { subirArchivoRecurso, getResumenMensual, guardarResumenMensual } from "../lib/ministerios.js";
 import { notifyError } from "../lib/toast.js";
 import { PERMISOS_LIDER } from "../lib/roles.js";
@@ -10,11 +10,41 @@ import { iconGhost, ModalShell, Field, inputStyle, primaryBtn, nextMinistryChild
 
 const MINISTRY_COLORS = ["var(--wf-brand-accent)", "#2E86AB", "#B15EA0", "#1F8A73", "#C23B32", "#5661B3"];
 
-export function MinistriesList({ ministries, usuariosReales, isAdminViewer, onSelect, onCreate }) {
+// Ideas de un toque para crear los grupos más comunes de una iglesia.
+export const IDEAS_GRUPOS = ["Alabanza", "Caballeros", "Damas", "Jóvenes", "Multimedia", "Niños", "Ujieres"];
+const porNombre = (a, b) => (a.name || "").localeCompare(b.name || "", "es", { sensitivity: "base" });
+
+function TarjetaGrupo({ m, proximo, planesMes, nombreMes, onSelect }) {
+  return (
+    <button onClick={() => onSelect(m.id)} className="hoverable" style={{ textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: 14, cursor: "pointer", display: "flex", flexDirection: "column", gap: 10, color: "var(--wf-text)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ width: 38, height: 38, borderRadius: 12, background: `${m.color}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <Users size={18} color={m.color} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</div>
+          <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 1 }}>{m.leaderName ? `Líder: ${m.leaderName}` : "Sin líder todavía"}</div>
+        </div>
+        <ChevronRight size={16} color="var(--wf-faint)" />
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, background: proximo ? `${m.color}12` : "var(--wf-hover)", borderRadius: 10, padding: "7px 9px", fontSize: 12 }}>
+        <CalendarDays size={13} color={proximo ? m.color : "var(--wf-faint)"} style={{ flexShrink: 0 }} />
+        {proximo ? (
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><b style={{ color: m.color }}>{fechaCorta(proximo.date)}</b> · {proximo.title}</span>
+        ) : <span style={{ color: "var(--wf-faint)" }}>Sin eventos próximos</span>}
+      </div>
+      <div style={{ fontSize: 11.5, color: "var(--wf-faint)" }}>{planesMes ? `${planesMes} ${planesMes === 1 ? "fecha planificada" : "fechas planificadas"} en ${nombreMes}` : `Nada planificado en ${nombreMes}`}</div>
+    </button>
+  );
+}
+
+export function MinistriesList({ ministries, usuariosReales, isAdminViewer, onSelect, onCreate, eventos = [], esDelGrupo = (e, id) => e.ministryId === id, myUserId = null }) {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: "", leaderId: "", color: MINISTRY_COLORS[0] });
   const hoy = new Date();
   const mesActual = monthKey(hoy.getFullYear(), hoy.getMonth());
+  const nombreMes = MESES[hoy.getMonth()].toLowerCase();
+  const hoyIso = `${mesActual}-${String(hoy.getDate()).padStart(2, "0")}`;
 
   const submit = () => {
     if (!form.name.trim()) return;
@@ -22,45 +52,79 @@ export function MinistriesList({ ministries, usuariosReales, isAdminViewer, onSe
     setForm({ name: "", leaderId: "", color: MINISTRY_COLORS[0] });
     setShowForm(false);
   };
+  const abrirNuevo = (name = "") => { setForm({ name, leaderId: "", color: MINISTRY_COLORS[ministries.length % MINISTRY_COLORS.length] }); setShowForm(true); };
+  const yaExiste = (n) => ministries.some((m) => (m.name || "").trim().toLowerCase() === n.toLowerCase());
+  const ideasLibres = IDEAS_GRUPOS.filter((n) => !yaExiste(n));
+
+  const ordenados = [...ministries].sort(porNombre);
+  const mios = myUserId ? ordenados.filter((m) => m.leaderId === myUserId) : [];
+  const otros = ordenados.filter((m) => !mios.includes(m));
+  const proximoDe = (id) => eventos.filter((e) => esDelGrupo(e, id) && (e.date || "") >= hoyIso).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+  const planesDe = (m) => (m.plan || []).filter((p) => (p.date || "").slice(0, 7) === mesActual).length;
+  const tarjetas = (lista) => (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 12, marginBottom: 18 }}>
+      {lista.map((m) => <TarjetaGrupo key={m.id} m={m} proximo={proximoDe(m.id)} planesMes={planesDe(m)} nombreMes={nombreMes} onSelect={onSelect} />)}
+    </div>
+  );
+  const subtitulo = (t) => <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginBottom: 8 }}>{t}</div>;
 
   return (
-    <div className="screen-enter" style={{ padding: 20, maxWidth: 720, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-        <h2 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, margin: 0 }}>Ministerios</h2>
-        {isAdminViewer && <button onClick={() => setShowForm(true)} style={{ ...iconGhost, width: 30, height: 30, background: "var(--wf-hover)", border: "1px solid var(--wf-border)" }}><Plus size={16} /></button>}
-      </div>
-      <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 16 }}>Cada ministerio tiene su propio espacio para compartir la planificación del mes y recursos con su equipo. Cualquier miembro puede ser el líder de un grupo.</div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12 }}>
-        {ministries.map((m) => (
-          <button key={m.id} onClick={() => onSelect(m.id)} className="hoverable" style={{ textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: 16, cursor: "pointer" }}>
-            <div style={{ width: 34, height: 34, borderRadius: 12, background: `${m.color}22`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 10 }}>
-              <Users size={17} color={m.color} />
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>{m.name}</div>
-            <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>Líder: {m.leaderName || "Sin asignar"}</div>
-            <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 2 }}>{m.memberCount} miembros · {m.plan.filter((p) => (p.date || "").slice(0, 7) === mesActual).length} planes este mes</div>
+    <div className="screen-enter" style={{ padding: 20, maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
+        <h2 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, margin: 0 }}>Grupos</h2>
+        {isAdminViewer && ministries.length > 0 && (
+          <button onClick={() => abrirNuevo()} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 6, border: "none", borderRadius: 14, padding: "8px 14px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)" }}>
+            <Plus size={14} /> Nuevo grupo
           </button>
-        ))}
+        )}
       </div>
+      <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 16, lineHeight: 1.45 }}>Cada grupo (alabanza, niños, jóvenes…) tiene su espacio para planificar el mes, compartir recursos y crear sus eventos.</div>
+
+      {ministries.length === 0 && (
+        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 18, marginBottom: 18 }}>
+          <div style={{ width: 44, height: 44, borderRadius: 14, background: "rgba(232,130,30,0.14)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 10 }}><Users size={22} color="var(--wf-brand-accent)" /></div>
+          <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Todavía no hay grupos</div>
+          {isAdminViewer ? (<>
+            <div style={{ fontSize: 13, color: "var(--wf-muted)", marginBottom: 12, lineHeight: 1.45 }}>Toca uno para crearlo al instante. Después le pones su líder.</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+              {IDEAS_GRUPOS.map((n, i) => (
+                <button key={n} onClick={() => onCreate({ name: n, leaderId: "", color: MINISTRY_COLORS[i % MINISTRY_COLORS.length] })} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 5, border: "1px solid var(--wf-border)", background: "var(--wf-hover)", borderRadius: 20, padding: "8px 13px", fontSize: 13, fontWeight: 600, cursor: "pointer", color: "var(--wf-text)" }}>
+                  <Plus size={13} color="var(--wf-brand-accent)" /> {n}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => abrirNuevo()} style={{ ...primaryBtn, width: "auto", padding: "9px 16px" }}>Crear otro grupo</button>
+          </>) : (
+            <div style={{ fontSize: 13, color: "var(--wf-muted)", lineHeight: 1.45 }}>Cuando un administrador cree los grupos de la iglesia, aquí verás los tuyos.</div>
+          )}
+        </div>
+      )}
+
+      {mios.length > 0 && (<>{subtitulo("MIS GRUPOS")}{tarjetas(mios)}</>)}
+      {otros.length > 0 && (<>{mios.length > 0 && subtitulo("OTROS GRUPOS")}{tarjetas(otros)}</>)}
 
       {showForm && (
-        <ModalShell title="Nuevo ministerio" icon={LayoutGrid} color="#5661B3" onClose={() => setShowForm(false)}>
+        <ModalShell title="Nuevo grupo" icon={LayoutGrid} color="#5661B3" onClose={() => setShowForm(false)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <Field label="Nombre" required><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ej. Ministerio de Matrimonios" style={inputStyle} /></Field>
+            <Field label="Nombre" required><input autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ej. Matrimonios" style={inputStyle} /></Field>
+            {ideasLibres.length > 0 && !form.name && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: -4 }}>
+                {ideasLibres.map((n) => <button key={n} onClick={() => setForm({ ...form, name: n })} style={{ border: "1px solid var(--wf-border)", background: "var(--wf-hover)", borderRadius: 16, padding: "5px 10px", fontSize: 12, cursor: "pointer", color: "var(--wf-text)" }}>{n}</button>)}
+              </div>
+            )}
             <Field label="Líder">
               <select value={form.leaderId} onChange={(e) => setForm({ ...form, leaderId: e.target.value })} style={inputStyle}>
                 <option value="">Sin asignar</option>
-                {usuariosReales.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+                {[...usuariosReales].sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es")).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
               </select>
             </Field>
             <Field label="Color">
               <div style={{ display: "flex", gap: 8 }}>
-                {MINISTRY_COLORS.map((c) => (<button key={c} onClick={() => setForm({ ...form, color: c })} style={{ width: 30, height: 30, borderRadius: "50%", background: c, border: form.color === c ? "2px solid #fff" : "1px solid var(--wf-border)", cursor: "pointer" }} />))}
+                {MINISTRY_COLORS.map((c) => (<button key={c} onClick={() => setForm({ ...form, color: c })} style={{ width: 30, height: 30, borderRadius: "50%", background: c, border: form.color === c ? "3px solid var(--wf-text)" : "1px solid var(--wf-border)", cursor: "pointer" }} />))}
               </div>
             </Field>
           </div>
-          <button onClick={submit} disabled={!form.name.trim()} style={{ ...primaryBtn, marginTop: 14, opacity: form.name.trim() ? 1 : 0.4 }}>Crear ministerio</button>
+          <button onClick={submit} disabled={!form.name.trim()} style={{ ...primaryBtn, marginTop: 14, opacity: form.name.trim() ? 1 : 0.4 }}>Crear grupo</button>
         </ModalShell>
       )}
     </div>
@@ -68,6 +132,9 @@ export function MinistriesList({ ministries, usuariosReales, isAdminViewer, onSe
 }
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const diaSemana = (iso) => { const [y, m, d] = String(iso || "").split("-").map(Number); return d ? DIAS[new Date(y, m - 1, d).getDay()] : ""; };
+const fechaLarga = (iso) => (iso ? `${diaSemana(iso)} ${fechaCorta(iso)}` : "");
 const fechaCorta = (iso) => { const [, m, d] = String(iso || "").split("-").map(Number); return d ? `${d} ${MESES[m - 1].slice(0, 3).toLowerCase()}` : ""; };
 
 // Plan anual del ministerio: los 12 meses de un vistazo, con sus eventos y su planificación.
@@ -224,11 +291,24 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
   };
   const cancelEditResumen = () => { setResumenDraft(resumenGuardado); setExpandedResumen(false); };
 
+  const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
+
   if (!ministry) return null;
+
+  const hoyIsoDet = `${monthKey(hoy.getFullYear(), hoy.getMonth())}-${String(hoy.getDate()).padStart(2, "0")}`;
+  const proximoEvento = eventos.filter((e) => (e.date || "") >= hoyIsoDet).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+  const grupoVacio = !(ministry.plan || []).length && !(ministry.resources || []).length && !eventos.length && !planDraft.length;
 
   const addDraftPlanItem = () => {
     const newId = nextMinistryChildId();
-    setPlanDraft((plan) => [...plan, { id: newId, date: `${selectedMonth}-01`, title: "", detail: "" }]);
+    // Propone el próximo domingo del mes elegido (o el 1 si ya pasaron todos).
+    const [y, m] = selectedMonth.split("-").map(Number);
+    let fecha = new Date(y, m - 1, 1);
+    const hoyCero = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+    if (fecha < hoyCero) fecha = hoyCero;
+    while (fecha.getDay() !== 0) fecha = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + 1);
+    const iso = fecha.getMonth() === m - 1 ? `${selectedMonth}-${String(fecha.getDate()).padStart(2, "0")}` : `${selectedMonth}-01`;
+    setPlanDraft((plan) => [...plan, { id: newId, date: iso, title: "", detail: "" }]);
     setExpandedPlanIds((e) => ({ ...e, [newId]: true }));
     setPlanDirty(true);
   };
@@ -262,71 +342,61 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
   };
   const startAddingResource = () => { setEditingResourceId(null); setResourceDraft({ title: "", link: "" }); setShowResourceForm(true); };
   const startEditingResource = (r) => { setEditingResourceId(r.id); setResourceDraft({ title: r.title, link: r.link || "" }); setShowResourceForm(true); };
-  const planForMonth = planDraft.filter((p) => (p.date || "").slice(0, 7) === selectedMonth);
+  const planForMonth = planDraft.filter((p) => (p.date || "").slice(0, 7) === selectedMonth).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   const resourcesForMonth = ministry.resources.filter((r) => r.month === selectedMonth);
 
   return (
     <div className="screen-enter" style={{ padding: 20, maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-        <button onClick={onBack} style={iconGhost}><ArrowLeft size={16} /></button>
-        {/* Borrar un grupo es más consecuente que editarlo (afecta a los bloques del Setlist vinculados
-            en cualquier evento), así que se restringe a administradores — el líder puede editar nombre/
-            color/líder pero no borrar el grupo entero. */}
-        {isAdminViewer && <button onClick={onDelete} title="Eliminar grupo" style={iconGhost}><Trash2 size={16} color="#C23B32" /></button>}
-      </div>
-      <div style={{ borderRadius: 16, background: `linear-gradient(135deg, ${ministry.color}33, var(--wf-hover))`, padding: 20, marginBottom: 20 }}>
-        {isAdminViewer ? (
-          <input
-            value={ministry.name} onChange={(e) => onSetName(e.target.value)}
-            style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, fontWeight: 600, marginBottom: 8, border: "none", background: "transparent", outline: "none", width: "100%", padding: 0 }}
-          />
-        ) : (
-          <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, fontWeight: 600, marginBottom: 8 }}>{ministry.name}</div>
+        <button onClick={onBack} style={iconGhost} aria-label="Volver a Grupos"><ArrowLeft size={16} /></button>
+        {isAdminViewer && (
+          <button onClick={() => setAjustesAbiertos(true)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 6, border: "1px solid var(--wf-border)", background: "var(--wf-card)", borderRadius: 12, padding: "6px 11px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "var(--wf-text)" }}>
+            <Settings size={14} /> Ajustes del grupo
+          </button>
         )}
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--wf-text-2)", marginBottom: isAdminViewer ? 10 : 0 }}>
-          Líder:
-          {isAdminViewer ? (
-            <select value={ministry.leaderId || ""} onChange={(e) => onSetLeader(e.target.value || null)} style={{ ...inputStyle, width: "auto", padding: "4px 8px", fontSize: 12 }}>
-              <option value="">Sin asignar</option>
-              {usuariosReales.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-            </select>
-          ) : (
-            <span style={{ fontWeight: 700 }}>{ministry.leaderName || "Sin asignar"}</span>
-          )}
+      </div>
+      {/* Encabezado limpio: nombre, líder y lo que viene. Lo que se configura vive en "Ajustes del grupo". */}
+      <div style={{ borderRadius: 18, background: `linear-gradient(135deg, ${ministry.color}33, var(--wf-hover))`, padding: 18, marginBottom: 18 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ width: 46, height: 46, borderRadius: 14, background: "var(--wf-card)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Users size={22} color={ministry.color} /></div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ministry.name}</div>
+            <div style={{ fontSize: 13, color: "var(--wf-text-2)", marginTop: 2 }}>{ministry.leaderName ? <>Líder: <b>{ministry.leaderName}</b></> : (isAdminViewer ? <button onClick={() => setAjustesAbiertos(true)} style={{ border: "none", background: "none", padding: 0, color: ministry.color, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>+ Poner un líder</button> : "Sin líder todavía")}</div>
+          </div>
         </div>
-        {/* Qué puede hacer el líder (permisos por grupo, 2026-10-30) — así no hace falta darle un rol aparte. */}
-        {isAdminViewer && (
-          <div style={{ background: "var(--wf-card)", borderRadius: 14, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "10px 14px", marginBottom: 12 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4 }}>QUÉ PUEDE HACER EL LÍDER</div>
-            <div style={{ fontSize: 11, color: "var(--wf-faint)", margin: "3px 0 4px", lineHeight: 1.4 }}>Siempre: editar este grupo y, en cada evento, el título y los encargados de los bloques vinculados a él. Además:</div>
-            {PERMISOS_LIDER.map((p) => {
-              const activo = !!ministry.permisosLider?.[p.clave];
-              return (
-                <div key={p.clave} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--wf-divider)" }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{p.etiqueta}</div>
-                    <div style={{ fontSize: 11, color: "var(--wf-muted)", marginTop: 1 }}>{p.detalle}</div>
-                  </div>
-                  <button
-                    type="button" role="switch" aria-checked={activo} aria-label={p.etiqueta}
-                    onClick={() => onSetPermisosLider({ ...(ministry.permisosLider || {}), [p.clave]: !activo })}
-                    style={{ flexShrink: 0, width: 42, height: 24, borderRadius: 14, border: "none", position: "relative", cursor: "pointer", background: activo ? "var(--wf-brand-accent)" : "var(--wf-border)" }}
-                  >
-                    <span style={{ position: "absolute", top: 3, left: activo ? 21 : 3, width: 18, height: 18, borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {isAdminViewer && (
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            {MINISTRY_COLORS.map((c) => (
-              <button key={c} onClick={() => onSetColor(c)} title="Color del grupo" style={{ width: 22, height: 22, borderRadius: "50%", background: c, border: ministry.color === c ? "2px solid var(--wf-text)" : "1px solid rgba(0,0,0,0.15)", cursor: "pointer" }} />
-            ))}
-          </div>
+        {proximoEvento && (
+          <button onClick={() => onAbrirEvento?.(proximoEvento.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 14, background: "var(--wf-card)", border: "none", borderRadius: 12, padding: "10px 12px", cursor: "pointer", textAlign: "left", color: "var(--wf-text)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)" }}>
+            <CalendarDays size={16} color={ministry.color} style={{ flexShrink: 0 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4 }}>PRÓXIMO EVENTO</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span style={{ color: ministry.color }}>{fechaLarga(proximoEvento.date)}</span> · {proximoEvento.title}</div>
+            </div>
+            <ChevronRight size={15} color="var(--wf-faint)" />
+          </button>
         )}
       </div>
+
+      {/* Mini guía cuando el grupo todavía no tiene nada. */}
+      {canEdit && grupoVacio && (
+        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 16, marginBottom: 18 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 2 }}>Así se usa un grupo</div>
+          <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 10 }}>Todo lo que pongas aquí lo ve el equipo del grupo.</div>
+          {[
+            { n: 1, t: "Planifica tus semanas", d: "Qué toca cada domingo o reunión.", b: "Agregar una fecha", f: () => { setVista("mes"); addDraftPlanItem(); } },
+            { n: 2, t: "Comparte recursos", d: "Enlaces, PDF, audios para ensayar.", b: "Agregar recurso", f: startAddingResource },
+            ...(puedeCrearEventos ? [{ n: 3, t: "Crea eventos del grupo", d: "Retiro, vigilia, reunión mensual…", b: "Nuevo evento", f: abrirNuevoEvento }] : []),
+          ].map((paso) => (
+            <div key={paso.n} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--wf-divider)" }}>
+              <div style={{ width: 28, height: 28, borderRadius: "50%", background: `${ministry.color}22`, color: ministry.color, fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{paso.n}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{paso.t}</div>
+                <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>{paso.d}</div>
+              </div>
+              <button onClick={paso.f} className="hoverable" style={{ flexShrink: 0, border: "none", borderRadius: 10, padding: "7px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: `${ministry.color}1f`, color: ministry.color }}>{paso.b}</button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Selector de mes: planificación y recursos viven todos en las mismas dos tablas sin importar
           el mes (se filtran acá por fecha/mes), así que cambiar de mes no pierde nada de lo ya
@@ -373,9 +443,83 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
         );
       })()}
 
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}><ClipboardList size={15} color={ministry.color} /> Planificación de {monthLabelFromKey(selectedMonth)}</div>
+        {canEdit && <button onClick={addDraftPlanItem} className="hoverable" style={miniBtnStyle}><Plus size={12} /> Agregar fecha</button>}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 10 }}>
+        {planForMonth.map((p) => {
+          const isExpanded = !!expandedPlanIds[p.id];
+          if (!isExpanded) return (
+            // Cerrada se lee como una tarjeta ("Dom 20 dic · Tema"); al tocarla se abre para editar o leer el detalle.
+            <button key={p.id} onClick={() => togglePlanExpanded(p.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "10px 12px", cursor: "pointer", color: "var(--wf-text)" }}>
+              <div style={{ width: 46, flexShrink: 0, textAlign: "center", background: `${ministry.color}14`, borderRadius: 10, padding: "5px 0" }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: ministry.color, textTransform: "uppercase" }}>{diaSemana(p.date)}</div>
+                <div style={{ fontSize: 17, fontWeight: 800, color: ministry.color, lineHeight: 1.1 }}>{Number(String(p.date || "").slice(8, 10)) || "?"}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: p.title ? "var(--wf-text)" : "var(--wf-faint)" }}>{p.title || "Sin título"}</div>
+                {p.detail && <div style={{ fontSize: 12, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 1 }}>{p.detail.split("\n")[0]}</div>}
+              </div>
+              {canEdit ? <Pencil size={14} color="var(--wf-faint)" /> : <ChevronDown size={14} color="var(--wf-faint)" />}
+            </button>
+          );
+          return (
+          <div key={p.id} style={{ background: "var(--wf-card)", border: "none", boxShadow: `0 0 0 2px ${ministry.color}55`, borderRadius: 14, padding: 14 }}>
+            {canEdit ? (<>
+              <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+                <input type="date" value={p.date || ""} onChange={(e) => updateDraftPlanItem(p.id, "date", e.target.value)} style={{ ...inputStyle, width: "auto", flex: "0 0 auto" }} aria-label="Fecha" />
+                <input autoFocus={!p.title} value={p.title} onChange={(e) => updateDraftPlanItem(p.id, "title", e.target.value)} placeholder="¿Qué toca este día?" style={{ ...inputStyle, flex: 1, minWidth: 160, fontWeight: 700 }} />
+              </div>
+              <textarea value={p.detail} onChange={(e) => updateDraftPlanItem(p.id, "detail", e.target.value)} placeholder="Detalle, responsables, qué traer…" rows={4} style={{ ...inputStyle, resize: "vertical" }} />
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+                <button onClick={() => removeDraftPlanItem(p.id)} style={{ display: "flex", alignItems: "center", gap: 5, border: "none", background: "none", color: "#C23B32", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0 }}><Trash2 size={13} /> Quitar</button>
+                <button onClick={() => togglePlanExpanded(p.id)} style={{ display: "flex", alignItems: "center", gap: 4, border: "none", background: "none", color: "var(--wf-muted)", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0 }}>Listo <ChevronUp size={13} /></button>
+              </div>
+            </>) : (
+              <div onClick={() => togglePlanExpanded(p.id)} style={{ cursor: "pointer" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: ministry.color }}>{fechaLarga(p.date)}</div>
+                <div style={{ fontSize: 14, fontWeight: 700, margin: "2px 0 6px" }}>{p.title}</div>
+                <div style={{ fontSize: 12.5, color: "var(--wf-text-2)", whiteSpace: "pre-line", lineHeight: 1.5 }}>{p.detail || "Sin detalle."}</div>
+              </div>
+            )}
+          </div>
+          );
+        })}
+        {planForMonth.length === 0 && <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>Aún no hay planificación para {monthLabelFromKey(selectedMonth)}.</div>}
+      </div>
+      {/* Nada de lo de arriba se guarda solo — a propósito, para no disparar un guardado por cada tecla
+          (ver el comentario junto al estado planDraft). Este botón es el único momento en que se manda
+          todo a Supabase de una vez. */}
+      {canEdit && (planDirty || savingPlan) && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 22 }}>
+          <button onClick={savePlan} disabled={!planDirty || savingPlan} className="hoverable" style={{ ...primaryBtn, width: "auto", padding: "9px 18px", opacity: planDirty && !savingPlan ? 1 : 0.5, cursor: planDirty && !savingPlan ? "pointer" : "default" }}>
+            {savingPlan ? "Guardando…" : "Guardar planificación"}
+          </button>
+          {planDirty && !savingPlan && <span style={{ fontSize: 11, color: "var(--wf-brand-accent)", fontWeight: 700 }}>● Cambios sin guardar</span>}
+        </div>
+      )}
+
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}><FolderOpen size={15} color={ministry.color} /> Recursos de {monthLabelFromKey(selectedMonth)}</div>
+        {canEdit && <button onClick={startAddingResource} className="hoverable" style={miniBtnStyle}><Plus size={12} /> Agregar recurso</button>}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {resourcesForMonth.map((r) => (
+          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 12, padding: "10px 12px" }}>
+            <FolderOpen size={14} color="var(--wf-faint)" />
+            <span style={{ fontSize: 13, flex: 1 }}>{r.title}</span>
+            {r.link && <a href={r.link} target="_blank" rel="noreferrer" style={{ color: "#2F5FA8" }}><ExternalLink size={14} /></a>}
+            {canEdit && <button onClick={() => startEditingResource(r)} title="Editar" style={{ ...iconGhost, color: "#2F5FA8" }}><Pencil size={14} /></button>}
+            {canEdit && <button onClick={() => onRemoveResource(r.id)} title="Eliminar" style={{ ...iconGhost, color: "#C23B32" }}><Trash2 size={14} /></button>}
+          </div>
+        ))}
+        {resourcesForMonth.length === 0 && <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>No hay recursos compartidos para {monthLabelFromKey(selectedMonth)}.</div>}
+      </div>
+
       {/* Resumen del mes: nota de cierre general, aparte de la planificación semana a semana de abajo —
           a diferencia de esta, no se carga junto con el resto del ministerio (ver getResumenMensual). */}
-      <div style={{ background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: 14, marginBottom: 16 }}>
+      <div style={{ background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: 14, marginTop: 22, marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
           <StickyNote size={15} color={ministry.color} /> Resumen de {monthLabelFromKey(selectedMonth)}
         </div>
@@ -415,63 +559,56 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
         )}
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}><ClipboardList size={15} color={ministry.color} /> Planificación de {monthLabelFromKey(selectedMonth)}</div>
-        {canEdit && <button onClick={addDraftPlanItem} className="hoverable" style={miniBtnStyle}><Plus size={12} /> Agregar fecha</button>}
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 10 }}>
-        {planForMonth.map((p) => {
-          const isExpanded = !!expandedPlanIds[p.id];
-          return (
-          <div key={p.id} style={{ background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: 14 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: isExpanded ? 8 : 0 }}>
-              <input type="date" disabled={!canEdit} title="Fecha del domingo (o día) al que corresponde esta planificación" value={p.date || ""} onChange={(e) => updateDraftPlanItem(p.id, "date", e.target.value)} style={{ ...inputStyle, width: 150, fontSize: 12, fontWeight: 700, flexShrink: 0 }} />
-              <input disabled={!canEdit} value={p.title} onChange={(e) => updateDraftPlanItem(p.id, "title", e.target.value)} placeholder="Título de la semana" style={{ ...inputStyle, flex: 1, fontWeight: 700 }} />
-              <button onClick={() => togglePlanExpanded(p.id)} title={isExpanded ? "Ocultar detalle" : "Ver detalle"} style={iconGhost}>{isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>
-              {canEdit && <button onClick={() => removeDraftPlanItem(p.id)} style={{ ...iconGhost, color: "#C23B32" }}><Trash2 size={14} /></button>}
-            </div>
-            {isExpanded && (
-              canEdit ? (
-                <textarea autoFocus value={p.detail} onChange={(e) => updateDraftPlanItem(p.id, "detail", e.target.value)} placeholder="Detalle, recursos necesarios, responsables..." rows={6} style={{ ...inputStyle, resize: "vertical" }} />
-              ) : (
-                <div style={{ fontSize: 12.5, color: "var(--wf-text-2)", whiteSpace: "pre-line", lineHeight: 1.5 }}>{p.detail || "Sin detalle."}</div>
-              )
-            )}
-          </div>
-          );
-        })}
-        {planForMonth.length === 0 && <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>Aún no hay planificación para {monthLabelFromKey(selectedMonth)}.</div>}
-      </div>
-      {/* Nada de lo de arriba se guarda solo — a propósito, para no disparar un guardado por cada tecla
-          (ver el comentario junto al estado planDraft). Este botón es el único momento en que se manda
-          todo a Supabase de una vez. */}
-      {canEdit && (
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 22 }}>
-          <button onClick={savePlan} disabled={!planDirty || savingPlan} className="hoverable" style={{ ...primaryBtn, width: "auto", padding: "9px 18px", opacity: planDirty && !savingPlan ? 1 : 0.5, cursor: planDirty && !savingPlan ? "pointer" : "default" }}>
-            {savingPlan ? "Guardando…" : "Guardar planificación"}
-          </button>
-          {planDirty && !savingPlan && <span style={{ fontSize: 11, color: "var(--wf-brand-accent)", fontWeight: 700 }}>● Cambios sin guardar</span>}
-        </div>
-      )}
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}><FolderOpen size={15} color={ministry.color} /> Recursos de {monthLabelFromKey(selectedMonth)}</div>
-        {canEdit && <button onClick={startAddingResource} className="hoverable" style={miniBtnStyle}><Plus size={12} /> Agregar recurso</button>}
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        {resourcesForMonth.map((r) => (
-          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 12, padding: "10px 12px" }}>
-            <FolderOpen size={14} color="var(--wf-faint)" />
-            <span style={{ fontSize: 13, flex: 1 }}>{r.title}</span>
-            {r.link && <a href={r.link} target="_blank" rel="noreferrer" style={{ color: "#2F5FA8" }}><ExternalLink size={14} /></a>}
-            {canEdit && <button onClick={() => startEditingResource(r)} title="Editar" style={{ ...iconGhost, color: "#2F5FA8" }}><Pencil size={14} /></button>}
-            {canEdit && <button onClick={() => onRemoveResource(r.id)} title="Eliminar" style={{ ...iconGhost, color: "#C23B32" }}><Trash2 size={14} /></button>}
-          </div>
-        ))}
-        {resourcesForMonth.length === 0 && <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>No hay recursos compartidos para {monthLabelFromKey(selectedMonth)}.</div>}
-      </div>
-
       </>)}
+
+      {ajustesAbiertos && isAdminViewer && (
+        <ModalShell title="Ajustes del grupo" icon={Settings} color={ministry.color} onClose={() => setAjustesAbiertos(false)}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <Field label="Nombre"><input value={ministry.name} onChange={(e) => onSetName(e.target.value)} style={inputStyle} /></Field>
+            <Field label="Líder">
+              <select value={ministry.leaderId || ""} onChange={(e) => onSetLeader(e.target.value || null)} style={inputStyle}>
+                <option value="">Sin asignar</option>
+                {[...usuariosReales].sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es")).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+              </select>
+            </Field>
+            <Field label="Color">
+              <div style={{ display: "flex", gap: 8 }}>
+                {MINISTRY_COLORS.map((c) => (
+                  <button key={c} onClick={() => onSetColor(c)} aria-label="Color del grupo" style={{ width: 30, height: 30, borderRadius: "50%", background: c, border: ministry.color === c ? "3px solid var(--wf-text)" : "1px solid rgba(0,0,0,0.15)", cursor: "pointer" }} />
+                ))}
+              </div>
+            </Field>
+            {/* Qué puede hacer el líder (permisos por grupo, 2026-10-30) — así no hace falta darle un rol aparte. */}
+            <div style={{ background: "var(--wf-hover)", borderRadius: 14, padding: "10px 14px" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4 }}>QUÉ PUEDE HACER EL LÍDER</div>
+              <div style={{ fontSize: 11, color: "var(--wf-faint)", margin: "3px 0 4px", lineHeight: 1.4 }}>Siempre: editar este grupo y, en cada evento, el título y los encargados de los bloques vinculados a él. Además:</div>
+              {PERMISOS_LIDER.map((pl) => {
+                const activo = !!ministry.permisosLider?.[pl.clave];
+                return (
+                  <div key={pl.clave} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--wf-divider)" }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{pl.etiqueta}</div>
+                      <div style={{ fontSize: 11, color: "var(--wf-muted)", marginTop: 1 }}>{pl.detalle}</div>
+                    </div>
+                    <button
+                      type="button" role="switch" aria-checked={activo} aria-label={pl.etiqueta}
+                      onClick={() => onSetPermisosLider({ ...(ministry.permisosLider || {}), [pl.clave]: !activo })}
+                      style={{ flexShrink: 0, width: 42, height: 24, borderRadius: 14, border: "none", position: "relative", cursor: "pointer", background: activo ? "var(--wf-brand-accent)" : "var(--wf-border)" }}
+                    >
+                      <span style={{ position: "absolute", top: 3, left: activo ? 21 : 3, width: 18, height: 18, borderRadius: "50%", background: "#fff", transition: "left 0.15s" }} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            {/* Borrar un grupo afecta a los bloques del Setlist vinculados en cualquier evento: solo administradores. */}
+            <button onClick={() => { setAjustesAbiertos(false); onDelete(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, border: "1px solid rgba(194,59,50,0.35)", background: "transparent", color: "#C23B32", borderRadius: 12, padding: 10, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              <Trash2 size={14} /> Eliminar este grupo
+            </button>
+          </div>
+          <button onClick={() => setAjustesAbiertos(false)} style={{ ...primaryBtn, marginTop: 14 }}>Listo</button>
+        </ModalShell>
+      )}
 
       {nuevoEvento && (
         <ModalShell title={`Nuevo evento de ${ministry.name}`} icon={CalendarDays} color={ministry.color} onClose={() => setNuevoEvento(null)}>

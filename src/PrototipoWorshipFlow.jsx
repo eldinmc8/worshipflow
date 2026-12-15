@@ -2925,7 +2925,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {tab === "ministerios" && !selectedMinistryId && (
-        <MinistriesList ministries={visibleMinistries} usuariosReales={usuariosReales} isAdminViewer={puedeGestionarMinisterios} onSelect={setSelectedMinistryId} onCreate={createMinistry} />
+        <MinistriesList ministries={visibleMinistries} usuariosReales={usuariosReales} isAdminViewer={puedeGestionarMinisterios} onSelect={setSelectedMinistryId} onCreate={createMinistry} eventos={events.filter((e) => !e.esPlantilla)} esDelGrupo={eventoEsDelGrupo} myUserId={myUserId} />
       )}
       {tab === "ministerios" && selectedMinistryId && (
         <MinistryDetail
