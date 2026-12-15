@@ -3009,7 +3009,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         return (
           <SongView key={openSong.id} song={songWithKeyOverride(cancionParaElEvento(base, itemRep, library), tonoRep)} keyOriginal={base?.key} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="repertorio"
             onAgregarCancion={puedeGestionarCanciones && rep ? () => setAgregandoRapido({ tipo: "repertorio", repId: rep.id, songId: openSong.id }) : null}
-            onBack={() => window.history.back()} onEdit={() => setOpenSong({ id: openSong.id, mode: "edit" })} onTranspose={guardarTonoRep} onDelete={deleteSong}
+            onBack={() => window.history.back()} onEdit={() => setOpenSong({ id: openSong.id, mode: "edit", desdeSetlist: true })} onTranspose={guardarTonoRep} onDelete={deleteSong}
             enterDirection={openSong.enterDir}
             autoInicio={!!openSong.modoMusico} alTerminar={openSong.modoMusico && next ? () => ir(next, "next", true) : undefined}
             positionLabel={pos >= 0 && lista.length > 1 ? `${pos + 1} de ${lista.length}` : null} positionDonde={rep ? `en ${rep.nombre}` : ""}

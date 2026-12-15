@@ -1090,6 +1090,79 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoMode, currentSectionIdx, liveBpm, order, song, porMiCuenta, alTerminar]);
+  // Deslizar entre canciones (Pointer Events: mouse, dedo y lápiz igual). Desde 2026-12-15 el gesto se
+  // escucha en TODA el área de la pantalla que hace scroll, no solo en la columna de la canción (máx.
+  // 820 px): en una tablet acostada los costados vacíos y el espacio debajo de una canción corta no
+  // respondían, y por ahí es justo donde se pasa el dedo (setlist y repertorio por igual).
+  // setPointerCapture se pide recién cuando el arrastre horizontal ya se confirmó: pedirla en cualquier
+  // toque le robaba el clic a los botones de adentro.
+  const gestoRef = useRef({});
+  gestoRef.current = { onPrev, onNext };
+  const dragXRef = useRef(0);
+  const phaseRef = useRef("idle");
+  const moverA = (x) => { dragXRef.current = x; setDragX(x); };
+  const ponerFase = (f) => { phaseRef.current = f; setPhase(f); };
+  const puedeDeslizar = !!(onPrev || onNext);
+  useEffect(() => {
+    if (!puedeDeslizar) return undefined;
+    let area = containerRef.current?.parentElement;
+    while (area && area !== document.body) {
+      const oy = getComputedStyle(area).overflowY;
+      if (oy === "auto" || oy === "scroll") break;
+      area = area.parentElement;
+    }
+    if (!area || area === document.body) area = document.documentElement;
+    const touchAntes = area.style.touchAction;
+    area.style.touchAction = "pan-y";
+    const reiniciar = () => { pointerStartRef.current = null; draggingRef.current = false; };
+    const down = (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      pointerStartRef.current = { x: e.clientX, y: e.clientY };
+      draggingRef.current = false;
+    };
+    const move = (e) => {
+      const start = pointerStartRef.current;
+      if (!start || phaseRef.current === "exiting") return;
+      const { onPrev: prev, onNext: next } = gestoRef.current;
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      if (!draggingRef.current) {
+        if (Math.abs(dx) < 8) return; // todavía no se nota la intención del gesto
+        if (Math.abs(dy) > Math.abs(dx)) { pointerStartRef.current = null; return; } // es scroll vertical
+        draggingRef.current = true;
+        ponerFase("dragging");
+        try { area.setPointerCapture?.(e.pointerId); } catch { /* el dedo ya se soltó */ }
+      }
+      // Resistencia (se mueve, pero poco) si se arrastra hacia un lado sin canción a la que ir.
+      moverA((dx < 0 && !next) || (dx > 0 && !prev) ? dx * 0.25 : dx);
+    };
+    const up = () => {
+      const eraArrastre = draggingRef.current;
+      reiniciar();
+      if (!eraArrastre) return;
+      const { onPrev: prev, onNext: next } = gestoRef.current;
+      const x = dragXRef.current;
+      const ancho = containerRef.current?.offsetWidth || 400;
+      const ir = x <= -70 && next ? "next" : x >= 70 && prev ? "prev" : null;
+      if (!ir) { ponerFase("idle"); moverA(0); return; }
+      ponerFase("exiting");
+      moverA(ir === "next" ? -ancho : ancho);
+      setTimeout(() => { (ir === "next" ? next : prev)(); }, 200);
+    };
+    const cancel = () => { reiniciar(); if (phaseRef.current !== "exiting") { ponerFase("idle"); moverA(0); } };
+    area.addEventListener("pointerdown", down);
+    area.addEventListener("pointermove", move);
+    area.addEventListener("pointerup", up);
+    area.addEventListener("pointercancel", cancel);
+    return () => {
+      area.style.touchAction = touchAntes;
+      area.removeEventListener("pointerdown", down);
+      area.removeEventListener("pointermove", move);
+      area.removeEventListener("pointerup", up);
+      area.removeEventListener("pointercancel", cancel);
+    };
+  }, [puedeDeslizar]);
   if (!song) return null;
   const scrollTo = (key) => sectionRefs.current[key]?.scrollIntoView({ behavior: "smooth", block: "start" });
   // Modo "Anotar": UNA entrada por cada aparición en el orden (en el orden en que se canta), cada una con
@@ -1141,53 +1214,6 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
       <button onClick={terminarAnotar} style={{ ...primaryBtn, minHeight: 46, marginBottom: 10 }}>Listo</button>
     </div>
   );
-  const canSwipe = onPrev || onNext;
-  const completeSwipe = (dir, distance) => {
-    setPhase("exiting");
-    setDragX(dir === "next" ? -distance : distance);
-    setTimeout(() => { (dir === "next" ? onNext : onPrev)(); }, 200);
-  };
-  // Pointer Events (no Touch Events): unifica mouse/touch/lápiz y es más confiable en apps instaladas.
-  // setPointerCapture fuerza a que este mismo elemento reciba todo el gesto pase lo que pase con el
-  // dedo entre medio (scroll, salirse del borde) — sin esto, en algunos navegadores el "up" se pierde.
-  // OJO: se pide recién cuando el arrastre horizontal ya se confirmó (abajo en onPointerMove), NO en
-  // cada pointerdown — pedirla de una, en CUALQUIER toque (aunque nunca se convierta en arrastre), le
-  // robaba el clic a cualquier botón de adentro (empezando por "Modo Músico": el toque quedaba
-  // capturado por este contenedor y el evento de click nunca le llegaba al botón).
-  const swipeHandlers = canSwipe ? {
-    onPointerDown: (e) => {
-      pointerStartRef.current = { x: e.clientX, y: e.clientY };
-      draggingRef.current = false;
-    },
-    onPointerMove: (e) => {
-      const start = pointerStartRef.current;
-      if (!start || phase === "exiting") return;
-      const dx = e.clientX - start.x;
-      const dy = e.clientY - start.y;
-      if (!draggingRef.current) {
-        if (Math.abs(dx) < 8) return; // todavía no se nota la intención del gesto
-        if (Math.abs(dy) > Math.abs(dx)) { pointerStartRef.current = null; return; } // es scroll vertical
-        draggingRef.current = true;
-        setPhase("dragging");
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-      }
-      // Resistencia (se mueve, pero poco) si se arrastra hacia un lado sin canción a la que ir.
-      const resisted = (dx < 0 && !onNext) || (dx > 0 && !onPrev) ? dx * 0.25 : dx;
-      setDragX(resisted);
-    },
-    onPointerUp: () => {
-      const wasDragging = draggingRef.current;
-      pointerStartRef.current = null;
-      draggingRef.current = false;
-      if (!wasDragging) return;
-      const threshold = 70;
-      const containerWidth = containerRef.current?.offsetWidth || 400;
-      if (dragX <= -threshold && onNext) completeSwipe("next", containerWidth);
-      else if (dragX >= threshold && onPrev) completeSwipe("prev", containerWidth);
-      else { setPhase("idle"); setDragX(0); }
-    },
-    onPointerCancel: () => { pointerStartRef.current = null; draggingRef.current = false; setPhase("idle"); setDragX(0); },
-  } : {};
   const enterClass = enterDirection === "next" ? "song-slide-in-right" : enterDirection === "prev" ? "song-slide-in-left" : "screen-enter";
 
   return (
@@ -1196,11 +1222,9 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
       className={enterClass}
       style={{
         padding: 20, paddingBottom: (onPrev || onNext) ? 78 : 20, maxWidth: 820, width: "100%", minHeight: "70vh", margin: "0 auto", boxSizing: "border-box", position: "relative",
-        touchAction: canSwipe ? "pan-y" : undefined,
         transform: dragX ? `translateX(${dragX}px)` : undefined,
         transition: phase === "dragging" ? "none" : "transform 0.22s ease",
       }}
-      {...swipeHandlers}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
         <button onClick={onBack} style={iconGhost}><ArrowLeft size={16} /></button>
