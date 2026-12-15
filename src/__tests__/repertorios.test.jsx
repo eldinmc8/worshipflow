@@ -140,13 +140,15 @@ describe("Orden para este repertorio (2026-12-06)", () => {
   });
 });
 
-describe("Quitar una canción del repertorio sin entrar a Ordenar (2026-12-06)", () => {
-  it("el bote de basura está a la vista para quien administra y no para el músico", () => {
+describe("Lista del repertorio igual a la del setlist (2026-12-15)", () => {
+  it("quien administra tiene el menú ⋯ con Quitar; el músico no", () => {
     const rep = { id: "r1", nombre: "Lista 1", descripcion: "", canciones: ["a", "b"] };
     const { unmount } = render(<RepertoriosPane repertorios={[rep]} library={library} puedeEditar abiertoId="r1" onAbrir={vi.fn()} onCerrar={vi.fn()} onAbrirCancion={vi.fn()} onCambio={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /Quitar Agnus Dei del repertorio/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Opciones de Agnus Dei/ }));
+    expect(screen.getByRole("button", { name: /^Quitar$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Orden para este repertorio$/ })).toBeTruthy();
     unmount();
     render(<RepertoriosPane repertorios={[rep]} library={library} puedeEditar={false} abiertoId="r1" onAbrir={vi.fn()} onCerrar={vi.fn()} onAbrirCancion={vi.fn()} onCambio={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: /Quitar Agnus Dei del repertorio/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Opciones de Agnus Dei/ })).toBeNull();
   });
 });
