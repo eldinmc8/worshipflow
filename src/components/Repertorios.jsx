@@ -4,12 +4,14 @@
 // administra canciones crear, renombrar, agregar/quitar/ordenar canciones y compartir el enlace.
 // ElegirRepertorio es la ventana "Agregar repertorio" del setlist de un culto.
 import { useMemo, useState } from "react";
-import { ListMusic, Plus, ChevronRight, ArrowLeft, Pencil, Trash2, ChevronUp, ChevronDown, X, Search, Check, Link2, Share2, Lock, Paperclip, Music, ArrowUpDown, ListOrdered } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ListMusic, Plus, ChevronRight, ArrowLeft, Pencil, Trash2, ChevronUp, ChevronDown, X, Search, Check, Link2, Share2, Lock, Paperclip, Music, ArrowUpDown, ListOrdered, MoreHorizontal } from "lucide-react";
 import OrdenCancionEvento from "./OrdenCancionEvento.jsx";
 import { resumenOrden } from "../lib/ordenEvento.js";
 import { ModalShell, primaryBtn, inputStyle, iconGhost, BorrarBusqueda } from "../pantallas/compartido.jsx";
 import { buscarCanciones } from "../lib/busqueda.js";
-import { acordeEn } from "../lib/preferencias.js";
+import { acordeEn, getNotacion, escalaPagina } from "../lib/preferencias.js";
+import { relativa } from "../lib/cambioTono.js";
 import { confirmDialog } from "../lib/confirm.js";
 import { useCerrarConAtras } from "../lib/atras.js";
 import { notifyError, showToast } from "../lib/toast.js";
@@ -83,6 +85,7 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
   const [compartiendo, setCompartiendo] = useState(false);
   const [ordenando, setOrdenando] = useState(false);
   const [ordenCancion, setOrdenCancion] = useState(null); // id de la canción con "Orden para este repertorio" abierto
+  const [menu, setMenu] = useState(null); // { id, x, y } — menú "⋯" de una canción, como en el setlist
   const canciones = cancionesDeRepertorio(rep, library);
   const tonos = tonosDe(rep);
 
@@ -131,44 +134,81 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
         )}
         <button onClick={() => setCompartiendo(true)} style={botonSuave}><Share2 size={14} /> Compartir</button>
       </div>
-      {canciones.map((s, i) => (
-        <div key={s.id} style={{ ...tarjeta, cursor: ordenando ? "default" : "pointer", padding: "12px 14px" }} className={ordenando ? undefined : "hoverable"}
-          onClick={ordenando ? undefined : () => onAbrirCancion(rep, s.id)} role={ordenando ? undefined : "button"}>
-          <span style={{ width: 22, textAlign: "center", fontSize: 13, fontWeight: 800, color: "var(--wf-faint)", flexShrink: 0 }}>{i + 1}</span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 14, fontWeight: 700 }}>{s.title}</span>
-            <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>{s.artist || "Unknown"}</span>
-            {itemDeRepertorio(rep, s.id).ordenEvento && (
-              <span title="Orden solo para este repertorio" style={{ display: "block", fontSize: 11.5, color: VERDE, fontWeight: 600, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Orden especial: {resumenOrden(s, itemDeRepertorio(rep, s.id), library)}</span>
-            )}
-          </span>
-          {s.hasAttachment && !ordenando && <Paperclip size={14} color="var(--wf-faint)" />}
-          {puedeEditar && !ordenando && (
-            <button onClick={(e) => { e.stopPropagation(); setOrdenCancion(s.id); }} title="Orden para este repertorio (partes, solo el coro, partes de otra canción)" aria-label={`Orden para este repertorio de ${s.title}`}
-              style={{ ...iconGhost, width: 32, height: 32, flexShrink: 0, color: itemDeRepertorio(rep, s.id).ordenEvento ? VERDE : "var(--wf-muted)" }}><ListOrdered size={16} /></button>
-          )}
-          {puedeEditar && !ordenando && (
-            <button onClick={(e) => { e.stopPropagation(); quitar(s); }} title="Quitar del repertorio" aria-label={`Quitar ${s.title} del repertorio`}
-              style={{ ...iconGhost, width: 32, height: 32, flexShrink: 0 }}><Trash2 size={15} color="#C23B32" /></button>
-          )}
-          {!ordenando && (puedeEditar ? (
-            <select value={tonos[s.id] || s.key} onClick={(e) => e.stopPropagation()} onChange={(e) => cambiarTono(s, e.target.value)}
-              title="Tono en este repertorio (la canción no cambia)" aria-label={`Tono de ${s.title} en este repertorio`}
-              style={{ ...chip, padding: "3px 4px", cursor: "pointer", fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", color: tonos[s.id] ? "var(--wf-brand-accent)" : VERDE, borderColor: tonos[s.id] ? "var(--wf-brand-accent)" : "var(--wf-border)" }}>
-              {opcionesTono(s.key, tonos[s.id]).map((k) => <option key={k} value={k}>{acordeEn(k)}{k === s.key ? " (original)" : ""}</option>)}
-            </select>
-          ) : (
-            <span title={tonos[s.id] ? `Original ${acordeEn(s.key)}` : undefined} style={{ ...chip, color: tonos[s.id] ? "var(--wf-brand-accent)" : VERDE, fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(tonos[s.id] || s.key)}</span>
-          ))}
-          {ordenando && (
-            <>
-              <button onClick={() => guardarIds(moverCancion(idsDe(rep), s.id, -1))} disabled={i === 0} aria-label="Subir" style={{ ...iconGhost, width: 32, height: 32, opacity: i === 0 ? 0.3 : 1 }}><ChevronUp size={18} /></button>
-              <button onClick={() => guardarIds(moverCancion(idsDe(rep), s.id, 1))} disabled={i === canciones.length - 1} aria-label="Bajar" style={{ ...iconGhost, width: 32, height: 32, opacity: i === canciones.length - 1 ? 0.3 : 1 }}><ChevronDown size={18} /></button>
-              <button onClick={() => quitar(s)} aria-label="Quitar del repertorio" style={{ ...iconGhost, width: 32, height: 32 }}><X size={17} color="#C23B32" /></button>
-            </>
-          )}
-        </div>
-      ))}
+      {/* Cada canción se ve y funciona igual que en el setlist de un culto (Eldin, 2026-12-15): título
+          arriba (tocarlo abre la canción), tono "C / Am" y bpm debajo, ícono de orden y menú "⋯". */}
+      {canciones.map((s, i) => {
+        const tono = tonos[s.id] || s.key;
+        const ordenPropio = itemDeRepertorio(rep, s.id).ordenEvento;
+        return (
+          <div key={s.id} style={{ marginBottom: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)" }}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span onClick={ordenando ? undefined : () => onAbrirCancion(rep, s.id)} title="Abrir para tocar" style={{ display: "block", fontSize: 14, fontWeight: 600, lineHeight: 1.3, cursor: ordenando ? "default" : "pointer", overflowWrap: "anywhere" }}>{s.title}</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+                  {puedeEditar ? (
+                    <select value={tono} onChange={(e) => cambiarTono(s, e.target.value)}
+                      title="Tono en este repertorio (la canción no cambia)" aria-label={`Tono de ${s.title} en este repertorio`}
+                      style={{ width: getNotacion() === "solfeo" ? 96 : 68, borderRadius: 10, border: `1px solid ${tonos[s.id] ? "var(--wf-brand-accent)" : "var(--wf-border-soft)"}`, fontSize: 10, fontWeight: 700, padding: "3px 2px", color: tonos[s.id] ? "var(--wf-brand-accent)" : "var(--wf-text-2)", background: "var(--wf-card)", flexShrink: 0 }}>
+                      {opcionesTono(s.key, tonos[s.id]).map((k) => <option key={k} value={k}>{relativa(k) ? `${acordeEn(k)} / ${acordeEn(relativa(k))}` : acordeEn(k)}</option>)}
+                    </select>
+                  ) : (
+                    <span title={tonos[s.id] ? `Original ${acordeEn(s.key)}` : undefined} style={{ minWidth: 22, height: 22, padding: "0 4px", boxSizing: "border-box", borderRadius: 11, border: "1px solid var(--wf-border-soft)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{acordeEn(tono)}</span>
+                  )}
+                  <span style={{ fontSize: 11, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 16, padding: "3px 8px", flexShrink: 0 }}>{s.tempo} bpm</span>
+                  {ordenPropio && (
+                    <span onClick={() => onAbrirCancion(rep, s.id)} title="Orden solo para este repertorio" style={{ flex: "1 1 120px", minWidth: 0, fontSize: 11, color: VERDE, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: "pointer" }}>Orden especial: {resumenOrden(s, itemDeRepertorio(rep, s.id), library)}</span>
+                  )}
+                </span>
+              </span>
+              {s.hasAttachment && <Paperclip size={14} color="var(--wf-faint)" />}
+              {puedeEditar && !ordenando && (
+                <button onClick={() => setOrdenCancion(s.id)} title="Orden para este repertorio" aria-label={`Orden para este repertorio de ${s.title}`}
+                  style={{ ...iconGhost, width: 32, height: 32, color: ordenPropio ? VERDE : "var(--wf-muted)" }}><ListOrdered size={16} /></button>
+              )}
+              {puedeEditar && !ordenando && (
+                <button onClick={(e) => {
+                  const f = escalaPagina();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMenu({ id: s.id, x: Math.min(r.right / f - 210, window.innerWidth / f - 220), y: Math.min(r.bottom / f + 4, window.innerHeight / f - 220) });
+                }} title="Más opciones" aria-label={`Opciones de ${s.title}`} style={{ ...iconGhost, width: 32, height: 32, borderRadius: 10, border: "1px solid var(--wf-border)", flexShrink: 0 }}><MoreHorizontal size={16} /></button>
+              )}
+              {ordenando && (
+                <>
+                  <button onClick={() => guardarIds(moverCancion(idsDe(rep), s.id, -1))} disabled={i === 0} aria-label="Subir" style={{ ...iconGhost, width: 32, height: 32, opacity: i === 0 ? 0.3 : 1 }}><ChevronUp size={18} /></button>
+                  <button onClick={() => guardarIds(moverCancion(idsDe(rep), s.id, 1))} disabled={i === canciones.length - 1} aria-label="Bajar" style={{ ...iconGhost, width: 32, height: 32, opacity: i === canciones.length - 1 ? 0.3 : 1 }}><ChevronDown size={18} /></button>
+                  <button onClick={() => quitar(s)} aria-label="Quitar del repertorio" style={{ ...iconGhost, width: 32, height: 32 }}><X size={17} color="#C23B32" /></button>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      {/* Menú "⋯" de una canción: las mismas opciones que en el setlist que aplican a un repertorio. */}
+      {menu && (() => {
+        const idx = canciones.findIndex((x) => x.id === menu.id);
+        const s = canciones[idx];
+        if (!s) return null;
+        const opcion = (Icon, label, accion, peligro) => (
+          <button key={label} onClick={() => { setMenu(null); accion(); }} className="hoverable"
+            style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", background: "transparent", border: "none", borderRadius: 8, padding: "10px 12px", cursor: "pointer", color: peligro ? "#C23B32" : "var(--wf-text)", fontSize: 14, textAlign: "left", fontFamily: "inherit" }}>
+            <Icon size={16} /> {label}
+          </button>
+        );
+        return createPortal(
+          <>
+            <div onClick={() => setMenu(null)} style={{ position: "fixed", inset: 0, zIndex: 2999 }} />
+            <div role="menu" style={{ position: "fixed", left: Math.max(8, menu.x), top: menu.y, zIndex: 3000, width: 210, background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: 4, boxShadow: "0 12px 30px rgba(0,0,0,0.3)" }}>
+              {opcion(Music, "Abrir la canción", () => onAbrirCancion(rep, s.id))}
+              {opcion(ListOrdered, "Orden para este repertorio", () => setOrdenCancion(s.id))}
+              {idx > 0 && opcion(ChevronUp, "Subir", () => guardarIds(moverCancion(idsDe(rep), s.id, -1)))}
+              {idx < canciones.length - 1 && opcion(ChevronDown, "Bajar", () => guardarIds(moverCancion(idsDe(rep), s.id, 1)))}
+              <div style={{ height: 1, background: "var(--wf-border)", margin: "4px 8px" }} />
+              {opcion(Trash2, "Quitar", () => quitar(s), true)}
+            </div>
+          </>,
+          document.body,
+        );
+      })()}
       {canciones.length === 0 && (
         <div style={{ textAlign: "center", color: "var(--wf-faint)", fontSize: 13, padding: "30px 10px" }}>
           {puedeEditar ? "Este repertorio está vacío. Toca \"Agregar canciones\"." : "Este repertorio todavía no tiene canciones."}
