@@ -70,6 +70,7 @@ import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras } from ".
 import { suscribirComandos, resolverComando, TEXTO_ACCION } from "./lib/controlRemoto.js";
 import ControlRemoto from "./components/ControlRemoto.jsx";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
+import { BarraPrueba } from "./components/PruebaPlan.jsx";
 import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio } from "./lib/suscribirse.js";
 import VentanaBeneficio from "./components/VentanaBeneficio.jsx";
 import { idEquipo, esteEquipoLleva } from "./lib/equipo.js";
@@ -2748,6 +2749,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           </button>
         </div>
       )}
+
+      {/* Prueba gratis de 14 días: barra arriba con los días que quedan (solo administradores). */}
+      {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && <BarraPrueba />}
 
       {/* Ventana del beneficio: explica el beneficio, los días que quedan y deja activarlo o dejarlo para después. */}
       {verVentanaBeneficio && tab !== "envivo" && tab !== "proyeccion" && (

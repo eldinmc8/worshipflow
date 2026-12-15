@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("../lib/supabaseClient.js", () => ({ supabase: { rpc: () => Promise.resolve({ data: null, error: null }) }, callUsersFunction: vi.fn() }));
 import { readFileSync } from "node:fs";
 import { armarCorreoPrimerCulto, enlaceWhatsAppAyuda } from "../../supabase/functions/_shared/correoPrimerCulto.js";
-import { textoDiasPrueba } from "../components/PruebaPlan.jsx";
+import { textoDiasPrueba, textoBarraPrueba } from "../components/PruebaPlan.jsx";
 import { PREGUNTAS as PREGUNTAS_FRECUENTES } from "../lib/sitioWebDatos.js";
 
 describe("prueba de 14 días sin tarjeta", () => {
@@ -16,6 +16,9 @@ describe("prueba de 14 días sin tarjeta", () => {
     expect(textoDiasPrueba(5)).toBe("te quedan 5 días");
     expect(textoDiasPrueba(1)).toBe("te queda 1 día");
     expect(textoDiasPrueba(0)).toBe("hoy es el último día");
+    expect(textoBarraPrueba(9)).toBe("Te quedan 9 días de prueba gratis");
+    expect(textoBarraPrueba(1)).toBe("Te queda 1 día de prueba gratis");
+    expect(textoBarraPrueba(0)).toBe("Tu prueba gratis vence hoy");
   });
 
   it("la página web ya no promete 30 días con tarjeta", () => {

@@ -1,6 +1,6 @@
 // Prueba de 14 días del plan Iglesia sin tarjeta (Eldin, 2026-12-07). Las iglesias nuevas la reciben al crearse
-// (crear-iglesia) y al terminar pasan solas a Gratis (plan_vence). Aquí: el aviso de "te quedan X días" en Inicio
-// para los administradores, el aviso de que terminó (se cierra con la X), y la tarjeta "Prueba la proyección ahora"
+// (crear-iglesia) y al terminar pasan solas a Gratis (plan_vence). Aquí: la barra de arriba con los días que quedan
+// (BarraPrueba) para los administradores, el aviso de que terminó (se cierra con la X), y la tarjeta "Prueba la proyección ahora"
 // (solo computadora) que abre una transmisión libre con una canción de ejemplo.
 import { useState } from "react";
 import { Crown, MonitorPlay, X } from "lucide-react";
@@ -20,19 +20,7 @@ export function AvisoPrueba() {
   const claveFin = plan?.iglesia_id ? `wf-prueba-terminada-${plan.iglesia_id}` : null;
   const [cerrado, setCerrado] = useState(() => (claveFin ? !!leer(claveFin) : false));
   if (!plan?.soy_admin) return null;
-  if (plan.en_prueba) {
-    const dias = diasRestantes(plan.vence);
-    return (
-      <div role="status" style={{ display: "flex", alignItems: "center", gap: 12, background: "linear-gradient(135deg, #16324F, #2F5FA8)", color: "#fff", borderRadius: 16, padding: "12px 14px", marginBottom: 16 }}>
-        <Crown size={20} color="#F0B86E" style={{ flexShrink: 0 }} />
-        <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4 }}>
-          <b>Estás probando el plan Iglesia completo: {textoDiasPrueba(dias)}.</b>{" "}
-          <span style={{ opacity: 0.85 }}>Al terminar pasas solo al plan Gratis, sin perder nada.</span>
-        </span>
-        <button onClick={abrirPlanes} style={{ flexShrink: 0, border: "none", borderRadius: 12, padding: "8px 12px", background: "#E8821E", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Ver planes</button>
-      </div>
-    );
-  }
+  // Los días que quedan de la prueba ya no van aquí: van en la barra de arriba (BarraPrueba), en toda la app.
   if (plan.prueba_terminada && !cerrado && claveFin) {
     return (
       <div role="status" style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: "12px 14px", marginBottom: 16 }}>
@@ -46,6 +34,28 @@ export function AvisoPrueba() {
     );
   }
   return null;
+}
+
+// Barra fija arriba con los días que quedan de la prueba gratis (Eldin, 2026-12-15): solo para los administradores
+// de una iglesia en prueba, en todas las pestañas (menos la consola en vivo, la proyección y una canción abierta).
+export function textoBarraPrueba(dias) {
+  if (dias == null) return "";
+  if (dias <= 0) return "Tu prueba gratis vence hoy";
+  return dias === 1 ? "Te queda 1 día de prueba gratis" : `Te quedan ${dias} días de prueba gratis`;
+}
+
+export function BarraPrueba() {
+  const plan = usePlan();
+  if (!plan?.soy_admin || !plan.en_prueba) return null;
+  const dias = diasRestantes(plan.vence);
+  if (dias == null) return null;
+  return (
+    <div role="status" style={{ position: "sticky", top: 0, zIndex: 150, background: "#16324F", color: "#fff", padding: "calc(7px + env(safe-area-inset-top)) 10px 7px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700 }}>
+      <Crown size={16} color="#F0B86E" style={{ flexShrink: 0 }} />
+      <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>{textoBarraPrueba(dias)}</span>
+      <button onClick={abrirPlanes} style={{ background: "#E8821E", color: "#fff", border: "none", borderRadius: 12, padding: "6px 12px", fontSize: 12.5, fontWeight: 800, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" }}>Ver planes</button>
+    </div>
+  );
 }
 
 const CLAVE_PROBAR = "wf-probar-proyeccion-oculto";
