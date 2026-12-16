@@ -194,6 +194,14 @@ export async function borrarConteo(id) {
   err((await supabase.from("finanzas_conteos").delete().eq("id", id)).error);
 }
 
+// Caja nueva (p. ej. "Ministerio infantil"), unida a un grupo si se elige uno.
+export async function crearCaja({ nombre, ministerioId = null }) {
+  const { data, error } = await supabase.from("finanzas_cajas")
+    .insert({ nombre: nombre.trim().slice(0, 60), tipo: ministerioId ? "grupo" : "otra", ministerio_id: ministerioId || null }).select().single();
+  err(error);
+  return data;
+}
+
 export async function darAcceso(usuarioId) {
   err((await supabase.from("finanzas_acceso").insert({ usuario_id: usuarioId })).error);
 }

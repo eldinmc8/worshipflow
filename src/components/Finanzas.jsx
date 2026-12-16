@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, ChevronLeft, ChevronRight, Plus, Minus, FileText, Share2, Camera, Paperclip, Settings, Loader2, Check, Ban, HandCoins, Wallet, HeartHandshake, Lock, Trash2 } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, Plus, Minus, FileText, Share2, Camera, Paperclip, Settings, Loader2, Check, Ban, HandCoins, Wallet, HeartHandshake, Lock, Trash2, Users } from "lucide-react";
 import { useCerrarConAtras } from "../lib/atras.js";
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
 import { todayLocal } from "../lib/dates.js";
@@ -8,7 +8,7 @@ import { confirmDialog } from "../lib/confirm.js";
 import {
   formatoMonto, leerMonto, rangoMes, nombreMes, resumenPeriodo, saldosPorCaja, ordenarCajas, categoriasPara, categoriasUsadas,
   lineasIniciales, totalConteo, faltaParaCerrar, cargarFinanzas, subirRecibo, urlRecibo, guardarMovimiento, anularMovimiento,
-  guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda,
+  guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda, crearCaja,
 } from "../lib/finanzas.js";
 import { pdfInforme, pdfComprobante, compartirODescargar, fechaLarga } from "../lib/finanzasPdf.js";
 
@@ -38,8 +38,9 @@ async function achicarFoto(archivo) {
   } catch { return archivo; }
 }
 
-export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, miembros = [], miId, onCerrar }) {
-  useCerrarConAtras(true, onCerrar);
+// embebido (Eldin, 2026-12-16): es una pestaña de la barra de abajo, no una capa encima.
+export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, miembros = [], grupos = [], miId, onCerrar, embebido = false }) {
+  useCerrarConAtras(!embebido, onCerrar);
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
   const [moneda, setMoneda] = useState(estado?.moneda || "Q");
@@ -67,11 +68,15 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
 
   const pdfBase = { iglesia: iglesiaNombre, logoUrl, moneda };
 
-  return createPortal(
-    <div role="dialog" aria-label="Finanzas" style={{ position: "fixed", inset: 0, zIndex: 45, background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column" }}>
-      <div style={{ background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "calc(14px + env(safe-area-inset-top)) 16px 22px", borderRadius: "0 0 26px 26px", flexShrink: 0 }}>
+  const pantalla = (
+    <div role={embebido ? "region" : "dialog"} aria-label="Finanzas" style={embebido
+      ? { color: "var(--wf-text)" }
+      : { position: "fixed", inset: 0, zIndex: 45, background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column" }}>
+      <div style={embebido
+        ? { background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "12px 16px 16px", borderRadius: 20, margin: "0 14px" }
+        : { background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "calc(14px + env(safe-area-inset-top)) 16px 22px", borderRadius: "0 0 26px 26px", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: 720, margin: "0 auto" }}>
-          <button onClick={onCerrar} aria-label="Cerrar Finanzas" style={botonHeader}><X size={18} /></button>
+          {!embebido && <button onClick={onCerrar} aria-label="Cerrar Finanzas" style={botonHeader}><X size={18} /></button>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: "var(--wf-font-titulo)", fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em" }}>Finanzas</div>
             <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12.5, opacity: 0.85 }}>
@@ -84,7 +89,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "14px 14px calc(30px + env(safe-area-inset-bottom))" }}>
+      <div style={embebido ? { padding: "14px 14px 30px" } : { flex: 1, overflowY: "auto", padding: "14px 14px calc(30px + env(safe-area-inset-bottom))" }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
           {error && <div style={{ ...card, color: C.rojo, fontSize: 13 }}>{error}</div>}
           {!datos && !error && <div style={{ display: "flex", justifyContent: "center", padding: 40 }}><Loader2 className="animate-spin" size={26} color="var(--wf-muted)" /></div>}
@@ -123,12 +128,13 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
               {cajas.map((c) => (
                 <div key={c.id} style={filaLista}>
                   <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    {c.tipo === "ayuda" ? <HeartHandshake size={17} color={C.azul} /> : <Wallet size={17} color={C.verde} />}
-                    <span>{c.nombre}<small style={sub}>{c.tipo === "ayuda" ? "Ofrenda de amor para quien lo necesita" : c.tipo === "general" ? "Diezmos y ofrendas" : ""}</small></span>
+                    {c.tipo === "ayuda" ? <HeartHandshake size={17} color={C.azul} /> : c.tipo === "grupo" ? <Users size={17} color="#5661B3" /> : <Wallet size={17} color={C.verde} />}
+                    <span>{c.nombre}<small style={sub}>{c.tipo === "ayuda" ? "Ofrenda de amor para quien lo necesita" : c.tipo === "general" ? "Diezmos y ofrendas" : c.ministerio_id ? `Grupo ${grupos.find((g) => g.id === c.ministerio_id)?.name || ""}` : ""}</small></span>
                   </span>
                   <b>{fm(saldos[c.id] || 0)}</b>
                 </div>
               ))}
+              <button onClick={() => setVentana({ tipo: "caja" })} style={{ background: "none", border: "none", color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13.5, padding: "12px 0 2px", cursor: "pointer", fontFamily: "inherit" }}>+ Nueva caja</button>
             </div>
 
             {resumen.ingresos.length > 0 && (
@@ -184,13 +190,16 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       {ventana?.tipo === "reporte" && datos && (
         <VentanaReporte movimientos={datos.movimientos} cajas={cajas} moneda={moneda} pdfBase={pdfBase} mesInicial={mes} onCerrar={() => setVentana(null)} />
       )}
+      {ventana?.tipo === "caja" && (
+        <VentanaCaja grupos={grupos} cajas={cajas} onCerrar={() => setVentana(null)} onCreada={() => { setVentana(null); recargar(); }} />
+      )}
       {ventana?.tipo === "ajustes" && (
         <VentanaAjustes estado={estado} miembros={miembros} acceso={datos?.acceso || []} moneda={moneda}
           onMoneda={async (m) => { await cambiarMoneda(m); setMoneda(m); }} onCambioAcceso={recargar} onCerrar={() => setVentana(null)} />
       )}
-    </div>,
-    document.body
+    </div>
   );
+  return embebido ? pantalla : createPortal(pantalla, document.body);
 }
 
 const botonHeader = { background: "rgba(255,255,255,0.14)", border: "none", borderRadius: 12, width: 38, height: 38, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "inherit", flexShrink: 0 };
@@ -543,6 +552,38 @@ function VentanaAjustes({ estado, miembros, acceso, moneda, onMoneda, onCambioAc
         <button onClick={async () => { setError(null); try { await onMoneda(m.trim() || "Q"); } catch (e) { setError(e.message); } }} disabled={m.trim() === moneda} style={{ ...primaryBtn, width: "auto", padding: "9px 16px", opacity: m.trim() === moneda ? 0.5 : 1 }}>Guardar</button>
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+    </ModalShell>
+  );
+}
+
+// ---------- Caja nueva (p. ej. Ministerio infantil) ----------
+function VentanaCaja({ grupos, cajas, onCerrar, onCreada }) {
+  const [nombre, setNombre] = useState("");
+  const [grupoId, setGrupoId] = useState(null);
+  const [error, setError] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const yaTienen = new Set(cajas.map((c) => c.ministerio_id).filter(Boolean));
+  const libres = grupos.filter((g) => !yaTienen.has(g.id));
+  const elegirGrupo = (g) => { setGrupoId(g?.id || null); if (g && (!nombre.trim() || grupos.some((x) => x.name === nombre))) setNombre(g.name); };
+  const crear = async () => {
+    if (!nombre.trim()) { setError("Escribe el nombre de la caja"); return; }
+    setGuardando(true); setError(null);
+    try { await crearCaja({ nombre, ministerioId: grupoId }); onCreada(); } catch (e) { setError(e.message); setGuardando(false); }
+  };
+  return (
+    <ModalShell title="Nueva caja" icon={Wallet} color={C.verde} onClose={onCerrar}>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 4px", lineHeight: 1.5 }}>Cada caja lleva su propio dinero, sin mezclarse con la caja general. Por ejemplo, lo que junta un grupo con sus ventas.</p>
+      {libres.length > 0 && (<>
+        <label style={lbl}>¿Es de un grupo?</label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          <button onClick={() => elegirGrupo(null)} style={pill(!grupoId)}>No</button>
+          {libres.map((g) => <button key={g.id} onClick={() => elegirGrupo(g)} style={pill(grupoId === g.id)}>{g.name}</button>)}
+        </div>
+      </>)}
+      <label style={lbl}>Nombre de la caja</label>
+      <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 60))} placeholder="Ej.: Ministerio infantil, Pro templo…" style={inputStyle} />
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      <button onClick={crear} disabled={guardando} style={{ ...primaryBtn, marginTop: 14, padding: 12, opacity: guardando ? 0.6 : 1 }}>{guardando ? "Creando…" : "Crear caja"}</button>
     </ModalShell>
   );
 }
