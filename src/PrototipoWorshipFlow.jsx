@@ -69,7 +69,6 @@ import { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras } from "./lib/atras.js";
 import { suscribirComandos, resolverComando, TEXTO_ACCION } from "./lib/controlRemoto.js";
 import ControlRemoto from "./components/ControlRemoto.jsx";
-import Finanzas from "./components/Finanzas.jsx";
 import { estadoFinanzas } from "./lib/finanzas.js";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
 import { BarraPrueba } from "./components/PruebaPlan.jsx";
@@ -79,6 +78,7 @@ import { idEquipo, esteEquipoLleva } from "./lib/equipo.js";
 export { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 
 // El editor de diapositivas (solo escritorio) se descarga recién la primera vez que se abre.
+const Finanzas = lazy(() => import("./components/Finanzas.jsx")); // solo quien ve Finanzas lo descarga
 const EditorDiapositivas = lazy(() => import("./components/EditorDiapositivas.jsx"));
 
 // ---------- Vista de celular: se activa sola según el ancho real de la pantalla, no un dispositivo fijo ----------
@@ -2975,8 +2975,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       {/* Finanzas como pestaña de la barra (Eldin, 2026-12-16), solo para quien la ve. */}
       {tab === "finanzas" && (finanzasEstado?.veo || finanzasEstado?.parcial) && (
         <ConPlan funcion="finanzas" onCerrar={() => setTab("inicio")}>
-          <Finanzas embebido estado={finanzasEstado} iglesiaId={perfil?.iglesia_id} iglesiaNombre={myIglesia.nombre} logoUrl={myIglesia.logoUrl}
-            miembros={usuariosReales} grupos={ministries} miId={userId} onCerrar={() => setTab("inicio")} />
+          <Suspense fallback={null}><Finanzas embebido estado={finanzasEstado} iglesiaId={perfil?.iglesia_id} iglesiaNombre={myIglesia.nombre} logoUrl={myIglesia.logoUrl}
+            miembros={usuariosReales} grupos={ministries} miId={userId} onCerrar={() => setTab("inicio")} /></Suspense>
         </ConPlan>
       )}
       {controlRemotoAbierto && puedeControlRemoto && (

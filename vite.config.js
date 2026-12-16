@@ -58,6 +58,8 @@ export default defineConfig({
       // descargue con cada actualización. Se bajan de internet la vez que alguien importa algo.
       injectManifest: {
         globIgnores: ['**/pdf-*.js', '**/pdf.worker*', '**/mammoth*.js', '**/*-legacy-*.js', '**/*-legacy.js'],
+        // El archivo principal pasó de 2 MiB (2026-12-16) y Vercel no publicaba: con este límite sigue entrando al precache.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
       // El script que este plugin inyecta solo cuando injectRegister queda en su valor por defecto
       // ('auto') es un registro "pelado" -- ni chequea updates activamente ni recarga la página cuando
