@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, ChevronLeft, ChevronRight, Plus, Minus, FileText, Camera, Paperclip, Settings, Loader2, Check, Ban, HandCoins, Wallet, HeartHandshake, Lock, Trash2, Users } from "lucide-react";
 import { useCerrarConAtras } from "../lib/atras.js";
-import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
+import { ModalShell, inputStyle, primaryBtn, addBtnStyle, EncabezadoPestana } from "../pantallas/compartido.jsx";
 import { todayLocal } from "../lib/dates.js";
 import { confirmDialog } from "../lib/confirm.js";
 import {
@@ -82,11 +82,20 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
     <div role={embebido ? "region" : "dialog"} aria-label="Finanzas" style={embebido
       ? { color: "var(--wf-text)" }
       : { position: "fixed", inset: 0, zIndex: 45, background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column" }}>
-      <div style={embebido
-        ? { background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "12px 16px 16px", borderRadius: 20, margin: "0 14px" }
-        : { background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "calc(14px + env(safe-area-inset-top)) 16px 22px", borderRadius: "0 0 26px 26px", flexShrink: 0 }}>
+      {embebido ? (
+        // Mismo encabezado que las demás pestañas (EncabezadoPestana), con el mes y el engrane.
+        <div style={{ maxWidth: 720, margin: "0 auto", padding: "20px 14px 0" }}>
+          <EncabezadoPestana titulo="Finanzas" style={{ marginBottom: 0 }} subtitulo={<div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <button onClick={() => moverMes(-1)} aria-label="Mes anterior" style={flechaMes}><ChevronLeft size={16} /></button>
+            <span>{nombreMes(mes.anio, mes.mes)}</span>
+            <button onClick={() => moverMes(1)} aria-label="Mes siguiente" disabled={esMesActual} style={{ ...flechaMes, opacity: esMesActual ? 0.3 : 1 }}><ChevronRight size={16} /></button>
+          </div>}
+            acciones={completo && <button onClick={() => setVentana({ tipo: "ajustes" })} aria-label="Quién ve las finanzas y moneda" style={{ ...botonHeader, background: "var(--wf-hover)", color: "var(--wf-heading)" }}><Settings size={18} /></button>} />
+        </div>
+      ) : (
+      <div style={{ background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "calc(14px + env(safe-area-inset-top)) 16px 22px", borderRadius: "0 0 26px 26px", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: 720, margin: "0 auto" }}>
-          {!embebido && <button onClick={onCerrar} aria-label="Cerrar Finanzas" style={botonHeader}><X size={18} /></button>}
+          <button onClick={onCerrar} aria-label="Cerrar Finanzas" style={botonHeader}><X size={18} /></button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: "var(--wf-font-titulo)", fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em" }}>Finanzas</div>
             <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12.5, opacity: 0.85 }}>
@@ -98,6 +107,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
           {completo && <button onClick={() => setVentana({ tipo: "ajustes" })} aria-label="Quién ve las finanzas y moneda" style={botonHeader}><Settings size={18} /></button>}
         </div>
       </div>
+      )}
 
       <div style={embebido ? { padding: "14px 14px 30px" } : { flex: 1, overflowY: "auto", padding: "14px 14px calc(30px + env(safe-area-inset-bottom))" }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
