@@ -46,7 +46,7 @@ import { estaEnPredicacion, perteneceA, temporizadorActivo, iniciarTemporizador,
 import { isUpcoming, compareByDay, formatFullDate, formatHora } from "./lib/dates.js";
 import { CLAVES_TUTORIAL, pasosBienvenida, pasosEventos, pasosEvento, pasosCanciones, pasosEditorCancion, pasosEnVivo, marcarTutorialVisto, reiniciarTutoriales } from "./lib/tutoriales.js";
 import { esCultoDemo } from "./lib/guiaCultoDemo.js";
-import { Eye, WifiOff, EyeOff, ChevronRight, Bell, Pencil, Check, LayoutGrid, Home, Music, Calendar, MessageCircle, Radio, Image as ImgIcon, Settings, X, Gift } from "lucide-react";
+import { Eye, WifiOff, EyeOff, ChevronRight, Bell, Pencil, Check, LayoutGrid, Home, Music, Calendar, MessageCircle, Radio, Image as ImgIcon, Settings, X, Gift, Wallet } from "lucide-react";
 import AppLogo from "./AppLogo.jsx";
 import Tour from "./components/Tour.jsx";
 import ImportarCancionesPdf from "./components/ImportarCancionesPdf.jsx";
@@ -2185,7 +2185,6 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [controlRemotoAbierto, setControlRemotoAbierto] = useState(false);
   // Finanzas (Eldin, 2026-12-16): la base dice si esta persona la ve (fundador o designado, y la iglesia con Finanzas prendido).
   const [finanzasEstado, setFinanzasEstado] = useState(null);
-  const [finanzasAbierta, setFinanzasAbierta] = useState(false);
   useEffect(() => { if (userId) estadoFinanzas().then(setFinanzasEstado); }, [userId]);
   const puedeControlRemoto = canControlLive && !!(liveEventId || liveLibre) && !llevoLaTransmision && !practica;
   useEffect(() => { if (!puedeControlRemoto) setControlRemotoAbierto(false); }, [puedeControlRemoto]);
@@ -2538,8 +2537,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const goToEvent = (id) => requestLeaveSongEditor(() => { setSelectedEventId(id); setOpenSong(null); setSelectedMinistryId(null); setTab("eventos"); });
 
   // Pestañas de la barra de abajo (una sola lista: la usan la barra y el deslizar de lado).
-  const pestanasNav = [["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["asistente", "Asistente", MessageCircle], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
+  const pestanasNav = [["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["finanzas", "Finanzas", Wallet], ["asistente", "Asistente", MessageCircle], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
     .filter(([val]) => !isCompact || (val !== "envivo" && val !== "proyeccion")) // Control en vivo/Proyección son de escritorio: en celular no aparecen
+    .filter(([val]) => val !== "finanzas" || !!finanzasEstado?.veo) // Finanzas: solo el fundador y quienes él designe (lib/finanzas.js)
     .filter(([val]) => val !== "ministerios" || canSeeGrupos) // Grupos: solo admins o quien lidera al menos uno
     .filter(([val]) => val !== "canciones" || canSeeCanciones) // Canciones: solo admins, músicos o rol con "ver_canciones"
     .filter(([val]) => val !== "asistente"); // Escondido a propósito (2026-09-30, pedido de Eldin: no convence todavía) — el código y la
@@ -2560,7 +2560,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [entradaPestana, setEntradaPestana] = useState(null); // "right" | "left" | null: animación de entrada
   const deslizarPestanaRef = useRef(null);
   deslizarPestanaRef.current = () => {
-    if (["envivo", "proyeccion"].includes(tab) || openSong || selectedEventId || selectedMinistryId || finanzasAbierta || controlRemotoAbierto) return null;
+    if (["envivo", "proyeccion"].includes(tab) || openSong || selectedEventId || selectedMinistryId || controlRemotoAbierto) return null;
     const lista = pestanasNav.map(([val]) => val).filter((val) => !pestanaDeshabilitada(val));
     const i = lista.indexOf(tab);
     if (i < 0) return null;
@@ -2820,7 +2820,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           teclado abierto, casi no quedaba espacio para la letra (Eldin, 2026-12-06). Queda solo una franja
           del color del encabezado detrás de la hora/batería del teléfono. */}
       {editandoCancion && <div aria-hidden="true" style={{ position: "sticky", top: 0, zIndex: 150, height: "env(safe-area-inset-top)", background: "var(--wf-brand-primary)", flexShrink: 0 }} />}
-      {verBarraBeneficio && !editandoCancion && !finanzasAbierta && tab !== "envivo" && tab !== "proyeccion" && (
+      {verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && (
         <div style={{ position: "sticky", top: 0, zIndex: 150, background: "#E8821E", color: "#16324F", padding: "calc(8px + env(safe-area-inset-top)) 10px 8px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700 }}>
           <Gift size={17} style={{ flexShrink: 0 }} />
           <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>{textoBarraBeneficio(planIglesia.beneficio)}</span>
@@ -2832,7 +2832,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {/* Prueba gratis de 14 días: barra arriba con los días que quedan (solo administradores). */}
-      {!verBarraBeneficio && !editandoCancion && !finanzasAbierta && tab !== "envivo" && tab !== "proyeccion" && <BarraPrueba />}
+      {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && <BarraPrueba />}
 
       {/* Ventana del beneficio: explica el beneficio, los días que quedan y deja activarlo o dejarlo para después. */}
       {verVentanaBeneficio && tab !== "envivo" && tab !== "proyeccion" && (
@@ -2970,12 +2970,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       <div key={tab} className={entradaPestana ? `song-slide-in-${entradaPestana}` : undefined} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setEntradaPestana(null); }}
         style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "inicio" && (
-        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null} onFinanzas={finanzasEstado?.veo ? () => setFinanzasAbierta(true) : null} />
+        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null} />
       )}
-      {finanzasAbierta && finanzasEstado?.veo && (
-        <ConPlan funcion="finanzas" onCerrar={() => setFinanzasAbierta(false)}>
-          <Finanzas estado={finanzasEstado} iglesiaId={perfil?.iglesia_id} iglesiaNombre={myIglesia.nombre} logoUrl={myIglesia.logoUrl}
-            miembros={usuariosReales} miId={userId} onCerrar={() => setFinanzasAbierta(false)} />
+      {/* Finanzas como pestaña de la barra (Eldin, 2026-12-16), solo para quien la ve. */}
+      {tab === "finanzas" && finanzasEstado?.veo && (
+        <ConPlan funcion="finanzas" onCerrar={() => setTab("inicio")}>
+          <Finanzas embebido estado={finanzasEstado} iglesiaId={perfil?.iglesia_id} iglesiaNombre={myIglesia.nombre} logoUrl={myIglesia.logoUrl}
+            miembros={usuariosReales} grupos={ministries} miId={userId} onCerrar={() => setTab("inicio")} />
         </ConPlan>
       )}
       {controlRemotoAbierto && puedeControlRemoto && (
