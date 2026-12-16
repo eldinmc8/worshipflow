@@ -9,7 +9,7 @@
 // 2) Barra arriba en la app para los administradores que todavía pueden activarlo. Se cierra con la X y vuelve a
 //    salir al día siguiente (en ese equipo) hasta que lo active o venza el plazo.
 
-import { beneficioPorGrupo, estadoBeneficio, fechaBeneficio } from "./beneficios.js";
+import { beneficioPorGrupo, estadoBeneficio, fechaBeneficio, ofertaCorta } from "./beneficios.js";
 import { enlacePago, pagosConfigurados } from "./paddle.js";
 
 const LLAVE = "wf_ir_a_suscribirse";
@@ -72,7 +72,7 @@ export function cerrarBarraHoy(iglesiaId, d = new Date()) {
 export function textoBarraBeneficio(beneficio) {
   const info = beneficioPorGrupo(beneficio?.grupo);
   if (!info) return "";
-  const meses = `${info.mesesGratis} ${info.mesesGratis === 1 ? "mes" : "meses"} gratis`;
+  const meses = ofertaCorta(info);
   const fecha = fechaBeneficio(beneficio.plazo_hasta);
   return `Activa tu beneficio de ${meses}${fecha ? ` (hasta ${fecha})` : ""}`;
 }

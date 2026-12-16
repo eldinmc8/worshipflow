@@ -12,6 +12,9 @@ export const BENEFICIOS: Record<string, { precio: string; descuento: string; mes
   fase_1: { precio: "pri_01m8550jkvw6knwnp44jb444x2", descuento: "dsc_01m855casnfv0hsnf33bmt7tdd", mesesGratis: 6, mesesPrecio: null },
   fase_2: { precio: "pri_01m85528sbaq8syzzk1t6nb314", descuento: "dsc_01m855jk1be461vfk333b0qa6w", mesesGratis: 3, mesesPrecio: 6 },
   lista_espera: { precio: "pri_01m7pbervbwqyafheyppmyn6pk", descuento: "dsc_01m855mkdcshmcac7k2nwt0bj8", mesesGratis: 1, mesesPrecio: 3 },
+  // Reto de diciembre (2026-12-16): precio normal de Iglesia mensual + el descuento de la lista de espera = 3 meses a
+  // $9.99 sin mes gratis. El precio es el normal, así que solo se reconoce por el descuento o la marca.
+  reto_diciembre: { precio: "pri_01m7p57kacjcsmn0db54164mr6", descuento: "dsc_01m855mkdcshmcac7k2nwt0bj8", mesesGratis: 0, mesesPrecio: 3 },
 };
 
 // Precios propios de los grupos → plan Iglesia (el periodo sale del ciclo de cobro del precio).
@@ -60,7 +63,7 @@ export function esSuscripcionDelBeneficio(sub: any, grupo: string): boolean {
   if (sub.custom_data?.beneficio === grupo) return true;
   // deno-lint-ignore no-explicit-any
   const precios = (sub.items ?? []).map((i: any) => i?.price?.id);
-  return grupo !== "lista_espera" && precios.includes(b.precio);
+  return grupo !== "lista_espera" && grupo !== "reto_diciembre" && precios.includes(b.precio);
 }
 
 // Cambios extra por el beneficio, que se suman a los de cambiosPorSuscripcion. null = nada que cambiar.

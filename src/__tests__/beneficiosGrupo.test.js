@@ -10,12 +10,21 @@ const CUANDO = "2026-12-01T15:00:00.000Z";
 
 describe("ids de Paddle por grupo", () => {
   it("la app y el webhook usan los mismos precios, descuentos y meses", () => {
-    for (const g of ["fase_1", "fase_2", "lista_espera"]) {
+    for (const g of ["fase_1", "fase_2", "lista_espera", "reto_diciembre"]) {
       expect(WEBHOOK[g]).toEqual({ precio: FRONT[g].precio, descuento: FRONT[g].descuento, mesesGratis: FRONT[g].mesesGratis, mesesPrecio: FRONT[g].mesesPrecio });
     }
     expect(FRONT.fase_1).toMatchObject({ precio: "pri_01m8550jkvw6knwnp44jb444x2", descuento: "dsc_01m855casnfv0hsnf33bmt7tdd" });
     expect(FRONT.fase_2).toMatchObject({ precio: "pri_01m85528sbaq8syzzk1t6nb314", descuento: "dsc_01m855jk1be461vfk333b0qa6w" });
     expect(FRONT.lista_espera).toMatchObject({ precio: "pri_01m7pbervbwqyafheyppmyn6pk", descuento: "dsc_01m855mkdcshmcac7k2nwt0bj8" });
+    // Reto de diciembre: el precio normal de Iglesia mensual (sin prueba) con el descuento de la lista de espera.
+    expect(FRONT.reto_diciembre).toMatchObject({ precio: "pri_01m7p57kacjcsmn0db54164mr6", descuento: FRONT.lista_espera.descuento, mesesGratis: 0, mesesPrecio: 3 });
+  });
+
+  it("reto de diciembre: sin nada gratis, 3 meses de precio desde que se activa", () => {
+    expect(fechasBeneficio("reto_diciembre", CUANDO)).toMatchObject({ beneficio_gratis_hasta: CUANDO, beneficio_precio_hasta: "2027-03-01T15:00:00.000Z" });
+    const normal = { items: [{ price: { id: FRONT.reto_diciembre.precio } }] };
+    expect(esSuscripcionDelBeneficio(normal, "reto_diciembre")).toBe(false);
+    expect(esSuscripcionDelBeneficio({ ...normal, discount: { id: FRONT.reto_diciembre.descuento } }, "reto_diciembre")).toBe(true);
   });
 });
 

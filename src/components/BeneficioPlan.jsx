@@ -46,13 +46,15 @@ export function TarjetaBeneficio({ plan, correo, puedeActivar, teamName }) {
         {fila("Grupo", info.nombre)}
         {activo ? (
           <>
-            {fila("Lo gratis termina", fechaBeneficio(b.gratis_hasta) || "—")}
+            {info.mesesGratis > 0 && fila("Lo gratis termina", fechaBeneficio(b.gratis_hasta) || "—")}
             {fila("Sube a precio normal", info.mesesPrecio == null ? "Nunca: precio especial para siempre" : fechaBeneficio(b.precio_hasta) || "—")}
           </>
         ) : (
           <>
-            {fila("Lo gratis", `${info.mesesGratis} ${info.mesesGratis === 1 ? "mes" : "meses"} desde que lo actives`)}
-            {fila("Sube a precio normal", info.mesesPrecio == null ? "Nunca: precio especial para siempre" : `${info.mesesPrecio} meses después de lo gratis`)}
+            {info.mesesGratis > 0
+              ? fila("Lo gratis", `${info.mesesGratis} ${info.mesesGratis === 1 ? "mes" : "meses"} desde que lo actives`)
+              : fila("Precio especial", `$9.99 al mes, ${info.mesesPrecio} meses desde que lo actives`)}
+            {fila("Sube a precio normal", info.mesesPrecio == null ? "Nunca: precio especial para siempre" : info.mesesGratis > 0 ? `${info.mesesPrecio} meses después de lo gratis` : `${info.mesesPrecio} meses después de activarlo`)}
             {b.plazo_hasta && fila("Actívalo antes del", fechaBeneficio(b.plazo_hasta))}
           </>
         )}

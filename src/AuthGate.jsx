@@ -11,6 +11,7 @@ import { pedidoCrear, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 import { leerCodigoDeUrl, codigoPendiente, solicitarIngreso, miSolicitud, olvidarCodigo, nombreDeSesion } from "./lib/unirse.js";
 import { validarPassword } from "./lib/passwordSegura.js";
 import { leerSuscribirseDeUrl, guardarPendiente, hayPendiente } from "./lib/suscribirse.js";
+import { leerRetoDeUrl, guardarPedidoReto } from "./lib/retoDiciembre.js";
 import MedidorPassword from "./MedidorPassword.jsx";
 import UsersAdmin from "./UsersAdmin.jsx";
 import RolesAdmin from "./RolesAdmin.jsx";
@@ -53,6 +54,8 @@ export default function AuthGate() {
   const [codigoUnirseUrl] = useState(() => leerCodigoDeUrl());
   // Enlace ?suscribirse de los correos (activar el beneficio en un toque, ver lib/suscribirse.js): se guarda en este
   // equipo para seguir al pago después de iniciar sesión, aunque Google regrese sin el ?suscribirse.
+  // Enlace ?reto de los correos del reto de diciembre: se guarda para abrir el paso a paso al entrar.
+  useState(() => { if (leerRetoDeUrl()) guardarPedidoReto(); return null; });
   const [vieneASuscribirse] = useState(() => {
     if (leerSuscribirseDeUrl()) { guardarPendiente(); return true; }
     return hayPendiente();

@@ -13,7 +13,9 @@ export default function VentanaBeneficio({ beneficio, onActivar, onAhoraNo, ahor
   return (
     <ModalShell title={`Tu beneficio: ${info.nombre}`} icon={Gift} color="var(--wf-brand-accent)" onClose={onAhoraNo}>
       <p style={{ fontSize: 13.5, lineHeight: 1.55, color: "var(--wf-text-2)", margin: "0 0 12px" }}>
-        Gracias por ser de las primeras iglesias en usar WorshipFlow. Esto es lo que tenemos para tu iglesia (grupo: {info.nombre}):
+        {info.mesesGratis > 0
+          ? <>Gracias por ser de las primeras iglesias en usar WorshipFlow. Esto es lo que tenemos para tu iglesia (grupo: {info.nombre}):</>
+          : <>¡Felicidades! Tu iglesia completó el {info.nombre}. Esto es lo que ganaron:</>}
       </p>
       <div style={{ background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "10px 12px", marginBottom: 12 }}>
         {lineasBeneficio(beneficio.grupo).map((t, i) => (
@@ -26,7 +28,7 @@ export default function VentanaBeneficio({ beneficio, onActivar, onAhoraNo, ahor
         </div>
       )}
       <div style={{ fontSize: 12.5, lineHeight: 1.5, color: "var(--wf-text-2)", marginBottom: 14 }}>
-        Registra tu tarjeta en 2 minutos: <b>hoy no se cobra nada</b>. Si no lo activas a tiempo, tu iglesia pasa al plan Gratis y <b>no se borra ningún dato</b>. Puedes cancelar cuando quieras y tienes 14 días de reembolso en cualquier pago.
+        {info.mesesGratis > 0 ? <>Registra tu tarjeta en 2 minutos: <b>hoy no se cobra nada</b>.</> : <>Se activa en 2 minutos con tu tarjeta: <b>el primer cobro es de $9.99</b>.</>} Si no lo activas a tiempo, tu iglesia pasa al plan Gratis y <b>no se borra ningún dato</b>. Puedes cancelar cuando quieras y tienes 14 días de reembolso en cualquier pago.
       </div>
       <button onClick={onActivar} style={{ ...primaryBtn, width: "100%" }}>Activar beneficio</button>
       <button onClick={onAhoraNo} style={{ ...addBtnStyle, width: "100%", justifyContent: "center", marginTop: 8, marginBottom: 0 }}>Ahora no</button>

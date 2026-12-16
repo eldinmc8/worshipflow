@@ -5,6 +5,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { FileUp, Globe, Plus, Search, Heart, Pencil, Paperclip, Trash2, ListMusic, Music, Minus, FileText, Image as ImgIcon, Link2, ArrowLeft, ChevronDown, Radio, Pause, Users, Play, PencilLine, ChevronLeft, ChevronRight, RefreshCw, X, Check, ClipboardPaste, Lock, CheckSquare, Square } from "lucide-react";
 import { usePlan, permite, abrirPlanes } from "../lib/planes.js";
+import { registrarModoMusico } from "../lib/retoDiciembre.js";
 import { acordeEn, usePreferencias, lineaEn, setInstrumento, cambiarLetraCancion, LETRA_CANCION_MIN, LETRA_CANCION_MAX } from "../lib/preferencias.js";
 import { cambiosPorPosicion, semitonosCambio, tonoMas, textoCambio, INSTRUMENTOS, instrumentoPorValor } from "../lib/cambioTono.js";
 import { COLOR_CAMBIO } from "../components/CambioTono.jsx";
@@ -679,6 +680,8 @@ function AdjuntosModal({ song, iglesiaId, puedeEditar, onClose, onCambio }) {
 
 export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = "biblioteca", keyOriginal, autoInicio = false, alTerminar, onBack, onEdit, onTranspose, onDelete, onPrev, onNext, prevTitle, nextTitle, positionLabel, positionDonde = "en el setlist", enterDirection, structureOverride, liveSync, iglesiaId, notasCtx, onAdjuntosChange }) {
   const modoMusicoPermitido = permite(usePlan(), "modo_musico");
+  // Reto de diciembre: abrir una canción aquí (la vista del músico) cuenta como usar el Modo Músico.
+  useEffect(() => { registrarModoMusico(); }, []);
   // Letra y acordes más grandes en tablet (Eldin, 2026-12-12); A− / A+ lo ajusta y se guarda en el equipo.
   const { letraCancion } = usePreferencias();
   const [, setAnchoVentana] = useState(0);

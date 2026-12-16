@@ -812,20 +812,23 @@ function PagarConPaddle() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (beneficio && estado !== "invalido") {
+    const sinGratis = !beneficio.mesesGratis;
     const gratis = `${beneficio.mesesGratis} ${beneficio.mesesGratis === 1 ? "mes" : "meses"} gratis`;
     const despues = beneficio.mesesPrecio == null ? "precio especial para siempre" : `${beneficio.mesesPrecio} meses con precio especial`;
+    // Reto de diciembre: sin nada gratis, 3 meses a $9.99 desde el primer cobro.
+    const oferta = sinGratis ? `${beneficio.mesesPrecio} meses del plan Iglesia a $9.99 al mes y después el precio normal` : `${gratis} del plan Iglesia y después ${despues}`;
     return (
       <Legal ruta="/web/pagar" titulo={estado === "listo" ? "¡Gracias!" : "Activar tu beneficio"}>
         {estado === "listo" ? (
           <>
-            <p>¡Listo! Activaste tu beneficio <strong>{beneficio.nombre}</strong>: {gratis} del plan Iglesia y después {despues}. En unos segundos tu iglesia ya lo tiene activo; si la app ya estaba abierta, ciérrala y vuelve a abrirla.</p>
+            <p>¡Listo! Activaste tu beneficio <strong>{beneficio.nombre}</strong>: {oferta}. En unos segundos tu iglesia ya lo tiene activo; si la app ya estaba abierta, ciérrala y vuelve a abrirla.</p>
             <p>Las fechas exactas las ves en la app, en <strong>Ajustes → Plan</strong>. Paddle te mandó el recibo por correo; desde ahí también puedes cancelar.</p>
             <p><Boton href={URL_APP} mismaPestana>Volver a WorshipFlow</Boton></p>
           </>
         ) : (
           <>
-            <p>Beneficio <strong>{beneficio.nombre}</strong>: {gratis} del plan Iglesia y después {despues}. El descuento ya va aplicado. El pago lo procesa <strong>Paddle.com</strong>, nuestro revendedor oficial, de forma segura.</p>
-            <p>Hoy no se te cobra nada: pedimos tu tarjeta para que, al terminar lo gratis, la suscripción siga sin interrupciones. Si cancelas o el pago falla, tu iglesia pasa al plan Gratis sin perder nada, pero el beneficio solo se puede usar una vez.</p>
+            <p>Beneficio <strong>{beneficio.nombre}</strong>: {oferta}. El descuento ya va aplicado. El pago lo procesa <strong>Paddle.com</strong>, nuestro revendedor oficial, de forma segura.</p>
+            <p>{sinGratis ? "El primer cobro de $9.99 se hace hoy y los siguientes cada mes." : "Hoy no se te cobra nada: pedimos tu tarjeta para que, al terminar lo gratis, la suscripción siga sin interrupciones."} Si cancelas o el pago falla, tu iglesia pasa al plan Gratis sin perder nada, pero el beneficio solo se puede usar una vez.</p>
             {error && <p style={{ color: "#C23B32" }}>{error}</p>}
             <p style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <Boton onClick={() => abrir()}>{estado === "espera" ? "Continuar al pago" : estado === "cerrado" || estado === "error" ? "Volver a abrir el pago" : "Abrir el pago"}</Boton>

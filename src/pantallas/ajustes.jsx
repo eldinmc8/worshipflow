@@ -241,7 +241,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   const infoBeneficio = beneficioPorGrupo(plan?.beneficio?.grupo);
   const estadoBen = estadoBeneficio(plan?.beneficio);
   const textoBeneficio = !infoBeneficio ? "" : estadoBen === "activo"
-    ? `${infoBeneficio.nombre} · gratis hasta ${fechaBeneficio(plan.beneficio.gratis_hasta)}`
+    ? (infoBeneficio.mesesGratis > 0 ? `${infoBeneficio.nombre} · gratis hasta ${fechaBeneficio(plan.beneficio.gratis_hasta)}` : `${infoBeneficio.nombre} · $9.99 hasta ${fechaBeneficio(plan.beneficio.precio_hasta)}`)
     : estadoBen === "disponible" ? `${infoBeneficio.nombre} · beneficio por activar` : `${infoBeneficio.nombre} · plazo vencido`;
   const TITULOS = { cuenta: "Mi cuenta", fechas: "Mis próximas fechas", avisos: "Notificaciones", apariencia: "Apariencia", dispositivo: "Este dispositivo", proyeccion: "Proyección y pantallas", sinconexion: "Usar sin conexión", identidad: "Identidad y horario", ayuda: "Ayuda y contacto", avanzado: "Avanzado" };
 

@@ -5,7 +5,8 @@ import { guardarPedidoCrear, pedidoCrear, olvidarPedidoCrear, nombreSugerido, VI
 
 describe("beneficio por correo al crear la iglesia", () => {
   it("los grupos son los mismos que conoce la app", () => {
-    expect([...GRUPOS_BENEFICIO].sort()).toEqual(Object.keys(BENEFICIOS).sort());
+    // El reto de diciembre no se da por correo: se gana en la app.
+    expect([...GRUPOS_BENEFICIO].sort()).toEqual(Object.keys(BENEFICIOS).filter((g) => g !== "reto_diciembre").sort());
   });
   it("pone grupo y plazo de la lista", () => {
     expect(datosBeneficioDeLista({ grupo: "lista_espera", plazo_hasta: "2026-12-31T00:00:00Z" }))

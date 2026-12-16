@@ -3,6 +3,7 @@
 // Aquí solo se muestran los planes y se ponen candados en la app para que nadie choque contra un error.
 import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient.js";
+import { cargarReto } from "./retoDiciembre.js";
 
 // Los planes y el cuadro comparativo viven en planesDatos.js (sin Supabase) para que la página web los use
 // también al publicar (vite.config.js arma con ellos el texto para Google).
@@ -18,9 +19,10 @@ const listeners = new Set();
 const avisar = () => listeners.forEach((fn) => fn(actual));
 
 export function recargarPlan() {
-  pedido = supabase.rpc("mi_plan").then(({ data, error }) => {
+  // El reto de diciembre (lib/retoDiciembre.js) viaja junto al plan: abre el Modo Músico y muestra la barra del reto.
+  pedido = Promise.all([supabase.rpc("mi_plan"), cargarReto()]).then(([{ data, error }, reto]) => {
     // Si falla (sin conexión, migración aún no aplicada), no se bloquea nada: la base igual protege.
-    actual = error ? null : data;
+    actual = error ? null : (data && reto ? { ...data, reto } : data);
     avisar();
     return actual;
   });
@@ -41,6 +43,8 @@ export function usePlan() {
 // ¿El plan permite esta función? Mientras no se sabe el plan, se permite (no se traban cultos por red).
 export function permite(plan, funcion) {
   if (!plan?.limites) return true;
+  // Reto de diciembre: mientras está abierto, el Modo Músico se abre también en Gratis.
+  if (funcion === "modo_musico" && plan.reto?.modo_musico) return true;
   return plan.limites[funcion] !== false;
 }
 

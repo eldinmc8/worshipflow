@@ -74,6 +74,8 @@ import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
 import { BarraPrueba } from "./components/PruebaPlan.jsx";
 import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio } from "./lib/suscribirse.js";
 import VentanaBeneficio from "./components/VentanaBeneficio.jsx";
+import { BarraReto, VentanaReto } from "./components/RetoDiciembre.jsx";
+import { hayPedidoReto, olvidarPedidoReto } from "./lib/retoDiciembre.js";
 import { idEquipo, esteEquipoLleva } from "./lib/equipo.js";
 export { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 
@@ -1642,6 +1644,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       irAPagoBeneficio();
     } else irAPlan();
   }, [planIglesia]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Reto de diciembre: ventana del paso a paso. El enlace ?reto de los correos la abre en cuanto se sabe el plan.
+  const [retoAbierto, setRetoAbierto] = useState(false);
+  useEffect(() => {
+    if (!planIglesia || !hayPedidoReto()) return;
+    olvidarPedidoReto();
+    if (planIglesia.reto?.elegible) setRetoAbierto(true);
+  }, [planIglesia]); // eslint-disable-line react-hooks/exhaustive-deps
   // Barra arriba: se cierra por hoy (en este equipo) y vuelve al día siguiente.
   const [barraCerradaDia, setBarraCerradaDia] = useState(() => (barraCerradaHoy(perfil?.iglesia_id) ? hoyLocal() : null));
   // Con una canción abierta (editándola o leyéndola, desde Canciones o desde el setlist) se esconden el
@@ -2850,6 +2859,18 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
 
       {/* Prueba gratis de 14 días: barra arriba con los días que quedan (solo administradores). */}
       {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && <BarraPrueba />}
+      {/* Reto de diciembre (Eldin, 2026-12-16): barra con lo que van logrando; abre el paso a paso. */}
+      {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && <BarraReto onAbrir={() => setRetoAbierto(true)} />}
+      {retoAbierto && (
+        <VentanaReto onClose={() => setRetoAbierto(false)} onActivar={puedeActivarBeneficio(planIglesia) ? irAPagoBeneficio : null}
+          acciones={{
+            canciones: canSeeCanciones ? () => setTab("canciones") : null,
+            invitar: realIsAdmin && onGoToUsuarios ? onGoToUsuarios : null,
+            grupos: () => setTab("ministerios"),
+            eventos: () => setTab("eventos"),
+            transmitir: canStartLive ? () => setTab("envivo") : null,
+          }} />
+      )}
 
       {/* Ventana del beneficio: explica el beneficio, los días que quedan y deja activarlo o dejarlo para después. */}
       {verVentanaBeneficio && tab !== "envivo" && tab !== "proyeccion" && (
