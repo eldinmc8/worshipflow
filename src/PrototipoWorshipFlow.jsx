@@ -2537,6 +2537,81 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // razón que el nav inferior — si no, podía quedar "pegada" una canción o ministerio de otra pestaña.
   const goToEvent = (id) => requestLeaveSongEditor(() => { setSelectedEventId(id); setOpenSong(null); setSelectedMinistryId(null); setTab("eventos"); });
 
+  // Pestañas de la barra de abajo (una sola lista: la usan la barra y el deslizar de lado).
+  const pestanasNav = [["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["asistente", "Asistente", MessageCircle], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
+    .filter(([val]) => !isCompact || (val !== "envivo" && val !== "proyeccion")) // Control en vivo/Proyección son de escritorio: en celular no aparecen
+    .filter(([val]) => val !== "ministerios" || canSeeGrupos) // Grupos: solo admins o quien lidera al menos uno
+    .filter(([val]) => val !== "canciones" || canSeeCanciones) // Canciones: solo admins, músicos o rol con "ver_canciones"
+    .filter(([val]) => val !== "asistente"); // Escondido a propósito (2026-09-30, pedido de Eldin: no convence todavía) — el código y la
+    // Edge Function siguen intactos para retomarlo más adelante; para reactivarlo, volver a
+    // `val !== "asistente" || realIsAdmin`.
+  const pestanaDeshabilitada = (val) => ((val === "envivo" || val === "proyeccion") && (!liveEvent || !canControlLive));
+  const irAPestana = (val) => requestLeaveSongEditor(() => {
+    // Cambiar de pestaña siempre lleva a la RAÍZ de esa pestaña — si no se limpian estos
+    // tres, quedaban "pegados" (ej. abrir una canción desde un evento y luego, sin volver
+    // antes, tocar otra pestaña dejaba esa canción/evento fantasma abierto por debajo).
+    setTab(val); setSelectedEventId(null); setOpenSong(null); setSelectedMinistryId(null); setNavAbierta(false);
+  });
+
+  // Deslizar el dedo de lado para pasar a la pestaña de al lado (Eldin, 2026-12-16). Solo en la
+  // portada de cada pestaña (sin canción, evento ni grupo abierto, que tienen sus propios deslizamientos)
+  // y nunca en En vivo/Pantalla. No se activa si el dedo empieza en algo que ya se desliza de lado
+  // (calendario, filas con scroll horizontal, campos de texto, sliders) ni en ventanas encima.
+  const [entradaPestana, setEntradaPestana] = useState(null); // "right" | "left" | null: animación de entrada
+  const deslizarPestanaRef = useRef(null);
+  deslizarPestanaRef.current = () => {
+    if (["envivo", "proyeccion"].includes(tab) || openSong || selectedEventId || selectedMinistryId || finanzasAbierta || controlRemotoAbierto) return null;
+    const lista = pestanasNav.map(([val]) => val).filter((val) => !pestanaDeshabilitada(val));
+    const i = lista.indexOf(tab);
+    if (i < 0) return null;
+    return (dir) => {
+      const destino = lista[i + dir];
+      if (!destino) return;
+      setEntradaPestana(dir > 0 ? "right" : "left");
+      irAPestana(destino);
+    };
+  };
+  useEffect(() => {
+    const area = areaScrollRef.current;
+    if (!area) return undefined;
+    let inicio = null;
+    const bloqueaDeslizar = (el) => {
+      for (let n = el; n && n !== area; n = n.parentElement) {
+        if (n.nodeType !== 1) continue;
+        if (n.matches("input, textarea, select, [contenteditable=\"true\"], [data-sin-deslizar-pestana]")) return true;
+        const cs = window.getComputedStyle(n);
+        if (cs.position === "fixed") return true; // ventana o menú encima de la pantalla
+        if ((cs.overflowX === "auto" || cs.overflowX === "scroll") && n.scrollWidth > n.clientWidth + 2) return true;
+      }
+      return false;
+    };
+    const down = (e) => {
+      inicio = null;
+      if (e.touches.length !== 1 || bloqueaDeslizar(e.target)) return;
+      const t = e.touches[0];
+      inicio = { x: t.clientX, y: t.clientY, t: Date.now() };
+    };
+    const up = (e) => {
+      const ini = inicio; inicio = null;
+      if (!ini) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - ini.x, dy = t.clientY - ini.y;
+      if (Date.now() - ini.t > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      if (window.getSelection && String(window.getSelection()).length) return; // estaba seleccionando texto
+      const mover = deslizarPestanaRef.current?.();
+      if (mover) mover(dx < 0 ? 1 : -1);
+    };
+    const cancelar = () => { inicio = null; };
+    area.addEventListener("touchstart", down, { passive: true });
+    area.addEventListener("touchend", up, { passive: true });
+    area.addEventListener("touchcancel", cancelar, { passive: true });
+    return () => {
+      area.removeEventListener("touchstart", down);
+      area.removeEventListener("touchend", up);
+      area.removeEventListener("touchcancel", cancelar);
+    };
+  }, []);
+
   // Eventos próximos donde esta persona tiene algún cargo y TODAVÍA no ha confirmado que lo vio (ver
   // "Te toca..." en EventDetail) — mientras esta lista no esté vacía, se le tapa la app con un aviso
   // que no puede cerrar sin confirmar (ver el overlay más abajo). A propósito no depende de qué pestaña
@@ -2892,7 +2967,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           badge "EN VIVO" del header, que terminaba saliéndose del borde visible. */}
       <div ref={areaScrollRef} style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column", alignItems: "stretch" }}>
       {!["envivo", "proyeccion"].includes(tab) && (
-      <div style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
+      <div key={tab} className={entradaPestana ? `song-slide-in-${entradaPestana}` : undefined} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setEntradaPestana(null); }}
+        style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "inicio" && (
         <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null} onFinanzas={finanzasEstado?.veo ? () => setFinanzasAbierta(true) : null} />
       )}
@@ -3354,13 +3430,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           </button>
         ) : (<>
         <div data-tour="nav" style={{ pointerEvents: "auto", display: "flex", alignItems: "center", gap: 2, background: "var(--wf-brand-primary)", borderRadius: 24, padding: 6, boxShadow: "0 10px 30px rgba(22,50,79,0.28)", maxWidth: "94vw", overflowX: "auto" }}>
-          {[["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["asistente", "Asistente", MessageCircle], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
-            .filter(([val]) => !isCompact || (val !== "envivo" && val !== "proyeccion")) // Control en vivo/Proyección son de escritorio: en celular no aparecen
-            .filter(([val]) => val !== "ministerios" || canSeeGrupos) // Grupos: solo admins o quien lidera al menos uno
-            .filter(([val]) => val !== "canciones" || canSeeCanciones) // Canciones: solo admins, músicos o rol con "ver_canciones"
-            .filter(([val]) => val !== "asistente") // Escondido a propósito (2026-09-30, pedido de Eldin: no convence todavía) — el código y la
-            // Edge Function siguen intactos para retomarlo más adelante; para reactivarlo, volver a
-            // `val !== "asistente" || realIsAdmin`.
+          {pestanasNav
             .map(([val, label, Icon]) => {
             const needsLive = val === "envivo" || val === "proyeccion";
             const needsLiveControlRole = (val === "envivo" || val === "proyeccion") && !canControlLive;
@@ -3370,12 +3440,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
               <button
                 key={val}
                 data-tour={`nav-${val}`}
-                onClick={() => requestLeaveSongEditor(() => {
-                  // Cambiar de pestaña siempre lleva a la RAÍZ de esa pestaña — si no se limpian estos
-                  // tres, quedaban "pegados" (ej. abrir una canción desde un evento y luego, sin volver
-                  // antes, tocar otra pestaña dejaba esa canción/evento fantasma abierto por debajo).
-                  setTab(val); setSelectedEventId(null); setOpenSong(null); setSelectedMinistryId(null); setNavAbierta(false);
-                })}
+                onClick={() => { setEntradaPestana(null); irAPestana(val); }}
                 disabled={isDisabled}
                 className="navitem"
                 style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, background: active ? "var(--wf-brand-accent)" : "transparent", border: "none", borderRadius: 18, padding: "8px 12px", cursor: isDisabled ? "not-allowed" : "pointer", opacity: isDisabled ? 0.35 : 1, flexShrink: 0 }}
