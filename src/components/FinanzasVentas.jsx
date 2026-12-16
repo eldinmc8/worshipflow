@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { ShoppingBag, Check, HandCoins, Landmark, Plus, Minus, Ban, Lock, Unlock, ChevronRight, Store, RotateCcw } from "lucide-react";
+import { ShoppingBag, Check, HandCoins, Landmark, Plus, Minus, Ban, Lock, Unlock, ChevronRight, Store, RotateCcw, ClipboardList, Truck, Send, UserPlus } from "lucide-react";
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
 import { confirmDialog } from "../lib/confirm.js";
 import {
   formatoMonto, leerMonto, resumenVenta, crearVenta, agregarHermano, cerrarVenta, recibirDeHermano, entregarTesorero, anularEntrega,
   totalMesa, ultimaMesa, mesaSumar, cerrarMesa,
+  resumenPedidos, textoPedido, textoWhatsAppPedidos, guardarPedido, marcarPedido, ponerAyudantes, personaDeVenta,
 } from "../lib/finanzas.js";
 import { pdfReciboEntrega } from "../lib/finanzasPdf.js";
 import { BotonesPdf, Firma, C } from "./FinanzasPiezas.jsx";
@@ -44,6 +45,19 @@ export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNue
         </button>
       );
     }
+    if (v.modo === "pedidos") {
+      const rp = resumenPedidos(v, datos.pedidos, datos.hermanos, datos.entregas);
+      return (
+        <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: v.estado === "abierta" ? 1 : 0.6 }}>
+          <span style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><ClipboardList size={17} color="var(--wf-brand-accent)" />
+              <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · {rp.pedidos.length} {rp.pedidos.length === 1 ? "pedido" : "pedidos"}{rp.porCobrar > 0 ? ` · falta cobrar ${fm(rp.porCobrar)}` : ""}{v.estado !== "abierta" ? " · cerrada" : ""}</small></span></span>
+            <span style={{ textAlign: "right", whiteSpace: "nowrap" }}><b>{fm(rp.cobrado)}</b>{rp.total > 0 && <small style={sub}>de {fm(rp.total)}</small>}</span>
+          </span>
+          {rp.total > 0 && <Barra valor={rp.cobrado} total={rp.total} />}
+        </button>
+      );
+    }
     const r = resumenVenta(v, datos.hermanos, datos.entregas);
     return (
       <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: v.estado === "abierta" ? 1 : 0.6 }}>
@@ -58,7 +72,7 @@ export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNue
   return (
     <div style={card}>
       <div style={etiqueta}>Ventas de los grupos</div>
-      {!datos.ventas.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "10px 0 0", lineHeight: 1.5 }}>Dos formas: <b>cada hermano vende</b> su cantidad (tamales) y entrega el dinero firmando, o <b>venta en mesa</b> (tostadas, atol) donde cobra una sola hermana con botones.</div>}
+      {!datos.ventas.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "10px 0 0", lineHeight: 1.5 }}>Dos formas: <b>por pedidos</b> (almuerzos por encargo), <b>venta en mesa</b> (tostadas, atol) donde cobra una sola hermana con botones, o <b>cada hermano vende</b> su cantidad.</div>}
       {abiertas.map(filaVenta)}
       {cerradas.length > 0 && (verCerradas ? cerradas.map(filaVenta)
         : <button onClick={() => setVerCerradas(true)} style={{ ...linkBtn, color: "var(--wf-muted)", fontWeight: 600 }}>Ver ventas cerradas ({cerradas.length})</button>)}
@@ -69,7 +83,7 @@ export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNue
 
 // ---------- Nueva venta ----------
 export function VentanaNuevaVenta({ cajas, miembros, miId, ventas = [], onCerrar, onCreada }) {
-  const [modo, setModo] = useState("hermanos");
+  const [modo, setModo] = useState("pedidos");
   const [productos, setProductos] = useState([{ nombre: "", precio: "" }]);
   const [nombre, setNombre] = useState("");
   const [cajaId, setCajaId] = useState(cajas.find((c) => c.tipo === "grupo")?.id || cajas[0]?.id);
@@ -81,40 +95,41 @@ export function VentanaNuevaVenta({ cajas, miembros, miId, ventas = [], onCerrar
   const gente = useMemo(() => [...miembros].filter((m) => m.nombre).sort(ordenNombre), [miembros]);
   const cambiar = (i, patch) => setHermanos((hs) => hs.map((h, j) => (j === i ? { ...h, ...patch } : h)));
   const mesa = modo === "mesa";
-  const anterior = mesa ? ultimaMesa(ventas, cajaId) : null;
+  const conProductos = modo !== "hermanos";
+  const anterior = conProductos ? ultimaMesa(ventas, cajaId, modo) : null;
   const cambiarProducto = (i, patch) => setProductos((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const crear = async () => {
-    if (!nombre.trim()) { setError(mesa ? "Ponle nombre a la mesa" : "Escribe qué se vende"); return; }
+    if (!nombre.trim()) { setError(conProductos ? "Ponle nombre a la venta" : "Escribe qué se vende"); return; }
     if (!cajaId) { setError("Elige a qué caja va el dinero"); return; }
-    if (mesa && !productos.some((p) => p.nombre.trim() && leerMonto(p.precio) > 0)) { setError("Agrega al menos un producto con su precio"); return; }
+    if (conProductos && !productos.some((p) => p.nombre.trim() && leerMonto(p.precio) > 0)) { setError("Agrega al menos un producto con su precio"); return; }
     setGuardando(true); setError(null);
     try {
       const lista = hermanos.filter((h) => h.nombre.trim()).map((h) => ({ ...h, usuarioId: gente.find((m) => m.nombre === h.nombre.trim())?.id || null }));
-      onCreada(await crearVenta({ cajaId, nombre, precio, encargadoId, hermanos: mesa ? [] : lista, modo, productos }));
+      onCreada(await crearVenta({ cajaId, nombre, precio, encargadoId, hermanos: conProductos ? [] : lista, modo, productos }));
     } catch (e) { setError(e.message); setGuardando(false); }
   };
   return (
     <ModalShell title="Nueva venta" icon={ShoppingBag} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
       <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
         <label style={{ ...lbl, marginTop: 0 }}>¿Cómo se vende?</label>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {[["hermanos", "Cada hermano vende", "Se lleva su cantidad y entrega el dinero"], ["mesa", "Venta en mesa", "Todo en una mesa, cobra una hermana"]].map(([k, t, d]) => (
+        <div style={{ display: "grid", gap: 8 }}>
+          {[["pedidos", "Por pedidos", "Se anotan pedidos (almuerzos, tamales) y se van a entregar"], ["mesa", "Venta en mesa", "Todo en una mesa, cobra una hermana"], ["hermanos", "Cada hermano vende", "Se lleva su cantidad y entrega el dinero"]].map(([k, t, d]) => (
             <button key={k} onClick={() => setModo(k)} style={{ textAlign: "left", borderRadius: 12, padding: "10px 11px", cursor: "pointer", fontFamily: "inherit", color: "var(--wf-text)",
               border: `2px solid ${modo === k ? "var(--wf-brand-accent)" : "var(--wf-border)"}`, background: modo === k ? "color-mix(in srgb, var(--wf-brand-accent) 8%, var(--wf-card))" : "var(--wf-card)" }}>
               <b style={{ fontSize: 13.5 }}>{t}</b><small style={sub}>{d}</small>
             </button>
           ))}
         </div>
-        <label style={lbl}>{mesa ? "Nombre de la venta" : "¿Qué se vende?"}</label>
-        <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 80))} placeholder={mesa ? "Ej.: Ventas del miércoles" : "Ej.: Tamales para el terreno"} style={inputStyle} />
+        <label style={lbl}>{conProductos ? "Nombre de la venta" : "¿Qué se vende?"}</label>
+        <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 80))} placeholder={mesa ? "Ej.: Ventas del miércoles" : conProductos ? "Ej.: Almuerzos para el terreno" : "Ej.: Tamales para el terreno"} style={inputStyle} />
         {cajas.length > 1 && (<>
           <label style={lbl}>El dinero va a</label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{cajas.map((c) => <button key={c.id} onClick={() => setCajaId(c.id)} style={pill(c.id === cajaId)}>{c.nombre}</button>)}</div>
         </>)}
-        {mesa ? (<>
+        {conProductos ? (<>
           <label style={lbl}>Productos y precio</label>
           {anterior && <button onClick={() => { setProductos(anterior.productos.map((p) => ({ nombre: p.nombre, precio: String(p.precio) }))); if (!nombre.trim()) setNombre(anterior.nombre); }}
-            style={{ ...addBtnStyle, justifyContent: "center", marginBottom: 8 }}><RotateCcw size={14} /> Usar los de la última mesa ({anterior.productos.map((p) => p.nombre).slice(0, 3).join(", ")}{anterior.productos.length > 3 ? "…" : ""})</button>}
+            style={{ ...addBtnStyle, justifyContent: "center", marginBottom: 8 }}><RotateCcw size={14} /> Usar los de la última {mesa ? "mesa" : "venta"} ({anterior.productos.map((p) => p.nombre).slice(0, 3).join(", ")}{anterior.productos.length > 3 ? "…" : ""})</button>}
           {productos.map((p, i) => (
             <div key={i} style={{ display: "flex", gap: 8, marginBottom: 6 }}>
               <input value={p.nombre} onChange={(e) => cambiarProducto(i, { nombre: e.target.value.slice(0, 40) })} placeholder="Ej.: Tostada" aria-label={`Producto ${i + 1}`} style={{ ...inputStyle, flex: 1 }} />
@@ -126,12 +141,12 @@ export function VentanaNuevaVenta({ cajas, miembros, miId, ventas = [], onCerrar
           <label style={lbl}>Precio de cada uno (opcional)</label>
           <input inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="Ej.: 10" style={inputStyle} />
         </>)}
-        <label style={lbl}>{mesa ? "¿Quién cobra en la mesa?" : "Encargado (recibe el dinero de los hermanos)"}</label>
+        <label style={lbl}>{mesa ? "¿Quién cobra en la mesa?" : conProductos ? "Encargada (anota pedidos y recibe el dinero)" : "Encargado (recibe el dinero de los hermanos)"}</label>
         <select value={encargadoId} onChange={(e) => setEncargadoId(e.target.value)} style={inputStyle}>
           <option value="">Nadie por ahora</option>
           {gente.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.id === miId ? " (yo)" : ""}</option>)}
         </select>
-        {!mesa && (<>
+        {!conProductos && (<>
         <label style={lbl}>¿Cuántos le tocan a cada hermano?</label>
         <datalist id="wf-ventas-miembros">{gente.map((m) => <option key={m.id} value={m.nombre} />)}</datalist>
         {hermanos.map((h, i) => (
@@ -144,6 +159,7 @@ export function VentanaNuevaVenta({ cajas, miembros, miId, ventas = [], onCerrar
         <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 6 }}>Los hermanos no necesitan la app. También puedes agregarlos después.</div>
         </>)}
         {mesa && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 8 }}>Quien cobra ve solo esta mesa en su teléfono, con un botón grande por producto.</div>}
+        {modo === "pedidos" && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 8 }}>Solo la encargada necesita la app. Después puede sumar ayudantes que anoten pedidos.</div>}
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       <button onClick={crear} disabled={guardando} style={{ ...primaryBtn, marginTop: 12, padding: 12, opacity: guardando ? 0.6 : 1 }}>{guardando ? "Creando…" : mesa ? "Abrir la mesa" : "Crear venta"}</button>
@@ -153,7 +169,9 @@ export function VentanaNuevaVenta({ cajas, miembros, miId, ventas = [], onCerrar
 
 // ---------- Una venta: hermanos, recibir dinero, entregar al tesorero ----------
 export function VentanaVenta(props) {
-  return props.venta.modo === "mesa" ? <VentanaMesa {...props} /> : <VentanaHermanos {...props} />;
+  if (props.venta.modo === "mesa") return <VentanaMesa {...props} />;
+  if (props.venta.modo === "pedidos") return <VentanaPedidos {...props} />;
+  return <VentanaHermanos {...props} />;
 }
 
 function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, onCerrar, onCambio }) {
@@ -445,6 +463,218 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       <button onClick={guardar} disabled={trabajando} style={{ ...primaryBtn, marginTop: 10, padding: 12, background: C.verde, color: "#fff", opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Cerrando…" : "Cerrar y dar recibo"}</button>
+    </ModalShell>
+  );
+}
+
+// ---------- Venta por pedidos ----------
+function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, miId, onCerrar, onCambio }) {
+  const [paso, setPaso] = useState(null); // { tipo: "pedido", pedido? } | { tipo: "recibir", hermano } | { tipo: "tesorero" } | { tipo: "recibo", entrega } | { tipo: "ayudantes" }
+  const [filtro, setFiltro] = useState("todos");
+  const [error, setError] = useState(null);
+  const [copiado, setCopiado] = useState(false);
+  const fm = (v) => formatoMonto(v, moneda);
+  const r = resumenPedidos(venta, datos.pedidos, datos.hermanos, datos.entregas);
+  const rv = resumenVenta(venta, datos.hermanos, datos.entregas);
+  const abierta = venta.estado === "abierta";
+  const encargada = miembros.find((m) => m.id === venta.encargado_id)?.nombre;
+  const puedoAyudantes = soyLider || venta.encargado_id === miId;
+  const nombrePersona = Object.fromEntries(r.personas.map((h) => [h.id, h.nombre]));
+  const lista = filtro === "entregar" ? r.sinEntregar : filtro === "pagar" ? r.sinPagar : r.pedidos;
+  const listo = (entrega) => { onCambio(); setPaso({ tipo: "recibo", entrega }); };
+
+  const mandarWhatsApp = async () => {
+    const texto = textoWhatsAppPedidos(venta, r, moneda);
+    if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+    try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch { window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank"); }
+  };
+
+  if (paso?.tipo === "pedido") return <VentanaPedido venta={venta} pedido={paso.pedido} personas={r.personas} hermanos={datos.hermanos} miembros={miembros} miId={miId} moneda={moneda} soyLider={soyLider}
+    onCerrar={() => setPaso(null)} onGuardado={() => { onCambio(); setPaso(null); }} />;
+  if (paso?.tipo === "recibir") return <VentanaRecibir venta={venta} hermano={paso.hermano} moneda={moneda} onCerrar={() => setPaso(null)} onListo={listo} />;
+  if (paso?.tipo === "tesorero") return <VentanaTesorero venta={venta} enManos={rv.enManos} moneda={moneda} onCerrar={() => setPaso(null)} onListo={listo} />;
+  if (paso?.tipo === "ayudantes") return <VentanaAyudantes venta={venta} miembros={miembros} onCerrar={() => setPaso(null)} onListo={() => { onCambio(); setPaso(null); }} />;
+  if (paso?.tipo === "recibo") return (
+    <ModalShell title={paso.entrega.tipo === "tesorero" ? "Entrega anotada" : "Dinero recibido"} icon={Check} color={C.verde} onClose={() => setPaso(null)}>
+      <p style={{ fontSize: 14, margin: "0 0 4px" }}><b>{paso.entrega.de_nombre}</b> entregó <b>{fm(paso.entrega.monto)}</b> a {paso.entrega.para_nombre}.</p>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 14px" }}>Recibo No. {paso.entrega.numero}{paso.entrega.tipo === "hermano" ? `. Ya está en la caja ${caja?.nombre || ""}.` : "."}</p>
+      <BotonesPdf nombre={`Recibo ${paso.entrega.numero} - ${paso.entrega.de_nombre}.pdf`} armar={() => pdfReciboEntrega({ ...pdfBase, entrega: paso.entrega, venta, caja })} />
+      <button onClick={() => setPaso(null)} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>Listo</button>
+    </ModalShell>
+  );
+
+  const ayudantes = (venta.ayudantes || []).map((id) => miembros.find((m) => m.id === id)?.nombre).filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
+  const porEntregar = r.personas.filter((h) => h.tiene > 0);
+
+  return (
+    <ModalShell title={venta.nombre} icon={ClipboardList} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
+      <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
+        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre} · Por pedidos{encargada ? ` · Encargada: ${encargada}` : ""}{!abierta ? " · Cerrada" : ""}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginTop: 10 }}>
+          {[["Pedidos", r.pedidos.length, "var(--wf-heading)"], ["Cobrado", fm(r.cobrado), C.verde], ["Falta cobrar", fm(r.porCobrar), r.porCobrar > 0 ? C.rojo : "var(--wf-muted)"]].map(([k, v, col]) => (
+            <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 10 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
+          ))}
+        </div>
+        {r.preparar.length > 0 && (
+          <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 12, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
+            <div style={{ ...etiqueta, color: "var(--wf-text-2)" }}>Hay que preparar</div>
+            <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>{r.preparar.map((p) => `${p.cantidad} ${p.nombre}`).join(" · ")}</div>
+          </div>
+        )}
+        {abierta && <button onClick={() => setPaso({ tipo: "pedido" })} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Plus size={16} /> Anotar pedido</button>}
+        <button onClick={mandarWhatsApp} disabled={!r.pedidos.length} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8, opacity: r.pedidos.length ? 1 : 0.5 }}><Send size={14} /> {copiado ? "Lista copiada: pégala en WhatsApp" : "Mandar lista por WhatsApp"}</button>
+
+        <div style={{ display: "flex", gap: 6, marginTop: 14, flexWrap: "wrap" }}>
+          {[["todos", `Todos (${r.pedidos.length})`], ["entregar", `Por entregar (${r.sinEntregar.length})`], ["pagar", `Falta pagar (${r.sinPagar.length})`]].map(([k, t]) => <button key={k} onClick={() => setFiltro(k)} style={pill(filtro === k)}>{t}</button>)}
+        </div>
+        {!lista.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "12px 0" }}>{r.pedidos.length ? "Nada aquí." : "Todavía no hay pedidos. Toca \"Anotar pedido\"."}</div>}
+        {lista.map((p) => (
+          <button key={p.id} onClick={() => setPaso({ tipo: "pedido", pedido: p })} style={{ ...fila, alignItems: "flex-start" }}>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ fontWeight: 600 }}>{p.cliente}</span>
+              <small style={sub}>{textoPedido(p, venta.productos)}{p.entrega_id && nombrePersona[p.entrega_id] ? ` · lo lleva ${nombrePersona[p.entrega_id]}` : ""}</small>
+              <span style={{ display: "flex", gap: 5, marginTop: 5 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.entregado_en ? "#E3F3EE" : "var(--wf-hover)", color: p.entregado_en ? C.verde : "var(--wf-muted)" }}>{p.entregado_en ? "✓ Entregado" : "Sin entregar"}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.pagado_en ? "#E3F3EE" : "#FCECEA", color: p.pagado_en ? C.verde : C.rojo }}>{p.pagado_en ? `✓ Pagado${nombrePersona[p.cobro_id] ? ` a ${nombrePersona[p.cobro_id]}` : ""}` : "Falta pagar"}</span>
+              </span>
+            </span>
+            <b style={{ whiteSpace: "nowrap" }}>{fm(p.total)}</b>
+          </button>
+        ))}
+
+        {porEntregar.length > 0 && (<>
+          <div style={{ ...etiqueta, marginTop: 16 }}>Dinero por entregar a la encargada</div>
+          {porEntregar.map((h) => (
+            <div key={h.id} style={{ ...fila, cursor: "default" }}>
+              <span>{h.nombre}<small style={sub}>Cobró {fm(h.cobro)}{h.entrego ? ` · ya entregó ${fm(h.entrego)}` : ""}</small></span>
+              <button onClick={() => setPaso({ tipo: "recibir", hermano: { ...h, falta: h.tiene, meta: 0 } })} style={{ ...pill(true), display: "flex", alignItems: "center", gap: 4 }}><HandCoins size={13} /> {h.usuario_id === miId || h.nombre === miembros.find((m) => m.id === miId)?.nombre ? "Pasar a la caja" : "Recibir"} {fm(h.tiene)}</button>
+            </div>
+          ))}
+        </>)}
+
+        <div style={{ ...etiqueta, marginTop: 16 }}>Ayudantes</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 13, padding: "8px 0" }}>
+          <span style={{ color: ayudantes.length ? "var(--wf-text)" : "var(--wf-muted)" }}>{ayudantes.length ? ayudantes.join(", ") : "Nadie más anota pedidos"}</span>
+          {puedoAyudantes && <button onClick={() => setPaso({ tipo: "ayudantes" })} style={{ ...pill(false), display: "flex", alignItems: "center", gap: 4 }}><UserPlus size={13} /> Elegir</button>}
+        </div>
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      {rv.enManos > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={14} /> Entregar al tesorero · {fm(rv.enManos)}</button>}
+      {soyLider && <button onClick={async () => {
+        if (abierta && !(await confirmDialog("Ya no se podrán anotar pedidos. Se puede volver a abrir.", { titulo: "¿Cerrar la venta?", textoConfirmar: "Cerrar venta" }))) return;
+        try { await cerrarVenta(venta.id, abierta); onCambio(); } catch (e) { setError(e.message); }
+      }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>{abierta ? <><Lock size={14} /> Cerrar venta</> : <><Unlock size={14} /> Volver a abrir</>}</button>}
+    </ModalShell>
+  );
+}
+
+function VentanaPedido({ venta, pedido, personas, hermanos, miembros, miId, moneda, soyLider, onCerrar, onGuardado }) {
+  const [cliente, setCliente] = useState(pedido?.cliente || "");
+  const [telefono, setTelefono] = useState(pedido?.telefono || "");
+  const [lineas, setLineas] = useState(pedido?.lineas || {});
+  const [entregaId, setEntregaId] = useState(pedido?.entrega_id || null);
+  const [nota, setNota] = useState(pedido?.nota || "");
+  const [cobrando, setCobrando] = useState(false);
+  const [otraPersona, setOtraPersona] = useState("");
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState(null);
+  const pagado = !!pedido?.pagado_en;
+  const fm = (v) => formatoMonto(v, moneda);
+  const total = (venta.productos || []).reduce((s, p) => s + (Number(lineas[p.id]) || 0) * Number(p.precio), 0);
+  const yo = miembros.find((m) => m.id === miId)?.nombre;
+  const nombres = [...new Set([...(personas || []).map((h) => h.nombre), ...(yo ? [yo] : [])])].sort((a, b) => a.localeCompare(b, "es"));
+  const idDe = async (nombre) => (await personaDeVenta(venta.id, hermanos, nombre, nombre === yo ? miId : null)).id;
+  const cambiar = (id, d) => setLineas((l) => ({ ...l, [id]: Math.max(0, (Number(l[id]) || 0) + d) }));
+  const nombreEntrega = personas.find((h) => h.id === entregaId)?.nombre;
+
+  const correr = async (fn) => { setTrabajando(true); setError(null); try { await fn(); onGuardado(); } catch (e) { setError(e.message); setTrabajando(false); } };
+  const guardar = (extra) => correr(async () => {
+    if (!cliente.trim()) throw new Error("Escribe el nombre del cliente");
+    if (!total) throw new Error("Elige qué pide");
+    const g = pagado ? pedido : await guardarPedido({ id: pedido?.id, ventaId: venta.id, cliente, telefono, lineas, entregaId, nota });
+    if (pagado && (entregaId !== pedido.entrega_id || nota !== pedido.nota || cliente !== pedido.cliente || telefono !== pedido.telefono)) {
+      await marcarPedido(pedido.id, { entrega_id: entregaId, nota: nota.slice(0, 200), cliente: cliente.trim().slice(0, 80), telefono: telefono.trim().slice(0, 30) });
+    }
+    if (extra) await marcarPedido(g.id, extra);
+  });
+  const pagar = (nombre) => correr(async () => {
+    if (!cliente.trim()) throw new Error("Escribe el nombre del cliente");
+    if (!total) throw new Error("Elige qué pide");
+    const g = await guardarPedido({ id: pedido?.id, ventaId: venta.id, cliente, telefono, lineas, entregaId, nota });
+    await marcarPedido(g.id, { pagado_en: new Date().toISOString(), cobro_id: await idDe(nombre) });
+  });
+  const elegirEntrega = async (nombre) => { try { setEntregaId(await idDe(nombre)); } catch (e) { setError(e.message); } };
+
+  if (cobrando) return (
+    <ModalShell title="¿Quién cobró?" icon={HandCoins} color={C.verde} onClose={() => setCobrando(false)}>
+      <p style={{ fontSize: 13, color: "var(--wf-muted)", margin: "0 0 10px" }}>{cliente} pagó {fm(total)}. ¿Quién tiene ese dinero?</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{nombres.map((n) => <button key={n} disabled={trabajando} onClick={() => pagar(n)} style={pill(false)}>{n}{n === yo ? " (yo)" : ""}</button>)}</div>
+      <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+        <input value={otraPersona} onChange={(e) => setOtraPersona(e.target.value.slice(0, 80))} placeholder="Otra persona" style={{ ...inputStyle, flex: 1 }} />
+        <button disabled={!otraPersona.trim() || trabajando} onClick={() => pagar(otraPersona.trim())} style={{ ...pill(true), opacity: otraPersona.trim() ? 1 : 0.5 }}>Listo</button>
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+    </ModalShell>
+  );
+
+  return (
+    <ModalShell title={pedido ? "Pedido" : "Anotar pedido"} icon={ClipboardList} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
+      <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
+        <label style={{ ...lbl, marginTop: 0 }}>Cliente</label>
+        <input value={cliente} onChange={(e) => setCliente(e.target.value.slice(0, 80))} placeholder="Ej.: Doña Marta" autoFocus={!pedido} style={inputStyle} />
+        <input value={telefono} onChange={(e) => setTelefono(e.target.value.slice(0, 30))} inputMode="tel" placeholder="Teléfono (opcional)" style={{ ...inputStyle, marginTop: 6 }} />
+        <label style={lbl}>¿Qué pide?</label>
+        {(venta.productos || []).map((p) => (
+          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderBottom: "1px solid var(--wf-divider)" }}>
+            <span style={{ flex: 1, fontSize: 14 }}>{p.nombre}<small style={sub}>{fm(p.precio)}</small></span>
+            <button disabled={pagado} onClick={() => cambiar(p.id, -1)} aria-label={`Menos ${p.nombre}`} style={{ ...pill(false), width: 36, height: 36, padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><Minus size={15} /></button>
+            <b style={{ width: 28, textAlign: "center", fontSize: 17 }}>{Number(lineas[p.id]) || 0}</b>
+            <button disabled={pagado} onClick={() => cambiar(p.id, 1)} aria-label={`Más ${p.nombre}`} style={{ ...pill(true), width: 36, height: 36, padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><Plus size={15} /></button>
+          </div>
+        ))}
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", fontSize: 16 }}><b>Total</b><b>{fm(total)}</b></div>
+        <label style={lbl}>¿Quién lo lleva? (opcional)</label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          <button onClick={() => setEntregaId(null)} style={pill(!entregaId)}>Nadie aún</button>
+          {nombres.map((n) => <button key={n} onClick={() => elegirEntrega(n)} style={pill(nombreEntrega === n)}>{n}{n === yo ? " (yo)" : ""}</button>)}
+        </div>
+        <input value={nota} onChange={(e) => setNota(e.target.value.slice(0, 200))} placeholder="Nota (dirección, sin cebolla…)" style={{ ...inputStyle, marginTop: 10 }} />
+        {pagado && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 8 }}>Ya está pagado: lo que pidió no se cambia.</div>}
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
+        <button disabled={trabajando} onClick={() => guardar(pedido?.entregado_en ? { entregado_en: null } : { entregado_en: new Date().toISOString() })}
+          style={{ ...addBtnStyle, justifyContent: "center", background: pedido?.entregado_en ? "#E3F3EE" : undefined }}><Truck size={14} /> {pedido?.entregado_en ? "✓ Entregado" : "Entregado"}</button>
+        {pagado
+          ? <button disabled={trabajando || !soyLider} onClick={() => guardar({ pagado_en: null, cobro_id: null })} title={soyLider ? "" : "Solo el líder del grupo quita un pago"} style={{ ...addBtnStyle, justifyContent: "center", background: "#E3F3EE", color: C.verde }}>✓ Pagado</button>
+          : <button disabled={trabajando} onClick={() => { if (!cliente.trim()) setError("Escribe el nombre del cliente"); else if (!total) setError("Elige qué pide"); else setCobrando(true); }} style={{ ...addBtnStyle, justifyContent: "center", color: C.verde }}><HandCoins size={14} /> Pagado</button>}
+      </div>
+      <button disabled={trabajando} onClick={() => guardar()} style={{ ...primaryBtn, marginTop: 8, padding: 12, opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Guardando…" : pedido ? "Guardar" : "Guardar pedido"}</button>
+      {pedido && !pagado && <button disabled={trabajando} onClick={async () => {
+        if (await confirmDialog("El pedido queda anotado como anulado.", { titulo: "¿Anular este pedido?", textoConfirmar: "Anular", danger: true })) correr(() => marcarPedido(pedido.id, { anulado_en: new Date().toISOString() }));
+      }} style={{ background: "none", border: "none", color: C.rojo, fontSize: 13, fontWeight: 600, marginTop: 8, cursor: "pointer", fontFamily: "inherit" }}>Anular pedido</button>}
+    </ModalShell>
+  );
+}
+
+function VentanaAyudantes({ venta, miembros, onCerrar, onListo }) {
+  const [sel, setSel] = useState(new Set(venta.ayudantes || []));
+  const [error, setError] = useState(null);
+  const gente = useMemo(() => [...miembros].filter((m) => m.nombre && m.id !== venta.encargado_id).sort(ordenNombre), [miembros, venta.encargado_id]);
+  const guardar = async () => { try { await ponerAyudantes(venta.id, [...sel]); onListo(); } catch (e) { setError(e.message); } };
+  return (
+    <ModalShell title="Ayudantes" icon={UserPlus} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 8px", lineHeight: 1.5 }}>Pueden anotar pedidos y marcarlos entregados o pagados en esta venta. No ven nada más de Finanzas.</p>
+      <div style={{ flex: 1, overflowY: "auto" }}>
+        {gente.map((m) => (
+          <label key={m.id} style={{ ...fila, cursor: "pointer" }}>
+            <span>{m.nombre}</span>
+            <input type="checkbox" checked={sel.has(m.id)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })} style={{ width: 20, height: 20 }} />
+          </label>
+        ))}
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      <button onClick={guardar} style={{ ...primaryBtn, marginTop: 10, padding: 12 }}>Guardar</button>
     </ModalShell>
   );
 }

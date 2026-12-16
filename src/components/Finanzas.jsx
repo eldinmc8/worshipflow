@@ -53,8 +53,8 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
 
   // completo = el fundador o alguien designado. Si no, es líder de un grupo (solo su caja) o encargado de una venta.
   const completo = !!estado?.veo;
-  const [ventas, setVentas] = useState({ ventas: [], hermanos: [], entregas: [] });
-  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [] }))])
+  const [ventas, setVentas] = useState({ ventas: [], hermanos: [], entregas: [], pedidos: [] });
+  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [] }))])
     .then(([d, v]) => { setDatos(d); setVentas(v); }).catch((e) => setError(e.message));
   useEffect(() => { recargar(); }, []);
 
@@ -226,7 +226,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       )}
       {ventaAbierta && (
         <VentanaVenta venta={ventaAbierta} datos={ventas} caja={cajas.find((c) => c.id === ventaAbierta.caja_id)} miembros={miembros} moneda={moneda} pdfBase={pdfBase}
-          soyLider={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id))} onCerrar={() => setVentana(null)} onCambio={recargar} />
+          soyLider={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id))} miId={miId} onCerrar={() => setVentana(null)} onCambio={recargar} />
       )}
       {ventana?.tipo === "caja" && (
         <VentanaCaja grupos={grupos} cajas={cajas} onCerrar={() => setVentana(null)} onCreada={() => { setVentana(null); recargar(); }} />

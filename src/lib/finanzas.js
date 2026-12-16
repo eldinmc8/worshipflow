@@ -239,20 +239,21 @@ export function resumenVenta(venta, hermanos, entregas) {
 }
 
 export async function cargarVentas() {
-  const [ventas, hermanos, entregas] = await Promise.all([
+  const [ventas, hermanos, entregas, pedidos] = await Promise.all([
     supabase.from("finanzas_ventas").select("*").order("creado_en", { ascending: false }),
     supabase.from("finanzas_venta_hermanos").select("*"),
     traerTodas(() => supabase.from("finanzas_entregas").select("*").order("numero")),
+    traerTodas(() => supabase.from("finanzas_pedidos").select("*").order("creado_en").order("id")),
   ]);
   // Antes de correr el SQL de ventas las tablas no existen: Finanzas sigue funcionando sin ventas.
-  if (ventas.error) return { ventas: [], hermanos: [], entregas: [], sinVentas: true };
+  if (ventas.error) return { ventas: [], hermanos: [], entregas: [], pedidos: [], sinVentas: true };
   [hermanos, entregas].forEach((r) => err(r.error));
-  return { ventas: ventas.data || [], hermanos: hermanos.data || [], entregas: entregas.data || [] };
+  return { ventas: ventas.data || [], hermanos: hermanos.data || [], entregas: entregas.data || [], pedidos: pedidos.error ? [] : pedidos.data || [] };
 }
 
 export async function crearVenta({ cajaId, nombre, precio, encargadoId, hermanos = [], modo = "hermanos", productos = [] }) {
-  const fila = { caja_id: cajaId, nombre: nombre.trim().slice(0, 80), precio: modo === "mesa" ? null : leerMonto(precio) || null, encargado_id: encargadoId || null };
-  if (modo === "mesa") Object.assign(fila, { modo, productos: limpiarProductos(productos) });
+  const fila = { caja_id: cajaId, nombre: nombre.trim().slice(0, 80), precio: modo !== "hermanos" ? null : leerMonto(precio) || null, encargado_id: encargadoId || null };
+  if (modo === "mesa" || modo === "pedidos") Object.assign(fila, { modo, productos: limpiarProductos(productos) });
   const { data, error } = await supabase.from("finanzas_ventas").insert(fila).select().single();
   err(error);
   const filas = hermanos.filter((h) => h.nombre?.trim()).map((h) => ({ venta_id: data.id, nombre: h.nombre.trim().slice(0, 80), usuario_id: h.usuarioId || null, cantidad: Number(h.cantidad) || 0 }));
@@ -308,8 +309,8 @@ export function totalMesa(venta, vendido = venta?.vendido) {
 }
 
 // Los productos de la última mesa de esa caja, para no volver a escribirlos cada miércoles.
-export function ultimaMesa(ventas, cajaId) {
-  return (ventas || []).filter((v) => v.modo === "mesa" && v.caja_id === cajaId && v.productos?.length)
+export function ultimaMesa(ventas, cajaId, modo = "mesa") {
+  return (ventas || []).filter((v) => v.modo === modo && v.caja_id === cajaId && v.productos?.length)
     .sort((a, b) => (a.creado_en < b.creado_en ? 1 : -1))[0] || null;
 }
 
@@ -323,4 +324,73 @@ export async function cerrarMesa({ ventaId, contado, recibe, firma, gasto = 0, n
   const { data, error } = await supabase.rpc("finanzas_cerrar_mesa", { p_venta: ventaId, p_contado: leerMonto(contado), p_recibe: recibe, p_firma: firma, p_gasto: leerMonto(gasto) || 0, p_nota: nota });
   err(error);
   return unaFila(data);
+}
+
+// ---------- Venta por pedidos (Eldin, 2026-12-16): almuerzos/tamales por encargo ----------
+// Cada pedido: cliente, qué pide ({id_producto: cantidad}), quién lo lleva, Entregado y Pagado (quién cobró).
+// Quien cobró le entrega el dinero a la encargada (recibirDeHermano) y ahí entra a la caja.
+export function resumenPedidos(venta, pedidos, hermanos, entregas) {
+  const vivos = (pedidos || []).filter((p) => p.venta_id === venta?.id && !p.anulado_en);
+  const cantidades = {};
+  vivos.forEach((p) => Object.entries(p.lineas || {}).forEach(([k, n]) => { cantidades[k] = (cantidades[k] || 0) + (Number(n) || 0); }));
+  const preparar = (venta?.productos || []).map((p) => ({ ...p, cantidad: cantidades[p.id] || 0 })).filter((p) => p.cantidad > 0);
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const total = r2(vivos.reduce((s, p) => s + Number(p.total || 0), 0));
+  const cobrado = r2(vivos.filter((p) => p.pagado_en).reduce((s, p) => s + Number(p.total || 0), 0));
+  const entregadoPorHermano = {};
+  vivas(entregas).filter((e) => e.venta_id === venta?.id && e.tipo === "hermano").forEach((e) => { entregadoPorHermano[e.hermano_id] = (entregadoPorHermano[e.hermano_id] || 0) + Number(e.monto); });
+  const personas = ordenarHermanos((hermanos || []).filter((h) => h.venta_id === venta?.id)).map((h) => {
+    const cobro = r2(vivos.filter((p) => p.pagado_en && p.cobro_id === h.id).reduce((s, p) => s + Number(p.total || 0), 0));
+    const entrego = r2(entregadoPorHermano[h.id] || 0);
+    return { ...h, cobro, entrego, tiene: Math.max(0, r2(cobro - entrego)), porLlevar: vivos.filter((p) => p.entrega_id === h.id && !p.entregado_en).length };
+  });
+  return {
+    pedidos: vivos, preparar, total, cobrado, porCobrar: r2(total - cobrado),
+    sinPagar: vivos.filter((p) => !p.pagado_en), sinEntregar: vivos.filter((p) => !p.entregado_en), personas,
+  };
+}
+
+export function textoPedido(p, productos) {
+  return (productos || []).filter((x) => Number(p.lineas?.[x.id]) > 0).map((x) => `${Number(p.lineas[x.id])} ${x.nombre}`).join(", ");
+}
+
+// Texto para pegar en el grupo de WhatsApp de la venta (sin la app).
+export function textoWhatsAppPedidos(venta, r, moneda) {
+  const fm = (v) => formatoMonto(v, moneda);
+  const nombreDe = Object.fromEntries((r.personas || []).map((h) => [h.id, h.nombre]));
+  const l = [`*${venta.nombre}*`, ""];
+  if (r.preparar.length) { l.push("*Hay que preparar:*"); r.preparar.forEach((p) => l.push(`• ${p.cantidad} ${p.nombre}`)); l.push(""); }
+  l.push(`*Pedidos (${r.pedidos.length}):*`);
+  r.pedidos.forEach((p, i) => {
+    const marcas = [p.entregado_en ? "entregado" : null, p.pagado_en ? "pagado" : "FALTA PAGAR"].filter(Boolean).join(", ");
+    l.push(`${i + 1}. ${p.cliente}: ${textoPedido(p, venta.productos)} = ${fm(p.total)}${p.entrega_id && nombreDe[p.entrega_id] ? ` · lo lleva ${nombreDe[p.entrega_id]}` : ""} (${marcas})`);
+  });
+  l.push("", `Total: ${fm(r.total)} · Cobrado: ${fm(r.cobrado)} · Falta cobrar: ${fm(r.porCobrar)}`);
+  return l.join("\n");
+}
+
+export async function guardarPedido({ id, ventaId, cliente, telefono = "", lineas, entregaId = null, nota = "" }) {
+  const limpias = Object.fromEntries(Object.entries(lineas || {}).filter(([, n]) => Number(n) > 0).map(([k, n]) => [k, Math.min(9999, Math.round(Number(n)))]));
+  const fila = { cliente: cliente.trim().slice(0, 80), telefono: (telefono || "").trim().slice(0, 30), lineas: limpias, entrega_id: entregaId || null, nota: (nota || "").slice(0, 200) };
+  const q = id ? supabase.from("finanzas_pedidos").update(fila).eq("id", id) : supabase.from("finanzas_pedidos").insert({ ...fila, venta_id: ventaId });
+  const { data, error } = await q.select().single();
+  err(error);
+  return data;
+}
+
+export async function marcarPedido(id, patch) {
+  const { data, error } = await supabase.from("finanzas_pedidos").update(patch).eq("id", id).select().single();
+  err(error);
+  return data;
+}
+
+export async function ponerAyudantes(ventaId, ids) {
+  err((await supabase.rpc("finanzas_venta_ayudantes", { p_venta: ventaId, p_ayudantes: ids })).error);
+}
+
+// Quien cobra o lleva pedidos es una "persona" de la venta (finanzas_venta_hermanos); se crea con solo el nombre.
+export async function personaDeVenta(ventaId, hermanos, nombre, usuarioId = null) {
+  const ya = (hermanos || []).find((h) => h.venta_id === ventaId && (h.nombre || "").trim().toLowerCase() === nombre.trim().toLowerCase());
+  if (ya) return ya;
+  return agregarHermano(ventaId, { nombre, usuarioId, cantidad: 0 });
 }

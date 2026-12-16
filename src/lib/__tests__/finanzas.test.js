@@ -122,3 +122,29 @@ describe("venta en mesa", async () => {
     expect(ultimaMesa(ventas, "c")).toBeNull();
   });
 });
+
+describe("venta por pedidos", async () => {
+  const { resumenPedidos, textoWhatsAppPedidos } = await import("../finanzas.js");
+  const venta = { id: "v", nombre: "Almuerzos", productos: [{ id: "al", nombre: "Almuerzo", precio: 25 }, { id: "ta", nombre: "Tamal", precio: 10 }] };
+  const hermanos = [{ id: "j", venta_id: "v", nombre: "Juan" }, { id: "a", venta_id: "v", nombre: "Ana" }];
+  const pedidos = [
+    { id: "1", venta_id: "v", cliente: "Doña Marta", lineas: { al: 2, ta: 3 }, total: 80, pagado_en: "x", cobro_id: "j", entregado_en: "x", entrega_id: "j" },
+    { id: "2", venta_id: "v", cliente: "Don José", lineas: { al: 1 }, total: 25 },
+    { id: "3", venta_id: "v", cliente: "Anulado", lineas: { al: 9 }, total: 225, anulado_en: "x" },
+  ];
+  const entregas = [{ venta_id: "v", tipo: "hermano", hermano_id: "j", monto: 50 }];
+  it("cuenta qué preparar, lo cobrado, lo que falta y quién tiene dinero", () => {
+    const r = resumenPedidos(venta, pedidos, hermanos, entregas);
+    expect(r.preparar.map((p) => [p.nombre, p.cantidad])).toEqual([["Almuerzo", 3], ["Tamal", 3]]);
+    expect(r).toMatchObject({ total: 105, cobrado: 80, porCobrar: 25 });
+    expect(r.sinPagar.map((p) => p.cliente)).toEqual(["Don José"]);
+    expect(r.personas.map((h) => [h.nombre, h.tiene])).toEqual([["Ana", 0], ["Juan", 30]]);
+  });
+  it("arma la lista para WhatsApp", () => {
+    const t = textoWhatsAppPedidos(venta, resumenPedidos(venta, pedidos, hermanos, entregas), "Q");
+    expect(t).toContain("• 3 Almuerzo");
+    expect(t).toContain("1. Doña Marta: 2 Almuerzo, 3 Tamal = Q 80.00 · lo lleva Juan (entregado, pagado)");
+    expect(t).toContain("2. Don José: 1 Almuerzo = Q 25.00 (FALTA PAGAR)");
+    expect(t).not.toContain("Anulado");
+  });
+});
