@@ -22,7 +22,7 @@ import EditorAnimacionCancion from "../components/EditorAnimacionCancion.jsx";
 import EditorTextoCancion from "../components/EditorTextoCancion.jsx";
 import { PasoEstructura, PasoLetra, PasoAcordes } from "../components/PasosCancion.jsx";
 import { tieneAcordes, normalizarOrden } from "../lib/pasosCancion.js";
-import { NOTES, iconGhost, ModalShell, inputStyle, addBtnStyle, primaryBtn, clasificacionesActuales, transposeLine, semitoneShift, transposeChordToken, Field, BorrarBusqueda } from "./compartido.jsx";
+import { NOTES, iconGhost, ModalShell, inputStyle, addBtnStyle, primaryBtn, clasificacionesActuales, transposeLine, semitoneShift, transposeChordToken, Field, BorrarBusqueda, EncabezadoPestana, BotonAgregar } from "./compartido.jsx";
 
 function diatonicChords(keyStr) {
   if (!keyStr) return [];
@@ -152,17 +152,19 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
   );
   if (selectorVista && vista === "repertorios") {
     return (
-      <div className="screen-enter" style={{ padding: 20, maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+      <div className="screen-enter" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+        <EncabezadoPestana titulo="Canciones" subtitulo="El cancionero de la iglesia y sus repertorios" />
         {selectorVista}
         {repertoriosPane}
       </div>
     );
   }
   return (
-    <div className="screen-enter" style={{ padding: 20, maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+    <div className="screen-enter" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+      <EncabezadoPestana titulo="Canciones" subtitulo={selectorVista ? "El cancionero de la iglesia y sus repertorios" : library.length === 1 ? "1 canción" : `${library.length} canciones`} />
       {selectorVista}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
-        <h2 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, margin: 0 }}>{library.length} Canciones</h2>
+      {isAdminViewer && !seleccionando && <BotonAgregar dataTour="canciones-nueva" onClick={onNew} etiqueta="Nueva canción" />}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: isAdminViewer && !seleccionando ? 14 : 0 }}>
         {isAdminViewer && !seleccionando && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {onDeleteMany && library.length > 0 && (
@@ -180,7 +182,6 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
                 <FileUp size={14} /> Importar
               </button>
             )}
-            <button data-tour="canciones-nueva" onClick={onNew} style={{ ...iconGhost, width: 30, height: 30, background: "var(--wf-hover)", border: "1px solid var(--wf-border)" }}><Plus size={16} /></button>
           </div>
         )}
       </div>

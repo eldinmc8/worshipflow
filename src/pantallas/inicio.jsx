@@ -6,7 +6,7 @@ import { misProximosServicios, cancionesParaEnsayar, companeros, indicaciones, n
 import { acordeEn } from "../lib/preferencias.js";
 import { AvisoPrueba, ProbarProyeccion } from "../components/PruebaPlan.jsx";
 import BurbujaOpinion from "../components/BurbujaOpinion.jsx";
-import { EVENTO_LIBRE, textoEnsayo, quienDirigeAlabanza, iconGhost, ghostToggleBtn, DEFAULT_COVERS, ModalShell } from "./compartido.jsx";
+import { EVENTO_LIBRE, textoEnsayo, quienDirigeAlabanza, iconGhost, ghostToggleBtn, DEFAULT_COVERS, ModalShell, EncabezadoPestana } from "./compartido.jsx";
 
 // ---------------- INICIO ----------------
 function greetingWord() {
@@ -411,13 +411,8 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
 
   return (
     <div className="screen-enter" style={{ height: "100%", boxSizing: "border-box", overflowY: "auto", overflowX: "hidden" }}>
-      <div style={{ maxWidth: isCompact ? "none" : 1080, margin: "0 auto", padding: isCompact ? "14px 16px 110px" : "24px 28px 40px" }}>
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: isCompact ? 23 : 26, fontWeight: 600, lineHeight: 1.2 }}>{greetingWord()}{myName ? `, ${myName.split(" ")[0]}` : ""}</div>
-            <div style={{ fontSize: 13, color: "var(--wf-muted)", marginTop: 2 }}>{fechaLarga(today)}{isCompact ? "" : ` · ${teamName}`}</div>
-          </div>
-        </div>
+      <div style={{ maxWidth: isCompact ? "none" : 1080, margin: "0 auto", padding: isCompact ? "20px 20px 110px" : "24px 28px 40px" }}>
+        <EncabezadoPestana titulo={`${greetingWord()}${myName ? `, ${myName.split(" ")[0]}` : ""}`} subtitulo={`${fechaLarga(today)}${isCompact ? "" : ` · ${teamName}`}`} />
 
         {/* Evento en vivo (pedido de Eldin, 2026-10-21: "antes… se resaltaba con una luz sombreada y
             resaltaba antes que cualquier otro evento"): tarjeta grande con brillo naranja que late,

@@ -119,6 +119,8 @@ Vista de solo lectura separada del editor (pestañas V1/C/V2/V3 tipo pill, acord
 
 **Deslizar entre pestañas** (Eldin, 2026-12-16, `pestanasNav`/`deslizarPestanaRef` en PrototipoWorshipFlow): en pantallas táctiles, deslizar el dedo de lado cambia a la pestaña vecina de la barra de abajo, con la misma animación de las canciones. Solo en la portada de cada pestaña (no con canción, evento o grupo abierto, ni en En vivo/Pantalla). No arranca sobre campos de texto, ventanas (`position: fixed`), filas con scroll horizontal ni elementos con `data-sin-deslizar-pestana` (el calendario de Eventos).
 
+**Encabezado y botón + iguales en todas las pestañas** (Eldin, 2026-12-16, `EncabezadoPestana` y `BotonAgregar` en `src/pantallas/compartido.jsx`): Inicio, Canciones, Eventos, Grupos y Ajustes usan el mismo encabezado (título 26 px en negrita, línea gris debajo, botones a la derecha; lo propio de cada pestaña va debajo). Donde se agregan cosas (Eventos, Canciones, Repertorios, Grupos) el botón es el mismo círculo naranja "+" abajo a la derecha. Toda pestaña nueva debe usarlos.
+
 **Ajustes**: perfil, selector de rol del dispositivo (control de acceso), equipo, modo oscuro/notificaciones, cerrar sesión.
 **Preparar para usar sin conexión** (Ajustes → "Usar sin conexión", solo computadora; `src/components/PrepararSinConexion.jsx` + `src/lib/prepararSinConexion.js`, 2026-11-14): con Wi-Fi guarda canciones, eventos próximos, imágenes de fondo (caché `wf-imagenes` del service worker) y la Biblia, y muestra una lista de lo que quedó listo. Los videos de fondo NO se guardan (se avisa) y una pantalla en otro dispositivo sigue necesitando internet; la proyección al TV por HDMI en la misma computadora funciona sin internet.
 

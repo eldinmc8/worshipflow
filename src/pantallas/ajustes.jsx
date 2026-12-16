@@ -18,7 +18,7 @@ import { BibleDownloadSection } from "./biblia.jsx";
 import PrepararSinConexion from "../components/PrepararSinConexion.jsx";
 import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ChangeEmailModal, ZonaHorariaModal } from "./ventanas.jsx";
 import { etiquetaZona } from "../lib/zonasHorarias.js";
-import { inputStyle, ModalShell } from "./compartido.jsx";
+import { inputStyle, ModalShell, EncabezadoPestana } from "./compartido.jsx";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "../lib/soporte.js";
 import { usePlan, planPorId, diasRestantes, abrirPlanes, tiene, nombrePlanRequerido } from "../lib/planes.js";
 import { beneficioPorGrupo, estadoBeneficio, fechaBeneficio } from "../lib/beneficios.js";
@@ -494,7 +494,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
 
   return (
     <div className="screen-enter" style={{ padding: 20, maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
-      <h2 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.03em", fontSize: 28, fontWeight: 700, color: "var(--wf-heading)", margin: "4px 0 18px" }}>Ajustes</h2>
+      <EncabezadoPestana titulo="Ajustes" subtitulo="Tu cuenta, este dispositivo y tu iglesia" />
 
       {/* Perfil: abre "Mi cuenta" (contraseña y Google). */}
       <button onClick={() => setSeccion("cuenta")} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 18, padding: 16, cursor: "pointer", marginBottom: 12, color: "var(--wf-text)", fontFamily: "inherit" }}>

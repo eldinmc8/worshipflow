@@ -1,5 +1,5 @@
 // Piezas que usan varias pantallas (estilos de botones, ventana base, constantes de la proyección…). Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
-import { Music, BookOpen, Image as ImgIcon, ListMusic, X } from "lucide-react";
+import { Music, BookOpen, Image as ImgIcon, ListMusic, X, Plus } from "lucide-react";
 import { parseIsoDateLocal, todayLocal, MONTH_NAMES_FULL } from "../lib/dates.js";
 import { saveCache, loadCache } from "../lib/offlineCache.js";
 import { guardarCapituloOffline, obtenerCapituloOffline } from "../lib/bibleOfflineStore.js";
@@ -451,6 +451,33 @@ export function BorrarBusqueda({ valor, onBorrar, style }) {
       style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 13, border: "none", background: "var(--wf-border)", color: "var(--wf-text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, ...style }}
     >
       <X size={14} />
+    </button>
+  );
+}
+
+// Encabezado igual en todas las pestañas (Eldin, 2026-12-16: "el título de cada pestaña debería verse
+// exactamente igual"): título grande en negrita, una línea gris corta debajo y, a la derecha, los botones
+// de esa pestaña. Lo propio de cada una (Lista/Calendario, Canciones/Repertorios…) va debajo.
+export const ESTILO_TITULO_PESTANA = { fontFamily: "var(--wf-font-titulo)", fontSize: 26, fontWeight: 800, letterSpacing: "-0.025em", lineHeight: 1.15, margin: 0, color: "var(--wf-heading)" };
+export function EncabezadoPestana({ titulo, subtitulo, acciones, style }) {
+  return (
+    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16, ...style }}>
+      <div style={{ minWidth: 0 }}>
+        <h1 style={ESTILO_TITULO_PESTANA}>{titulo}</h1>
+        {subtitulo && <div style={{ fontSize: 13.5, color: "var(--wf-muted)", marginTop: 4, lineHeight: 1.4 }}>{subtitulo}</div>}
+      </div>
+      {acciones && <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, paddingTop: 2 }}>{acciones}</div>}
+    </div>
+  );
+}
+
+// Botón redondo naranja "+" abajo a la derecha, el mismo en cada pestaña donde se agregan cosas
+// (Eventos, Canciones, Repertorios, Grupos).
+export function BotonAgregar({ onClick, etiqueta, dataTour, icono: Icono = Plus }) {
+  return (
+    <button data-tour={dataTour} onClick={onClick} aria-label={etiqueta} title={etiqueta}
+      style={{ position: "fixed", right: 20, bottom: 92, width: 56, height: 56, borderRadius: "50%", background: "var(--wf-brand-accent)", border: "none", boxShadow: "0 8px 18px rgba(232,130,30,0.4)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 41 }}>
+      <Icono size={24} color="var(--wf-brand-primary)" />
     </button>
   );
 }

@@ -6,7 +6,7 @@ import { Plus, Users, LayoutGrid, ArrowLeft, Trash2, ChevronLeft, ChevronRight, 
 import { subirArchivoRecurso, getResumenMensual, guardarResumenMensual } from "../lib/ministerios.js";
 import { notifyError } from "../lib/toast.js";
 import { PERMISOS_LIDER } from "../lib/roles.js";
-import { iconGhost, ModalShell, Field, inputStyle, primaryBtn, nextMinistryChildId, miniBtnStyle, addBtnStyle } from "./compartido.jsx";
+import { iconGhost, ModalShell, Field, inputStyle, primaryBtn, nextMinistryChildId, miniBtnStyle, addBtnStyle, EncabezadoPestana, BotonAgregar } from "./compartido.jsx";
 
 const MINISTRY_COLORS = ["var(--wf-brand-accent)", "#2E86AB", "#B15EA0", "#1F8A73", "#C23B32", "#5661B3"];
 
@@ -69,16 +69,9 @@ export function MinistriesList({ ministries, usuariosReales, isAdminViewer, onSe
   const subtitulo = (t) => <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginBottom: 8 }}>{t}</div>;
 
   return (
-    <div className="screen-enter" style={{ padding: 20, maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
-        <h2 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, margin: 0 }}>Grupos</h2>
-        {isAdminViewer && ministries.length > 0 && (
-          <button onClick={() => abrirNuevo()} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 6, border: "none", borderRadius: 14, padding: "8px 14px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)" }}>
-            <Plus size={14} /> Nuevo grupo
-          </button>
-        )}
-      </div>
-      <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 16, lineHeight: 1.45 }}>Cada grupo (alabanza, niños, jóvenes…) tiene su espacio para planificar el mes, compartir recursos y crear sus eventos.</div>
+    <div className="screen-enter" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+      <EncabezadoPestana titulo="Grupos" subtitulo="Alabanza, niños, jóvenes… cada uno planifica su mes" />
+      {isAdminViewer && ministries.length > 0 && <BotonAgregar onClick={() => abrirNuevo()} etiqueta="Nuevo grupo" />}
 
       {ministries.length === 0 && (
         <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 18, marginBottom: 18 }}>

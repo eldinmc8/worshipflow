@@ -28,7 +28,7 @@ import { SelectEstilo } from "../components/EditorAnimacionCancion.jsx";
 import { ANIMACIONES } from "../components/LetrasAnimadas.jsx";
 import RelojCuentaRegresiva, { estiloCuenta } from "../components/RelojCuentaRegresiva.jsx";
 import { esCuentaRegresiva, normalizarCuenta } from "../lib/cuentaRegresiva.js";
-import { NOTES, normalizarTitulo, lideraBloque, isWorshipBlock, primaryBtn, ghostToggleBtn, iconGhost, ModalShell, Field, inputStyle, DEFAULT_COVERS, misAsignacionesEnEvento, quienDirigeAlabanza, miniBtnStyle, addBtnStyle, textoEnsayo, clasificacionesActuales, TYPE_META, ElegirParteDelCulto, BorrarBusqueda } from "./compartido.jsx";
+import { NOTES, normalizarTitulo, lideraBloque, isWorshipBlock, primaryBtn, ghostToggleBtn, iconGhost, ModalShell, Field, inputStyle, DEFAULT_COVERS, misAsignacionesEnEvento, quienDirigeAlabanza, miniBtnStyle, addBtnStyle, textoEnsayo, clasificacionesActuales, TYPE_META, ElegirParteDelCulto, BorrarBusqueda, EncabezadoPestana, BotonAgregar } from "./compartido.jsx";
 import { BibleModal } from "./biblia.jsx";
 import { SlideModal, VideoModal, audioValido } from "./ventanas.jsx";
 import { nuevaDiapositivaAudio } from "../lib/audioCulto.js";
@@ -433,9 +433,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
 
   return (
     <div className="screen-enter" style={{ padding: 20, maxWidth: 720, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, gap: 12 }}>
-        <h2 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, margin: 0 }}>Eventos</h2>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <EncabezadoPestana titulo="Eventos" subtitulo="Cultos y actividades de la iglesia" acciones={<>
           {isAdminViewer && <button data-tour="eventos-plantillas" onClick={() => setViewMode("plantillas")} style={ghostToggleBtn}>Plantillas</button>}
           {!esCalendario && <select
             data-tour="eventos-filtro"
@@ -448,8 +446,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
               <option key={m.value} value={m.value}>{m.label}</option>
             ))}
           </select>}
-        </div>
-      </div>
+      </>} />
 
       <div role="tablist" aria-label="Cómo ver los eventos" style={{ display: "flex", background: "var(--wf-hover)", borderRadius: 14, padding: 3, marginBottom: 14 }}>
         {[["lista", "Lista"], ["calendario", "Calendario"]].map(([v, nombre]) => {
@@ -537,9 +534,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
       {/* Botón flotante circular para crear evento — quien organiza eventos, o el líder de un ministerio
           (para los eventos de su ministerio). */}
       {puedeCrear && (
-        <button data-tour="eventos-nuevo" onClick={openCreate} style={{ position: "fixed", right: 20, bottom: 92, width: 54, height: 54, borderRadius: "50%", background: "var(--wf-brand-accent)", border: "none", boxShadow: "0 8px 18px rgba(232,130,30,0.4)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 41 }}>
-          <Plus size={24} color="var(--wf-brand-primary)" />
-        </button>
+        <BotonAgregar dataTour="eventos-nuevo" onClick={openCreate} etiqueta="Nuevo evento" />
       )}
 
       {step && (

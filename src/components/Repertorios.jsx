@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { ListMusic, Plus, ChevronRight, ArrowLeft, Pencil, Trash2, ChevronUp, ChevronDown, X, Search, Check, Link2, Share2, Lock, Paperclip, Music, ArrowUpDown, ListOrdered, MoreHorizontal } from "lucide-react";
 import OrdenCancionEvento from "./OrdenCancionEvento.jsx";
 import { resumenOrden } from "../lib/ordenEvento.js";
-import { ModalShell, primaryBtn, inputStyle, iconGhost, BorrarBusqueda } from "../pantallas/compartido.jsx";
+import { ModalShell, primaryBtn, inputStyle, iconGhost, BorrarBusqueda, BotonAgregar } from "../pantallas/compartido.jsx";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { acordeEn, getNotacion, escalaPagina } from "../lib/preferencias.js";
 import { relativa } from "../lib/cambioTono.js";
@@ -44,11 +44,7 @@ export function RepertoriosPane({ repertorios, library, puedeEditar, bloqueado, 
         <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "var(--wf-muted)", lineHeight: 1.45 }}>
           Listas de canciones con nombre propio, sin fecha. Los músicos las abren para ensayar cuando quieran.
         </div>
-        {puedeEditar && (
-          <button onClick={() => (bloqueado ? onBloqueado() : setEditando("nuevo"))} style={{ ...botonSuave, background: "var(--wf-brand-accent)", border: "none", color: "var(--wf-on-brand-accent)", flexShrink: 0 }}>
-            {bloqueado ? <Lock size={14} /> : <Plus size={15} />} Nuevo
-          </button>
-        )}
+        {puedeEditar && <BotonAgregar onClick={() => (bloqueado ? onBloqueado() : setEditando("nuevo"))} etiqueta="Nuevo repertorio" icono={bloqueado ? Lock : Plus} />}
       </div>
       {repertorios.map((r) => {
         const n = cancionesDeRepertorio(r, library).length;
