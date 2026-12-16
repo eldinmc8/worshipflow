@@ -250,9 +250,10 @@ export async function cargarVentas() {
   return { ventas: ventas.data || [], hermanos: hermanos.data || [], entregas: entregas.data || [] };
 }
 
-export async function crearVenta({ cajaId, nombre, precio, encargadoId, hermanos = [] }) {
-  const { data, error } = await supabase.from("finanzas_ventas")
-    .insert({ caja_id: cajaId, nombre: nombre.trim().slice(0, 80), precio: leerMonto(precio) || null, encargado_id: encargadoId || null }).select().single();
+export async function crearVenta({ cajaId, nombre, precio, encargadoId, hermanos = [], modo = "hermanos", productos = [] }) {
+  const fila = { caja_id: cajaId, nombre: nombre.trim().slice(0, 80), precio: modo === "mesa" ? null : leerMonto(precio) || null, encargado_id: encargadoId || null };
+  if (modo === "mesa") Object.assign(fila, { modo, productos: limpiarProductos(productos) });
+  const { data, error } = await supabase.from("finanzas_ventas").insert(fila).select().single();
   err(error);
   const filas = hermanos.filter((h) => h.nombre?.trim()).map((h) => ({ venta_id: data.id, nombre: h.nombre.trim().slice(0, 80), usuario_id: h.usuarioId || null, cantidad: Number(h.cantidad) || 0 }));
   if (filas.length) err((await supabase.from("finanzas_venta_hermanos").insert(filas)).error);
@@ -290,4 +291,36 @@ export async function entregarTesorero({ cajaId = null, ventaId = null, monto, r
 
 export async function anularEntrega(id, motivo) {
   err((await supabase.rpc("finanzas_anular_entrega", { p_id: id, p_motivo: motivo })).error);
+}
+
+// ---------- Venta en mesa (Eldin, 2026-12-16): todo se vende en una mesa y cobra una sola hermana ----------
+export function limpiarProductos(productos) {
+  return (productos || []).filter((p) => p.nombre?.trim() && leerMonto(p.precio) > 0).slice(0, 40)
+    .map((p) => ({ id: p.id || Math.random().toString(36).slice(2, 10), nombre: p.nombre.trim().slice(0, 40), precio: leerMonto(p.precio) }));
+}
+
+export function totalMesa(venta, vendido = venta?.vendido) {
+  const lineas = (venta?.productos || []).map((p) => {
+    const cantidad = Number(vendido?.[p.id]) || 0;
+    return { ...p, cantidad, total: Math.round(cantidad * Number(p.precio) * 100) / 100 };
+  });
+  return { lineas, total: Math.round(lineas.reduce((s, l) => s + l.total, 0) * 100) / 100, piezas: lineas.reduce((s, l) => s + l.cantidad, 0) };
+}
+
+// Los productos de la última mesa de esa caja, para no volver a escribirlos cada miércoles.
+export function ultimaMesa(ventas, cajaId) {
+  return (ventas || []).filter((v) => v.modo === "mesa" && v.caja_id === cajaId && v.productos?.length)
+    .sort((a, b) => (a.creado_en < b.creado_en ? 1 : -1))[0] || null;
+}
+
+export async function mesaSumar(ventaId, productoId, cuanto = 1) {
+  const { data, error } = await supabase.rpc("finanzas_mesa_sumar", { p_venta: ventaId, p_producto: productoId, p_cuanto: cuanto });
+  err(error);
+  return data || {};
+}
+
+export async function cerrarMesa({ ventaId, contado, recibe, firma, gasto = 0, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_cerrar_mesa", { p_venta: ventaId, p_contado: leerMonto(contado), p_recibe: recibe, p_firma: firma, p_gasto: leerMonto(gasto) || 0, p_nota: nota });
+  err(error);
+  return unaFila(data);
 }

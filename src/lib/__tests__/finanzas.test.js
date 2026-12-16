@@ -102,3 +102,23 @@ describe("resumenVenta", async () => {
     expect(r.hermanos[0]).toMatchObject({ meta: 0, falta: 0, completo: false });
   });
 });
+
+describe("venta en mesa", async () => {
+  const { totalMesa, limpiarProductos, ultimaMesa } = await import("../finanzas.js");
+  it("suma lo vendido por producto y deja fuera productos sin precio", () => {
+    const productos = limpiarProductos([{ nombre: " Tostada ", precio: "5" }, { nombre: "Atol", precio: "6.50" }, { nombre: "Sin precio", precio: "" }]);
+    expect(productos.map((p) => [p.nombre, p.precio])).toEqual([["Tostada", 5], ["Atol", 6.5]]);
+    const v = { productos, vendido: { [productos[0].id]: 4, [productos[1].id]: 2 } };
+    expect(totalMesa(v)).toMatchObject({ total: 33, piezas: 6 });
+  });
+  it("trae los productos de la última mesa de esa caja", () => {
+    const ventas = [
+      { modo: "mesa", caja_id: "a", productos: [{ id: "1" }], creado_en: "2026-12-02" },
+      { modo: "mesa", caja_id: "a", productos: [{ id: "2" }], creado_en: "2026-12-09" },
+      { modo: "mesa", caja_id: "b", productos: [{ id: "3" }], creado_en: "2026-12-15" },
+      { modo: "hermanos", caja_id: "a", creado_en: "2026-12-16" },
+    ];
+    expect(ultimaMesa(ventas, "a").productos[0].id).toBe("2");
+    expect(ultimaMesa(ventas, "c")).toBeNull();
+  });
+});

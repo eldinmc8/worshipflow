@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { ShoppingBag, Check, HandCoins, Landmark, Plus, Ban, Lock, Unlock, ChevronRight } from "lucide-react";
+import { ShoppingBag, Check, HandCoins, Landmark, Plus, Minus, Ban, Lock, Unlock, ChevronRight, Store, RotateCcw } from "lucide-react";
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
 import { confirmDialog } from "../lib/confirm.js";
 import {
   formatoMonto, leerMonto, resumenVenta, crearVenta, agregarHermano, cerrarVenta, recibirDeHermano, entregarTesorero, anularEntrega,
+  totalMesa, ultimaMesa, mesaSumar, cerrarMesa,
 } from "../lib/finanzas.js";
 import { pdfReciboEntrega } from "../lib/finanzasPdf.js";
 import { BotonesPdf, Firma, C } from "./FinanzasPiezas.jsx";
@@ -33,6 +34,16 @@ export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNue
   const abiertas = datos.ventas.filter((v) => v.estado === "abierta");
   const cerradas = datos.ventas.filter((v) => v.estado !== "abierta");
   const filaVenta = (v) => {
+    if (v.modo === "mesa") {
+      const t = totalMesa(v);
+      return (
+        <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, opacity: v.estado === "abierta" ? 1 : 0.6 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><Store size={17} color="var(--wf-brand-accent)" />
+            <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · Venta en mesa{v.estado !== "abierta" ? " · cerrada" : ""}</small></span></span>
+          <b style={{ whiteSpace: "nowrap" }}>{fm(v.cierre?.contado ?? t.total)}</b>
+        </button>
+      );
+    }
     const r = resumenVenta(v, datos.hermanos, datos.entregas);
     return (
       <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: v.estado === "abierta" ? 1 : 0.6 }}>
@@ -47,7 +58,7 @@ export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNue
   return (
     <div style={card}>
       <div style={etiqueta}>Ventas de los grupos</div>
-      {!datos.ventas.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "10px 0 0", lineHeight: 1.5 }}>Por ejemplo, Alabanza vende tamales: a cada hermano le toca una cantidad y cuando entrega el dinero firma en tu teléfono y recibe su recibo.</div>}
+      {!datos.ventas.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "10px 0 0", lineHeight: 1.5 }}>Dos formas: <b>cada hermano vende</b> su cantidad (tamales) y entrega el dinero firmando, o <b>venta en mesa</b> (tostadas, atol) donde cobra una sola hermana con botones.</div>}
       {abiertas.map(filaVenta)}
       {cerradas.length > 0 && (verCerradas ? cerradas.map(filaVenta)
         : <button onClick={() => setVerCerradas(true)} style={{ ...linkBtn, color: "var(--wf-muted)", fontWeight: 600 }}>Ver ventas cerradas ({cerradas.length})</button>)}
@@ -57,7 +68,9 @@ export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNue
 }
 
 // ---------- Nueva venta ----------
-export function VentanaNuevaVenta({ cajas, miembros, miId, onCerrar, onCreada }) {
+export function VentanaNuevaVenta({ cajas, miembros, miId, ventas = [], onCerrar, onCreada }) {
+  const [modo, setModo] = useState("hermanos");
+  const [productos, setProductos] = useState([{ nombre: "", precio: "" }]);
   const [nombre, setNombre] = useState("");
   const [cajaId, setCajaId] = useState(cajas.find((c) => c.tipo === "grupo")?.id || cajas[0]?.id);
   const [precio, setPrecio] = useState("");
@@ -67,31 +80,58 @@ export function VentanaNuevaVenta({ cajas, miembros, miId, onCerrar, onCreada })
   const [guardando, setGuardando] = useState(false);
   const gente = useMemo(() => [...miembros].filter((m) => m.nombre).sort(ordenNombre), [miembros]);
   const cambiar = (i, patch) => setHermanos((hs) => hs.map((h, j) => (j === i ? { ...h, ...patch } : h)));
+  const mesa = modo === "mesa";
+  const anterior = mesa ? ultimaMesa(ventas, cajaId) : null;
+  const cambiarProducto = (i, patch) => setProductos((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const crear = async () => {
-    if (!nombre.trim()) { setError("Escribe qué se vende"); return; }
+    if (!nombre.trim()) { setError(mesa ? "Ponle nombre a la mesa" : "Escribe qué se vende"); return; }
     if (!cajaId) { setError("Elige a qué caja va el dinero"); return; }
+    if (mesa && !productos.some((p) => p.nombre.trim() && leerMonto(p.precio) > 0)) { setError("Agrega al menos un producto con su precio"); return; }
     setGuardando(true); setError(null);
     try {
       const lista = hermanos.filter((h) => h.nombre.trim()).map((h) => ({ ...h, usuarioId: gente.find((m) => m.nombre === h.nombre.trim())?.id || null }));
-      onCreada(await crearVenta({ cajaId, nombre, precio, encargadoId, hermanos: lista }));
+      onCreada(await crearVenta({ cajaId, nombre, precio, encargadoId, hermanos: mesa ? [] : lista, modo, productos }));
     } catch (e) { setError(e.message); setGuardando(false); }
   };
   return (
     <ModalShell title="Nueva venta" icon={ShoppingBag} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
       <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
-        <label style={{ ...lbl, marginTop: 0 }}>¿Qué se vende?</label>
-        <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 80))} placeholder="Ej.: Tamales para el terreno" style={inputStyle} />
+        <label style={{ ...lbl, marginTop: 0 }}>¿Cómo se vende?</label>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          {[["hermanos", "Cada hermano vende", "Se lleva su cantidad y entrega el dinero"], ["mesa", "Venta en mesa", "Todo en una mesa, cobra una hermana"]].map(([k, t, d]) => (
+            <button key={k} onClick={() => setModo(k)} style={{ textAlign: "left", borderRadius: 12, padding: "10px 11px", cursor: "pointer", fontFamily: "inherit", color: "var(--wf-text)",
+              border: `2px solid ${modo === k ? "var(--wf-brand-accent)" : "var(--wf-border)"}`, background: modo === k ? "color-mix(in srgb, var(--wf-brand-accent) 8%, var(--wf-card))" : "var(--wf-card)" }}>
+              <b style={{ fontSize: 13.5 }}>{t}</b><small style={sub}>{d}</small>
+            </button>
+          ))}
+        </div>
+        <label style={lbl}>{mesa ? "Nombre de la venta" : "¿Qué se vende?"}</label>
+        <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 80))} placeholder={mesa ? "Ej.: Ventas del miércoles" : "Ej.: Tamales para el terreno"} style={inputStyle} />
         {cajas.length > 1 && (<>
           <label style={lbl}>El dinero va a</label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{cajas.map((c) => <button key={c.id} onClick={() => setCajaId(c.id)} style={pill(c.id === cajaId)}>{c.nombre}</button>)}</div>
         </>)}
-        <label style={lbl}>Precio de cada uno (opcional)</label>
-        <input inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="Ej.: 10" style={inputStyle} />
-        <label style={lbl}>Encargado (recibe el dinero de los hermanos)</label>
+        {mesa ? (<>
+          <label style={lbl}>Productos y precio</label>
+          {anterior && <button onClick={() => { setProductos(anterior.productos.map((p) => ({ nombre: p.nombre, precio: String(p.precio) }))); if (!nombre.trim()) setNombre(anterior.nombre); }}
+            style={{ ...addBtnStyle, justifyContent: "center", marginBottom: 8 }}><RotateCcw size={14} /> Usar los de la última mesa ({anterior.productos.map((p) => p.nombre).slice(0, 3).join(", ")}{anterior.productos.length > 3 ? "…" : ""})</button>}
+          {productos.map((p, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, marginBottom: 6 }}>
+              <input value={p.nombre} onChange={(e) => cambiarProducto(i, { nombre: e.target.value.slice(0, 40) })} placeholder="Ej.: Tostada" aria-label={`Producto ${i + 1}`} style={{ ...inputStyle, flex: 1 }} />
+              <input inputMode="decimal" value={p.precio} onChange={(e) => cambiarProducto(i, { precio: e.target.value })} placeholder="Precio" aria-label={`Precio de ${p.nombre || `producto ${i + 1}`}`} style={{ ...inputStyle, width: 86, textAlign: "center" }} />
+            </div>
+          ))}
+          <button onClick={() => setProductos((ps) => [...ps, { nombre: "", precio: "" }])} style={{ ...linkBtn, padding: "4px 0" }}>+ Otro producto</button>
+        </>) : (<>
+          <label style={lbl}>Precio de cada uno (opcional)</label>
+          <input inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="Ej.: 10" style={inputStyle} />
+        </>)}
+        <label style={lbl}>{mesa ? "¿Quién cobra en la mesa?" : "Encargado (recibe el dinero de los hermanos)"}</label>
         <select value={encargadoId} onChange={(e) => setEncargadoId(e.target.value)} style={inputStyle}>
           <option value="">Nadie por ahora</option>
           {gente.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.id === miId ? " (yo)" : ""}</option>)}
         </select>
+        {!mesa && (<>
         <label style={lbl}>¿Cuántos le tocan a cada hermano?</label>
         <datalist id="wf-ventas-miembros">{gente.map((m) => <option key={m.id} value={m.nombre} />)}</datalist>
         {hermanos.map((h, i) => (
@@ -102,15 +142,21 @@ export function VentanaNuevaVenta({ cajas, miembros, miId, onCerrar, onCreada })
         ))}
         <button onClick={() => setHermanos((hs) => [...hs, { nombre: "", cantidad: "" }])} style={{ ...linkBtn, padding: "4px 0" }}>+ Otro hermano</button>
         <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 6 }}>Los hermanos no necesitan la app. También puedes agregarlos después.</div>
+        </>)}
+        {mesa && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 8 }}>Quien cobra ve solo esta mesa en su teléfono, con un botón grande por producto.</div>}
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
-      <button onClick={crear} disabled={guardando} style={{ ...primaryBtn, marginTop: 12, padding: 12, opacity: guardando ? 0.6 : 1 }}>{guardando ? "Creando…" : "Crear venta"}</button>
+      <button onClick={crear} disabled={guardando} style={{ ...primaryBtn, marginTop: 12, padding: 12, opacity: guardando ? 0.6 : 1 }}>{guardando ? "Creando…" : mesa ? "Abrir la mesa" : "Crear venta"}</button>
     </ModalShell>
   );
 }
 
 // ---------- Una venta: hermanos, recibir dinero, entregar al tesorero ----------
-export function VentanaVenta({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, onCerrar, onCambio }) {
+export function VentanaVenta(props) {
+  return props.venta.modo === "mesa" ? <VentanaMesa {...props} /> : <VentanaHermanos {...props} />;
+}
+
+function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, onCerrar, onCambio }) {
   const [paso, setPaso] = useState(null); // { tipo: "recibir", hermano } | { tipo: "tesorero" } | { tipo: "recibo", entrega } | { tipo: "hermano" }
   const [error, setError] = useState(null);
   const [anulando, setAnulando] = useState(null); // id de la entrega
@@ -225,7 +271,7 @@ function VentanaRecibir({ venta, hermano, moneda, onCerrar, onListo }) {
       <label style={lbl}>Firma de {hermano.nombre} (en tu teléfono)</label>
       <Firma valor={firma} onCambiar={setFirma} etiquetaAria={`Firma de ${hermano.nombre}`} />
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
-      <button onClick={guardar} disabled={trabajando} style={{ ...primaryBtn, marginTop: 14, padding: 12, background: C.verde, opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Guardando…" : "Guardar y dar recibo"}</button>
+      <button onClick={guardar} disabled={trabajando} style={{ ...primaryBtn, marginTop: 14, padding: 12, background: C.verde, color: "#fff", opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Guardando…" : "Guardar y dar recibo"}</button>
     </ModalShell>
   );
 }
@@ -279,6 +325,126 @@ function VentanaHermano({ venta, miembros, onCerrar, onListo }) {
       <input inputMode="numeric" value={cantidad} onChange={(e) => setCantidad(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} placeholder="Ej.: 20" style={inputStyle} />
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       <button onClick={guardar} style={{ ...primaryBtn, marginTop: 14, padding: 12 }}>Agregar</button>
+    </ModalShell>
+  );
+}
+
+// ---------- Venta en mesa: botones grandes, pedido actual, cerrar y cuadrar ----------
+function VentanaMesa({ venta, caja, miembros, moneda, pdfBase, soyLider, onCerrar, onCambio }) {
+  const [vendido, setVendido] = useState(venta.vendido || {});
+  const [pedido, setPedido] = useState({}); // lo que lleva el cliente que está pagando (solo en este teléfono)
+  const [paso, setPaso] = useState(null); // "cerrar" | { tipo: "recibo", entrega }
+  const [error, setError] = useState(null);
+  const fm = (v) => formatoMonto(v, moneda);
+  const abierta = venta.estado === "abierta";
+  const t = totalMesa(venta, vendido);
+  const totalPedido = (venta.productos || []).reduce((s, p) => s + (pedido[p.id] || 0) * Number(p.precio), 0);
+  const cobra = miembros.find((m) => m.id === venta.encargado_id)?.nombre;
+
+  const tocar = async (p, cuanto) => {
+    if (!abierta) return;
+    if (cuanto < 0 && !(Number(vendido[p.id]) > 0)) return;
+    setError(null);
+    setVendido((v) => ({ ...v, [p.id]: Math.max(0, (Number(v[p.id]) || 0) + cuanto) }));
+    setPedido((x) => ({ ...x, [p.id]: Math.max(0, (x[p.id] || 0) + cuanto) }));
+    try { setVendido(await mesaSumar(venta.id, p.id, cuanto)); } catch (e) { setError(e.message); setVendido((v) => ({ ...v, [p.id]: Math.max(0, (Number(v[p.id]) || 0) - cuanto) })); }
+  };
+
+  if (paso?.tipo === "recibo") return (
+    <ModalShell title="Mesa cerrada" icon={Check} color={C.verde} onClose={onCerrar}>
+      <p style={{ fontSize: 14, margin: "0 0 4px" }}>Entraron <b>{fm(paso.entrega.monto)}</b> a la caja {caja?.nombre}. Recibió {paso.entrega.para_nombre}.</p>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 14px" }}>Recibo No. {paso.entrega.numero}.</p>
+      <BotonesPdf nombre={`Cierre ${venta.nombre}.pdf`} armar={() => pdfReciboEntrega({ ...pdfBase, entrega: paso.entrega, venta: paso.venta, caja })} />
+      <button onClick={onCerrar} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>Listo</button>
+    </ModalShell>
+  );
+  if (paso === "cerrar") return <VentanaCerrarMesa venta={venta} total={t} moneda={moneda} onCerrar={() => setPaso(null)}
+    onListo={(entrega, cierre) => { onCambio(); setPaso({ tipo: "recibo", entrega, venta: { ...venta, vendido, cierre, estado: "cerrada" } }); }} />;
+
+  return (
+    <ModalShell title={venta.nombre} icon={Store} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
+      <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
+        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre} · Venta en mesa{cobra ? ` · Cobra: ${cobra}` : ""}{!abierta ? " · Cerrada" : ""}</div>
+        {abierta ? (<>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, padding: "10px 12px", borderRadius: 14, background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)" }}>
+            <div><div style={{ fontSize: 11, opacity: 0.8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Este cliente paga</div><b style={{ fontSize: 26 }}>{fm(totalPedido)}</b></div>
+            <button onClick={() => setPedido({})} disabled={!totalPedido} style={{ border: "none", borderRadius: 10, padding: "9px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
+              background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", opacity: totalPedido ? 1 : 0.5 }}>Siguiente cliente</button>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 8, marginTop: 10 }}>
+            {(venta.productos || []).map((p) => (
+              <div key={p.id} style={{ position: "relative" }}>
+                <button onClick={() => tocar(p, 1)} aria-label={`Vender ${p.nombre}`} style={{ width: "100%", minHeight: 92, borderRadius: 16, border: "none", cursor: "pointer", fontFamily: "inherit",
+                  background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.12)", color: "var(--wf-text)", padding: "10px 8px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2 }}>
+                  <b style={{ fontSize: 16 }}>{p.nombre}</b>
+                  <span style={{ fontSize: 13, color: "var(--wf-muted)" }}>{fm(p.precio)}</span>
+                  {pedido[p.id] > 0 && <span style={{ position: "absolute", top: 6, left: 6, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", borderRadius: 999, minWidth: 22, height: 22, fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{pedido[p.id]}</span>}
+                </button>
+                <button onClick={() => tocar(p, -1)} aria-label={`Quitar un ${p.nombre}`} style={{ position: "absolute", top: 6, right: 6, width: 28, height: 28, borderRadius: 999, border: "none", background: "var(--wf-hover)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--wf-text)" }}><Minus size={14} /></button>
+                <div style={{ fontSize: 11.5, color: "var(--wf-muted)", textAlign: "center", marginTop: 3 }}>Vendidos hoy: {Number(vendido[p.id]) || 0}</div>
+              </div>
+            ))}
+          </div>
+        </>) : null}
+        <div style={{ ...etiqueta, marginTop: 16 }}>{abierta ? "Lo vendido hasta ahora" : "Lo que se vendió"}</div>
+        {t.lineas.map((l) => (
+          <div key={l.id} style={{ ...fila, cursor: "default" }}><span>{l.nombre} × {l.cantidad}</span><b>{fm(l.total)}</b></div>
+        ))}
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", fontSize: 15 }}><b>Total vendido</b><b style={{ color: C.verde }}>{fm(t.total)}</b></div>
+        {venta.cierre && (
+          <div style={{ fontSize: 13, padding: "8px 10px", borderRadius: 10, background: "var(--wf-hover)", lineHeight: 1.6 }}>
+            Dinero contado: <b>{fm(venta.cierre.contado)}</b>
+            {Number(venta.cierre.contado) !== Number(venta.cierre.vendido) && <span style={{ color: C.rojo }}> · diferencia {fm(Number(venta.cierre.contado) - Number(venta.cierre.vendido))}</span>}
+            {Number(venta.cierre.gasto) > 0 && <><br />Ingredientes: {fm(venta.cierre.gasto)} · Ganancia: <b>{fm(Number(venta.cierre.contado) - Number(venta.cierre.gasto))}</b></>}
+          </div>
+        )}
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      {abierta && <button onClick={() => setPaso("cerrar")} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Lock size={15} /> Cerrar la mesa</button>}
+      {!abierta && soyLider && <button onClick={async () => { try { await cerrarVenta(venta.id, false); onCambio(); } catch (e) { setError(e.message); } }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Unlock size={14} /> Volver a abrir</button>}
+    </ModalShell>
+  );
+}
+
+function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
+  const [contado, setContado] = useState(String(total.total || ""));
+  const [gasto, setGasto] = useState("");
+  const [recibe, setRecibe] = useState("");
+  const [firma, setFirma] = useState(null);
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState(null);
+  const fm = (v) => formatoMonto(v, moneda);
+  const dif = Math.round(((leerMonto(contado) || 0) - total.total) * 100) / 100;
+  const guardar = async () => {
+    if (!(leerMonto(contado) > 0)) { setError("Escribe cuánto dinero hay"); return; }
+    if (!recibe.trim()) { setError("Escribe quién recibe el dinero"); return; }
+    if (!firma) { setError("Falta la firma de quien recibe"); return; }
+    setTrabajando(true); setError(null);
+    try {
+      const e = await cerrarMesa({ ventaId: venta.id, contado, recibe: recibe.trim(), firma, gasto });
+      onListo(e, { vendido: total.total, contado: leerMonto(contado), gasto: leerMonto(gasto) || 0 });
+    } catch (e) { setError(e.message); setTrabajando(false); }
+  };
+  return (
+    <ModalShell title="Cerrar la mesa" icon={Lock} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
+      <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
+        {total.lineas.filter((l) => l.cantidad).map((l) => <div key={l.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, padding: "4px 0" }}><span>{l.nombre} × {l.cantidad}</span><span>{fm(l.total)}</span></div>)}
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, padding: "8px 0", borderTop: "1px solid var(--wf-divider)", marginTop: 4 }}><b>Según los botones</b><b>{fm(total.total)}</b></div>
+        <label style={lbl}>Cuenta el dinero: ¿cuánto hay de verdad?</label>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontWeight: 700, color: "var(--wf-muted)" }}>{moneda}</span>
+          <input inputMode="decimal" value={contado} onChange={(e) => setContado(e.target.value)} style={{ ...inputStyle, fontSize: 22, fontWeight: 800 }} />
+        </div>
+        <div style={{ fontSize: 12.5, marginTop: 6, fontWeight: 700, color: dif === 0 ? C.verde : C.rojo }}>{dif === 0 ? "Cuadra exacto" : dif > 0 ? `Sobran ${fm(dif)}` : `Faltan ${fm(-dif)}`}</div>
+        <label style={lbl}>¿Se gastó en ingredientes? (opcional)</label>
+        <input inputMode="decimal" value={gasto} onChange={(e) => setGasto(e.target.value)} placeholder="Ej.: 150" style={inputStyle} />
+        <label style={lbl}>¿Quién recibe el dinero?</label>
+        <input value={recibe} onChange={(e) => setRecibe(e.target.value.slice(0, 80))} placeholder="La líder o el tesorero" style={inputStyle} />
+        <label style={lbl}>Firma de quien recibe</label>
+        <Firma valor={firma} onCambiar={setFirma} etiquetaAria="Firma de quien recibe" />
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      <button onClick={guardar} disabled={trabajando} style={{ ...primaryBtn, marginTop: 10, padding: 12, background: C.verde, color: "#fff", opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Cerrando…" : "Cerrar y dar recibo"}</button>
     </ModalShell>
   );
 }

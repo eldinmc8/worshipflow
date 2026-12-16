@@ -201,10 +201,17 @@ export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, vent
   const doc = await nuevoDoc();
   const W = doc.internal.pageSize.getWidth();
   const alTesorero = entrega.tipo === "tesorero";
+  const mesa = entrega.tipo === "mesa";
   const fecha = (entrega.creado_en || "").slice(0, 10);
-  let y = await encabezado(doc, { iglesia, logoUrl, titulo: alTesorero ? "Entrega al tesorero" : "Recibo", subtitulo: `No. ${entrega.numero ?? ""}` });
-  y = tarjetasTotales(doc, y, [[alTesorero ? "Entregado" : "Recibido", entrega.monto, VERDE]], moneda);
-  const datos = [["Fecha", fecha ? fechaLarga(fecha) : ""], ["Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""], ["Nota", entrega.nota || ""]];
+  let y = await encabezado(doc, { iglesia, logoUrl, titulo: alTesorero ? "Entrega al tesorero" : mesa ? "Cierre de la mesa" : "Recibo", subtitulo: `No. ${entrega.numero ?? ""}` });
+  y = tarjetasTotales(doc, y, mesa && venta?.cierre
+    ? [["Vendido", venta.cierre.vendido, AZUL], ["Dinero contado", venta.cierre.contado, VERDE], ...(Number(venta.cierre.gasto) ? [["Ingredientes", venta.cierre.gasto, ROJO]] : [])]
+    : [[alTesorero ? "Entregado" : "Recibido", entrega.monto, VERDE]], moneda);
+  if (mesa) {
+    const lineas = (venta?.productos || []).map((p) => [`${p.nombre} × ${Number(venta.vendido?.[p.id]) || 0}`, (Number(venta.vendido?.[p.id]) || 0) * Number(p.precio)]).filter((l) => l[1] > 0);
+    if (lineas.length) y = tabla(doc, y, "Lo que se vendió", lineas, moneda);
+  }
+  const datos = [["Fecha", fecha ? fechaLarga(fecha) : ""], [mesa ? "Cobró" : "Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""], ["Nota", entrega.nota || ""]];
   if (entrega.anulada_en) datos.push(["ANULADO", entrega.motivo_anulacion || ""]);
   doc.setFontSize(11);
   datos.filter(([, v]) => v).forEach(([k, v]) => {

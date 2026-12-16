@@ -221,7 +221,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
         <VentanaReporte movimientos={datos.movimientos} cajas={cajas} moneda={moneda} pdfBase={pdfBase} mesInicial={mes} onCerrar={() => setVentana(null)} />
       )}
       {ventana?.tipo === "nuevaVenta" && (
-        <VentanaNuevaVenta cajas={misCajas.filter((c) => c.tipo !== "ayuda")} miembros={miembros} miId={miId}
+        <VentanaNuevaVenta cajas={misCajas.filter((c) => c.tipo !== "ayuda")} miembros={miembros} miId={miId} ventas={ventas.ventas}
           onCerrar={() => setVentana(null)} onCreada={(v) => { recargar(); setVentana({ tipo: "venta", id: v.id }); }} />
       )}
       {ventaAbierta && (
