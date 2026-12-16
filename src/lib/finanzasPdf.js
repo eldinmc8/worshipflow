@@ -211,7 +211,7 @@ export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, vent
     const lineas = (venta?.productos || []).map((p) => [`${p.nombre} × ${Number(venta.vendido?.[p.id]) || 0}`, (Number(venta.vendido?.[p.id]) || 0) * Number(p.precio)]).filter((l) => l[1] > 0);
     if (lineas.length) y = tabla(doc, y, "Lo que se vendió", lineas, moneda);
   }
-  const datos = [["Fecha", fecha ? fechaLarga(fecha) : ""], [mesa ? "Cobró" : "Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""], ["Nota", entrega.nota || ""]];
+  const datos = [["Fecha", fecha ? fechaLarga(fecha) : ""], [mesa ? "Cobró" : "Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""], ["Detalles", entrega.nota || ""]];
   if (entrega.anulada_en) datos.push(["ANULADO", entrega.motivo_anulacion || ""]);
   doc.setFontSize(11);
   datos.filter(([, v]) => v).forEach(([k, v]) => {

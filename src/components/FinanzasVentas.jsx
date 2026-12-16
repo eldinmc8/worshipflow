@@ -196,6 +196,7 @@ function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLid
     <ModalShell title={paso.entrega.tipo === "tesorero" ? "Entrega anotada" : "Dinero recibido"} icon={Check} color={C.verde} onClose={() => setPaso(null)}>
       <p style={{ fontSize: 14, margin: "0 0 4px" }}><b>{paso.entrega.de_nombre}</b> entregó <b>{fm(paso.entrega.monto)}</b> a {paso.entrega.para_nombre}.</p>
       <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 14px" }}>Recibo No. {paso.entrega.numero}{paso.entrega.tipo === "hermano" ? `. Ya está en la caja ${caja?.nombre || ""}.` : "."} Mándaselo por WhatsApp con "Compartir".</p>
+      {paso.entrega.nota && <p style={{ fontSize: 13, margin: "-8px 0 14px", fontStyle: "italic" }}>{paso.entrega.nota}</p>}
       <BotonesPdf nombre={nombreRecibo(paso.entrega)} armar={() => reciboPdf(paso.entrega)} />
       <button onClick={() => setPaso(null)} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>Listo</button>
     </ModalShell>
@@ -244,6 +245,7 @@ function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLid
               <span style={{ minWidth: 0 }}>
                 <span style={{ textDecoration: e.anulada_en ? "line-through" : "none" }}>{e.tipo === "tesorero" ? `Al tesorero (${e.para_nombre})` : e.de_nombre}</span>
                 <small style={sub}>No. {e.numero} · {(e.creado_en || "").slice(0, 10)}{e.anulada_en ? ` · anulado: ${e.motivo_anulacion}` : ""}</small>
+                {e.nota && <small style={{ ...sub, fontStyle: "italic" }}>{e.nota}</small>}
               </span>
               <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <b style={{ whiteSpace: "nowrap" }}>{fm(e.monto)}</b>
@@ -269,6 +271,7 @@ function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLid
 
 function VentanaRecibir({ venta, hermano, moneda, onCerrar, onListo }) {
   const [monto, setMonto] = useState(hermano.falta ? String(hermano.falta) : "");
+  const [nota, setNota] = useState("");
   const [firma, setFirma] = useState(null);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState(null);
@@ -276,7 +279,7 @@ function VentanaRecibir({ venta, hermano, moneda, onCerrar, onListo }) {
     if (!(leerMonto(monto) > 0)) { setError("Escribe cuánto entregó"); return; }
     if (!firma) { setError(`Falta la firma de ${hermano.nombre}`); return; }
     setTrabajando(true); setError(null);
-    try { onListo(await recibirDeHermano({ ventaId: venta.id, hermanoId: hermano.id, monto, firma })); } catch (e) { setError(e.message); setTrabajando(false); }
+    try { onListo(await recibirDeHermano({ ventaId: venta.id, hermanoId: hermano.id, monto, firma, nota: nota.trim() })); } catch (e) { setError(e.message); setTrabajando(false); }
   };
   return (
     <ModalShell title={`Recibir de ${hermano.nombre}`} icon={HandCoins} color={C.verde} onClose={onCerrar}>
@@ -286,6 +289,8 @@ function VentanaRecibir({ venta, hermano, moneda, onCerrar, onListo }) {
         <span style={{ fontWeight: 700, color: "var(--wf-muted)" }}>{moneda}</span>
         <input inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0.00" autoFocus style={{ ...inputStyle, fontSize: 22, fontWeight: 800 }} />
       </div>
+      <label style={lbl}>Detalles (opcional)</label>
+      <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} placeholder="Ej.: Se llevó 10 tamales y solo vendió 5; devolvió los otros 5" style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
       <label style={lbl}>Firma de {hermano.nombre} (en tu teléfono)</label>
       <Firma valor={firma} onCambiar={setFirma} etiquetaAria={`Firma de ${hermano.nombre}`} />
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
@@ -297,6 +302,7 @@ function VentanaRecibir({ venta, hermano, moneda, onCerrar, onListo }) {
 function VentanaTesorero({ venta, enManos, moneda, onCerrar, onListo }) {
   const [monto, setMonto] = useState(String(enManos || ""));
   const [recibe, setRecibe] = useState("");
+  const [nota, setNota] = useState("");
   const [firma, setFirma] = useState(null);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState(null);
@@ -305,7 +311,7 @@ function VentanaTesorero({ venta, enManos, moneda, onCerrar, onListo }) {
     if (!recibe.trim()) { setError("Escribe quién recibe"); return; }
     if (!firma) { setError("Falta la firma de quien recibe"); return; }
     setTrabajando(true); setError(null);
-    try { onListo(await entregarTesorero({ ventaId: venta.id, monto, recibe: recibe.trim(), firma })); } catch (e) { setError(e.message); setTrabajando(false); }
+    try { onListo(await entregarTesorero({ ventaId: venta.id, monto, recibe: recibe.trim(), firma, nota: nota.trim() })); } catch (e) { setError(e.message); setTrabajando(false); }
   };
   return (
     <ModalShell title="Entregar al tesorero" icon={Landmark} color={C.azul} onClose={onCerrar}>
@@ -317,6 +323,8 @@ function VentanaTesorero({ venta, enManos, moneda, onCerrar, onListo }) {
       </div>
       <label style={lbl}>¿Quién recibe?</label>
       <input value={recibe} onChange={(e) => setRecibe(e.target.value.slice(0, 80))} placeholder="Nombre del tesorero" style={inputStyle} />
+      <label style={lbl}>Detalles (opcional)</label>
+      <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} placeholder="Ej.: Se depositó en el banco; boleta No. 1234" style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
       <label style={lbl}>Firma de quien recibe</label>
       <Firma valor={firma} onCambiar={setFirma} etiquetaAria="Firma de quien recibe" />
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
@@ -428,6 +436,7 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
   const [contado, setContado] = useState(String(total.total || ""));
   const [gasto, setGasto] = useState("");
   const [recibe, setRecibe] = useState("");
+  const [nota, setNota] = useState("");
   const [firma, setFirma] = useState(null);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState(null);
@@ -439,7 +448,7 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
     if (!firma) { setError("Falta la firma de quien recibe"); return; }
     setTrabajando(true); setError(null);
     try {
-      const e = await cerrarMesa({ ventaId: venta.id, contado, recibe: recibe.trim(), firma, gasto });
+      const e = await cerrarMesa({ ventaId: venta.id, contado, recibe: recibe.trim(), firma, gasto, nota: nota.trim() });
       onListo(e, { vendido: total.total, contado: leerMonto(contado), gasto: leerMonto(gasto) || 0 });
     } catch (e) { setError(e.message); setTrabajando(false); }
   };
@@ -458,6 +467,8 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
         <input inputMode="decimal" value={gasto} onChange={(e) => setGasto(e.target.value)} placeholder="Ej.: 150" style={inputStyle} />
         <label style={lbl}>¿Quién recibe el dinero?</label>
         <input value={recibe} onChange={(e) => setRecibe(e.target.value.slice(0, 80))} placeholder="La líder o el tesorero" style={inputStyle} />
+        <label style={lbl}>Detalles (opcional)</label>
+        <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} placeholder="Ej.: Sobraron 6 tostadas; faltó cambio" style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
         <label style={lbl}>Firma de quien recibe</label>
         <Firma valor={firma} onCambiar={setFirma} etiquetaAria="Firma de quien recibe" />
       </div>
@@ -498,6 +509,7 @@ function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLide
     <ModalShell title={paso.entrega.tipo === "tesorero" ? "Entrega anotada" : "Dinero recibido"} icon={Check} color={C.verde} onClose={() => setPaso(null)}>
       <p style={{ fontSize: 14, margin: "0 0 4px" }}><b>{paso.entrega.de_nombre}</b> entregó <b>{fm(paso.entrega.monto)}</b> a {paso.entrega.para_nombre}.</p>
       <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 14px" }}>Recibo No. {paso.entrega.numero}{paso.entrega.tipo === "hermano" ? `. Ya está en la caja ${caja?.nombre || ""}.` : "."}</p>
+      {paso.entrega.nota && <p style={{ fontSize: 13, margin: "-8px 0 14px", fontStyle: "italic" }}>{paso.entrega.nota}</p>}
       <BotonesPdf nombre={`Recibo ${paso.entrega.numero} - ${paso.entrega.de_nombre}.pdf`} armar={() => pdfReciboEntrega({ ...pdfBase, entrega: paso.entrega, venta, caja })} />
       <button onClick={() => setPaso(null)} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>Listo</button>
     </ModalShell>
