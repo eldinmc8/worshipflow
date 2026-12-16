@@ -2571,11 +2571,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       irAPestana(destino);
     };
   };
+  // Se escucha en todo el documento (no en el área misma): al abrir la app primero sale la pantalla de
+  // "cargando" sin el área, y un oyente puesto al montar nunca llegaba a engancharse (por eso no hacía
+  // nada en el celular). Se revisa en cada toque que el dedo esté dentro del área de la pestaña.
   useEffect(() => {
-    const area = areaScrollRef.current;
-    if (!area) return undefined;
     let inicio = null;
-    const bloqueaDeslizar = (el) => {
+    let ultimo = null;
+    const bloqueaDeslizar = (el, area) => {
       for (let n = el; n && n !== area; n = n.parentElement) {
         if (n.nodeType !== 1) continue;
         if (n.matches("input, textarea, select, [contenteditable=\"true\"], [data-sin-deslizar-pestana]")) return true;
@@ -2586,29 +2588,44 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       return false;
     };
     const down = (e) => {
-      inicio = null;
-      if (e.touches.length !== 1 || bloqueaDeslizar(e.target)) return;
+      inicio = null; ultimo = null;
+      const area = areaScrollRef.current;
+      if (!area || e.touches.length !== 1 || !area.contains(e.target) || bloqueaDeslizar(e.target, area)) return;
       const t = e.touches[0];
       inicio = { x: t.clientX, y: t.clientY, t: Date.now() };
+      ultimo = { x: t.clientX, y: t.clientY };
     };
-    const up = (e) => {
+    const move = (e) => {
+      if (!inicio) return;
+      if (e.touches.length !== 1) { inicio = null; return; }
+      const t = e.touches[0];
+      ultimo = { x: t.clientX, y: t.clientY };
+    };
+    const terminar = (punto) => {
       const ini = inicio; inicio = null;
-      if (!ini) return;
-      const t = e.changedTouches[0];
-      const dx = t.clientX - ini.x, dy = t.clientY - ini.y;
-      if (Date.now() - ini.t > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      if (!ini || !punto) return;
+      const dx = punto.x - ini.x, dy = punto.y - ini.y;
+      if (Date.now() - ini.t > 800 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
       if (window.getSelection && String(window.getSelection()).length) return; // estaba seleccionando texto
       const mover = deslizarPestanaRef.current?.();
       if (mover) mover(dx < 0 ? 1 : -1);
     };
-    const cancelar = () => { inicio = null; };
-    area.addEventListener("touchstart", down, { passive: true });
-    area.addEventListener("touchend", up, { passive: true });
-    area.addEventListener("touchcancel", cancelar, { passive: true });
+    const up = (e) => {
+      const t = e.changedTouches?.[0];
+      terminar(t ? { x: t.clientX, y: t.clientY } : ultimo);
+    };
+    // Android a veces corta el toque (touchcancel) cuando decide que es un desplazamiento: se usa el
+    // último punto que se vio.
+    const cancelar = () => terminar(ultimo);
+    document.addEventListener("touchstart", down, { passive: true });
+    document.addEventListener("touchmove", move, { passive: true });
+    document.addEventListener("touchend", up, { passive: true });
+    document.addEventListener("touchcancel", cancelar, { passive: true });
     return () => {
-      area.removeEventListener("touchstart", down);
-      area.removeEventListener("touchend", up);
-      area.removeEventListener("touchcancel", cancelar);
+      document.removeEventListener("touchstart", down);
+      document.removeEventListener("touchmove", move);
+      document.removeEventListener("touchend", up);
+      document.removeEventListener("touchcancel", cancelar);
     };
   }, []);
 
