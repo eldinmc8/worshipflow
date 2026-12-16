@@ -98,3 +98,63 @@ describe("finanzas: ventas de grupos (RLS real)", () => {
     await expect(db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 10, $3)`, [venta, juan, FIRMA])).rejects.toThrow(/cerrada/);
   });
 });
+
+describe("finanzas: venta en mesa (RLS real)", () => {
+  let db;
+  const A = "11111111-1111-1111-1111-111111111111";
+  const PASTOR = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  const LIDER = "acacacac-acac-acac-acac-acacacacacac";
+  const CAJERA = "abababab-abab-abab-abab-abababababab";
+  const OTRO = "adadadad-adad-adad-adad-adadadadadad";
+  const DAMAS = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+  const FIRMA = "data:image/png;base64,AAAA";
+  let caja, mesa;
+
+  beforeAll(async () => {
+    db = await levantarBaseDePrueba();
+    await db.exec(`
+      insert into public.iglesias (id, nombre, slug) values ('${A}', 'Iglesia A', 'iglesia-a');
+      insert into auth.users (id, email) values ('${PASTOR}', 'p@x.com'), ('${LIDER}', 'l@x.com'), ('${CAJERA}', 'c@x.com'), ('${OTRO}', 'o@x.com');
+      insert into public.usuarios (id, email, nombre, rol, iglesia_id, created_at) values
+        ('${PASTOR}', 'p@x.com', 'Pastor', 'admin', '${A}', now() - interval '30 days'),
+        ('${LIDER}', 'l@x.com', 'Líder', 'miembro', '${A}', now() - interval '5 days'),
+        ('${CAJERA}', 'c@x.com', 'Cajera', 'miembro', '${A}', now() - interval '4 days'),
+        ('${OTRO}', 'o@x.com', 'Otro', 'miembro', '${A}', now() - interval '3 days');
+      insert into public.ministerios (id, nombre, iglesia_id, lider_id) values ('${DAMAS}', 'Damas', '${A}', '${LIDER}');
+      insert into public.finanzas_config (iglesia_id, activo) values ('${A}', true);
+    `);
+    await actuarComo(db, PASTOR);
+    await db.query(`select public.finanzas_preparar()`);
+    caja = (await db.query(`insert into public.finanzas_cajas (nombre, tipo, ministerio_id) values ('Damas', 'grupo', $1) returning id`, [DAMAS])).rows[0].id;
+  });
+  afterAll(async () => { await db.close(); });
+
+  it("la cajera suma con botones, no puede tocar lo vendido a mano, y cierra con firma", async () => {
+    await actuarComo(db, LIDER);
+    mesa = (await db.query(`insert into public.finanzas_ventas (caja_id, nombre, encargado_id, modo, productos) values ($1, 'Miércoles', $2, 'mesa', $3) returning id`,
+      [caja, CAJERA, JSON.stringify([{ id: "t", nombre: "Tostada", precio: 5 }, { id: "a", nombre: "Atol", precio: 6 }])])).rows[0].id;
+    await actuarComo(db, CAJERA);
+    await db.query(`select public.finanzas_mesa_sumar($1, 't', 1)`, [mesa]);
+    await db.query(`select public.finanzas_mesa_sumar($1, 't', 1)`, [mesa]);
+    await db.query(`select public.finanzas_mesa_sumar($1, 'a', 1)`, [mesa]);
+    const r = (await db.query(`select public.finanzas_mesa_sumar($1, 't', -5) as v`, [mesa])).rows[0].v;
+    expect(r).toEqual({ t: 0, a: 1 });
+    await db.query(`select public.finanzas_mesa_sumar($1, 't', 3)`, [mesa]);
+    await expect(db.query(`select public.finanzas_mesa_sumar($1, 'zz', 1)`, [mesa])).rejects.toThrow(/producto/);
+    await actuarComo(db, LIDER);
+    await expect(db.query(`update public.finanzas_ventas set vendido = '{"t": 99}' where id = $1`, [mesa])).rejects.toThrow(/a mano/);
+    await actuarComo(db, OTRO);
+    await expect(db.query(`select public.finanzas_mesa_sumar($1, 't', 1)`, [mesa])).rejects.toThrow(/permiso/);
+    await actuarComo(db, CAJERA);
+    await expect(db.query(`select * from public.finanzas_cerrar_mesa($1, 20, 'Líder', '')`, [mesa])).rejects.toThrow(/firma/);
+    const e = (await db.query(`select * from public.finanzas_cerrar_mesa($1, 20, 'Líder', $2, 8)`, [mesa, FIRMA])).rows[0];
+    expect(e).toMatchObject({ tipo: "mesa", para_nombre: "Líder", de_nombre: "Cajera" });
+    await expect(db.query(`select public.finanzas_mesa_sumar($1, 't', 1)`, [mesa])).rejects.toThrow(/cerró/);
+    await actuarComo(db, PASTOR);
+    const v = (await db.query(`select estado, cierre from public.finanzas_ventas where id = $1`, [mesa])).rows[0];
+    expect(v.estado).toBe("cerrada");
+    expect(v.cierre).toMatchObject({ vendido: 21, contado: 20, gasto: 8 });
+    const movs = (await db.query(`select tipo, monto::float as monto from public.finanzas_movimientos where caja_id = $1 order by numero`, [caja])).rows;
+    expect(movs).toEqual([{ tipo: "ingreso", monto: 20 }, { tipo: "gasto", monto: 8 }]);
+  });
+});
