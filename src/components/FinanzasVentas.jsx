@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ShoppingBag, Check, HandCoins, Landmark, Plus, Minus, Ban, Lock, Unlock, ChevronRight, Store, RotateCcw, ClipboardList, Truck, Send, UserPlus } from "lucide-react";
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
 import { confirmDialog } from "../lib/confirm.js";
+import { callUsersFunction } from "../lib/supabaseClient.js";
 import {
   formatoMonto, leerMonto, resumenVenta, crearVenta, agregarHermano, cerrarVenta, recibirDeHermano, entregarTesorero, anularEntrega,
   totalMesa, ultimaMesa, mesaSumar, cerrarMesa,
@@ -105,7 +106,9 @@ export function VentanaNuevaVenta({ cajas, miembros, miId, ventas = [], onCerrar
     setGuardando(true); setError(null);
     try {
       const lista = hermanos.filter((h) => h.nombre.trim()).map((h) => ({ ...h, usuarioId: gente.find((m) => m.nombre === h.nombre.trim())?.id || null }));
-      onCreada(await crearVenta({ cajaId, nombre, precio, encargadoId, hermanos: conProductos ? [] : lista, modo, productos }));
+      const v = await crearVenta({ cajaId, nombre, precio, encargadoId, hermanos: conProductos ? [] : lista, modo, productos });
+      avisarVenta(encargadoId, miId, { nombre: v?.nombre || nombre.trim() }, "encargada");
+      onCreada(v);
     } catch (e) { setError(e.message); setGuardando(false); }
   };
   return (
@@ -399,15 +402,19 @@ function VentanaMesa({ venta, caja, miembros, moneda, pdfBase, soyLider, onCerra
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 8, marginTop: 10 }}>
             {(venta.productos || []).map((p) => (
-              <div key={p.id} style={{ position: "relative" }}>
-                <button onClick={() => tocar(p, 1)} aria-label={`Vender ${p.nombre}`} style={{ width: "100%", minHeight: 92, borderRadius: 16, border: "none", cursor: "pointer", fontFamily: "inherit",
-                  background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.12)", color: "var(--wf-text)", padding: "10px 8px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2 }}>
-                  <b style={{ fontSize: 16 }}>{p.nombre}</b>
+              <div key={p.id} style={{ background: "var(--wf-card)", border: "1px solid var(--wf-divider)", boxShadow: "0 1px 3px rgba(22,50,79,0.12)", borderRadius: 16, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                {/* Botón "+" grande y claro por producto (Eldin, 2026-12-16: antes no se veía dónde agregar). */}
+                <div style={{ textAlign: "center", minHeight: 40 }}>
+                  <b style={{ fontSize: 15.5, lineHeight: 1.2, display: "block", overflowWrap: "anywhere" }}>{p.nombre}</b>
                   <span style={{ fontSize: 13, color: "var(--wf-muted)" }}>{fm(p.precio)}</span>
-                  {pedido[p.id] > 0 && <span style={{ position: "absolute", top: 6, left: 6, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", borderRadius: 999, minWidth: 22, height: 22, fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{pedido[p.id]}</span>}
-                </button>
-                <button onClick={() => tocar(p, -1)} aria-label={`Quitar un ${p.nombre}`} style={{ position: "absolute", top: 6, right: 6, width: 28, height: 28, borderRadius: 999, border: "none", background: "var(--wf-hover)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--wf-text)" }}><Minus size={14} /></button>
-                <div style={{ fontSize: 11.5, color: "var(--wf-muted)", textAlign: "center", marginTop: 3 }}>Vendidos hoy: {Number(vendido[p.id]) || 0}</div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <button onClick={() => tocar(p, -1)} disabled={!(pedido[p.id] > 0) && !(Number(vendido[p.id]) > 0)} aria-label={`Quitar un ${p.nombre}`} style={{ width: 40, height: 48, borderRadius: 12, border: "none", background: "var(--wf-hover)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--wf-text)", flexShrink: 0, opacity: (pedido[p.id] > 0 || Number(vendido[p.id]) > 0) ? 1 : 0.4 }}><Minus size={18} /></button>
+                  <button onClick={() => tocar(p, 1)} aria-label={`Vender ${p.nombre}`} style={{ flex: 1, height: 48, borderRadius: 12, border: "none", cursor: "pointer", fontFamily: "inherit", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontWeight: 800, fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
+                    <Plus size={20} />{pedido[p.id] > 0 ? pedido[p.id] : ""}
+                  </button>
+                </div>
+                <div style={{ fontSize: 11.5, color: "var(--wf-muted)", textAlign: "center" }}>Vendidos hoy: {Number(vendido[p.id]) || 0}</div>
               </div>
             ))}
           </div>
@@ -669,11 +676,26 @@ function VentanaPedido({ venta, pedido, personas, hermanos, miembros, miId, mone
   );
 }
 
+// Aviso (en la app y push si tiene el teléfono suscrito) a quien le toca cobrar o ayudar en una venta.
+// Usa la misma función de las asignaciones; si falla, la venta queda igual.
+function avisarVenta(usuarioId, miId, venta, papel) {
+  if (!usuarioId || usuarioId === miId) return;
+  const titulo = papel === "ayudante" ? `Te agregaron a la venta "${venta.nombre}"` : `Te toca cobrar en "${venta.nombre}"`;
+  const cuerpo = papel === "ayudante" ? "Ya puedes anotar pedidos. Ábrela en Finanzas." : "Ábrela en la pestaña Finanzas para empezar a cobrar.";
+  callUsersFunction("notificar-asignacion", { usuario_id: usuarioId, tipo: "asignacion", titulo, cuerpo }).catch(() => {});
+}
+
 function VentanaAyudantes({ venta, miembros, onCerrar, onListo }) {
   const [sel, setSel] = useState(new Set(venta.ayudantes || []));
   const [error, setError] = useState(null);
   const gente = useMemo(() => [...miembros].filter((m) => m.nombre && m.id !== venta.encargado_id).sort(ordenNombre), [miembros, venta.encargado_id]);
-  const guardar = async () => { try { await ponerAyudantes(venta.id, [...sel]); onListo(); } catch (e) { setError(e.message); } };
+  const guardar = async () => {
+    try {
+      await ponerAyudantes(venta.id, [...sel]);
+      [...sel].filter((id) => !(venta.ayudantes || []).includes(id)).forEach((id) => avisarVenta(id, null, venta, "ayudante"));
+      onListo();
+    } catch (e) { setError(e.message); }
+  };
   return (
     <ModalShell title="Ayudantes" icon={UserPlus} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
       <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 8px", lineHeight: 1.5 }}>Pueden anotar pedidos y marcarlos entregados o pagados en esta venta. No ven nada más de Finanzas.</p>
