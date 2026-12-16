@@ -31,7 +31,7 @@ export function BarraReto({ onAbrir }) {
       <Trophy size={17} color="#F0B86E" style={{ flexShrink: 0 }} />
       <button onClick={onAbrir} style={{ flex: 1, minWidth: 0, background: "none", border: "none", color: "#fff", textAlign: "left", padding: 0, cursor: "pointer", fontFamily: "inherit" }}>
         <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, marginBottom: 5 }}>
-          Reto de diciembre: 3 meses a $9.99 · <span style={{ color: "#F0B86E" }}>{hechos} de {total}</span>
+          {r.vista_previa ? "Vista previa · " : ""}Reto de diciembre: 3 meses a $9.99 · <span style={{ color: "#F0B86E" }}>{hechos} de {total}</span>
         </div>
         <BarraAvance fraccion={fraccion} />
       </button>
@@ -63,6 +63,11 @@ export function VentanaReto({ onClose, acciones = {}, onActivar = null }) {
   const ir = (fn) => { onClose(); fn(); };
   return (
     <ModalShell title="Reto de diciembre" icon={Trophy} color="#E8821E" onClose={onClose}>
+      {r.vista_previa && (
+        <div style={{ background: "rgba(47,95,168,0.1)", color: "#2F5FA8", borderRadius: 12, padding: "8px 12px", fontSize: 12.5, fontWeight: 600, lineHeight: 1.45, marginBottom: 12 }}>
+          Vista previa (solo tú la ves): tu iglesia no participa. Así lo ven las iglesias en plan Gratis, con los números reales de tu iglesia.
+        </div>
+      )}
       {r.ganado ? (
         <div style={{ background: "rgba(31,138,115,0.1)", borderRadius: 12, padding: "12px 14px", marginBottom: 14 }}>
           <div style={{ fontSize: 16, fontWeight: 800, color: "#1F8A73", marginBottom: 4 }}>¡Lo lograron! 🎉</div>

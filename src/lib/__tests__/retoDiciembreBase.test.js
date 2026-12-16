@@ -94,6 +94,13 @@ describe("reto de diciembre en la base", () => {
     await comoServidor();
   });
 
+  it("el super admin ve la vista previa en su iglesia, pero nunca se le otorga", async () => {
+    await sql("insert into public.super_admins (usuario_id) values ($1)", [ADMIN_FASE]);
+    const r = await reto(ADMIN_FASE);
+    expect(r).toMatchObject({ elegible: true, vista_previa: true, ganado: false });
+    expect((await sql("select grupo_beneficio from public.iglesias where id = $1", [IG_FASE])).rows[0].grupo_beneficio).toBe("fase_1");
+  });
+
   it("el admin sigue sin poder tocar el beneficio a mano", async () => {
     await actuarComo(db, ADMIN_LISTA);
     await expect(sql("update public.iglesias set grupo_beneficio = 'reto_diciembre' where id = $1", [IG_LISTA])).rejects.toThrow();
