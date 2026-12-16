@@ -74,7 +74,7 @@ export function VentanaReto({ onClose, acciones = {}, onActivar = null }) {
         </div>
       ) : (
         <p style={{ fontSize: 13.5, lineHeight: 1.55, color: "var(--wf-text-2)", margin: "0 0 12px" }}>
-          Completa estos 5 pasos para el culto del <b>domingo 20 o 27 de diciembre</b> y tu iglesia gana <b>3 meses del plan Iglesia a $9.99 al mes</b> (normal $29.99). Tu avance se guarda solo: puedes seguir después.
+          Completa estos 5 pasos con un culto <b>de aquí al 31 de diciembre</b> (el día que tengan culto) y tu iglesia gana <b>3 meses del plan Iglesia a $9.99 al mes</b> (normal $29.99). Tu avance se guarda solo: puedes seguir después.
         </p>
       )}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>

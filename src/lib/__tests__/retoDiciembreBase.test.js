@@ -11,7 +11,7 @@ const USUARIOS = [1, 2, 3, 4, 5].map((n) => `a7000000-0000-0000-0000-00000000000
 const ADMIN = USUARIOS[0];
 const ADMIN_FASE = "a7000000-0000-0000-0000-000000000011";
 const ADMIN_LISTA = "a7000000-0000-0000-0000-000000000012";
-const ABIERTO = Date.now() < Date.parse("2026-12-28T12:00:00Z");
+const ABIERTO = Date.now() < Date.parse("2027-01-01T12:00:00Z");
 
 let db;
 const sql = (q, p) => db.query(q, p);
@@ -73,20 +73,20 @@ describe("reto de diciembre en la base", () => {
     expect(t.ultima_actividad).not.toBeNull();
   });
 
-  it.skipIf(!ABIERTO)("una transmisión corta no cuenta; un culto de verdad el domingo sí, y gana el beneficio", async () => {
+  it.skipIf(!ABIERTO)("una transmisión corta no cuenta; un culto de verdad (un miércoles) sí, y gana el beneficio", async () => {
     await sql(`insert into public.canciones (titulo, iglesia_id) values ('Canción propia', $1)`, [IG]);
     await sql(`insert into public.ministerios (nombre, iglesia_id) values ('Alabanza', $1)`, [IG]);
-    const ev = (await sql(`insert into public.eventos (titulo, iglesia_id, fecha) values ('Culto', $1, '2026-12-20') returning id`, [IG])).rows[0].id;
+    const ev = (await sql(`insert into public.eventos (titulo, iglesia_id, fecha) values ('Culto', $1, '2026-12-23') returning id`, [IG])).rows[0].id;
     for (let i = 0; i < 3; i++) await sql(`insert into public.items_servicio (evento_id, tipo, titulo, orden, iglesia_id) values ($1, 'cancion', $2, $3, $4)`, [ev, `C${i}`, i, IG]);
     // Iniciar y terminar: 10 minutos y 3 cambios.
-    await sql(`insert into public.transmisiones (iglesia_id, evento_id, inicio, cambios, ultima_actividad) values ($1, $2, '2026-12-20 16:00+00', 3, '2026-12-20 16:10+00')`, [IG, ev]);
+    await sql(`insert into public.transmisiones (iglesia_id, evento_id, inicio, cambios, ultima_actividad) values ($1, $2, '2026-12-23 16:00+00', 3, '2026-12-23 16:10+00')`, [IG, ev]);
     let r = await reto(ADMIN);
     expect(r.pasos).toMatchObject({ canciones: 1, musicos: 5, grupos: 1, cantos_domingo: 3, culto: true, vivo: false, vivo_cambios: 3, vivo_minutos: 10 });
     expect(r.ganado).toBe(false);
     // El culto de verdad: 80 minutos y 40 cambios.
-    await sql(`insert into public.transmisiones (iglesia_id, evento_id, inicio, cambios, ultima_actividad) values ($1, $2, '2026-12-20 16:30+00', 40, '2026-12-20 17:50+00')`, [IG, ev]);
+    await sql(`insert into public.transmisiones (iglesia_id, evento_id, inicio, cambios, ultima_actividad) values ($1, $2, '2026-12-23 16:30+00', 40, '2026-12-23 17:50+00')`, [IG, ev]);
     r = await reto(ADMIN);
-    expect(r).toMatchObject({ ganado: true, activado: false, domingo: "2026-12-20", pasos: { vivo: true } });
+    expect(r).toMatchObject({ ganado: true, activado: false, domingo: "2026-12-23", pasos: { vivo: true } });
     const ig = (await sql("select grupo_beneficio, beneficio_plazo_hasta from public.iglesias where id = $1", [IG])).rows[0];
     expect(ig.grupo_beneficio).toBe("reto_diciembre");
     await actuarComo(db, null);

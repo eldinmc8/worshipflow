@@ -1,9 +1,9 @@
 -- Reto de diciembre (pedido de Eldin, 2026-12-16).
 --
 -- Iglesias en plan Gratis que se quedaron atrás (sin beneficio, o de la lista de espera con el plazo vencido) ganan
--- 3 meses del plan Iglesia a $9.99 (sin mes gratis) si cumplen, en un domingo de diciembre que queda (20 o 27):
+-- 3 meses del plan Iglesia a $9.99 (sin mes gratis) si cumplen, con un culto de aquí al 31 de diciembre (el día que sea):
 --   1) canciones propias, 2) 5 personas que usaron el Modo Músico, 3) grupos armados,
---   4) culto de ese domingo con al menos 3 canciones, 5) usaron En vivo de verdad en ese culto ese domingo
+--   4) un culto con al menos 3 canciones, 5) usaron En vivo de verdad en ese culto, el día del culto
 --      (al menos 30 minutos y 25 cambios de diapositiva: no basta con iniciar y terminar).
 -- Al cumplir todo, reto_diciembre() le pone a la iglesia grupo_beneficio = 'reto_diciembre' (mismo camino que los
 -- beneficios de lanzamiento: barra naranja, /web/pagar con el descuento, el aviso de Paddle lo marca activado).
@@ -90,9 +90,11 @@ returns jsonb language plpgsql volatile security definer set search_path = publi
 declare
   v_ig uuid := public.mi_iglesia_id();
   r public.iglesias;
-  v_cierre constant timestamptz := '2026-12-28 12:00:00+00'; -- el domingo 27 ya terminó en toda América
+  v_cierre constant timestamptz := '2027-01-01 12:00:00+00'; -- el 31 de diciembre ya terminó en toda América
   v_plazo constant timestamptz := '2027-01-15 12:00:00+00';  -- hasta cuándo pueden activar el beneficio ganado
-  v_domingos constant date[] := array['2026-12-20'::date, '2026-12-27'::date];
+  v_desde constant date := '2026-12-16';
+  v_hasta constant date := '2026-12-31';
+  ev record;
   v_tz text;
   v_fab text[];
   v_ganado boolean;
@@ -101,7 +103,6 @@ declare
   v_min_minutos constant int := 30;
   v_canciones int; v_musicos int; v_grupos int; v_cantos int := 0; v_dom_culto date; v_dom_vivo date;
   v_cambios int := 0; v_minutos int := 0; t record;
-  d date; n int;
 begin
   if v_ig is null or auth.uid() is null then return null; end if;
   select * into r from public.iglesias where id = v_ig;
@@ -126,24 +127,25 @@ begin
     where m.iglesia_id = v_ig and u.iglesia_id = v_ig and u.estado = 'activo';
   select count(*) into v_grupos from public.ministerios where iglesia_id = v_ig;
 
-  foreach d in array v_domingos loop
-    select coalesce(max(x.n), 0) into n from (
-      select count(it.id) as n from public.eventos e
-      join public.items_servicio it on it.evento_id = e.id and it.tipo = 'cancion'
-      where e.iglesia_id = v_ig and not e.es_plantilla and e.fecha = d and coalesce(e.titulo, '') <> 'Culto de ejemplo'
-      group by e.id) x;
-    if n > v_cantos then v_cantos := n; end if;
-    if n >= 3 and v_dom_culto is null then v_dom_culto := d; end if;
-    -- Transmisiones de ese domingo con un evento de ese domingo (no el culto de ejemplo).
+  -- Cualquier evento de aquí a fin de diciembre (no el culto de ejemplo) con al menos 3 canciones; En vivo cuenta
+  -- si se usó para ese evento el mismo día del evento (cada iglesia transmite el día que tiene culto).
+  for ev in
+    select e.id, e.fecha, count(it.id)::int as n from public.eventos e
+    join public.items_servicio it on it.evento_id = e.id and it.tipo = 'cancion'
+    where e.iglesia_id = v_ig and not e.es_plantilla and e.fecha between v_desde and v_hasta
+      and coalesce(e.titulo, '') <> 'Culto de ejemplo'
+    group by e.id, e.fecha order by e.fecha
+  loop
+    if ev.n > v_cantos then v_cantos := ev.n; end if;
+    if ev.n >= 3 and v_dom_culto is null then v_dom_culto := ev.fecha; end if;
     for t in
       select tr.cambios, coalesce(floor(extract(epoch from (tr.ultima_actividad - tr.inicio)) / 60), 0)::int as minutos
-      from public.transmisiones tr join public.eventos e on e.id = tr.evento_id
-      where tr.iglesia_id = v_ig and e.fecha = d and (tr.inicio at time zone v_tz)::date = d
-        and coalesce(e.titulo, '') <> 'Culto de ejemplo'
+      from public.transmisiones tr
+      where tr.iglesia_id = v_ig and tr.evento_id = ev.id and (tr.inicio at time zone v_tz)::date = ev.fecha
     loop
       if t.cambios > v_cambios then v_cambios := t.cambios; end if;
       if t.minutos > v_minutos then v_minutos := t.minutos; end if;
-      if n >= 3 and v_dom_vivo is null and t.cambios >= v_min_cambios and t.minutos >= v_min_minutos then v_dom_vivo := d; end if;
+      if ev.n >= 3 and v_dom_vivo is null and t.cambios >= v_min_cambios and t.minutos >= v_min_minutos then v_dom_vivo := ev.fecha; end if;
     end loop;
   end loop;
 

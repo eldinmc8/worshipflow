@@ -1,8 +1,8 @@
 // Reto de diciembre (pedido de Eldin, 2026-12-16; migración 20261216000500_reto_diciembre.sql).
 //
 // Iglesias en plan Gratis que se quedaron atrás (sin beneficio, o de la lista de espera con el plazo vencido) ganan
-// 3 meses del plan Iglesia a $9.99 (sin mes gratis) si en un domingo de diciembre que queda (20 o 27) cumplen los
-// 5 pasos de abajo. La base decide todo con reto_diciembre() (y al cumplirlos les pone el beneficio
+// 3 meses del plan Iglesia a $9.99 (sin mes gratis) si con un culto de aquí al 31 de diciembre (el día que sea)
+// cumplen los 5 pasos de abajo. La base decide todo con reto_diciembre() (y al cumplirlos les pone el beneficio
 // 'reto_diciembre', que se activa como los de lanzamiento: barra naranja → /web/pagar). Aquí solo se arma lo que se ve.
 // Mientras el reto está abierto, el Modo Músico se abre aunque estén en Gratis (planes.js, permite()).
 
@@ -40,10 +40,10 @@ export function pasosReto(r) {
       detalle: `${musicos} de ${META_MUSICOS}. Invita a tu equipo y que cada uno abra una canción en su celular.`, avance: musicos / META_MUSICOS },
     { clave: "grupos", label: "Arma tus grupos", hecho: (p.grupos ?? 0) > 0,
       detalle: (p.grupos ?? 0) > 0 ? plural(p.grupos, "grupo", "grupos") : "Alabanza, Jóvenes, Multimedia…" },
-    { clave: "culto", label: "Prepara el culto del domingo", hecho: !!p.culto,
-      detalle: p.culto ? "Listo, con sus canciones en el setlist." : `Un evento el domingo 20 o 27 con todas las canciones que van a cantar (al menos ${META_CANTOS}). Llevas ${p.cantos_domingo ?? 0}.` },
+    { clave: "culto", label: "Prepara un culto", hecho: !!p.culto,
+      detalle: p.culto ? "Listo, con sus canciones en el setlist." : `Un evento de aquí al 31 de diciembre, el día que tengan culto, con todas las canciones que van a cantar (al menos ${META_CANTOS}). Llevas ${p.cantos_domingo ?? 0}.` },
     { clave: "vivo", label: "Úsalo en vivo en ese culto", hecho: !!p.vivo,
-      detalle: p.vivo ? "¡Lo usaron en el culto!" : `Ese domingo, desde la computadora, transmite el culto y pasa las diapositivas durante el servicio: al menos ${metaMinutos} minutos y ${metaCambios} cambios. Llevas ${minutos} min y ${cambios} cambios.` },
+      detalle: p.vivo ? "¡Lo usaron en el culto!" : `El día del culto, desde la computadora, transmite el culto y pasa las diapositivas durante el servicio: al menos ${metaMinutos} minutos y ${metaCambios} cambios. Llevas ${minutos} min y ${cambios} cambios.` },
   ];
 }
 
