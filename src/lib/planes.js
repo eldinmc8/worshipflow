@@ -66,6 +66,8 @@ export const FUNCIONES_PLAN = {
   sin_conexion: { plan: "ministerio", nombre: "Preparar para usar sin conexión" },
   // Repertorios (Eldin, 2026-11-26): listas fijas de canciones para ensayar sin evento (lib/repertorios.js).
   repertorios: { plan: "ministerio", nombre: "Repertorios de canciones para ensayar" },
+  // Finanzas (Eldin, 2026-12-16): por ahora solo prendido en su iglesia (finanzas_config.activo).
+  finanzas: { plan: "crecimiento", nombre: "Finanzas de la iglesia (ofrendas, gastos, recibos y reportes)" },
 };
 // ¿El plan incluye esta función? Mientras no se sabe el plan, sí (no se traba un culto por la red).
 export function tiene(plan, funcion) {

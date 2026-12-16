@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("../supabaseClient.js", () => ({ supabase: {} }));
+import { leerMonto, formatoMonto, resumenPeriodo, saldosPorCaja, faltaParaCerrar, totalConteo, lineasIniciales, rangoMes, categoriasUsadas, ordenarCajas } from "../finanzas.js";
+import { pdfInforme, pdfComprobante, textoPdf } from "../finanzasPdf.js";
+
+const G = "general", A = "ayuda";
+const movs = [
+  { id: 1, numero: 1, caja_id: G, tipo: "ingreso", monto: 1000, categoria: "Diezmo", fecha: "2026-11-29" },
+  { id: 2, numero: 2, caja_id: G, tipo: "ingreso", monto: 500, categoria: "Ofrenda", fecha: "2026-12-06" },
+  { id: 3, numero: 3, caja_id: G, tipo: "gasto", monto: 640, categoria: "Luz", fecha: "2026-12-12" },
+  { id: 4, numero: 4, caja_id: A, tipo: "ingreso", monto: 150, categoria: "Ofrenda de amor", fecha: "2026-12-13" },
+  { id: 5, numero: 5, caja_id: G, tipo: "gasto", monto: 999, categoria: "Renta", fecha: "2026-12-10", anulado_en: "2026-12-10T10:00:00Z" },
+];
+
+describe("finanzas: montos", () => {
+  it("lee lo que escribe la gente", () => {
+    expect(leerMonto("1,200")).toBe(1200);
+    expect(leerMonto("1,200.50")).toBe(1200.5);
+    expect(leerMonto("1.200,50")).toBe(1200.5);
+    expect(leerMonto("Q 35")).toBe(35);
+    expect(leerMonto("12.5")).toBe(12.5);
+    expect(leerMonto("")).toBeNull();
+    expect(leerMonto("0")).toBeNull();
+  });
+  it("da formato con la moneda", () => {
+    expect(formatoMonto(1234.5, "Q")).toBe("Q 1,234.50");
+    expect(formatoMonto(-20, "$")).toBe("− $ 20.00");
+  });
+});
+
+describe("finanzas: resumen", () => {
+  it("cuenta el mes sin lo anulado y con el saldo anterior", () => {
+    const r = resumenPeriodo(movs, rangoMes(2026, 11));
+    expect(r).toMatchObject({ entro: 650, salio: 640, saldoAnterior: 1000, saldoFinal: 1010 });
+    expect(r.ingresos.map((x) => x.categoria)).toEqual(["Ofrenda", "Ofrenda de amor"]);
+    expect(r.porCaja).toEqual({ general: 860, ayuda: 150 });
+    expect(r.movimientos[0].id).toBe(4);
+  });
+  it("una sola caja", () => {
+    const r = resumenPeriodo(movs, { ...rangoMes(2026, 11), cajaIds: [A] });
+    expect(r).toMatchObject({ entro: 150, salio: 0, saldoFinal: 150 });
+  });
+  it("saldo actual por caja", () => {
+    expect(saldosPorCaja(movs)).toEqual({ general: 860, ayuda: 150 });
+  });
+  it("cajas: general y ayuda primero", () => {
+    expect(ordenarCajas([{ tipo: "otra", nombre: "B" }, { tipo: "ayuda", nombre: "Z" }, { tipo: "general", nombre: "Y" }]).map((c) => c.tipo)).toEqual(["general", "ayuda", "otra"]);
+  });
+  it("ofrece las categorías propias ya usadas", () => {
+    expect(categoriasUsadas([...movs, { tipo: "gasto", categoria: "Sonido" }], "gasto")).toEqual(["Sonido"]);
+  });
+});
+
+describe("finanzas: conteo", () => {
+  const cajas = [{ id: G, tipo: "general" }, { id: A, tipo: "ayuda" }];
+  it("arranca con diezmos, ofrendas y ofrenda de amor", () => {
+    expect(lineasIniciales(cajas).map((l) => [l.caja_id, l.categoria])).toEqual([[G, "Diezmo"], [G, "Ofrenda"], [A, "Ofrenda de amor"]]);
+  });
+  it("pide montos, dos personas distintas y dos firmas", () => {
+    const lineas = [{ monto: "860" }, { monto: "320.5" }];
+    expect(totalConteo(lineas)).toBe(1180.5);
+    expect(faltaParaCerrar({ lineas: [] })).toMatch(/monto/);
+    expect(faltaParaCerrar({ lineas, contador1: "Ana", contador2: "" })).toMatch(/nombres/);
+    expect(faltaParaCerrar({ lineas, contador1: "Ana", contador2: "ana " })).toMatch(/distintas/);
+    expect(faltaParaCerrar({ lineas, contador1: "Ana", contador2: "José", firma1: "x" })).toMatch(/firmas/);
+    expect(faltaParaCerrar({ lineas, contador1: "Ana", contador2: "José", firma1: "x", firma2: "y" })).toBeNull();
+  });
+});
+
+describe("finanzas: PDF", () => {
+  it("el texto del PDF no lleva signos que la letra no tiene", () => {
+    expect(textoPdf("− ₡ 5 🙏 Iglesia Jesús")).toBe("- CRC 5  Iglesia Jesús");
+  });
+  it("arma el informe y el comprobante", async () => {
+    const resumen = resumenPeriodo(movs, rangoMes(2026, 11));
+    const inf = await pdfInforme({ iglesia: "Iglesia de prueba", moneda: "Q", periodo: "Diciembre 2026", resumen, cajas: [{ id: G, nombre: "Caja general" }, { id: A, nombre: "Ayuda a necesitados" }] });
+    expect(inf.size).toBeGreaterThan(2000);
+    const comp = await pdfComprobante({ iglesia: "Iglesia de prueba", moneda: "Q", movimiento: movs[2], caja: { nombre: "Caja general" }, anotadoPor: "Tesorero" });
+    expect(comp.size).toBeGreaterThan(1500);
+  });
+});

@@ -69,6 +69,8 @@ import { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras } from "./lib/atras.js";
 import { suscribirComandos, resolverComando, TEXTO_ACCION } from "./lib/controlRemoto.js";
 import ControlRemoto from "./components/ControlRemoto.jsx";
+import Finanzas from "./components/Finanzas.jsx";
+import { estadoFinanzas } from "./lib/finanzas.js";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
 import { BarraPrueba } from "./components/PruebaPlan.jsx";
 import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio } from "./lib/suscribirse.js";
@@ -2181,6 +2183,10 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // ¿Quién puede usar el control remoto desde su celular? Multimedia/Administrador (o un rol con permiso de
   // en vivo), cuando hay algo en vivo que lleva OTRO dispositivo.
   const [controlRemotoAbierto, setControlRemotoAbierto] = useState(false);
+  // Finanzas (Eldin, 2026-12-16): la base dice si esta persona la ve (fundador o designado, y la iglesia con Finanzas prendido).
+  const [finanzasEstado, setFinanzasEstado] = useState(null);
+  const [finanzasAbierta, setFinanzasAbierta] = useState(false);
+  useEffect(() => { if (userId) estadoFinanzas().then(setFinanzasEstado); }, [userId]);
   const puedeControlRemoto = canControlLive && !!(liveEventId || liveLibre) && !llevoLaTransmision && !practica;
   useEffect(() => { if (!puedeControlRemoto) setControlRemotoAbierto(false); }, [puedeControlRemoto]);
   const hayEnVivo = !!liveEventId || liveLibre;
@@ -2739,7 +2745,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           teclado abierto, casi no quedaba espacio para la letra (Eldin, 2026-12-06). Queda solo una franja
           del color del encabezado detrás de la hora/batería del teléfono. */}
       {editandoCancion && <div aria-hidden="true" style={{ position: "sticky", top: 0, zIndex: 150, height: "env(safe-area-inset-top)", background: "var(--wf-brand-primary)", flexShrink: 0 }} />}
-      {verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && (
+      {verBarraBeneficio && !editandoCancion && !finanzasAbierta && tab !== "envivo" && tab !== "proyeccion" && (
         <div style={{ position: "sticky", top: 0, zIndex: 150, background: "#E8821E", color: "#16324F", padding: "calc(8px + env(safe-area-inset-top)) 10px 8px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700 }}>
           <Gift size={17} style={{ flexShrink: 0 }} />
           <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>{textoBarraBeneficio(planIglesia.beneficio)}</span>
@@ -2751,7 +2757,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {/* Prueba gratis de 14 días: barra arriba con los días que quedan (solo administradores). */}
-      {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && <BarraPrueba />}
+      {!verBarraBeneficio && !editandoCancion && !finanzasAbierta && tab !== "envivo" && tab !== "proyeccion" && <BarraPrueba />}
 
       {/* Ventana del beneficio: explica el beneficio, los días que quedan y deja activarlo o dejarlo para después. */}
       {verVentanaBeneficio && tab !== "envivo" && tab !== "proyeccion" && (
@@ -2888,7 +2894,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       {!["envivo", "proyeccion"].includes(tab) && (
       <div style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "inicio" && (
-        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null} />
+        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null} onFinanzas={finanzasEstado?.veo ? () => setFinanzasAbierta(true) : null} />
+      )}
+      {finanzasAbierta && finanzasEstado?.veo && (
+        <ConPlan funcion="finanzas" onCerrar={() => setFinanzasAbierta(false)}>
+          <Finanzas estado={finanzasEstado} iglesiaId={perfil?.iglesia_id} iglesiaNombre={myIglesia.nombre} logoUrl={myIglesia.logoUrl}
+            miembros={usuariosReales} miId={userId} onCerrar={() => setFinanzasAbierta(false)} />
+        </ConPlan>
       )}
       {controlRemotoAbierto && puedeControlRemoto && (
         <ControlRemoto evento={liveEvent} slideAlAire={slideAlAireRemoto} negro={negroRemoto} library={library} onCerrar={() => setControlRemotoAbierto(false)} />

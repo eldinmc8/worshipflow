@@ -1,0 +1,548 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { X, ChevronLeft, ChevronRight, Plus, Minus, FileText, Share2, Camera, Paperclip, Settings, Loader2, Check, Ban, HandCoins, Wallet, HeartHandshake, Lock, Trash2 } from "lucide-react";
+import { useCerrarConAtras } from "../lib/atras.js";
+import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
+import { todayLocal } from "../lib/dates.js";
+import { confirmDialog } from "../lib/confirm.js";
+import {
+  formatoMonto, leerMonto, rangoMes, nombreMes, resumenPeriodo, saldosPorCaja, ordenarCajas, categoriasPara, categoriasUsadas,
+  lineasIniciales, totalConteo, faltaParaCerrar, cargarFinanzas, subirRecibo, urlRecibo, guardarMovimiento, anularMovimiento,
+  guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda,
+} from "../lib/finanzas.js";
+import { pdfInforme, pdfComprobante, compartirODescargar, fechaLarga } from "../lib/finanzasPdf.js";
+
+// Finanzas de la iglesia (Eldin, 2026-12-16). Ver lib/finanzas.js. Pantalla completa que se abre desde la
+// tarjeta de Inicio; solo la ven el fundador y quienes él designe (lo revisa la base, no solo la pantalla).
+// Palabras de iglesia, no de contador: "Entró", "Salió", "En caja".
+
+const C = { verde: "#1F8A73", rojo: "#C23B32", azul: "#2F5FA8", naranja: "var(--wf-brand-accent)" };
+const card = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 14, marginBottom: 12 };
+const etiqueta = { fontSize: 11, color: "var(--wf-muted)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 };
+const pill = (on) => ({ border: "none", borderRadius: 999, padding: "7px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", background: on ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: on ? "var(--wf-on-brand-accent)" : "var(--wf-text)", fontFamily: "inherit" });
+const GUIA_KEY = "wf_finanzas_guia_vista";
+
+const hoyIso = () => { const d = todayLocal(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+// Achica la foto del recibo antes de subirla (los teléfonos sacan fotos de 4-10 MB).
+async function achicarFoto(archivo) {
+  if (!archivo?.type?.startsWith("image/") || /heic|heif/i.test(archivo.type)) return archivo;
+  try {
+    const bmp = await createImageBitmap(archivo);
+    const escala = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * escala); canvas.height = Math.round(bmp.height * escala);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+    return blob ? new File([blob], "recibo.jpg", { type: "image/jpeg" }) : archivo;
+  } catch { return archivo; }
+}
+
+export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, miembros = [], miId, onCerrar }) {
+  useCerrarConAtras(true, onCerrar);
+  const [datos, setDatos] = useState(null);
+  const [error, setError] = useState(null);
+  const [moneda, setMoneda] = useState(estado?.moneda || "Q");
+  const hoy = todayLocal();
+  const [mes, setMes] = useState({ anio: hoy.getFullYear(), mes: hoy.getMonth() });
+  const [ventana, setVentana] = useState(null); // { tipo: "movimiento"|"detalle"|"conteo"|"reporte"|"ajustes", ... }
+  const [guiaVista, setGuiaVista] = useState(() => { try { return localStorage.getItem(GUIA_KEY) === "1"; } catch { return true; } });
+
+  const recargar = () => cargarFinanzas().then(setDatos).catch((e) => setError(e.message));
+  useEffect(() => { recargar(); }, []);
+
+  const cajas = useMemo(() => ordenarCajas(datos?.cajas), [datos]);
+  const nombreCaja = useMemo(() => Object.fromEntries((datos?.cajas || []).map((c) => [c.id, c.nombre])), [datos]);
+  const saldos = useMemo(() => saldosPorCaja(datos?.movimientos), [datos]);
+  const totalCajas = cajas.reduce((s, c) => s + (saldos[c.id] || 0), 0);
+  const rango = rangoMes(mes.anio, mes.mes);
+  const resumen = useMemo(() => resumenPeriodo(datos?.movimientos, rangoMes(mes.anio, mes.mes)), [datos, mes]);
+  const nombreDe = (id) => miembros.find((m) => m.id === id)?.nombre || "";
+  const conteoAbierto = (datos?.conteos || []).find((c) => c.estado === "abierto");
+  const fm = (v) => formatoMonto(v, moneda);
+
+  const moverMes = (d) => setMes(({ anio, mes: m }) => { const n = new Date(anio, m + d, 1); return { anio: n.getFullYear(), mes: n.getMonth() }; });
+  const esMesActual = mes.anio === hoy.getFullYear() && mes.mes === hoy.getMonth();
+  const maxIngreso = Math.max(1, ...resumen.ingresos.map((x) => x.total));
+
+  const pdfBase = { iglesia: iglesiaNombre, logoUrl, moneda };
+
+  return createPortal(
+    <div role="dialog" aria-label="Finanzas" style={{ position: "fixed", inset: 0, zIndex: 45, background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column" }}>
+      <div style={{ background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "calc(14px + env(safe-area-inset-top)) 16px 22px", borderRadius: "0 0 26px 26px", flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: 720, margin: "0 auto" }}>
+          <button onClick={onCerrar} aria-label="Cerrar Finanzas" style={botonHeader}><X size={18} /></button>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontFamily: "var(--wf-font-titulo)", fontSize: 20, fontWeight: 700, letterSpacing: "-0.02em" }}>Finanzas</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12.5, opacity: 0.85 }}>
+              <button onClick={() => moverMes(-1)} aria-label="Mes anterior" style={flechaMes}><ChevronLeft size={16} /></button>
+              <span>{nombreMes(mes.anio, mes.mes)}</span>
+              <button onClick={() => moverMes(1)} aria-label="Mes siguiente" disabled={esMesActual} style={{ ...flechaMes, opacity: esMesActual ? 0.3 : 1 }}><ChevronRight size={16} /></button>
+            </div>
+          </div>
+          <button onClick={() => setVentana({ tipo: "ajustes" })} aria-label="Quién ve las finanzas y moneda" style={botonHeader}><Settings size={18} /></button>
+        </div>
+      </div>
+
+      <div style={{ flex: 1, overflowY: "auto", padding: "14px 14px calc(30px + env(safe-area-inset-bottom))" }}>
+        <div style={{ maxWidth: 720, margin: "0 auto" }}>
+          {error && <div style={{ ...card, color: C.rojo, fontSize: 13 }}>{error}</div>}
+          {!datos && !error && <div style={{ display: "flex", justifyContent: "center", padding: 40 }}><Loader2 className="animate-spin" size={26} color="var(--wf-muted)" /></div>}
+          {datos && (<>
+            {!guiaVista && (
+              <div style={{ ...card, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
+                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>Así funciona</div>
+                <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.6, color: "var(--wf-text-2)", listStyle: "decimal" }}>
+                  <li><b>Contar ofrenda</b> el domingo: dos personas cuentan y firman con el dedo.</li>
+                  <li><b>+ Gasto</b> cuando se paga algo, con la foto del recibo.</li>
+                  <li><b>Reporte</b> arma el PDF del mes para presentarlo a la iglesia.</li>
+                </ol>
+                <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 8 }}>Solo tú y quienes tú elijas ven esto. Nada se borra: si algo se anotó mal, se anula y queda el registro.</div>
+                <button onClick={() => { setGuiaVista(true); try { localStorage.setItem(GUIA_KEY, "1"); } catch { /* sin almacenamiento */ } }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 10 }}>Entendido</button>
+              </div>
+            )}
+
+            <div style={card}>
+              <div style={etiqueta}>En caja</div>
+              <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em" }}>{fm(totalCajas)}</div>
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>
+                <div><div style={etiqueta}>Entró en {nombreMes(mes.anio, mes.mes).split(" ")[0].toLowerCase()}</div><b style={{ color: C.verde, fontSize: 16 }}>+ {fm(resumen.entro)}</b></div>
+                <div style={{ textAlign: "right" }}><div style={etiqueta}>Salió</div><b style={{ color: C.rojo, fontSize: 16 }}>− {fm(resumen.salio)}</b></div>
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
+              <button onClick={() => setVentana({ tipo: "movimiento", mov: "ingreso" })} style={{ ...botonAccion, background: C.verde }}><Plus size={17} /> Ingreso</button>
+              <button onClick={() => setVentana({ tipo: "movimiento", mov: "gasto" })} style={{ ...botonAccion, background: C.rojo }}><Minus size={17} /> Gasto</button>
+              <button onClick={() => setVentana({ tipo: "conteo", conteo: conteoAbierto || null })} style={{ ...botonAccion, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)" }}><HandCoins size={17} /> {conteoAbierto ? "Seguir conteo" : "Contar ofrenda"}</button>
+              <button onClick={() => setVentana({ tipo: "reporte" })} style={{ ...botonAccion, background: "var(--wf-card)", color: "var(--wf-heading)", boxShadow: "0 1px 3px rgba(22,50,79,0.12)" }}><FileText size={17} /> Reporte</button>
+            </div>
+
+            <div style={card}>
+              <div style={etiqueta}>Cajas</div>
+              {cajas.map((c) => (
+                <div key={c.id} style={filaLista}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    {c.tipo === "ayuda" ? <HeartHandshake size={17} color={C.azul} /> : <Wallet size={17} color={C.verde} />}
+                    <span>{c.nombre}<small style={sub}>{c.tipo === "ayuda" ? "Ofrenda de amor para quien lo necesita" : c.tipo === "general" ? "Diezmos y ofrendas" : ""}</small></span>
+                  </span>
+                  <b>{fm(saldos[c.id] || 0)}</b>
+                </div>
+              ))}
+            </div>
+
+            {resumen.ingresos.length > 0 && (
+              <div style={card}>
+                <div style={etiqueta}>Lo que entró, por tipo</div>
+                {resumen.ingresos.map((x) => (
+                  <div key={x.categoria} style={{ marginTop: 10 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5 }}><span>{x.categoria}</span><b>{fm(x.total)}</b></div>
+                    <div style={{ height: 8, borderRadius: 4, background: "var(--wf-hover)", overflow: "hidden", marginTop: 4 }}><div style={{ width: `${(x.total / maxIngreso) * 100}%`, height: "100%", background: C.verde }} /></div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div style={card}>
+              <div style={etiqueta}>Movimientos de {nombreMes(mes.anio, mes.mes).split(" ")[0].toLowerCase()}</div>
+              {!resumen.movimientos.length && !datos.movimientos.some((m) => m.anulado_en && m.fecha >= rango.desde && m.fecha <= rango.hasta) && (
+                <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "12px 0" }}>Todavía no hay nada anotado este mes.</div>
+              )}
+              {datos.movimientos.filter((m) => m.fecha >= rango.desde && m.fecha <= rango.hasta).sort((a, b) => (a.fecha !== b.fecha ? (a.fecha < b.fecha ? 1 : -1) : (b.numero || 0) - (a.numero || 0))).map((m) => (
+                <button key={m.id} onClick={() => setVentana({ tipo: "detalle", mov: m })} style={{ ...filaLista, width: "100%", background: "none", border: "none", borderBottom: "1px solid var(--wf-divider)", cursor: "pointer", textAlign: "left", fontFamily: "inherit", color: "inherit", opacity: m.anulado_en ? 0.5 : 1 }}>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ textDecoration: m.anulado_en ? "line-through" : "none" }}>{m.categoria || (m.tipo === "ingreso" ? "Ingreso" : "Gasto")}</span>
+                    <small style={sub}>{fechaCorta(m.fecha)}{cajas.length > 1 ? ` · ${nombreCaja[m.caja_id] || ""}` : ""}{m.conteo_id ? " · contada por 2" : ""}{m.recibo_path ? " · recibo" : ""}{m.anulado_en ? " · anulado" : ""}</small>
+                  </span>
+                  <b style={{ color: m.tipo === "ingreso" ? C.verde : C.rojo, whiteSpace: "nowrap" }}>{m.tipo === "ingreso" ? "+" : "−"} {fm(m.monto)}</b>
+                </button>
+              ))}
+            </div>
+          </>)}
+        </div>
+      </div>
+
+      {ventana?.tipo === "movimiento" && datos && (
+        <VentanaMovimiento tipoInicial={ventana.mov} cajas={cajas} movimientos={datos.movimientos} moneda={moneda} iglesiaId={iglesiaId} miId={miId}
+          onCerrar={() => setVentana(null)} onGuardado={() => { setVentana(null); recargar(); }} />
+      )}
+      {ventana?.tipo === "detalle" && (
+        <VentanaDetalle mov={ventana.mov} caja={(datos?.cajas || []).find((c) => c.id === ventana.mov.caja_id)} nombreCaja={nombreCaja} conteo={(datos?.conteos || []).find((c) => c.id === ventana.mov.conteo_id)}
+          moneda={moneda} pdfBase={pdfBase} nombreDe={nombreDe} onCerrar={() => setVentana(null)} onAnulado={() => { setVentana(null); recargar(); }} />
+      )}
+      {ventana?.tipo === "conteo" && datos && (
+        <VentanaConteo inicial={ventana.conteo} cajas={cajas} miembros={miembros} moneda={moneda}
+          onCerrar={() => { setVentana(null); recargar(); }} onCerrado={(c) => { recargar(); setVentana({ tipo: "conteoListo", conteo: c }); }} />
+      )}
+      {ventana?.tipo === "conteoListo" && (
+        <ModalShell title="Conteo cerrado" icon={Check} color={C.verde} onClose={() => setVentana(null)}>
+          <p style={{ fontSize: 14, margin: "0 0 4px" }}>Entraron <b>{fm(ventana.conteo.total)}</b> a Ingresos.</p>
+          <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 14px" }}>Contaron {ventana.conteo.contador1} y {ventana.conteo.contador2}. Ya no se puede cambiar.</p>
+          <BotonesPdf nombre={`Conteo ${ventana.conteo.fecha}.pdf`} armar={() => pdfComprobante({ ...pdfBase, conteo: ventana.conteo, caja: nombreCaja })} />
+        </ModalShell>
+      )}
+      {ventana?.tipo === "reporte" && datos && (
+        <VentanaReporte movimientos={datos.movimientos} cajas={cajas} moneda={moneda} pdfBase={pdfBase} mesInicial={mes} onCerrar={() => setVentana(null)} />
+      )}
+      {ventana?.tipo === "ajustes" && (
+        <VentanaAjustes estado={estado} miembros={miembros} acceso={datos?.acceso || []} moneda={moneda}
+          onMoneda={async (m) => { await cambiarMoneda(m); setMoneda(m); }} onCambioAcceso={recargar} onCerrar={() => setVentana(null)} />
+      )}
+    </div>,
+    document.body
+  );
+}
+
+const botonHeader = { background: "rgba(255,255,255,0.14)", border: "none", borderRadius: 12, width: 38, height: 38, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "inherit", flexShrink: 0 };
+const flechaMes = { background: "none", border: "none", color: "inherit", cursor: "pointer", padding: 2, display: "flex" };
+const botonAccion = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, border: "none", borderRadius: 14, padding: "13px 10px", fontSize: 14, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: "inherit" };
+const filaLista = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: "1px solid var(--wf-divider)", fontSize: 14 };
+const sub = { display: "block", color: "var(--wf-muted)", fontSize: 11.5, marginTop: 1 };
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const fechaCorta = (iso) => { const [, m, d] = (iso || "").split("-").map(Number); return m ? `${d} ${MESES_CORTOS[m - 1]}` : iso; };
+
+// ---------- Anotar ingreso o gasto ----------
+function VentanaMovimiento({ tipoInicial, cajas, movimientos, moneda, iglesiaId, miId, onCerrar, onGuardado }) {
+  const [tipo, setTipo] = useState(tipoInicial || "ingreso");
+  const [cajaId, setCajaId] = useState(cajas.find((c) => c.tipo === "general")?.id || cajas[0]?.id);
+  const caja = cajas.find((c) => c.id === cajaId);
+  const [monto, setMonto] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [otra, setOtra] = useState(false);
+  const [fecha, setFecha] = useState(hoyIso());
+  const [nota, setNota] = useState("");
+  const [archivo, setArchivo] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState(null);
+  const fotoRef = useRef(null);
+  const opciones = [...categoriasPara(tipo, caja), ...categoriasUsadas(movimientos, tipo)];
+  const valor = leerMonto(monto);
+
+  const guardar = async () => {
+    if (!valor) { setError("Escribe el monto"); return; }
+    if (!categoria.trim()) { setError("Elige para qué es"); return; }
+    setGuardando(true); setError(null);
+    try {
+      const recibo_path = archivo ? await subirRecibo(iglesiaId, await achicarFoto(archivo)) : null;
+      await guardarMovimiento({ caja_id: cajaId, tipo, monto: valor, categoria: categoria.trim(), fecha, nota: nota.trim(), recibo_path, creado_por: miId });
+      onGuardado();
+    } catch (e) { setError(e.message); setGuardando(false); }
+  };
+
+  return (
+    <ModalShell title={tipo === "ingreso" ? "Anotar ingreso" : "Anotar gasto"} icon={tipo === "ingreso" ? Plus : Minus} color={tipo === "ingreso" ? C.verde : C.rojo} onClose={onCerrar}>
+      <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+        <button onClick={() => { setTipo("ingreso"); setCategoria(""); }} style={pill(tipo === "ingreso")}>Entró dinero</button>
+        <button onClick={() => { setTipo("gasto"); setCategoria(""); }} style={pill(tipo === "gasto")}>Salió dinero</button>
+      </div>
+      <label style={lbl}>Monto</label>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ fontSize: 20, fontWeight: 700, color: "var(--wf-muted)" }}>{moneda}</span>
+        <input inputMode="decimal" autoFocus value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0.00" aria-label="Monto" style={{ ...inputStyle, fontSize: 22, fontWeight: 700, padding: "10px 12px" }} />
+      </div>
+      {cajas.length > 1 && (<>
+        <label style={lbl}>¿De qué caja?</label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{cajas.map((c) => <button key={c.id} onClick={() => { setCajaId(c.id); setCategoria(""); }} style={pill(c.id === cajaId)}>{c.nombre}</button>)}</div>
+      </>)}
+      <label style={lbl}>¿Para qué es?</label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {opciones.map((o) => <button key={o} onClick={() => { setCategoria(o); setOtra(false); }} style={pill(!otra && categoria === o)}>{o}</button>)}
+        <button onClick={() => { setOtra(true); setCategoria(""); }} style={pill(otra)}>+ Otra</button>
+      </div>
+      {otra && <input value={categoria} onChange={(e) => setCategoria(e.target.value.slice(0, 60))} placeholder="Ej.: Sonido, Transporte…" aria-label="Otra categoría" style={{ ...inputStyle, marginTop: 8 }} />}
+      <label style={lbl}>Fecha</label>
+      <input type="date" value={fecha} max={hoyIso()} onChange={(e) => setFecha(e.target.value || hoyIso())} style={inputStyle} />
+      <label style={lbl}>Nota (opcional)</label>
+      <input value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} placeholder={tipo === "gasto" ? "Ej.: Recibo de luz de noviembre" : "Ej.: Donación de la familia Pérez"} style={inputStyle} />
+      <label style={lbl}>Foto del recibo (opcional)</label>
+      <input ref={fotoRef} type="file" accept="image/*,application/pdf" capture="environment" style={{ display: "none" }} onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
+      <button onClick={() => fotoRef.current?.click()} style={{ ...addBtnStyle, justifyContent: "center", border: "2px dashed var(--wf-border)", boxShadow: "none", padding: 14 }}>
+        {archivo ? <><Paperclip size={15} /> {archivo.name.slice(0, 30)}</> : <><Camera size={15} /> Tomar foto o subir</>}
+      </button>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 10 }}>{error}</div>}
+      <button onClick={guardar} disabled={guardando} style={{ ...primaryBtn, marginTop: 14, padding: 12, fontSize: 14, opacity: guardando ? 0.6 : 1 }}>
+        {guardando ? "Guardando…" : `Guardar ${tipo === "ingreso" ? "ingreso" : "gasto"}${valor ? ` de ${formatoMonto(valor, moneda)}` : ""}`}
+      </button>
+    </ModalShell>
+  );
+}
+const lbl = { display: "block", fontSize: 12, color: "var(--wf-muted)", margin: "12px 0 5px", fontWeight: 600 };
+
+// ---------- Ver un movimiento: comprobante, recibo, anular ----------
+function VentanaDetalle({ mov, caja, nombreCaja, conteo, moneda, pdfBase, nombreDe, onCerrar, onAnulado }) {
+  const [foto, setFoto] = useState(null);
+  const [anulando, setAnulando] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [error, setError] = useState(null);
+  useEffect(() => { if (mov.recibo_path) urlRecibo(mov.recibo_path).then(setFoto).catch(() => setFoto(null)); }, [mov.recibo_path]);
+  const ingreso = mov.tipo === "ingreso";
+  const filas = [["Fecha", fechaLarga(mov.fecha)], ["Caja", caja?.nombre], ["Para qué", mov.categoria], ["Nota", mov.nota], ["Anotó", nombreDe(mov.creado_por)], ["Comprobante", `No. ${mov.numero}`]];
+  const anular = async () => {
+    if (!motivo.trim()) { setError("Escribe por qué se anula"); return; }
+    try { await anularMovimiento(mov.id, motivo.trim()); onAnulado(); } catch (e) { setError(e.message); }
+  };
+  return (
+    <ModalShell title={ingreso ? "Ingreso" : "Gasto"} icon={ingreso ? Plus : Minus} color={ingreso ? C.verde : C.rojo} onClose={onCerrar}>
+      <div style={{ fontSize: 26, fontWeight: 800, color: ingreso ? C.verde : C.rojo, textDecoration: mov.anulado_en ? "line-through" : "none" }}>{ingreso ? "+" : "−"} {formatoMonto(mov.monto, moneda)}</div>
+      {mov.anulado_en && <div style={{ background: "#FCECEA", color: C.rojo, borderRadius: 10, padding: "8px 10px", fontSize: 12.5, marginTop: 8 }}>Anulado por {nombreDe(mov.anulado_por) || "alguien"}: {mov.motivo_anulacion}</div>}
+      <div style={{ marginTop: 10 }}>
+        {filas.filter(([, v]) => v).map(([k, v]) => (
+          <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "7px 0", borderBottom: "1px solid var(--wf-divider)", fontSize: 13 }}>
+            <span style={{ color: "var(--wf-muted)" }}>{k}</span><span style={{ textAlign: "right" }}>{v}</span>
+          </div>
+        ))}
+      </div>
+      {foto && (/\.pdf$/i.test(mov.recibo_path)
+        ? <a href={foto} target="_blank" rel="noreferrer" style={{ ...addBtnStyle, justifyContent: "center", marginTop: 12, textDecoration: "none" }}><Paperclip size={15} /> Ver recibo (PDF)</a>
+        : <a href={foto} target="_blank" rel="noreferrer"><img src={foto} alt="Foto del recibo" style={{ width: "100%", borderRadius: 12, marginTop: 12, maxHeight: 260, objectFit: "contain", background: "var(--wf-hover)" }} /></a>)}
+      <div style={{ marginTop: 14 }}>
+        <BotonesPdf nombre={conteo ? `Conteo ${conteo.fecha}.pdf` : `Comprobante ${mov.numero}.pdf`}
+          armar={() => (conteo ? pdfComprobante({ ...pdfBase, conteo, caja: nombreCaja }) : pdfComprobante({ ...pdfBase, movimiento: mov, caja, anotadoPor: nombreDe(mov.creado_por) }))} />
+      </div>
+      {!mov.anulado_en && !mov.conteo_id && (!anulando
+        ? <button onClick={() => setAnulando(true)} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8, color: C.rojo }}><Ban size={15} /> Anular (se anotó mal)</button>
+        : <div style={{ marginTop: 12 }}>
+            <label style={lbl}>¿Por qué se anula? Queda anotado quién y cuándo.</label>
+            <input value={motivo} onChange={(e) => setMotivo(e.target.value.slice(0, 200))} placeholder="Ej.: El monto era Q 640, no Q 460" style={inputStyle} autoFocus />
+            <button onClick={anular} style={{ ...primaryBtn, background: C.rojo, marginTop: 8 }}>Anular este movimiento</button>
+          </div>)}
+      {mov.conteo_id && !mov.anulado_en && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 10 }}>Viene de un conteo firmado por dos personas: no se anula.</div>}
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+    </ModalShell>
+  );
+}
+
+function BotonesPdf({ nombre, armar }) {
+  const [haciendo, setHaciendo] = useState(null);
+  const [error, setError] = useState(null);
+  const ir = async (compartir) => {
+    setHaciendo(compartir ? "compartir" : "bajar"); setError(null);
+    try { await compartirODescargar(await armar(), nombre, { compartir }); } catch (e) { setError(e.message || "No se pudo hacer el PDF"); }
+    setHaciendo(null);
+  };
+  const puedeCompartir = typeof navigator !== "undefined" && !!navigator.share;
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={() => ir(false)} disabled={!!haciendo} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: 11 }}>
+          {haciendo === "bajar" ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Descargar PDF
+        </button>
+        {puedeCompartir && (
+          <button onClick={() => ir(true)} disabled={!!haciendo} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: 11, background: "var(--wf-card)", color: "var(--wf-heading)", border: "1px solid var(--wf-border)" }}>
+            {haciendo === "compartir" ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />} Compartir
+          </button>
+        )}
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 6 }}>{error}</div>}
+    </div>
+  );
+}
+
+// ---------- Firma con el dedo ----------
+function Firma({ valor, onCambiar, etiquetaAria }) {
+  const ref = useRef(null);
+  const trazo = useRef(null);
+  useEffect(() => {
+    const cv = ref.current; if (!cv) return;
+    const r = cv.getBoundingClientRect();
+    cv.width = Math.max(300, Math.round(r.width * 2)); cv.height = Math.round(cv.width / 3);
+    const ctx = cv.getContext("2d");
+    ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#16324F";
+    if (valor) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, cv.width, cv.height); img.src = valor; }
+  }, []);
+  const punto = (e) => { const r = ref.current.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * ref.current.width, ((e.clientY - r.top) / r.height) * ref.current.height]; };
+  const abajo = (e) => { e.preventDefault(); ref.current.setPointerCapture?.(e.pointerId); trazo.current = punto(e); };
+  const mover = (e) => {
+    if (!trazo.current) return;
+    const ctx = ref.current.getContext("2d"); const p = punto(e);
+    ctx.beginPath(); ctx.moveTo(...trazo.current); ctx.lineTo(...p); ctx.stroke(); trazo.current = p;
+  };
+  const arriba = () => { if (!trazo.current) return; trazo.current = null; onCambiar(ref.current.toDataURL("image/png")); };
+  const borrar = () => { const cv = ref.current; cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); onCambiar(null); };
+  return (
+    <div style={{ position: "relative" }}>
+      <canvas ref={ref} aria-label={etiquetaAria} onPointerDown={abajo} onPointerMove={mover} onPointerUp={arriba} onPointerLeave={arriba}
+        style={{ width: "100%", aspectRatio: "3 / 1", background: "#fff", border: `1.5px solid ${valor ? C.verde : "var(--wf-border)"}`, borderRadius: 10, touchAction: "none", display: "block" }} />
+      {!valor && <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#A0AABB", fontSize: 12.5, pointerEvents: "none" }}>Firme aquí con el dedo</span>}
+      {valor && <button onClick={borrar} style={{ position: "absolute", top: 4, right: 4, background: "var(--wf-hover)", border: "none", borderRadius: 8, fontSize: 11, padding: "3px 8px", cursor: "pointer" }}>Borrar</button>}
+    </div>
+  );
+}
+
+// ---------- Conteo de la ofrenda ----------
+function VentanaConteo({ inicial, cajas, miembros, moneda, onCerrar, onCerrado }) {
+  const [c, setC] = useState(() => inicial
+    ? { ...inicial, lineas: (inicial.lineas || []).map((l) => ({ ...l, monto: l.monto ? String(l.monto) : "" })) }
+    : { fecha: hoyIso(), titulo: "", lineas: lineasIniciales(cajas), contador1: "", firma1: null, contador2: "", firma2: null });
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState(null);
+  const total = totalConteo(c.lineas);
+  const falta = faltaParaCerrar(c);
+  const cambiarLinea = (i, patch) => setC((x) => ({ ...x, lineas: x.lineas.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
+  const nombreCaja = (id) => cajas.find((k) => k.id === id)?.nombre || "";
+
+  const guardarDespues = async () => {
+    setTrabajando(true); setError(null);
+    try { await guardarConteo(c); onCerrar(); } catch (e) { setError(e.message); setTrabajando(false); }
+  };
+  const cerrar = async () => {
+    if (falta) { setError(falta); return; }
+    const ok = await confirmDialog(`Entran ${formatoMonto(total, moneda)} a Ingresos. Después ya no se puede cambiar.`, { titulo: "¿Cerrar el conteo?", textoConfirmar: "Cerrar conteo" });
+    if (!ok) return;
+    setTrabajando(true); setError(null);
+    try {
+      const guardado = await guardarConteo(c);
+      const t = await cerrarConteo(guardado.id);
+      onCerrado({ ...guardado, total: Number(t), estado: "cerrado" });
+    } catch (e) { setError(e.message); setTrabajando(false); }
+  };
+  const descartar = async () => {
+    if (!(await confirmDialog("Se borra lo que llevas anotado en este conteo.", { titulo: "¿Descartar este conteo?", textoConfirmar: "Descartar", danger: true }))) return;
+    try { if (c.id) await borrarConteo(c.id); onCerrar(); } catch (e) { setError(e.message); }
+  };
+  const nombres = miembros.map((m) => m.nombre).filter(Boolean);
+
+  return (
+    <ModalShell title="Conteo de la ofrenda" icon={HandCoins} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
+      <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
+        <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ flex: 1 }}><label style={{ ...lbl, marginTop: 0 }}>Fecha</label><input type="date" value={c.fecha} max={hoyIso()} onChange={(e) => setC({ ...c, fecha: e.target.value || hoyIso() })} style={inputStyle} /></div>
+          <div style={{ flex: 1.4 }}><label style={{ ...lbl, marginTop: 0 }}>Culto (opcional)</label><input value={c.titulo} onChange={(e) => setC({ ...c, titulo: e.target.value.slice(0, 120) })} placeholder="Culto de domingo" style={inputStyle} /></div>
+        </div>
+        <label style={lbl}>¿Cuánto se contó?</label>
+        {c.lineas.map((l, i) => (
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderBottom: "1px solid var(--wf-divider)" }}>
+            <span style={{ flex: 1, fontSize: 13.5, minWidth: 0 }}>{l.categoria}{cajas.length > 1 && <small style={sub}>{nombreCaja(l.caja_id)}</small>}</span>
+            <span style={{ color: "var(--wf-muted)", fontSize: 13 }}>{moneda}</span>
+            <input inputMode="decimal" value={l.monto} onChange={(e) => cambiarLinea(i, { monto: e.target.value })} placeholder="0.00" aria-label={`Monto de ${l.categoria}`} style={{ ...inputStyle, width: 110, textAlign: "right", fontWeight: 700 }} />
+          </div>
+        ))}
+        <AgregarLinea cajas={cajas} onAgregar={(l) => setC({ ...c, lineas: [...c.lineas, l] })} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "10px 0" }}>
+          <b>Total contado</b><b style={{ fontSize: 22 }}>{formatoMonto(total, moneda)}</b>
+        </div>
+        <datalist id="wf-finanzas-miembros">{nombres.map((n) => <option key={n} value={n} />)}</datalist>
+        {[1, 2].map((n) => (
+          <div key={n} style={{ marginTop: 8 }}>
+            <label style={lbl}>Contó ({n})</label>
+            <input list="wf-finanzas-miembros" value={c[`contador${n}`]} onChange={(e) => setC({ ...c, [`contador${n}`]: e.target.value.slice(0, 80) })} placeholder="Nombre" style={{ ...inputStyle, marginBottom: 6 }} />
+            <Firma valor={c[`firma${n}`]} onCambiar={(f) => setC((x) => ({ ...x, [`firma${n}`]: f }))} etiquetaAria={`Firma de quien contó ${n}`} />
+          </div>
+        ))}
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      <button onClick={cerrar} disabled={trabajando} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12, fontSize: 14, opacity: trabajando || falta ? 0.65 : 1 }}>
+        <Lock size={14} />{trabajando ? "Cerrando…" : `Cerrar conteo${total > 0 ? ` · ${formatoMonto(total, moneda)}` : ""}`}
+      </button>
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <button onClick={guardarDespues} disabled={trabajando} style={{ ...addBtnStyle, justifyContent: "center", flex: 1 }}>Seguir después</button>
+        <button onClick={descartar} disabled={trabajando} style={{ ...addBtnStyle, justifyContent: "center", flex: 1, color: C.rojo }}><Trash2 size={14} /> Descartar</button>
+      </div>
+    </ModalShell>
+  );
+}
+
+function AgregarLinea({ cajas, onAgregar }) {
+  const [abierto, setAbierto] = useState(false);
+  const [cajaId, setCajaId] = useState(cajas[0]?.id);
+  const [cat, setCat] = useState("");
+  if (!abierto) return <button onClick={() => setAbierto(true)} style={{ background: "none", border: "none", color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13, padding: "10px 0", cursor: "pointer" }}>+ Agregar otra cosa contada</button>;
+  const caja = cajas.find((k) => k.id === cajaId);
+  return (
+    <div style={{ background: "var(--wf-hover)", borderRadius: 12, padding: 10, marginTop: 8 }}>
+      {cajas.length > 1 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>{cajas.map((k) => <button key={k.id} onClick={() => setCajaId(k.id)} style={pill(k.id === cajaId)}>{k.nombre}</button>)}</div>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{categoriasPara("ingreso", caja).filter((x) => x !== "Otro").map((x) => <button key={x} onClick={() => setCat(x)} style={pill(cat === x)}>{x}</button>)}</div>
+      <input value={cat} onChange={(e) => setCat(e.target.value.slice(0, 60))} placeholder="O escribe: Primicias, Pro templo…" style={{ ...inputStyle, marginTop: 8 }} />
+      <button disabled={!cat.trim()} onClick={() => { onAgregar({ caja_id: cajaId, categoria: cat.trim(), monto: "" }); setCat(""); setAbierto(false); }} style={{ ...primaryBtn, marginTop: 8, opacity: cat.trim() ? 1 : 0.5 }}>Agregar</button>
+    </div>
+  );
+}
+
+// ---------- Reporte PDF ----------
+function VentanaReporte({ movimientos, cajas, moneda, pdfBase, mesInicial, onCerrar }) {
+  const hoy = todayLocal();
+  const [periodo, setPeriodo] = useState("mes");
+  const [desde, setDesde] = useState(rangoMes(mesInicial.anio, mesInicial.mes).desde);
+  const [hasta, setHasta] = useState(hoyIso());
+  const [cajaId, setCajaId] = useState("todas");
+  const [detalle, setDetalle] = useState(true);
+  const anterior = new Date(mesInicial.anio, mesInicial.mes - 1, 1);
+  const opciones = {
+    mes: { etq: nombreMes(mesInicial.anio, mesInicial.mes), ...rangoMes(mesInicial.anio, mesInicial.mes) },
+    anterior: { etq: nombreMes(anterior.getFullYear(), anterior.getMonth()), ...rangoMes(anterior.getFullYear(), anterior.getMonth()) },
+    anio: { etq: `Año ${hoy.getFullYear()}`, desde: `${hoy.getFullYear()}-01-01`, hasta: `${hoy.getFullYear()}-12-31` },
+    otro: { etq: "Otras fechas", desde, hasta },
+  };
+  const elegido = opciones[periodo];
+  const cajasReporte = cajaId === "todas" ? cajas : cajas.filter((c) => c.id === cajaId);
+  const resumen = resumenPeriodo(movimientos, { desde: elegido.desde, hasta: elegido.hasta, cajaIds: cajaId === "todas" ? null : [cajaId] });
+  const textoPeriodo = periodo === "otro" ? `${fechaLarga(desde)} al ${fechaLarga(hasta)}` : elegido.etq;
+  const titulo = cajaId === "todas" ? "Informe financiero" : `Informe · ${cajasReporte[0]?.nombre || ""}`;
+  return (
+    <ModalShell title="Reporte" icon={FileText} color={C.azul} onClose={onCerrar}>
+      <label style={{ ...lbl, marginTop: 0 }}>¿De cuándo?</label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{Object.entries(opciones).map(([k, o]) => <button key={k} onClick={() => setPeriodo(k)} style={pill(periodo === k)}>{o.etq}</button>)}</div>
+      {periodo === "otro" && (
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} aria-label="Desde" style={inputStyle} />
+          <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} aria-label="Hasta" style={inputStyle} />
+        </div>
+      )}
+      {cajas.length > 1 && (<>
+        <label style={lbl}>¿Qué incluir?</label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          <button onClick={() => setCajaId("todas")} style={pill(cajaId === "todas")}>Toda la iglesia</button>
+          {cajas.map((c) => <button key={c.id} onClick={() => setCajaId(c.id)} style={pill(cajaId === c.id)}>{c.nombre}</button>)}
+        </div>
+      </>)}
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginTop: 12, cursor: "pointer" }}>
+        <input type="checkbox" checked={detalle} onChange={(e) => setDetalle(e.target.checked)} /> Incluir cada movimiento (detalle)
+      </label>
+      <div style={{ background: "var(--wf-hover)", borderRadius: 12, padding: 12, margin: "12px 0", fontSize: 13 }}>
+        {[["Saldo anterior", resumen.saldoAnterior], ["Entró", resumen.entro, C.verde], ["Salió", resumen.salio, C.rojo], ["Saldo final", resumen.saldoFinal]].map(([k, v, col]) => (
+          <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}><span>{k}</span><b style={{ color: col }}>{formatoMonto(v, moneda)}</b></div>
+        ))}
+      </div>
+      <BotonesPdf nombre={`${titulo} ${textoPeriodo}.pdf`.replace(/[\\/:*?"<>|]/g, "-")} armar={() => pdfInforme({ ...pdfBase, titulo, periodo: textoPeriodo, resumen, cajas: cajasReporte, conDetalle: detalle })} />
+    </ModalShell>
+  );
+}
+
+// ---------- Quién ve las finanzas y moneda ----------
+function VentanaAjustes({ estado, miembros, acceso, moneda, onMoneda, onCambioAcceso, onCerrar }) {
+  const [m, setM] = useState(moneda);
+  const [error, setError] = useState(null);
+  const [trabajando, setTrabajando] = useState(null);
+  const cambiar = async (id, dar) => {
+    setTrabajando(id); setError(null);
+    try { await (dar ? darAcceso(id) : quitarAcceso(id)); await onCambioAcceso(); } catch (e) { setError(e.message); }
+    setTrabajando(null);
+  };
+  return (
+    <ModalShell title="Quién ve las finanzas" icon={Lock} color={C.azul} onClose={onCerrar}>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 10px", lineHeight: 1.5 }}>Solo las personas marcadas ven y anotan las finanzas. Los demás, aunque sean administradores, no ven nada.</p>
+      <div style={{ maxHeight: 300, overflowY: "auto" }}>
+        {miembros.map((u) => {
+          const esFundador = u.id === estado?.fundador;
+          const tiene = esFundador || acceso.includes(u.id);
+          return (
+            <div key={u.id} style={{ ...filaLista, fontSize: 13.5 }}>
+              <span>{u.nombre}{esFundador && <small style={sub}>Siempre (fundador de la iglesia)</small>}</span>
+              {esFundador ? <Check size={18} color={C.verde} />
+                : estado?.doy_acceso
+                  ? <button onClick={() => cambiar(u.id, !tiene)} disabled={trabajando === u.id} aria-pressed={tiene} style={{ ...pill(tiene), minWidth: 64 }}>{trabajando === u.id ? "…" : tiene ? "Ve" : "No ve"}</button>
+                  : <span style={{ fontSize: 12, color: tiene ? C.verde : "var(--wf-muted)" }}>{tiene ? "Ve" : "No ve"}</span>}
+            </div>
+          );
+        })}
+      </div>
+      {!estado?.doy_acceso && <p style={{ fontSize: 12, color: "var(--wf-muted)" }}>Solo un administrador con acceso puede cambiar esto.</p>}
+      <label style={lbl}>Moneda</label>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input value={m} onChange={(e) => setM(e.target.value.slice(0, 6))} aria-label="Moneda" style={{ ...inputStyle, width: 90 }} />
+        <button onClick={async () => { setError(null); try { await onMoneda(m.trim() || "Q"); } catch (e) { setError(e.message); } }} disabled={m.trim() === moneda} style={{ ...primaryBtn, width: "auto", padding: "9px 16px", opacity: m.trim() === moneda ? 0.5 : 1 }}>Guardar</button>
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+    </ModalShell>
+  );
+}

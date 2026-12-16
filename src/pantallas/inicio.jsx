@@ -1,7 +1,7 @@
 // Inicio: lo que le toca a cada quien esta semana, estadísticas y accesos rápidos. Separada de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import { parseIsoDateLocal, isUpcoming, compareByDay, todayLocal, buildMonthWeeks, MONTH_NAMES_FULL, DOW_LABELS } from "../lib/dates.js";
 import { useState, useMemo } from "react";
-import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, ChevronLeft, Heart, Radio, Smartphone } from "lucide-react";
+import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, ChevronLeft, Heart, Radio, Smartphone, Wallet } from "lucide-react";
 import { misProximosServicios, cancionesParaEnsayar, companeros, indicaciones, necesitaAtencion, estaSemana, cuandoEs } from "../lib/inicio.js";
 import { acordeEn } from "../lib/preferencias.js";
 import { AvisoPrueba, ProbarProyeccion } from "../components/PruebaPlan.jsx";
@@ -130,7 +130,7 @@ function Iniciales({ nombre, fondo = "var(--wf-hover)", color = "var(--wf-text)"
   return <span style={{ width: 36, height: 36, borderRadius: 18, background: fondo, color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{ini}</span>;
 }
 
-export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, onProbarProyeccion = null }) {
+export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, onProbarProyeccion = null, onFinanzas = null }) {
   const liveEvent = liveLibre ? EVENTO_LIBRE : events.find((e) => e.id === liveEventId);
   const [showFavorites, setShowFavorites] = useState(false);
   const [verMes, setVerMes] = useState(false);
@@ -449,6 +449,19 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
           <button onClick={onControlRemoto} aria-label="Controlar las diapositivas desde este teléfono"
             style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", border: "none", cursor: "pointer", borderRadius: 16, padding: "12px 14px", marginTop: -6, marginBottom: 16, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontSize: 14, fontWeight: 700, fontFamily: "inherit" }}>
             <Smartphone size={17} /> Controlar diapositivas desde aquí
+          </button>
+        )}
+
+        {/* Finanzas (Eldin, 2026-12-16): solo para quien la iglesia designó (lib/finanzas.js). */}
+        {onFinanzas && (
+          <button onClick={onFinanzas} aria-label="Abrir Finanzas"
+            style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", border: "none", cursor: "pointer", borderRadius: 16, padding: "12px 14px", marginBottom: 16, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", color: "var(--wf-text)", textAlign: "left", fontFamily: "inherit" }}>
+            <span style={{ width: 38, height: 38, borderRadius: 12, background: "color-mix(in srgb, #1F8A73 14%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Wallet size={19} color="#1F8A73" /></span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontWeight: 700, fontSize: 14.5 }}>Finanzas</span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>Ofrendas, gastos, recibos y reportes</span>
+            </span>
+            <ChevronRight size={18} color="var(--wf-muted)" />
           </button>
         )}
 

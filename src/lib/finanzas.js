@@ -1,0 +1,205 @@
+import { supabase } from "./supabaseClient.js";
+import { traerTodas } from "./traerTodas.js";
+import { MONTH_NAMES_FULL } from "./dates.js";
+
+// Finanzas de la iglesia (Eldin, 2026-12-16; migración 20261216000000_finanzas.sql, pantalla
+// components/Finanzas.jsx). El dinero vive en cajas ("Caja general", "Ayuda a necesitados"; en la segunda
+// entrega también cajas de grupos y metas). Solo lo ven el fundador y quienes él designe. Un movimiento no
+// se edita ni se borra: se anula con motivo. El conteo de la ofrenda lo firman dos personas.
+
+export const CATEGORIAS_INGRESO = ["Diezmo", "Ofrenda", "Donación", "Otro"];
+export const CATEGORIAS_INGRESO_AYUDA = ["Ofrenda de amor", "Donación", "Otro"];
+export const CATEGORIAS_GASTO = ["Agua", "Ayuda social", "Eventos", "Internet", "Luz", "Mantenimiento", "Materiales", "Renta", "Otro"];
+
+// Moneda sugerida por la zona horaria de la iglesia (se puede cambiar en Finanzas).
+const MONEDA_POR_ZONA = {
+  "America/Guatemala": "Q", "America/Mexico_City": "$", "America/Monterrey": "$", "America/Cancun": "$", "America/Tijuana": "$",
+  "America/El_Salvador": "$", "America/Tegucigalpa": "L", "America/Managua": "C$", "America/Costa_Rica": "₡",
+  "America/Panama": "$", "America/Bogota": "$", "America/Lima": "S/", "America/Santiago": "$", "America/Argentina/Buenos_Aires": "$",
+  "America/Caracas": "Bs", "America/Santo_Domingo": "RD$", "America/La_Paz": "Bs", "America/Asuncion": "₲", "America/Montevideo": "$",
+  "America/Guayaquil": "$", "Europe/Madrid": "€", "America/New_York": "$", "America/Chicago": "$", "America/Los_Angeles": "$",
+};
+export const monedaSugerida = (zona) => MONEDA_POR_ZONA[zona] || "$";
+
+// "Q 1,234.50"
+export function formatoMonto(n, moneda = "Q") {
+  const v = Number(n) || 0;
+  const s = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${v < 0 ? "− " : ""}${moneda} ${s}`;
+}
+
+// Lee lo que la persona escribe ("1,200.50", "1200", "Q 35") → número con 2 decimales, o null.
+export function leerMonto(texto) {
+  if (typeof texto === "number") return texto > 0 ? Math.round(texto * 100) / 100 : null;
+  const limpio = String(texto || "").replace(/[^\d.,]/g, "");
+  if (!limpio) return null;
+  // "1.200,50" (coma decimal) o "1,200.50" (punto decimal): el último separador es el decimal si tiene 1-2 cifras después.
+  const ultimo = Math.max(limpio.lastIndexOf("."), limpio.lastIndexOf(","));
+  let entero = limpio, dec = "";
+  if (ultimo >= 0 && limpio.length - ultimo - 1 <= 2 && limpio.length - ultimo - 1 > 0) {
+    entero = limpio.slice(0, ultimo); dec = limpio.slice(ultimo + 1);
+  }
+  const v = Number(`${entero.replace(/[.,]/g, "")}.${dec || "0"}`);
+  return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
+}
+
+const vivo = (m) => !m.anulado_en;
+const firmado = (m) => (m.tipo === "ingreso" ? 1 : -1) * Number(m.monto || 0);
+const redondear = (n) => Math.round(n * 100) / 100;
+
+// Primer y último día (YYYY-MM-DD) de un mes (mes 0-11).
+export function rangoMes(anio, mes) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const ultimo = new Date(anio, mes + 1, 0).getDate();
+  return { desde: `${anio}-${pad(mes + 1)}-01`, hasta: `${anio}-${pad(mes + 1)}-${pad(ultimo)}` };
+}
+export const nombreMes = (anio, mes) => `${MONTH_NAMES_FULL[mes]} ${anio}`;
+
+// Resumen de un período: lo que entró y salió, por categoría y por caja, con saldo anterior y final.
+// cajaIds: limitar a esas cajas (null = todas).
+export function resumenPeriodo(movimientos, { desde, hasta, cajaIds = null } = {}) {
+  const enCaja = (m) => !cajaIds || cajaIds.includes(m.caja_id);
+  const lista = (movimientos || []).filter((m) => vivo(m) && enCaja(m));
+  const antes = lista.filter((m) => desde && m.fecha < desde);
+  const dentro = lista.filter((m) => (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta));
+  const sumar = (arr) => redondear(arr.reduce((s, m) => s + firmado(m), 0));
+  const porCategoria = (tipo) => {
+    const r = {};
+    dentro.filter((m) => m.tipo === tipo).forEach((m) => { const k = m.categoria || "Otro"; r[k] = redondear((r[k] || 0) + Number(m.monto)); });
+    return Object.entries(r).map(([categoria, total]) => ({ categoria, total })).sort((a, b) => b.total - a.total || a.categoria.localeCompare(b.categoria, "es"));
+  };
+  const porCaja = {};
+  lista.filter((m) => !hasta || m.fecha <= hasta).forEach((m) => { porCaja[m.caja_id] = redondear((porCaja[m.caja_id] || 0) + firmado(m)); });
+  const entro = redondear(dentro.filter((m) => m.tipo === "ingreso").reduce((s, m) => s + Number(m.monto), 0));
+  const salio = redondear(dentro.filter((m) => m.tipo === "gasto").reduce((s, m) => s + Number(m.monto), 0));
+  const saldoAnterior = sumar(antes);
+  return {
+    entro, salio, saldoAnterior, saldoFinal: redondear(saldoAnterior + entro - salio),
+    ingresos: porCategoria("ingreso"), gastos: porCategoria("gasto"), porCaja,
+    movimientos: dentro.slice().sort(ordenMovimientos),
+  };
+}
+
+// Más recientes primero; el mismo día, el último anotado arriba.
+export function ordenMovimientos(a, b) {
+  if (a.fecha !== b.fecha) return a.fecha < b.fecha ? 1 : -1;
+  return (b.numero || 0) - (a.numero || 0);
+}
+
+// Saldo actual de cada caja (todo lo vivo, sin importar la fecha).
+export function saldosPorCaja(movimientos) {
+  const r = {};
+  (movimientos || []).filter(vivo).forEach((m) => { r[m.caja_id] = redondear((r[m.caja_id] || 0) + firmado(m)); });
+  return r;
+}
+
+// Cajas en el orden en que se muestran: general, ayuda, luego las demás alfabéticas.
+const ORDEN_TIPO = { general: 0, ayuda: 1, grupo: 2, otra: 3 };
+export function ordenarCajas(cajas) {
+  return (cajas || []).filter((c) => !c.archivada).slice().sort((a, b) => (ORDEN_TIPO[a.tipo] ?? 9) - (ORDEN_TIPO[b.tipo] ?? 9) || a.nombre.localeCompare(b.nombre, "es"));
+}
+
+export const categoriasPara = (tipo, caja) => (tipo === "gasto" ? CATEGORIAS_GASTO : caja?.tipo === "ayuda" ? CATEGORIAS_INGRESO_AYUDA : CATEGORIAS_INGRESO);
+
+// Las categorías propias que ya se usaron, para ofrecerlas de un toque (sin repetir las de fábrica).
+export function categoriasUsadas(movimientos, tipo) {
+  const base = new Set([...CATEGORIAS_INGRESO, ...CATEGORIAS_INGRESO_AYUDA, ...CATEGORIAS_GASTO]);
+  const vistas = new Set();
+  (movimientos || []).forEach((m) => { if (m.tipo === tipo && m.categoria && !base.has(m.categoria)) vistas.add(m.categoria); });
+  return [...vistas].sort((a, b) => a.localeCompare(b, "es"));
+}
+
+// Conteo: líneas iniciales (diezmos y ofrendas a la caja general, ofrenda de amor a la de ayuda).
+export function lineasIniciales(cajas) {
+  const general = (cajas || []).find((c) => c.tipo === "general");
+  const ayuda = (cajas || []).find((c) => c.tipo === "ayuda");
+  return [
+    general && { caja_id: general.id, categoria: "Diezmo", monto: "" },
+    general && { caja_id: general.id, categoria: "Ofrenda", monto: "" },
+    ayuda && { caja_id: ayuda.id, categoria: "Ofrenda de amor", monto: "" },
+  ].filter(Boolean);
+}
+export const totalConteo = (lineas) => redondear((lineas || []).reduce((s, l) => s + (leerMonto(l.monto) || 0), 0));
+
+// Qué falta para poder cerrar el conteo (null = listo).
+export function faltaParaCerrar(c) {
+  if (!(totalConteo(c?.lineas) > 0)) return "Escribe al menos un monto";
+  if (!c.contador1?.trim() || !c.contador2?.trim()) return "Faltan los nombres de quienes contaron";
+  if (c.contador1.trim().toLowerCase() === c.contador2.trim().toLowerCase()) return "Deben contar dos personas distintas";
+  if (!c.firma1 || !c.firma2) return "Faltan las dos firmas";
+  return null;
+}
+
+// ---------- Base de datos ----------
+const err = (e) => { if (e) throw new Error(e.message || "No se pudo guardar"); };
+
+export async function estadoFinanzas() {
+  const { data, error } = await supabase.rpc("finanzas_estado");
+  if (error) return { activo: false, veo: false };
+  return Array.isArray(data) ? data[0] || { activo: false, veo: false } : data;
+}
+
+export async function cargarFinanzas() {
+  err((await supabase.rpc("finanzas_preparar")).error);
+  const [cajas, movs, conteos, acceso] = await Promise.all([
+    supabase.from("finanzas_cajas").select("*").order("creado_en"),
+    traerTodas(() => supabase.from("finanzas_movimientos").select("*").order("fecha", { ascending: false }).order("id")),
+    supabase.from("finanzas_conteos").select("*").order("fecha", { ascending: false }).limit(60),
+    supabase.from("finanzas_acceso").select("usuario_id"),
+  ]);
+  [cajas, movs, conteos, acceso].forEach((r) => err(r.error));
+  return { cajas: cajas.data || [], movimientos: movs.data || [], conteos: conteos.data || [], acceso: (acceso.data || []).map((a) => a.usuario_id) };
+}
+
+export async function subirRecibo(iglesiaId, archivo) {
+  const ext = (archivo.name?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
+  const path = `${iglesiaId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from("finanzas-recibos").upload(path, archivo, { contentType: archivo.type || undefined });
+  err(error);
+  return path;
+}
+
+export async function urlRecibo(path) {
+  const { data, error } = await supabase.storage.from("finanzas-recibos").createSignedUrl(path, 600);
+  err(error);
+  return data.signedUrl;
+}
+
+export async function guardarMovimiento(mov) {
+  const { data, error } = await supabase.from("finanzas_movimientos").insert(mov).select().single();
+  err(error);
+  return data;
+}
+
+export async function anularMovimiento(id, motivo) {
+  err((await supabase.rpc("finanzas_anular_movimiento", { p_id: id, p_motivo: motivo })).error);
+}
+
+export async function guardarConteo(conteo) {
+  const fila = { ...conteo, lineas: (conteo.lineas || []).map((l) => ({ ...l, monto: leerMonto(l.monto) || 0 })) };
+  const { id, ...resto } = fila;
+  const q = id ? supabase.from("finanzas_conteos").update(resto).eq("id", id) : supabase.from("finanzas_conteos").insert(resto);
+  const { data, error } = await q.select().single();
+  err(error);
+  return data;
+}
+
+export async function cerrarConteo(id) {
+  const { data, error } = await supabase.rpc("finanzas_cerrar_conteo", { p_id: id });
+  err(error);
+  return data;
+}
+
+export async function borrarConteo(id) {
+  err((await supabase.from("finanzas_conteos").delete().eq("id", id)).error);
+}
+
+export async function darAcceso(usuarioId) {
+  err((await supabase.from("finanzas_acceso").insert({ usuario_id: usuarioId })).error);
+}
+export async function quitarAcceso(usuarioId) {
+  err((await supabase.from("finanzas_acceso").delete().eq("usuario_id", usuarioId)).error);
+}
+export async function cambiarMoneda(moneda) {
+  err((await supabase.rpc("finanzas_cambiar_moneda", { p_moneda: moneda })).error);
+}

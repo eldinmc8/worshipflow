@@ -1,0 +1,210 @@
+import { formatoMonto as formatoMontoApp } from "./finanzas.js";
+import { parseIsoDateLocal, MONTH_NAMES_FULL } from "./dates.js";
+
+// PDF de Finanzas (Eldin, 2026-12-16: "reportes en PDF súper claros instantáneamente"). Se arma en el
+// mismo teléfono/computadora con jsPDF (se carga solo al pedir un PDF), sin servidor: informe de un período
+// y comprobante de un movimiento o de un conteo con sus dos firmas.
+
+// Las letras de jsPDF (WinAnsi) no traen el signo menos tipográfico ni algunas monedas: se cambian por equivalentes.
+export const textoPdf = (s) => String(s ?? "").replace(/\u2212/g, "-").replace(/₡/g, "CRC").replace(/₲/g, "PYG").replace(/[^ -ÿ€\n]/g, "");
+const formatoMonto = (v, m) => textoPdf(formatoMontoApp(v, m));
+
+const AZUL = [22, 50, 79], VERDE = [31, 138, 115], ROJO = [194, 59, 50], GRIS = [107, 122, 144], LINEA = [228, 232, 239];
+
+export function fechaLarga(iso) {
+  const d = parseIsoDateLocal(iso);
+  return d ? `${d.getDate()} de ${MONTH_NAMES_FULL[d.getMonth()].toLowerCase()} de ${d.getFullYear()}` : iso || "";
+}
+
+async function imagenComoDataUrl(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    const b = await r.blob();
+    return await new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = () => res(null); f.readAsDataURL(b); });
+  } catch { return null; }
+}
+
+async function nuevoDoc() {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ unit: "pt", format: "letter" });
+  const texto = doc.text.bind(doc);
+  doc.text = (t, ...resto) => texto(Array.isArray(t) ? t.map(textoPdf) : textoPdf(t), ...resto); // nombres y notas con emojis
+  return doc;
+}
+
+// Encabezado: logo (si hay), nombre de la iglesia y el título. Devuelve la y donde sigue el contenido.
+async function encabezado(doc, { iglesia, logoUrl, titulo, subtitulo }) {
+  const W = doc.internal.pageSize.getWidth();
+  doc.setFillColor(...AZUL); doc.rect(0, 0, W, 92, "F");
+  let x = 40;
+  if (logoUrl) {
+    const img = await imagenComoDataUrl(logoUrl);
+    if (img) { try { doc.addImage(img, 40, 20, 52, 52, undefined, "FAST"); x = 106; } catch { /* formato no soportado: sin logo */ } }
+  }
+  doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(18);
+  doc.text(iglesia || "Mi iglesia", x, 44);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(214, 222, 233);
+  doc.text(`${titulo}${subtitulo ? ` · ${subtitulo}` : ""}`, x, 64);
+  return 122;
+}
+
+function pie(doc) {
+  const n = doc.getNumberOfPages();
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  const hoy = new Date();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
+    doc.text(`Hecho con WorshipFlow · ${hoy.getDate()}/${hoy.getMonth() + 1}/${hoy.getFullYear()}`, 40, H - 24);
+    doc.text(`Página ${i} de ${n}`, W - 40, H - 24, { align: "right" });
+  }
+}
+
+function saltoSiHaceFalta(doc, y, alto) {
+  if (y + alto > doc.internal.pageSize.getHeight() - 50) { doc.addPage(); return 50; }
+  return y;
+}
+
+function tarjetasTotales(doc, y, items, moneda) {
+  const W = doc.internal.pageSize.getWidth();
+  const ancho = (W - 80 - 10 * (items.length - 1)) / items.length;
+  items.forEach(([etq, valor, color], i) => {
+    const x = 40 + i * (ancho + 10);
+    doc.setFillColor(244, 246, 250); doc.roundedRect(x, y, ancho, 58, 8, 8, "F");
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
+    doc.text(etq.toUpperCase(), x + 12, y + 20);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(...(color || AZUL));
+    doc.text(formatoMonto(valor, moneda), x + 12, y + 42);
+  });
+  return y + 78;
+}
+
+function tabla(doc, y, titulo, filas, moneda, { total, colorTotal } = {}) {
+  const W = doc.internal.pageSize.getWidth();
+  y = saltoSiHaceFalta(doc, y, 40 + 20 * Math.min(filas.length, 3));
+  doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...AZUL);
+  doc.text(titulo, 40, y); y += 10;
+  doc.setFontSize(10.5);
+  if (!filas.length) {
+    doc.setFont("helvetica", "normal"); doc.setTextColor(...GRIS); doc.text("Sin movimientos", 40, y + 16); return y + 34;
+  }
+  filas.forEach(([izq, der]) => {
+    y = saltoSiHaceFalta(doc, y, 22);
+    doc.setDrawColor(...LINEA); doc.line(40, y + 22, W - 40, y + 22);
+    doc.setFont("helvetica", "normal"); doc.setTextColor(...AZUL);
+    doc.text(String(izq), 40, y + 16, { maxWidth: W - 200 });
+    doc.text(formatoMonto(der, moneda), W - 40, y + 16, { align: "right" });
+    y += 22;
+  });
+  if (total != null) {
+    y = saltoSiHaceFalta(doc, y, 24);
+    doc.setFont("helvetica", "bold"); doc.setTextColor(...AZUL); doc.text("Total", 40, y + 18);
+    doc.setTextColor(...(colorTotal || AZUL)); doc.text(formatoMonto(total, moneda), W - 40, y + 18, { align: "right" });
+    y += 26;
+  }
+  return y + 16;
+}
+
+function firmas(doc, y, nombres) {
+  const W = doc.internal.pageSize.getWidth();
+  y = saltoSiHaceFalta(doc, y, 80);
+  y += 46;
+  const ancho = (W - 80 - 40) / nombres.length;
+  nombres.forEach((n, i) => {
+    const x = 40 + i * (ancho + 40);
+    doc.setDrawColor(...GRIS); doc.line(x, y, x + ancho, y);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...GRIS);
+    doc.text(n, x + ancho / 2, y + 14, { align: "center" });
+  });
+  return y + 30;
+}
+
+// Informe de un período. resumen = resumenPeriodo(...). cajas: [{ id, nombre }].
+export async function pdfInforme({ iglesia, logoUrl, moneda, titulo, periodo, resumen, cajas, conDetalle = true }) {
+  const doc = await nuevoDoc();
+  let y = await encabezado(doc, { iglesia, logoUrl, titulo: titulo || "Informe financiero", subtitulo: periodo });
+  y = tarjetasTotales(doc, y, [["Saldo anterior", resumen.saldoAnterior], ["Entró", resumen.entro, VERDE], ["Salió", resumen.salio, ROJO], ["Saldo final", resumen.saldoFinal, AZUL]], moneda);
+  y = tabla(doc, y, "Ingresos", resumen.ingresos.map((x) => [x.categoria, x.total]), moneda, { total: resumen.entro, colorTotal: VERDE });
+  y = tabla(doc, y, "Gastos", resumen.gastos.map((x) => [x.categoria, x.total]), moneda, { total: resumen.salio, colorTotal: ROJO });
+  if ((cajas || []).length > 1) y = tabla(doc, y, "Saldo de cada caja al final del período", cajas.map((c) => [c.nombre, resumen.porCaja[c.id] || 0]), moneda);
+  if (conDetalle && resumen.movimientos.length) {
+    const W = doc.internal.pageSize.getWidth();
+    y = saltoSiHaceFalta(doc, y, 60);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(...AZUL); doc.text("Detalle", 40, y); y += 10;
+    const nombreCaja = Object.fromEntries((cajas || []).map((c) => [c.id, c.nombre]));
+    resumen.movimientos.slice().reverse().forEach((m) => {
+      y = saltoSiHaceFalta(doc, y, 30);
+      doc.setDrawColor(...LINEA); doc.line(40, y + 28, W - 40, y + 28);
+      doc.setFontSize(9.5); doc.setFont("helvetica", "normal"); doc.setTextColor(...GRIS);
+      const d = parseIsoDateLocal(m.fecha);
+      doc.text(`#${m.numero ?? ""}  ${d ? `${d.getDate()}/${d.getMonth() + 1}` : m.fecha}`, 40, y + 12);
+      doc.setTextColor(...AZUL); doc.setFontSize(10);
+      doc.text(`${m.categoria || (m.tipo === "ingreso" ? "Ingreso" : "Gasto")}${(cajas || []).length > 1 ? ` · ${nombreCaja[m.caja_id] || ""}` : ""}`, 110, y + 12, { maxWidth: W - 260 });
+      if (m.nota) { doc.setFontSize(8.5); doc.setTextColor(...GRIS); doc.text(String(m.nota).slice(0, 90), 110, y + 24, { maxWidth: W - 260 }); }
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...(m.tipo === "ingreso" ? VERDE : ROJO));
+      doc.text(`${m.tipo === "ingreso" ? "+" : "-"} ${formatoMonto(m.monto, moneda)}`, W - 40, y + 12, { align: "right" });
+      y += 30;
+    });
+    y += 10;
+  }
+  firmas(doc, y, ["Pastor", "Tesorero"]);
+  pie(doc);
+  return doc.output("blob");
+}
+
+// Comprobante de un movimiento (o del conteo de la ofrenda, con sus firmas).
+export async function pdfComprobante({ iglesia, logoUrl, moneda, movimiento, caja, anotadoPor, conteo = null }) {
+  const doc = await nuevoDoc();
+  const W = doc.internal.pageSize.getWidth();
+  const esConteo = !!conteo;
+  let y = await encabezado(doc, { iglesia, logoUrl, titulo: esConteo ? "Conteo de la ofrenda" : "Comprobante", subtitulo: esConteo ? fechaLarga(conteo.fecha) : `No. ${movimiento.numero ?? ""}` });
+  const filas = esConteo
+    ? (conteo.lineas || []).filter((l) => Number(l.monto) > 0).map((l) => [l.categoria + (caja?.[l.caja_id] ? ` · ${caja[l.caja_id]}` : ""), Number(l.monto)])
+    : null;
+  if (esConteo) {
+    y = tarjetasTotales(doc, y, [["Total contado", conteo.total ?? filas.reduce((s, f) => s + f[1], 0), VERDE]], moneda);
+    y = tabla(doc, y, "Detalle", filas, moneda);
+  } else {
+    const ingreso = movimiento.tipo === "ingreso";
+    y = tarjetasTotales(doc, y, [[ingreso ? "Ingreso" : "Gasto", movimiento.monto, ingreso ? VERDE : ROJO]], moneda);
+    const datos = [["Fecha", fechaLarga(movimiento.fecha)], ["Caja", caja?.nombre || ""], ["Categoría", movimiento.categoria || ""], ["Nota", movimiento.nota || ""], ["Anotado por", anotadoPor || ""]];
+    if (movimiento.anulado_en) datos.push(["ANULADO", movimiento.motivo_anulacion || ""]);
+    doc.setFontSize(11);
+    datos.filter(([, v]) => v).forEach(([k, v]) => {
+      doc.setFont("helvetica", "normal"); doc.setTextColor(...GRIS); doc.text(k, 40, y + 14);
+      doc.setTextColor(...(k === "ANULADO" ? ROJO : AZUL)); doc.text(String(v), 150, y + 14, { maxWidth: W - 190 });
+      doc.setDrawColor(...LINEA); doc.line(40, y + 22, W - 40, y + 22);
+      y += 26;
+    });
+    y += 10;
+  }
+  if (esConteo) {
+    y = saltoSiHaceFalta(doc, y, 130);
+    const ancho = (W - 120) / 2;
+    [[conteo.contador1, conteo.firma1], [conteo.contador2, conteo.firma2]].forEach(([n, f], i) => {
+      const x = 40 + i * (ancho + 40);
+      if (f) { try { doc.addImage(f, "PNG", x, y, ancho, ancho / 3); } catch { /* firma ilegible */ } }
+      doc.setDrawColor(...GRIS); doc.line(x, y + ancho / 3 + 4, x + ancho, y + ancho / 3 + 4);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...GRIS);
+      doc.text(`Contó: ${n || ""}`, x + ancho / 2, y + ancho / 3 + 18, { align: "center" });
+    });
+  } else {
+    firmas(doc, y, ["Entregó", "Recibió"]);
+  }
+  pie(doc);
+  return doc.output("blob");
+}
+
+// Comparte el PDF (WhatsApp, correo…) donde el teléfono lo permite; si no, lo descarga.
+export async function compartirODescargar(blob, nombre, { compartir = false } = {}) {
+  const archivo = typeof File !== "undefined" ? new File([blob], nombre, { type: "application/pdf" }) : null;
+  if (compartir && archivo && navigator.canShare?.({ files: [archivo] })) {
+    try { await navigator.share({ files: [archivo], title: nombre }); return "compartido"; } catch (e) { if (e?.name === "AbortError") return "cancelado"; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return "descargado";
+}
