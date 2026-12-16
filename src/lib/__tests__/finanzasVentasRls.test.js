@@ -228,3 +228,63 @@ describe("finanzas: venta por pedidos (RLS real)", () => {
     await db.query(`update public.finanzas_pedidos set pagado_en = null, cobro_id = null where id = $1`, [p1.id]);
   });
 });
+
+// Migración 20261216000700_finanzas_vendedores_caja.sql: la lista "Pueden crear ventas" de cada caja.
+describe("finanzas: encargadas de ventas por caja (RLS real)", () => {
+  let db, caja, general;
+  const A = "11111111-1111-1111-1111-111111111111";
+  const PASTOR = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  const LIDER = "acacacac-acac-acac-acac-acacacacacac";
+  const VENDE = "aeaeaeae-aeae-aeae-aeae-aeaeaeaeaeae";
+  const OTRO = "adadadad-adad-adad-adad-adadadadadad";
+  const DAMAS = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+
+  beforeAll(async () => {
+    db = await levantarBaseDePrueba();
+    await db.exec(`
+      insert into public.iglesias (id, nombre, slug) values ('${A}', 'Iglesia A', 'iglesia-a');
+      insert into auth.users (id, email) values ('${PASTOR}', 'p@x.com'), ('${LIDER}', 'l@x.com'), ('${VENDE}', 'v@x.com'), ('${OTRO}', 'o@x.com');
+      insert into public.usuarios (id, email, nombre, rol, iglesia_id, created_at) values
+        ('${PASTOR}', 'p@x.com', 'Pastor', 'admin', '${A}', now() - interval '30 days'),
+        ('${LIDER}', 'l@x.com', 'Líder', 'miembro', '${A}', now() - interval '5 days'),
+        ('${VENDE}', 'v@x.com', 'Edith', 'miembro', '${A}', now() - interval '4 days'),
+        ('${OTRO}', 'o@x.com', 'Otro', 'miembro', '${A}', now() - interval '3 days');
+      insert into public.ministerios (id, nombre, iglesia_id, lider_id) values ('${DAMAS}', 'Damas', '${A}', '${LIDER}');
+      insert into public.finanzas_config (iglesia_id, activo) values ('${A}', true);
+    `);
+    await actuarComo(db, PASTOR);
+    await db.query(`select public.finanzas_preparar()`);
+    general = (await db.query(`select id from public.finanzas_cajas where tipo = 'general'`)).rows[0].id;
+    caja = (await db.query(`insert into public.finanzas_cajas (nombre, tipo, ministerio_id) values ('Damas', 'grupo', $1) returning id`, [DAMAS])).rows[0].id;
+    await db.query(`insert into public.finanzas_movimientos (caja_id, tipo, monto, categoria) values ($1, 'ingreso', 300, 'x')`, [caja]);
+  });
+  afterAll(async () => { await db.close(); });
+
+  it("solo el líder o quien ve todo pone la lista; quien está en ella crea y cierra sus ventas sin ver la caja", async () => {
+    await actuarComo(db, OTRO);
+    await expect(db.query(`select public.finanzas_caja_vendedores($1, $2)`, [caja, [OTRO]])).rejects.toThrow();
+    await actuarComo(db, LIDER);
+    await db.query(`select public.finanzas_caja_vendedores($1, $2)`, [caja, [VENDE]]);
+
+    await actuarComo(db, VENDE);
+    expect((await db.query(`select * from public.finanzas_estado()`)).rows[0]).toMatchObject({ veo: false, parcial: true });
+    expect((await db.query(`select id from public.finanzas_cajas`)).rows.map((r) => r.id)).toEqual([caja]);
+    expect((await db.query(`select id from public.finanzas_movimientos`)).rows).toHaveLength(0);
+    await expect(db.query(`insert into public.finanzas_ventas (caja_id, nombre) values ($1, 'Mía')`, [general])).rejects.toThrow();
+    const v = (await db.query(`insert into public.finanzas_ventas (caja_id, nombre, encargado_id, modo, productos) values ($1, 'Mesa miércoles', $2, 'mesa', '[{"id":"t","nombre":"Tostadas","precio":5}]') returning id`, [caja, VENDE])).rows[0].id;
+    await db.query(`select public.finanzas_mesa_sumar($1, 't', 3)`, [v]);
+    await db.query(`update public.finanzas_ventas set estado = 'cerrada' where id = $1`, [v]);
+    expect((await db.query(`select estado from public.finanzas_ventas where id = $1`, [v])).rows[0].estado).toBe("cerrada");
+
+    await actuarComo(db, OTRO);
+    expect((await db.query(`select id from public.finanzas_ventas`)).rows).toHaveLength(0);
+    await expect(db.query(`insert into public.finanzas_ventas (caja_id, nombre) values ($1, 'X')`, [caja])).rejects.toThrow();
+
+    // Si la quitan de la lista ya no crea más, pero sigue viendo la que creó.
+    await actuarComo(db, LIDER);
+    await db.query(`select public.finanzas_caja_vendedores($1, '{}')`, [caja]);
+    await actuarComo(db, VENDE);
+    await expect(db.query(`insert into public.finanzas_ventas (caja_id, nombre) values ($1, 'Otra')`, [caja])).rejects.toThrow();
+    expect((await db.query(`select id from public.finanzas_ventas`)).rows).toHaveLength(1);
+  });
+});

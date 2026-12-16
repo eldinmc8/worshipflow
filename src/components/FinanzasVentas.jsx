@@ -5,7 +5,7 @@ import { confirmDialog } from "../lib/confirm.js";
 import { callUsersFunction } from "../lib/supabaseClient.js";
 import {
   formatoMonto, leerMonto, resumenVenta, crearVenta, agregarHermano, cerrarVenta, recibirDeHermano, entregarTesorero, anularEntrega,
-  totalMesa, ultimaMesa, mesaSumar, cerrarMesa,
+  totalMesa, ultimaMesa, mesaSumar, cerrarMesa, ponerVendedores,
   resumenPedidos, textoPedido, textoWhatsAppPedidos, guardarPedido, marcarPedido, ponerAyudantes, personaDeVenta,
 } from "../lib/finanzas.js";
 import { pdfReciboEntrega } from "../lib/finanzasPdf.js";
@@ -177,7 +177,7 @@ export function VentanaVenta(props) {
   return <VentanaHermanos {...props} />;
 }
 
-function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, onCerrar, onCambio }) {
+function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, puedoCerrar = soyLider, onCerrar, onCambio }) {
   const [paso, setPaso] = useState(null); // { tipo: "recibir", hermano } | { tipo: "tesorero" } | { tipo: "recibo", entrega } | { tipo: "hermano" }
   const [error, setError] = useState(null);
   const [anulando, setAnulando] = useState(null); // id de la entrega
@@ -267,7 +267,7 @@ function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLid
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       {r.enManos > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Landmark size={15} /> Entregar al tesorero · {fm(r.enManos)}</button>}
-      {soyLider && <button onClick={cambiarEstado} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>{abierta ? <><Lock size={14} /> Cerrar venta</> : <><Unlock size={14} /> Volver a abrir</>}</button>}
+      {puedoCerrar && <button onClick={cambiarEstado} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>{abierta ? <><Lock size={14} /> Cerrar venta</> : <><Unlock size={14} /> Volver a abrir</>}</button>}
     </ModalShell>
   );
 }
@@ -359,7 +359,7 @@ function VentanaHermano({ venta, miembros, onCerrar, onListo }) {
 }
 
 // ---------- Venta en mesa: botones grandes, pedido actual, cerrar y cuadrar ----------
-function VentanaMesa({ venta, caja, miembros, moneda, pdfBase, soyLider, onCerrar, onCambio }) {
+function VentanaMesa({ venta, caja, miembros, moneda, pdfBase, soyLider, puedoCerrar = soyLider, onCerrar, onCambio }) {
   const [vendido, setVendido] = useState(venta.vendido || {});
   const [pedido, setPedido] = useState({}); // lo que lleva el cliente que está pagando (solo en este teléfono)
   const [paso, setPaso] = useState(null); // "cerrar" | { tipo: "recibo", entrega }
@@ -434,7 +434,7 @@ function VentanaMesa({ venta, caja, miembros, moneda, pdfBase, soyLider, onCerra
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       {abierta && <button onClick={() => setPaso("cerrar")} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Lock size={15} /> Cerrar la mesa</button>}
-      {!abierta && soyLider && <button onClick={async () => { try { await cerrarVenta(venta.id, false); onCambio(); } catch (e) { setError(e.message); } }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Unlock size={14} /> Volver a abrir</button>}
+      {!abierta && puedoCerrar && <button onClick={async () => { try { await cerrarVenta(venta.id, false); onCambio(); } catch (e) { setError(e.message); } }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Unlock size={14} /> Volver a abrir</button>}
     </ModalShell>
   );
 }
@@ -486,7 +486,7 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
 }
 
 // ---------- Venta por pedidos ----------
-function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, miId, onCerrar, onCambio }) {
+function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, puedoCerrar = soyLider, miId, onCerrar, onCambio }) {
   const [paso, setPaso] = useState(null); // { tipo: "pedido", pedido? } | { tipo: "recibir", hermano } | { tipo: "tesorero" } | { tipo: "recibo", entrega } | { tipo: "ayudantes" }
   const [filtro, setFiltro] = useState("todos");
   const [error, setError] = useState(null);
@@ -496,7 +496,7 @@ function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLide
   const rv = resumenVenta(venta, datos.hermanos, datos.entregas);
   const abierta = venta.estado === "abierta";
   const encargada = miembros.find((m) => m.id === venta.encargado_id)?.nombre;
-  const puedoAyudantes = soyLider || venta.encargado_id === miId;
+  const puedoAyudantes = soyLider || venta.encargado_id === miId || venta.creado_por === miId;
   const nombrePersona = Object.fromEntries(r.personas.map((h) => [h.id, h.nombre]));
   const lista = filtro === "entregar" ? r.sinEntregar : filtro === "pagar" ? r.sinPagar : r.pedidos;
   const listo = (entrega) => { onCambio(); setPaso({ tipo: "recibo", entrega }); };
@@ -579,7 +579,7 @@ function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLide
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       {rv.enManos > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={14} /> Entregar al tesorero · {fm(rv.enManos)}</button>}
-      {soyLider && <button onClick={async () => {
+      {puedoCerrar && <button onClick={async () => {
         if (abierta && !(await confirmDialog("Ya no se podrán anotar pedidos. Se puede volver a abrir.", { titulo: "¿Cerrar la venta?", textoConfirmar: "Cerrar venta" }))) return;
         try { await cerrarVenta(venta.id, abierta); onCambio(); } catch (e) { setError(e.message); }
       }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>{abierta ? <><Lock size={14} /> Cerrar venta</> : <><Unlock size={14} /> Volver a abrir</>}</button>}
@@ -699,6 +699,36 @@ function VentanaAyudantes({ venta, miembros, onCerrar, onListo }) {
   return (
     <ModalShell title="Ayudantes" icon={UserPlus} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
       <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 8px", lineHeight: 1.5 }}>Pueden anotar pedidos y marcarlos entregados o pagados en esta venta. No ven nada más de Finanzas.</p>
+      <div style={{ flex: 1, overflowY: "auto" }}>
+        {gente.map((m) => (
+          <label key={m.id} style={{ ...fila, cursor: "pointer" }}>
+            <span>{m.nombre}</span>
+            <input type="checkbox" checked={sel.has(m.id)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })} style={{ width: 20, height: 20 }} />
+          </label>
+        ))}
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      <button onClick={guardar} style={{ ...primaryBtn, marginTop: 10, padding: 12 }}>Guardar</button>
+    </ModalShell>
+  );
+}
+
+// Quién puede crear ventas en una caja (Eldin, 2026-12-16): las encargadas de ventas del grupo.
+export function VentanaVendedores({ caja, miembros, onCerrar, onListo }) {
+  const [sel, setSel] = useState(new Set(caja.vendedores || []));
+  const [error, setError] = useState(null);
+  const gente = useMemo(() => [...miembros].filter((m) => m.nombre).sort(ordenNombre), [miembros]);
+  const guardar = async () => {
+    try {
+      await ponerVendedores(caja.id, [...sel]);
+      [...sel].filter((id) => !(caja.vendedores || []).includes(id)).forEach((id) =>
+        callUsersFunction("notificar-asignacion", { usuario_id: id, tipo: "asignacion", titulo: `Ya puedes crear ventas para ${caja.nombre}`, cuerpo: "Ábrelo en la pestaña Finanzas → Nueva venta." }).catch(() => {}));
+      onListo();
+    } catch (e) { setError(e.message); }
+  };
+  return (
+    <ModalShell title={`Ventas de ${caja.nombre}`} icon={UserPlus} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 8px", lineHeight: 1.5 }}>Estas personas pueden crear y cerrar sus propias ventas para esta caja, dentro o fuera del culto. Ven solo sus ventas, no el dinero de la caja.</p>
       <div style={{ flex: 1, overflowY: "auto" }}>
         {gente.map((m) => (
           <label key={m.id} style={{ ...fila, cursor: "pointer" }}>

@@ -12,7 +12,7 @@ import {
 } from "../lib/finanzas.js";
 import { pdfInforme, pdfComprobante, fechaLarga } from "../lib/finanzasPdf.js";
 import { BotonesPdf, Firma } from "./FinanzasPiezas.jsx";
-import { TarjetaVentas, VentanaNuevaVenta, VentanaVenta } from "./FinanzasVentas.jsx";
+import { TarjetaVentas, VentanaNuevaVenta, VentanaVenta, VentanaVendedores } from "./FinanzasVentas.jsx";
 
 // Finanzas de la iglesia (Eldin, 2026-12-16). Ver lib/finanzas.js. Pantalla completa que se abre desde la
 // tarjeta de Inicio; solo la ven el fundador y quienes él designe (lo revisa la base, no solo la pantalla).
@@ -76,6 +76,10 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const lideroCaja = (c) => completo || (!!c?.ministerio_id && grupos.find((g) => g.id === c.ministerio_id)?.leaderId === miId);
   const misCajas = cajas.filter(lideroCaja);
   const soloVentas = !completo && misCajas.length === 0; // encargado de una venta, sin caja propia
+  // Encargadas de ventas: están en la lista "Pueden crear ventas" de una caja (no ven su dinero).
+  const vendoEn = (c) => !!c && !c.archivada && (c.vendedores || []).includes(miId);
+  const cajasCrear = cajas.filter((c) => c.tipo !== "ayuda" && !c.archivada && (lideroCaja(c) || vendoEn(c)));
+  const nombresDe = (ids) => (ids || []).map((id) => miembros.find((m) => m.id === id)?.nombre).filter(Boolean).sort((a, b) => a.localeCompare(b, "es")).join(", ");
   const ventaAbierta = ventana?.tipo === "venta" ? ventas.ventas.find((v) => v.id === ventana.id) : null;
 
   const pantalla = (
@@ -129,8 +133,10 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
 
             {!completo && !guiaVista && (
               <div style={{ ...card, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
-                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{soloVentas ? "Eres encargado de una venta" : "La caja de tu grupo"}</div>
-                <div style={{ fontSize: 13, lineHeight: 1.6, color: "var(--wf-text-2)" }}>{soloVentas
+                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{soloVentas ? (cajasCrear.length ? "Eres encargada de ventas" : "Eres encargado de una venta") : "La caja de tu grupo"}</div>
+                <div style={{ fontSize: 13, lineHeight: 1.6, color: "var(--wf-text-2)" }}>{soloVentas && cajasCrear.length
+                  ? `Puedes crear ventas para ${cajasCrear.map((c) => c.nombre).join(", ")} cuando haya (en el culto o fuera de él): toca "Nueva venta". El dinero entra a la caja con recibo.`
+                  : soloVentas
                   ? "Cuando un hermano te entregue dinero, tócalo en la lista, anota cuánto y que firme con el dedo en tu teléfono. Después entregas lo juntado al tesorero."
                   : "Aquí ves solo el dinero de tu grupo. Crea una venta, asigna a cada hermano cuántos le tocan y cuando te entreguen, que firmen en tu teléfono."}</div>
                 <button onClick={() => { setGuiaVista(true); try { localStorage.setItem(GUIA_KEY, "1"); } catch { /* sin almacenamiento */ } }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 10 }}>Entendido</button>
@@ -164,13 +170,21 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
                   </span>
                   <b>{fm(saldos[c.id] || 0)}</b>
                 </div>
-              ))}
+              )).flatMap((fila, i) => {
+                const c = cajas[i];
+                if (c.tipo === "ayuda" || !lideroCaja(c)) return [fila];
+                return [fila, (
+                  <button key={`${c.id}-v`} onClick={() => setVentana({ tipo: "vendedores", id: c.id })} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "0 0 10px 25px", fontSize: 12, color: "var(--wf-muted)", cursor: "pointer", fontFamily: "inherit" }}>
+                    Pueden crear ventas: <b style={{ color: "var(--wf-text)" }}>{nombresDe(c.vendedores) || "solo el líder"}</b> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>Elegir</span>
+                  </button>
+                )];
+              })}
               {completo && <button onClick={() => setVentana({ tipo: "caja" })} style={{ background: "none", border: "none", color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13.5, padding: "12px 0 2px", cursor: "pointer", fontFamily: "inherit" }}>+ Nueva caja</button>}
             </div>
             </>)}
 
-            {!ventas.sinVentas && (completo || misCajas.length > 0 || ventas.ventas.length > 0) && (
-              <TarjetaVentas datos={ventas} cajas={cajas} moneda={moneda} puedoCrear={misCajas.some((c) => c.tipo !== "ayuda")}
+            {!ventas.sinVentas && (completo || misCajas.length > 0 || cajasCrear.length > 0 || ventas.ventas.length > 0) && (
+              <TarjetaVentas datos={ventas} cajas={cajas} moneda={moneda} puedoCrear={cajasCrear.length > 0}
                 onAbrir={(v) => setVentana({ tipo: "venta", id: v.id })} onNueva={() => setVentana({ tipo: "nuevaVenta" })} />
             )}
 
@@ -231,12 +245,16 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
         <VentanaReporte movimientos={datos.movimientos} cajas={cajas} moneda={moneda} pdfBase={pdfBase} mesInicial={mes} onCerrar={() => setVentana(null)} />
       )}
       {ventana?.tipo === "nuevaVenta" && (
-        <VentanaNuevaVenta cajas={misCajas.filter((c) => c.tipo !== "ayuda")} miembros={miembros} miId={miId} ventas={ventas.ventas}
+        <VentanaNuevaVenta cajas={cajasCrear} miembros={miembros} miId={miId} ventas={ventas.ventas}
           onCerrar={() => setVentana(null)} onCreada={(v) => { recargar(); setVentana({ tipo: "venta", id: v.id }); }} />
+      )}
+      {ventana?.tipo === "vendedores" && cajas.find((c) => c.id === ventana.id) && (
+        <VentanaVendedores caja={cajas.find((c) => c.id === ventana.id)} miembros={miembros} onCerrar={() => setVentana(null)} onListo={() => { setVentana(null); recargar(); }} />
       )}
       {ventaAbierta && (
         <VentanaVenta venta={ventaAbierta} datos={ventas} caja={cajas.find((c) => c.id === ventaAbierta.caja_id)} miembros={miembros} moneda={moneda} pdfBase={pdfBase}
-          soyLider={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id))} miId={miId} onCerrar={() => setVentana(null)} onCambio={recargar} />
+          soyLider={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id))}
+          puedoCerrar={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id)) || (ventaAbierta.creado_por === miId && vendoEn(cajas.find((c) => c.id === ventaAbierta.caja_id)))} miId={miId} onCerrar={() => setVentana(null)} onCambio={recargar} />
       )}
       {ventana?.tipo === "caja" && (
         <VentanaCaja grupos={grupos} cajas={cajas} onCerrar={() => setVentana(null)} onCreada={() => { setVentana(null); recargar(); }} />

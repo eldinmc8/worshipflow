@@ -388,6 +388,11 @@ export async function ponerAyudantes(ventaId, ids) {
   err((await supabase.rpc("finanzas_venta_ayudantes", { p_venta: ventaId, p_ayudantes: ids })).error);
 }
 
+// Lista "Pueden crear ventas" de una caja (la pone quien ve todo o el líder del grupo).
+export async function ponerVendedores(cajaId, ids) {
+  err((await supabase.rpc("finanzas_caja_vendedores", { p_caja: cajaId, p_vendedores: ids })).error);
+}
+
 // Quien cobra o lleva pedidos es una "persona" de la venta (finanzas_venta_hermanos); se crea con solo el nombre.
 export async function personaDeVenta(ventaId, hermanos, nombre, usuarioId = null) {
   const ya = (hermanos || []).find((h) => h.venta_id === ventaId && (h.nombre || "").trim().toLowerCase() === nombre.trim().toLowerCase());
