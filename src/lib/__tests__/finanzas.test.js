@@ -79,3 +79,26 @@ describe("finanzas: PDF", () => {
     expect(comp.size).toBeGreaterThan(1500);
   });
 });
+
+describe("resumenVenta", async () => {
+  const { resumenVenta } = await import("../finanzas.js");
+  it("cuenta lo de cada hermano, la meta, lo entregado al tesorero y lo que queda en manos del encargado", () => {
+    const venta = { id: "v", precio: 10 };
+    const hermanos = [{ id: "j", venta_id: "v", nombre: "Juan", cantidad: 20 }, { id: "a", venta_id: "v", nombre: "ana", cantidad: 15 }, { id: "x", venta_id: "otra", nombre: "X", cantidad: 5 }];
+    const entregas = [
+      { venta_id: "v", tipo: "hermano", hermano_id: "j", monto: "200" },
+      { venta_id: "v", tipo: "hermano", hermano_id: "a", monto: "50" },
+      { venta_id: "v", tipo: "hermano", hermano_id: "a", monto: "30", anulada_en: "2026-12-16" },
+      { venta_id: "v", tipo: "tesorero", monto: "180" },
+    ];
+    const r = resumenVenta(venta, hermanos, entregas);
+    expect(r.hermanos.map((h) => h.nombre)).toEqual(["ana", "Juan"]);
+    expect(r.hermanos[0]).toMatchObject({ meta: 150, entrego: 50, falta: 100, completo: false });
+    expect(r.hermanos[1]).toMatchObject({ meta: 200, entrego: 200, falta: 0, completo: true });
+    expect(r).toMatchObject({ juntado: 250, meta: 350, alTesorero: 180, enManos: 70, cantidad: 35 });
+  });
+  it("sin precio no hay meta ni 'falta'", () => {
+    const r = resumenVenta({ id: "v" }, [{ id: "j", venta_id: "v", nombre: "Juan", cantidad: 0 }], []);
+    expect(r.hermanos[0]).toMatchObject({ meta: 0, falta: 0, completo: false });
+  });
+});

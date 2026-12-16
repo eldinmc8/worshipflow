@@ -139,8 +139,9 @@ export async function estadoFinanzas() {
   return Array.isArray(data) ? data[0] || { activo: false, veo: false } : data;
 }
 
-export async function cargarFinanzas() {
-  err((await supabase.rpc("finanzas_preparar")).error);
+// completo = el fundador o alguien designado; si no (líder de grupo o encargado de una venta) no se prepara nada.
+export async function cargarFinanzas({ completo = true } = {}) {
+  if (completo) err((await supabase.rpc("finanzas_preparar")).error);
   const [cajas, movs, conteos, acceso] = await Promise.all([
     supabase.from("finanzas_cajas").select("*").order("creado_en"),
     traerTodas(() => supabase.from("finanzas_movimientos").select("*").order("fecha", { ascending: false }).order("id")),
@@ -210,4 +211,83 @@ export async function quitarAcceso(usuarioId) {
 }
 export async function cambiarMoneda(moneda) {
   err((await supabase.rpc("finanzas_cambiar_moneda", { p_moneda: moneda })).error);
+}
+
+// ---------- Ventas de grupos (segunda entrega, 2026-12-16) ----------
+// Una venta (Tamales) es de la caja de un grupo; cada hermano lleva una cantidad. Cuando entrega el dinero firma
+// en el teléfono del encargado (entra a la caja con recibo numerado); el encargado lo entrega al tesorero con firma.
+const vivas = (entregas) => (entregas || []).filter((e) => !e.anulada_en);
+
+export function ordenarHermanos(hermanos) {
+  return [...(hermanos || [])].sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }));
+}
+
+export function resumenVenta(venta, hermanos, entregas) {
+  const precio = Number(venta?.precio) || 0;
+  const mias = vivas(entregas).filter((e) => e.venta_id === venta?.id);
+  const deHermanos = mias.filter((e) => e.tipo === "hermano");
+  const filas = ordenarHermanos((hermanos || []).filter((h) => h.venta_id === venta?.id)).map((h) => {
+    const meta = precio ? Math.round(precio * (Number(h.cantidad) || 0) * 100) / 100 : 0;
+    const entrego = Math.round(deHermanos.filter((e) => e.hermano_id === h.id).reduce((s, e) => s + Number(e.monto), 0) * 100) / 100;
+    const falta = meta ? Math.max(0, Math.round((meta - entrego) * 100) / 100) : 0;
+    return { ...h, meta, entrego, falta, completo: meta > 0 && entrego >= meta };
+  });
+  const juntado = Math.round(deHermanos.reduce((s, e) => s + Number(e.monto), 0) * 100) / 100;
+  const alTesorero = Math.round(mias.filter((e) => e.tipo === "tesorero").reduce((s, e) => s + Number(e.monto), 0) * 100) / 100;
+  const meta = Math.round(filas.reduce((s, f) => s + f.meta, 0) * 100) / 100;
+  return { hermanos: filas, juntado, meta, alTesorero, enManos: Math.max(0, Math.round((juntado - alTesorero) * 100) / 100), cantidad: filas.reduce((s, f) => s + (Number(f.cantidad) || 0), 0) };
+}
+
+export async function cargarVentas() {
+  const [ventas, hermanos, entregas] = await Promise.all([
+    supabase.from("finanzas_ventas").select("*").order("creado_en", { ascending: false }),
+    supabase.from("finanzas_venta_hermanos").select("*"),
+    traerTodas(() => supabase.from("finanzas_entregas").select("*").order("numero")),
+  ]);
+  // Antes de correr el SQL de ventas las tablas no existen: Finanzas sigue funcionando sin ventas.
+  if (ventas.error) return { ventas: [], hermanos: [], entregas: [], sinVentas: true };
+  [hermanos, entregas].forEach((r) => err(r.error));
+  return { ventas: ventas.data || [], hermanos: hermanos.data || [], entregas: entregas.data || [] };
+}
+
+export async function crearVenta({ cajaId, nombre, precio, encargadoId, hermanos = [] }) {
+  const { data, error } = await supabase.from("finanzas_ventas")
+    .insert({ caja_id: cajaId, nombre: nombre.trim().slice(0, 80), precio: leerMonto(precio) || null, encargado_id: encargadoId || null }).select().single();
+  err(error);
+  const filas = hermanos.filter((h) => h.nombre?.trim()).map((h) => ({ venta_id: data.id, nombre: h.nombre.trim().slice(0, 80), usuario_id: h.usuarioId || null, cantidad: Number(h.cantidad) || 0 }));
+  if (filas.length) err((await supabase.from("finanzas_venta_hermanos").insert(filas)).error);
+  return data;
+}
+
+export async function agregarHermano(ventaId, { nombre, usuarioId = null, cantidad = 0 }) {
+  const { data, error } = await supabase.from("finanzas_venta_hermanos")
+    .insert({ venta_id: ventaId, nombre: nombre.trim().slice(0, 80), usuario_id: usuarioId, cantidad: Number(cantidad) || 0 }).select().single();
+  err(error);
+  return data;
+}
+
+export async function cambiarCantidad(hermanoId, cantidad) {
+  err((await supabase.from("finanzas_venta_hermanos").update({ cantidad: Math.max(0, Number(cantidad) || 0) }).eq("id", hermanoId)).error);
+}
+
+export async function cerrarVenta(ventaId, cerrada = true) {
+  err((await supabase.from("finanzas_ventas").update({ estado: cerrada ? "cerrada" : "abierta" }).eq("id", ventaId)).error);
+}
+
+const unaFila = (data) => (Array.isArray(data) ? data[0] : data);
+
+export async function recibirDeHermano({ ventaId, hermanoId, monto, firma, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_recibir_de_hermano", { p_venta: ventaId, p_hermano: hermanoId, p_monto: leerMonto(monto), p_firma: firma, p_nota: nota });
+  err(error);
+  return unaFila(data);
+}
+
+export async function entregarTesorero({ cajaId = null, ventaId = null, monto, recibe, firma, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_entregar_tesorero", { p_caja: cajaId, p_venta: ventaId, p_monto: leerMonto(monto), p_recibe: recibe, p_firma: firma, p_nota: nota });
+  err(error);
+  return unaFila(data);
+}
+
+export async function anularEntrega(id, motivo) {
+  err((await supabase.rpc("finanzas_anular_entrega", { p_id: id, p_motivo: motivo })).error);
 }

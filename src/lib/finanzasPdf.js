@@ -196,6 +196,33 @@ export async function pdfComprobante({ iglesia, logoUrl, moneda, movimiento, caj
   return doc.output("blob");
 }
 
+// Recibo de una entrega con firma: el hermano al encargado, o el encargado al tesorero.
+export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, venta, caja }) {
+  const doc = await nuevoDoc();
+  const W = doc.internal.pageSize.getWidth();
+  const alTesorero = entrega.tipo === "tesorero";
+  const fecha = (entrega.creado_en || "").slice(0, 10);
+  let y = await encabezado(doc, { iglesia, logoUrl, titulo: alTesorero ? "Entrega al tesorero" : "Recibo", subtitulo: `No. ${entrega.numero ?? ""}` });
+  y = tarjetasTotales(doc, y, [[alTesorero ? "Entregado" : "Recibido", entrega.monto, VERDE]], moneda);
+  const datos = [["Fecha", fecha ? fechaLarga(fecha) : ""], ["Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""], ["Nota", entrega.nota || ""]];
+  if (entrega.anulada_en) datos.push(["ANULADO", entrega.motivo_anulacion || ""]);
+  doc.setFontSize(11);
+  datos.filter(([, v]) => v).forEach(([k, v]) => {
+    doc.setFont("helvetica", "normal"); doc.setTextColor(...GRIS); doc.text(k, 40, y + 14);
+    doc.setTextColor(...(k === "ANULADO" ? ROJO : AZUL)); doc.text(String(v), 150, y + 14, { maxWidth: W - 190 });
+    doc.setDrawColor(...LINEA); doc.line(40, y + 22, W - 40, y + 22);
+    y += 26;
+  });
+  y = saltoSiHaceFalta(doc, y + 14, 130);
+  const ancho = (W - 80) / 2;
+  if (entrega.firma) { try { doc.addImage(entrega.firma, "PNG", 40, y, ancho, ancho / 3); } catch { /* firma ilegible */ } }
+  doc.setDrawColor(...GRIS); doc.line(40, y + ancho / 3 + 4, 40 + ancho, y + ancho / 3 + 4);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...GRIS);
+  doc.text(`Firma de ${entrega.firmo || ""}`, 40 + ancho / 2, y + ancho / 3 + 18, { align: "center" });
+  pie(doc);
+  return doc.output("blob");
+}
+
 // Comparte el PDF (WhatsApp, correo…) donde el teléfono lo permite; si no, lo descarga.
 export async function compartirODescargar(blob, nombre, { compartir = false } = {}) {
   const archivo = typeof File !== "undefined" ? new File([blob], nombre, { type: "application/pdf" }) : null;

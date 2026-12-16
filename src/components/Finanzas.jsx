@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, ChevronLeft, ChevronRight, Plus, Minus, FileText, Share2, Camera, Paperclip, Settings, Loader2, Check, Ban, HandCoins, Wallet, HeartHandshake, Lock, Trash2, Users } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, Plus, Minus, FileText, Camera, Paperclip, Settings, Loader2, Check, Ban, HandCoins, Wallet, HeartHandshake, Lock, Trash2, Users } from "lucide-react";
 import { useCerrarConAtras } from "../lib/atras.js";
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
 import { todayLocal } from "../lib/dates.js";
@@ -8,9 +8,11 @@ import { confirmDialog } from "../lib/confirm.js";
 import {
   formatoMonto, leerMonto, rangoMes, nombreMes, resumenPeriodo, saldosPorCaja, ordenarCajas, categoriasPara, categoriasUsadas,
   lineasIniciales, totalConteo, faltaParaCerrar, cargarFinanzas, subirRecibo, urlRecibo, guardarMovimiento, anularMovimiento,
-  guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda, crearCaja,
+  guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda, crearCaja, cargarVentas,
 } from "../lib/finanzas.js";
-import { pdfInforme, pdfComprobante, compartirODescargar, fechaLarga } from "../lib/finanzasPdf.js";
+import { pdfInforme, pdfComprobante, fechaLarga } from "../lib/finanzasPdf.js";
+import { BotonesPdf, Firma } from "./FinanzasPiezas.jsx";
+import { TarjetaVentas, VentanaNuevaVenta, VentanaVenta } from "./FinanzasVentas.jsx";
 
 // Finanzas de la iglesia (Eldin, 2026-12-16). Ver lib/finanzas.js. Pantalla completa que se abre desde la
 // tarjeta de Inicio; solo la ven el fundador y quienes él designe (lo revisa la base, no solo la pantalla).
@@ -49,7 +51,11 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const [ventana, setVentana] = useState(null); // { tipo: "movimiento"|"detalle"|"conteo"|"reporte"|"ajustes", ... }
   const [guiaVista, setGuiaVista] = useState(() => { try { return localStorage.getItem(GUIA_KEY) === "1"; } catch { return true; } });
 
-  const recargar = () => cargarFinanzas().then(setDatos).catch((e) => setError(e.message));
+  // completo = el fundador o alguien designado. Si no, es líder de un grupo (solo su caja) o encargado de una venta.
+  const completo = !!estado?.veo;
+  const [ventas, setVentas] = useState({ ventas: [], hermanos: [], entregas: [] });
+  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [] }))])
+    .then(([d, v]) => { setDatos(d); setVentas(v); }).catch((e) => setError(e.message));
   useEffect(() => { recargar(); }, []);
 
   const cajas = useMemo(() => ordenarCajas(datos?.cajas), [datos]);
@@ -67,6 +73,10 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const maxIngreso = Math.max(1, ...resumen.ingresos.map((x) => x.total));
 
   const pdfBase = { iglesia: iglesiaNombre, logoUrl, moneda };
+  const lideroCaja = (c) => completo || (!!c?.ministerio_id && grupos.find((g) => g.id === c.ministerio_id)?.leaderId === miId);
+  const misCajas = cajas.filter(lideroCaja);
+  const soloVentas = !completo && misCajas.length === 0; // encargado de una venta, sin caja propia
+  const ventaAbierta = ventana?.tipo === "venta" ? ventas.ventas.find((v) => v.id === ventana.id) : null;
 
   const pantalla = (
     <div role={embebido ? "region" : "dialog"} aria-label="Finanzas" style={embebido
@@ -85,7 +95,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
               <button onClick={() => moverMes(1)} aria-label="Mes siguiente" disabled={esMesActual} style={{ ...flechaMes, opacity: esMesActual ? 0.3 : 1 }}><ChevronRight size={16} /></button>
             </div>
           </div>
-          <button onClick={() => setVentana({ tipo: "ajustes" })} aria-label="Quién ve las finanzas y moneda" style={botonHeader}><Settings size={18} /></button>
+          {completo && <button onClick={() => setVentana({ tipo: "ajustes" })} aria-label="Quién ve las finanzas y moneda" style={botonHeader}><Settings size={18} /></button>}
         </div>
       </div>
 
@@ -94,7 +104,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
           {error && <div style={{ ...card, color: C.rojo, fontSize: 13 }}>{error}</div>}
           {!datos && !error && <div style={{ display: "flex", justifyContent: "center", padding: 40 }}><Loader2 className="animate-spin" size={26} color="var(--wf-muted)" /></div>}
           {datos && (<>
-            {!guiaVista && (
+            {!guiaVista && completo && (
               <div style={{ ...card, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
                 <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>Así funciona</div>
                 <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.6, color: "var(--wf-text-2)", listStyle: "decimal" }}>
@@ -107,6 +117,17 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
               </div>
             )}
 
+            {!completo && !guiaVista && (
+              <div style={{ ...card, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
+                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{soloVentas ? "Eres encargado de una venta" : "La caja de tu grupo"}</div>
+                <div style={{ fontSize: 13, lineHeight: 1.6, color: "var(--wf-text-2)" }}>{soloVentas
+                  ? "Cuando un hermano te entregue dinero, tócalo en la lista, anota cuánto y que firme con el dedo en tu teléfono. Después entregas lo juntado al tesorero."
+                  : "Aquí ves solo el dinero de tu grupo. Crea una venta, asigna a cada hermano cuántos le tocan y cuando te entreguen, que firmen en tu teléfono."}</div>
+                <button onClick={() => { setGuiaVista(true); try { localStorage.setItem(GUIA_KEY, "1"); } catch { /* sin almacenamiento */ } }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 10 }}>Entendido</button>
+              </div>
+            )}
+
+            {!soloVentas && (<>
             <div style={card}>
               <div style={etiqueta}>En caja</div>
               <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em" }}>{fm(totalCajas)}</div>
@@ -119,8 +140,8 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
               <button onClick={() => setVentana({ tipo: "movimiento", mov: "ingreso" })} style={{ ...botonAccion, background: C.verde }}><Plus size={17} /> Ingreso</button>
               <button onClick={() => setVentana({ tipo: "movimiento", mov: "gasto" })} style={{ ...botonAccion, background: C.rojo }}><Minus size={17} /> Gasto</button>
-              <button onClick={() => setVentana({ tipo: "conteo", conteo: conteoAbierto || null })} style={{ ...botonAccion, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)" }}><HandCoins size={17} /> {conteoAbierto ? "Seguir conteo" : "Contar ofrenda"}</button>
-              <button onClick={() => setVentana({ tipo: "reporte" })} style={{ ...botonAccion, background: "var(--wf-card)", color: "var(--wf-heading)", boxShadow: "0 1px 3px rgba(22,50,79,0.12)" }}><FileText size={17} /> Reporte</button>
+              {completo && <button onClick={() => setVentana({ tipo: "conteo", conteo: conteoAbierto || null })} style={{ ...botonAccion, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)" }}><HandCoins size={17} /> {conteoAbierto ? "Seguir conteo" : "Contar ofrenda"}</button>}
+              <button onClick={() => setVentana({ tipo: "reporte" })} style={{ ...botonAccion, background: "var(--wf-card)", color: "var(--wf-heading)", boxShadow: "0 1px 3px rgba(22,50,79,0.12)", gridColumn: completo ? "auto" : "1 / -1" }}><FileText size={17} /> Reporte</button>
             </div>
 
             <div style={card}>
@@ -134,8 +155,16 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
                   <b>{fm(saldos[c.id] || 0)}</b>
                 </div>
               ))}
-              <button onClick={() => setVentana({ tipo: "caja" })} style={{ background: "none", border: "none", color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13.5, padding: "12px 0 2px", cursor: "pointer", fontFamily: "inherit" }}>+ Nueva caja</button>
+              {completo && <button onClick={() => setVentana({ tipo: "caja" })} style={{ background: "none", border: "none", color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13.5, padding: "12px 0 2px", cursor: "pointer", fontFamily: "inherit" }}>+ Nueva caja</button>}
             </div>
+            </>)}
+
+            {!ventas.sinVentas && (completo || misCajas.length > 0 || ventas.ventas.length > 0) && (
+              <TarjetaVentas datos={ventas} cajas={cajas} moneda={moneda} puedoCrear={misCajas.some((c) => c.tipo !== "ayuda")}
+                onAbrir={(v) => setVentana({ tipo: "venta", id: v.id })} onNueva={() => setVentana({ tipo: "nuevaVenta" })} />
+            )}
+
+            {!soloVentas && (<>
 
             {resumen.ingresos.length > 0 && (
               <div style={card}>
@@ -164,12 +193,13 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
                 </button>
               ))}
             </div>
+            </>)}
           </>)}
         </div>
       </div>
 
       {ventana?.tipo === "movimiento" && datos && (
-        <VentanaMovimiento tipoInicial={ventana.mov} cajas={cajas} movimientos={datos.movimientos} moneda={moneda} iglesiaId={iglesiaId} miId={miId}
+        <VentanaMovimiento tipoInicial={ventana.mov} cajas={misCajas} movimientos={datos.movimientos} moneda={moneda} iglesiaId={iglesiaId} miId={miId}
           onCerrar={() => setVentana(null)} onGuardado={() => { setVentana(null); recargar(); }} />
       )}
       {ventana?.tipo === "detalle" && (
@@ -189,6 +219,14 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       )}
       {ventana?.tipo === "reporte" && datos && (
         <VentanaReporte movimientos={datos.movimientos} cajas={cajas} moneda={moneda} pdfBase={pdfBase} mesInicial={mes} onCerrar={() => setVentana(null)} />
+      )}
+      {ventana?.tipo === "nuevaVenta" && (
+        <VentanaNuevaVenta cajas={misCajas.filter((c) => c.tipo !== "ayuda")} miembros={miembros} miId={miId}
+          onCerrar={() => setVentana(null)} onCreada={(v) => { recargar(); setVentana({ tipo: "venta", id: v.id }); }} />
+      )}
+      {ventaAbierta && (
+        <VentanaVenta venta={ventaAbierta} datos={ventas} caja={cajas.find((c) => c.id === ventaAbierta.caja_id)} miembros={miembros} moneda={moneda} pdfBase={pdfBase}
+          soyLider={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id))} onCerrar={() => setVentana(null)} onCambio={recargar} />
       )}
       {ventana?.tipo === "caja" && (
         <VentanaCaja grupos={grupos} cajas={cajas} onCerrar={() => setVentana(null)} onCreada={() => { setVentana(null); recargar(); }} />
@@ -318,63 +356,6 @@ function VentanaDetalle({ mov, caja, nombreCaja, conteo, moneda, pdfBase, nombre
       {mov.conteo_id && !mov.anulado_en && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 10 }}>Viene de un conteo firmado por dos personas: no se anula.</div>}
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
     </ModalShell>
-  );
-}
-
-function BotonesPdf({ nombre, armar }) {
-  const [haciendo, setHaciendo] = useState(null);
-  const [error, setError] = useState(null);
-  const ir = async (compartir) => {
-    setHaciendo(compartir ? "compartir" : "bajar"); setError(null);
-    try { await compartirODescargar(await armar(), nombre, { compartir }); } catch (e) { setError(e.message || "No se pudo hacer el PDF"); }
-    setHaciendo(null);
-  };
-  const puedeCompartir = typeof navigator !== "undefined" && !!navigator.share;
-  return (
-    <div>
-      <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={() => ir(false)} disabled={!!haciendo} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: 11 }}>
-          {haciendo === "bajar" ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Descargar PDF
-        </button>
-        {puedeCompartir && (
-          <button onClick={() => ir(true)} disabled={!!haciendo} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: 11, background: "var(--wf-card)", color: "var(--wf-heading)", border: "1px solid var(--wf-border)" }}>
-            {haciendo === "compartir" ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />} Compartir
-          </button>
-        )}
-      </div>
-      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 6 }}>{error}</div>}
-    </div>
-  );
-}
-
-// ---------- Firma con el dedo ----------
-function Firma({ valor, onCambiar, etiquetaAria }) {
-  const ref = useRef(null);
-  const trazo = useRef(null);
-  useEffect(() => {
-    const cv = ref.current; if (!cv) return;
-    const r = cv.getBoundingClientRect();
-    cv.width = Math.max(300, Math.round(r.width * 2)); cv.height = Math.round(cv.width / 3);
-    const ctx = cv.getContext("2d");
-    ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#16324F";
-    if (valor) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, cv.width, cv.height); img.src = valor; }
-  }, []);
-  const punto = (e) => { const r = ref.current.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * ref.current.width, ((e.clientY - r.top) / r.height) * ref.current.height]; };
-  const abajo = (e) => { e.preventDefault(); ref.current.setPointerCapture?.(e.pointerId); trazo.current = punto(e); };
-  const mover = (e) => {
-    if (!trazo.current) return;
-    const ctx = ref.current.getContext("2d"); const p = punto(e);
-    ctx.beginPath(); ctx.moveTo(...trazo.current); ctx.lineTo(...p); ctx.stroke(); trazo.current = p;
-  };
-  const arriba = () => { if (!trazo.current) return; trazo.current = null; onCambiar(ref.current.toDataURL("image/png")); };
-  const borrar = () => { const cv = ref.current; cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); onCambiar(null); };
-  return (
-    <div style={{ position: "relative" }}>
-      <canvas ref={ref} aria-label={etiquetaAria} onPointerDown={abajo} onPointerMove={mover} onPointerUp={arriba} onPointerLeave={arriba}
-        style={{ width: "100%", aspectRatio: "3 / 1", background: "#fff", border: `1.5px solid ${valor ? C.verde : "var(--wf-border)"}`, borderRadius: 10, touchAction: "none", display: "block" }} />
-      {!valor && <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#A0AABB", fontSize: 12.5, pointerEvents: "none" }}>Firme aquí con el dedo</span>}
-      {valor && <button onClick={borrar} style={{ position: "absolute", top: 4, right: 4, background: "var(--wf-hover)", border: "none", borderRadius: 8, fontSize: 11, padding: "3px 8px", cursor: "pointer" }}>Borrar</button>}
-    </div>
   );
 }
 

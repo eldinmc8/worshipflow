@@ -2539,7 +2539,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // Pestañas de la barra de abajo (una sola lista: la usan la barra y el deslizar de lado).
   const pestanasNav = [["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["finanzas", "Finanzas", Wallet], ["asistente", "Asistente", MessageCircle], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
     .filter(([val]) => !isCompact || (val !== "envivo" && val !== "proyeccion")) // Control en vivo/Proyección son de escritorio: en celular no aparecen
-    .filter(([val]) => val !== "finanzas" || !!finanzasEstado?.veo) // Finanzas: solo el fundador y quienes él designe (lib/finanzas.js)
+    .filter(([val]) => val !== "finanzas" || !!finanzasEstado?.veo || !!finanzasEstado?.parcial) // Finanzas: el fundador y quienes él designe; el líder de un grupo con caja y el encargado de una venta ven solo lo suyo (lib/finanzas.js)
     .filter(([val]) => val !== "ministerios" || canSeeGrupos) // Grupos: solo admins o quien lidera al menos uno
     .filter(([val]) => val !== "canciones" || canSeeCanciones) // Canciones: solo admins, músicos o rol con "ver_canciones"
     .filter(([val]) => val !== "asistente"); // Escondido a propósito (2026-09-30, pedido de Eldin: no convence todavía) — el código y la
@@ -2973,7 +2973,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null} />
       )}
       {/* Finanzas como pestaña de la barra (Eldin, 2026-12-16), solo para quien la ve. */}
-      {tab === "finanzas" && finanzasEstado?.veo && (
+      {tab === "finanzas" && (finanzasEstado?.veo || finanzasEstado?.parcial) && (
         <ConPlan funcion="finanzas" onCerrar={() => setTab("inicio")}>
           <Finanzas embebido estado={finanzasEstado} iglesiaId={perfil?.iglesia_id} iglesiaNombre={myIglesia.nombre} logoUrl={myIglesia.logoUrl}
             miembros={usuariosReales} grupos={ministries} miId={userId} onCerrar={() => setTab("inicio")} />
