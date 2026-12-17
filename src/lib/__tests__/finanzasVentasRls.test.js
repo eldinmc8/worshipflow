@@ -288,3 +288,33 @@ describe("finanzas: encargadas de ventas por caja (RLS real)", () => {
     expect((await db.query(`select id from public.finanzas_ventas`)).rows).toHaveLength(1);
   });
 });
+
+// Migración 20261217000000: cambiar el precio actualiza los pedidos sin pagar; los pagados no cambian.
+describe("finanzas: cambiar precios de una venta por pedidos", () => {
+  let db;
+  const A = "11111111-1111-1111-1111-111111111111";
+  const PASTOR = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  afterAll(async () => { await db.close(); });
+  it("recalcula solo los pedidos sin pagar", async () => {
+    db = await levantarBaseDePrueba();
+    await db.exec(`
+      insert into public.iglesias (id, nombre, slug) values ('${A}', 'Iglesia A', 'iglesia-a');
+      insert into auth.users (id, email) values ('${PASTOR}', 'p@x.com');
+      insert into public.usuarios (id, email, nombre, rol, iglesia_id, created_at) values ('${PASTOR}', 'p@x.com', 'Pastor', 'admin', '${A}', now() - interval '30 days');
+      insert into public.finanzas_config (iglesia_id, activo) values ('${A}', true);
+    `);
+    await actuarComo(db, PASTOR);
+    await db.query(`select public.finanzas_preparar()`);
+    const caja = (await db.query(`select id from public.finanzas_cajas where tipo = 'general'`)).rows[0].id;
+    const v = (await db.query(`insert into public.finanzas_ventas (caja_id, nombre, modo, productos) values ($1, 'Tamales', 'pedidos', '[{"id":"t","nombre":"Tamal","precio":10}]') returning id`, [caja])).rows[0].id;
+    const h = (await db.query(`insert into public.finanzas_venta_hermanos (venta_id, nombre) values ($1, 'Ana') returning id`, [v])).rows[0].id;
+    const p1 = (await db.query(`insert into public.finanzas_pedidos (venta_id, cliente, lineas) values ($1, 'Juan', '{"t":3}') returning id`, [v])).rows[0].id;
+    const p2 = (await db.query(`insert into public.finanzas_pedidos (venta_id, cliente, lineas, pagado_en, cobro_id) values ($1, 'Luis', '{"t":2}', now(), $2) returning id`, [v, h])).rows[0].id;
+    await db.query(`update public.finanzas_ventas set productos = '[{"id":"t","nombre":"Tamal","precio":12}]' where id = $1`, [v]);
+    await db.query(`update public.finanzas_pedidos set lineas = lineas where id = $1`, [p1]);
+    await db.query(`update public.finanzas_pedidos set entregado_en = now() where id = $1`, [p2]);
+    const tot = Object.fromEntries((await db.query(`select id, total from public.finanzas_pedidos`)).rows.map((r) => [r.id, Number(r.total)]));
+    expect(tot[p1]).toBe(36);
+    expect(tot[p2]).toBe(20);
+  });
+});

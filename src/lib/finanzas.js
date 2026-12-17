@@ -300,6 +300,22 @@ export function limpiarProductos(productos) {
     .map((p) => ({ id: p.id || Math.random().toString(36).slice(2, 10), nombre: p.nombre.trim().slice(0, 40), precio: leerMonto(p.precio) }));
 }
 
+// Cambiar los productos (nombre y precio, agregar nuevos) de una venta abierta. Lo hace el líder o quien la creó.
+export async function guardarProductos(ventaId, productos) {
+  const limpios = limpiarProductos(productos);
+  if (!limpios.length) throw new Error("Deja al menos un producto con su precio");
+  const { data, error } = await supabase.from("finanzas_ventas").update({ productos: limpios }).eq("id", ventaId).select().single();
+  err(error);
+  // Los pedidos sin pagar se vuelven a guardar para que la base recalcule su total con el precio nuevo.
+  if (data?.modo === "pedidos") {
+    const { data: pend, error: e2 } = await supabase.from("finanzas_pedidos").select("id, lineas")
+      .eq("venta_id", ventaId).is("pagado_en", null).is("anulado_en", null);
+    err(e2);
+    for (const x of pend || []) err((await supabase.from("finanzas_pedidos").update({ lineas: x.lineas }).eq("id", x.id)).error);
+  }
+  return data;
+}
+
 export function totalMesa(venta, vendido = venta?.vendido) {
   const lineas = (venta?.productos || []).map((p) => {
     const cantidad = Number(vendido?.[p.id]) || 0;

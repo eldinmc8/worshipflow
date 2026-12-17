@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { ShoppingBag, Check, HandCoins, Landmark, Plus, Minus, Ban, Lock, Unlock, ChevronRight, Store, RotateCcw, ClipboardList, Truck, Send, UserPlus } from "lucide-react";
+import { Pencil, ShoppingBag, Check, HandCoins, Landmark, Plus, Minus, Ban, Lock, Unlock, ChevronRight, Store, RotateCcw, ClipboardList, Truck, Send, UserPlus } from "lucide-react";
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
 import { confirmDialog } from "../lib/confirm.js";
 import { callUsersFunction } from "../lib/supabaseClient.js";
 import {
   formatoMonto, leerMonto, resumenVenta, crearVenta, agregarHermano, cerrarVenta, recibirDeHermano, entregarTesorero, anularEntrega,
-  totalMesa, ultimaMesa, mesaSumar, cerrarMesa, ponerVendedores,
+  totalMesa, ultimaMesa, mesaSumar, cerrarMesa, ponerVendedores, guardarProductos,
   resumenPedidos, textoPedido, textoWhatsAppPedidos, guardarPedido, marcarPedido, ponerAyudantes, personaDeVenta,
 } from "../lib/finanzas.js";
 import { pdfReciboEntrega } from "../lib/finanzasPdf.js";
@@ -387,6 +387,8 @@ function VentanaMesa({ venta, caja, miembros, moneda, pdfBase, soyLider, puedoCe
       <button onClick={onCerrar} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>Listo</button>
     </ModalShell>
   );
+  if (paso === "productos") return <VentanaProductos venta={venta} moneda={moneda} usados={new Set(Object.keys(vendido).filter((k) => Number(vendido[k]) > 0))}
+    aviso="Lo que ya se vendió se cuenta con el precio nuevo." onCerrar={() => setPaso(null)} onListo={() => { onCambio(); setPaso(null); }} />;
   if (paso === "cerrar") return <VentanaCerrarMesa venta={venta} total={t} moneda={moneda} onCerrar={() => setPaso(null)}
     onListo={(entrega, cierre) => { onCambio(); setPaso({ tipo: "recibo", entrega, venta: { ...venta, vendido, cierre, estado: "cerrada" } }); }} />;
 
@@ -394,6 +396,7 @@ function VentanaMesa({ venta, caja, miembros, moneda, pdfBase, soyLider, puedoCe
     <ModalShell title={venta.nombre} icon={Store} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
       <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
         <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre} · Venta en mesa{cobra ? ` · Cobra: ${cobra}` : ""}{!abierta ? " · Cerrada" : ""}</div>
+        {abierta && puedoCerrar && <button onClick={() => setPaso("productos")} style={botonEditarPrecios}><Pencil size={13} /> Editar productos y precios</button>}
         {abierta ? (<>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, padding: "10px 12px", borderRadius: 14, background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)" }}>
             <div><div style={{ fontSize: 11, opacity: 0.8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Este cliente paga</div><b style={{ fontSize: 26 }}>{fm(totalPedido)}</b></div>
@@ -511,6 +514,9 @@ function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLide
     onCerrar={() => setPaso(null)} onGuardado={() => { onCambio(); setPaso(null); }} />;
   if (paso?.tipo === "recibir") return <VentanaRecibir venta={venta} hermano={paso.hermano} moneda={moneda} onCerrar={() => setPaso(null)} onListo={listo} />;
   if (paso?.tipo === "tesorero") return <VentanaTesorero venta={venta} enManos={rv.enManos} moneda={moneda} onCerrar={() => setPaso(null)} onListo={listo} />;
+  if (paso?.tipo === "productos") return <VentanaProductos venta={venta} moneda={moneda}
+    usados={new Set(datos.pedidos.filter((x) => x.venta_id === venta.id && !x.anulado_en).flatMap((x) => Object.keys(x.lineas || {})))}
+    aviso="Los pedidos que todavía no se pagan se actualizan al precio nuevo. Los que ya se pagaron se quedan con lo que se cobró." onCerrar={() => setPaso(null)} onListo={() => { onCambio(); setPaso(null); }} />;
   if (paso?.tipo === "ayudantes") return <VentanaAyudantes venta={venta} miembros={miembros} onCerrar={() => setPaso(null)} onListo={() => { onCambio(); setPaso(null); }} />;
   if (paso?.tipo === "recibo") return (
     <ModalShell title={paso.entrega.tipo === "tesorero" ? "Entrega anotada" : "Dinero recibido"} icon={Check} color={C.verde} onClose={() => setPaso(null)}>
@@ -529,6 +535,7 @@ function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLide
     <ModalShell title={venta.nombre} icon={ClipboardList} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
       <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
         <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre} · Por pedidos{encargada ? ` · Encargada: ${encargada}` : ""}{!abierta ? " · Cerrada" : ""}</div>
+        {abierta && puedoCerrar && <button onClick={() => setPaso({ tipo: "productos" })} style={botonEditarPrecios}><Pencil size={13} /> Editar productos y precios</button>}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginTop: 10 }}>
           {[["Pedidos", r.pedidos.length, "var(--wf-heading)"], ["Cobrado", fm(r.cobrado), C.verde], ["Falta cobrar", fm(r.porCobrar), r.porCobrar > 0 ? C.rojo : "var(--wf-muted)"]].map(([k, v, col]) => (
             <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 10 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
@@ -739,6 +746,41 @@ export function VentanaVendedores({ caja, miembros, onCerrar, onListo }) {
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       <button onClick={guardar} style={{ ...primaryBtn, marginTop: 10, padding: 12 }}>Guardar</button>
+    </ModalShell>
+  );
+}
+
+const botonEditarPrecios = { display: "inline-flex", alignItems: "center", gap: 5, marginTop: 6, background: "none", border: "none", padding: 0, color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" };
+
+// Editar productos y precios de una venta abierta (Eldin, 2026-12-17). Un producto que ya se vendió o
+// está en un pedido no se puede quitar (solo cambiarle nombre o precio).
+function VentanaProductos({ venta, moneda, usados, aviso, onCerrar, onListo }) {
+  const [lista, setLista] = useState(() => (venta.productos || []).map((p) => ({ ...p, precio: String(p.precio) })));
+  const [error, setError] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const cambiar = (i, patch) => setLista((ls) => ls.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const guardar = async () => {
+    const malo = lista.find((p) => p.id && usados.has(p.id) && !(p.nombre.trim() && leerMonto(p.precio) > 0));
+    if (malo) { setError(`"${malo.nombre || "Un producto"}" ya tiene ventas: déjale nombre y precio`); return; }
+    setGuardando(true); setError(null);
+    try { await guardarProductos(venta.id, lista); onListo(); } catch (e) { setError(e.message); setGuardando(false); }
+  };
+  return (
+    <ModalShell title="Productos y precios" icon={Pencil} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 8px", lineHeight: 1.5 }}>{aviso}</p>
+      <div style={{ flex: 1, overflowY: "auto" }}>
+        {lista.map((p, i) => (
+          <div key={p.id || i} style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 8 }}>
+            <input value={p.nombre} onChange={(e) => cambiar(i, { nombre: e.target.value.slice(0, 40) })} placeholder="Producto" style={{ ...inputStyle, flex: 1 }} />
+            <span style={{ fontWeight: 700, color: "var(--wf-muted)" }}>{moneda}</span>
+            <input inputMode="decimal" value={p.precio} onChange={(e) => cambiar(i, { precio: e.target.value })} placeholder="0" style={{ ...inputStyle, width: 80 }} />
+            {!(p.id && usados.has(p.id)) && <button onClick={() => setLista((ls) => ls.filter((_, j) => j !== i))} aria-label={`Quitar ${p.nombre || "producto"}`} style={{ ...pill(false), padding: "8px 10px", color: C.rojo }}><Ban size={14} /></button>}
+          </div>
+        ))}
+        <button onClick={() => setLista((ls) => [...ls, { nombre: "", precio: "" }])} style={{ ...addBtnStyle, justifyContent: "center" }}><Plus size={14} /> Agregar producto</button>
+      </div>
+      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      <button onClick={guardar} disabled={guardando} style={{ ...primaryBtn, marginTop: 10, padding: 12, opacity: guardando ? 0.6 : 1 }}>{guardando ? "Guardando…" : "Guardar precios"}</button>
     </ModalShell>
   );
 }
