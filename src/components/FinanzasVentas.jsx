@@ -276,13 +276,15 @@ function VentanaRecibir({ venta, hermano, moneda, onCerrar, onListo }) {
   const [monto, setMonto] = useState(hermano.falta ? String(hermano.falta) : "");
   const [nota, setNota] = useState("");
   const [firma, setFirma] = useState(null);
+  const [firma2, setFirma2] = useState(null);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState(null);
   const guardar = async () => {
     if (!(leerMonto(monto) > 0)) { setError("Escribe cuánto entregó"); return; }
     if (!firma) { setError(`Falta la firma de ${hermano.nombre}`); return; }
+    if (!firma2) { setError("Falta tu firma (quien recibe)"); return; }
     setTrabajando(true); setError(null);
-    try { onListo(await recibirDeHermano({ ventaId: venta.id, hermanoId: hermano.id, monto, firma, nota: nota.trim() })); } catch (e) { setError(e.message); setTrabajando(false); }
+    try { onListo(await recibirDeHermano({ ventaId: venta.id, hermanoId: hermano.id, monto, firma, firma2, nota: nota.trim() })); } catch (e) { setError(e.message); setTrabajando(false); }
   };
   return (
     <ModalShell title={`Recibir de ${hermano.nombre}`} icon={HandCoins} color={C.verde} onClose={onCerrar}>
@@ -294,8 +296,10 @@ function VentanaRecibir({ venta, hermano, moneda, onCerrar, onListo }) {
       </div>
       <label style={lbl}>Detalles (opcional)</label>
       <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} placeholder="Ej.: Se llevó 10 tamales y solo vendió 5; devolvió los otros 5" style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
-      <label style={lbl}>Firma de {hermano.nombre} (en tu teléfono)</label>
+      <label style={lbl}>Firma de quien entrega: {hermano.nombre}</label>
       <Firma valor={firma} onCambiar={setFirma} etiquetaAria={`Firma de ${hermano.nombre}`} />
+      <label style={lbl}>Firma de quien recibe (tú)</label>
+      <Firma valor={firma2} onCambiar={setFirma2} etiquetaAria="Firma de quien recibe" />
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       <button onClick={guardar} disabled={trabajando} style={{ ...primaryBtn, marginTop: 14, padding: 12, background: C.verde, color: "#fff", opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Guardando…" : "Guardar y dar recibo"}</button>
     </ModalShell>
@@ -307,14 +311,16 @@ function VentanaTesorero({ venta, enManos, moneda, onCerrar, onListo }) {
   const [recibe, setRecibe] = useState("");
   const [nota, setNota] = useState("");
   const [firma, setFirma] = useState(null);
+  const [firma2, setFirma2] = useState(null);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState(null);
   const guardar = async () => {
     if (!(leerMonto(monto) > 0)) { setError("Escribe cuánto entregas"); return; }
     if (!recibe.trim()) { setError("Escribe quién recibe"); return; }
+    if (!firma2) { setError("Falta la firma de quien entrega"); return; }
     if (!firma) { setError("Falta la firma de quien recibe"); return; }
     setTrabajando(true); setError(null);
-    try { onListo(await entregarTesorero({ ventaId: venta.id, monto, recibe: recibe.trim(), firma, nota: nota.trim() })); } catch (e) { setError(e.message); setTrabajando(false); }
+    try { onListo(await entregarTesorero({ ventaId: venta.id, monto, recibe: recibe.trim(), firma, firma2, nota: nota.trim() })); } catch (e) { setError(e.message); setTrabajando(false); }
   };
   return (
     <ModalShell title="Entregar al tesorero" icon={Landmark} color={C.azul} onClose={onCerrar}>
@@ -328,7 +334,9 @@ function VentanaTesorero({ venta, enManos, moneda, onCerrar, onListo }) {
       <input value={recibe} onChange={(e) => setRecibe(e.target.value.slice(0, 80))} placeholder="Nombre del tesorero" style={inputStyle} />
       <label style={lbl}>Detalles (opcional)</label>
       <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} placeholder="Ej.: Se depositó en el banco; boleta No. 1234" style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
-      <label style={lbl}>Firma de quien recibe</label>
+      <label style={lbl}>Firma de quien entrega (tú)</label>
+      <Firma valor={firma2} onCambiar={setFirma2} etiquetaAria="Firma de quien entrega" />
+      <label style={lbl}>Firma de quien recibe{recibe.trim() ? `: ${recibe.trim()}` : ""}</label>
       <Firma valor={firma} onCambiar={setFirma} etiquetaAria="Firma de quien recibe" />
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       <button onClick={guardar} disabled={trabajando} style={{ ...primaryBtn, marginTop: 14, padding: 12, opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Guardando…" : "Guardar entrega"}</button>
@@ -448,6 +456,7 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
   const [recibe, setRecibe] = useState("");
   const [nota, setNota] = useState("");
   const [firma, setFirma] = useState(null);
+  const [firma2, setFirma2] = useState(null);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState(null);
   const fm = (v) => formatoMonto(v, moneda);
@@ -455,10 +464,11 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
   const guardar = async () => {
     if (!(leerMonto(contado) > 0)) { setError("Escribe cuánto dinero hay"); return; }
     if (!recibe.trim()) { setError("Escribe quién recibe el dinero"); return; }
+    if (!firma2) { setError("Falta la firma de quien entrega"); return; }
     if (!firma) { setError("Falta la firma de quien recibe"); return; }
     setTrabajando(true); setError(null);
     try {
-      const e = await cerrarMesa({ ventaId: venta.id, contado, recibe: recibe.trim(), firma, gasto, nota: nota.trim() });
+      const e = await cerrarMesa({ ventaId: venta.id, contado, recibe: recibe.trim(), firma, firma2, gasto, nota: nota.trim() });
       onListo(e, { vendido: total.total, contado: leerMonto(contado), gasto: leerMonto(gasto) || 0 });
     } catch (e) { setError(e.message); setTrabajando(false); }
   };
@@ -479,7 +489,9 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
         <input value={recibe} onChange={(e) => setRecibe(e.target.value.slice(0, 80))} placeholder="La líder o el tesorero" style={inputStyle} />
         <label style={lbl}>Detalles (opcional)</label>
         <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} placeholder="Ej.: Sobraron 6 tostadas; faltó cambio" style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
-        <label style={lbl}>Firma de quien recibe</label>
+        <label style={lbl}>Firma de quien cobró y entrega</label>
+        <Firma valor={firma2} onCambiar={setFirma2} etiquetaAria="Firma de quien entrega" />
+        <label style={lbl}>Firma de quien recibe{recibe.trim() ? `: ${recibe.trim()}` : ""}</label>
         <Firma valor={firma} onCambiar={setFirma} etiquetaAria="Firma de quien recibe" />
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}

@@ -227,7 +227,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
           onCerrar={() => setVentana(null)} onGuardado={() => { setVentana(null); recargar(); }} />
       )}
       {ventana?.tipo === "detalle" && (
-        <VentanaDetalle mov={ventana.mov} caja={(datos?.cajas || []).find((c) => c.id === ventana.mov.caja_id)} nombreCaja={nombreCaja} conteo={(datos?.conteos || []).find((c) => c.id === ventana.mov.conteo_id)}
+        <VentanaDetalle mov={ventana.mov} caja={(datos?.cajas || []).find((c) => c.id === ventana.mov.caja_id)} nombreCaja={nombreCaja} conteo={(datos?.conteos || []).find((c) => c.id === ventana.mov.conteo_id)} entrega={ventas.entregas.find((e) => e.movimiento_id === ventana.mov.id)}
           moneda={moneda} pdfBase={pdfBase} nombreDe={nombreDe} onCerrar={() => setVentana(null)} onAnulado={() => { setVentana(null); recargar(); }} />
       )}
       {ventana?.tipo === "conteo" && datos && (
@@ -344,7 +344,7 @@ function VentanaMovimiento({ tipoInicial, cajas, movimientos, moneda, iglesiaId,
 const lbl = { display: "block", fontSize: 12, color: "var(--wf-muted)", margin: "12px 0 5px", fontWeight: 600 };
 
 // ---------- Ver un movimiento: comprobante, recibo, anular ----------
-function VentanaDetalle({ mov, caja, nombreCaja, conteo, moneda, pdfBase, nombreDe, onCerrar, onAnulado }) {
+function VentanaDetalle({ mov, caja, nombreCaja, conteo, entrega, moneda, pdfBase, nombreDe, onCerrar, onAnulado }) {
   const [foto, setFoto] = useState(null);
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -372,7 +372,7 @@ function VentanaDetalle({ mov, caja, nombreCaja, conteo, moneda, pdfBase, nombre
         : <a href={foto} target="_blank" rel="noreferrer"><img src={foto} alt="Foto del recibo" style={{ width: "100%", borderRadius: 12, marginTop: 12, maxHeight: 260, objectFit: "contain", background: "var(--wf-hover)" }} /></a>)}
       <div style={{ marginTop: 14 }}>
         <BotonesPdf nombre={conteo ? `Conteo ${conteo.fecha}.pdf` : `Comprobante ${mov.numero}.pdf`}
-          armar={() => (conteo ? pdfComprobante({ ...pdfBase, conteo, caja: nombreCaja }) : pdfComprobante({ ...pdfBase, movimiento: mov, caja, anotadoPor: nombreDe(mov.creado_por) }))} />
+          armar={() => (conteo ? pdfComprobante({ ...pdfBase, conteo, caja: nombreCaja }) : pdfComprobante({ ...pdfBase, movimiento: mov, caja, anotadoPor: nombreDe(mov.creado_por), entrega }))} />
       </div>
       {!mov.anulado_en && !mov.conteo_id && (!anulando
         ? <button onClick={() => setAnulando(true)} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8, color: C.rojo }}><Ban size={15} /> Anular (se anotó mal)</button>

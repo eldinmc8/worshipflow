@@ -276,16 +276,27 @@ export async function cerrarVenta(ventaId, cerrada = true) {
   err((await supabase.from("finanzas_ventas").update({ estado: cerrada ? "cerrada" : "abierta" }).eq("id", ventaId)).error);
 }
 
+// Quién entregó y quién recibió en una entrega, con su firma. En 'hermano' la firma principal es del hermano
+// (entrega); en 'tesorero' y 'mesa' es de quien recibe. firma2 es la otra (desde 2026-12-17; antes solo había una).
+export function firmasDeEntrega(e) {
+  if (!e) return null;
+  const hermano = e.tipo === "hermano";
+  return {
+    entrega: { nombre: e.de_nombre || "", firma: (hermano ? e.firma : e.firma2) || null },
+    recibe: { nombre: e.para_nombre || "", firma: (hermano ? e.firma2 : e.firma) || null },
+  };
+}
+
 const unaFila = (data) => (Array.isArray(data) ? data[0] : data);
 
-export async function recibirDeHermano({ ventaId, hermanoId, monto, firma, nota = "" }) {
-  const { data, error } = await supabase.rpc("finanzas_recibir_de_hermano", { p_venta: ventaId, p_hermano: hermanoId, p_monto: leerMonto(monto), p_firma: firma, p_nota: nota });
+export async function recibirDeHermano({ ventaId, hermanoId, monto, firma, firma2, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_recibir_de_hermano", { p_venta: ventaId, p_hermano: hermanoId, p_monto: leerMonto(monto), p_firma: firma, p_nota: nota, p_firma2: firma2 });
   err(error);
   return unaFila(data);
 }
 
-export async function entregarTesorero({ cajaId = null, ventaId = null, monto, recibe, firma, nota = "" }) {
-  const { data, error } = await supabase.rpc("finanzas_entregar_tesorero", { p_caja: cajaId, p_venta: ventaId, p_monto: leerMonto(monto), p_recibe: recibe, p_firma: firma, p_nota: nota });
+export async function entregarTesorero({ cajaId = null, ventaId = null, monto, recibe, firma, firma2, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_entregar_tesorero", { p_caja: cajaId, p_venta: ventaId, p_monto: leerMonto(monto), p_recibe: recibe, p_firma: firma, p_nota: nota, p_firma2: firma2 });
   err(error);
   return unaFila(data);
 }
@@ -336,8 +347,8 @@ export async function mesaSumar(ventaId, productoId, cuanto = 1) {
   return data || {};
 }
 
-export async function cerrarMesa({ ventaId, contado, recibe, firma, gasto = 0, nota = "" }) {
-  const { data, error } = await supabase.rpc("finanzas_cerrar_mesa", { p_venta: ventaId, p_contado: leerMonto(contado), p_recibe: recibe, p_firma: firma, p_gasto: leerMonto(gasto) || 0, p_nota: nota });
+export async function cerrarMesa({ ventaId, contado, recibe, firma, firma2, gasto = 0, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_cerrar_mesa", { p_venta: ventaId, p_contado: leerMonto(contado), p_recibe: recibe, p_firma: firma, p_gasto: leerMonto(gasto) || 0, p_nota: nota, p_firma2: firma2 });
   err(error);
   return unaFila(data);
 }

@@ -1,4 +1,4 @@
-import { formatoMonto as formatoMontoApp } from "./finanzas.js";
+import { formatoMonto as formatoMontoApp, firmasDeEntrega } from "./finanzas.js";
 import { parseIsoDateLocal, MONTH_NAMES_FULL } from "./dates.js";
 
 // PDF de Finanzas (Eldin, 2026-12-16: "reportes en PDF súper claros instantáneamente"). Se arma en el
@@ -120,6 +120,26 @@ function firmas(doc, y, nombres) {
   return y + 30;
 }
 
+// Dos firmas lado a lado con su imagen (si hay) y "Entregó: nombre" / "Recibió: nombre".
+function firmasConImagen(doc, y, lados) {
+  const W = doc.internal.pageSize.getWidth();
+  y = saltoSiHaceFalta(doc, y + 14, 130);
+  const ancho = (W - 120) / 2;
+  lados.forEach(({ titulo, nombre, firma }, i) => {
+    const x = 40 + i * (ancho + 40);
+    if (firma) { try { doc.addImage(firma, "PNG", x, y, ancho, ancho / 3); } catch { /* firma ilegible */ } }
+    doc.setDrawColor(...GRIS); doc.line(x, y + ancho / 3 + 4, x + ancho, y + ancho / 3 + 4);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...GRIS);
+    doc.text(`${titulo}${nombre ? `: ${nombre}` : ""}`, x + ancho / 2, y + ancho / 3 + 18, { align: "center", maxWidth: ancho });
+  });
+  return y + ancho / 3 + 30;
+}
+
+const ladosDeEntrega = (entrega) => {
+  const f = firmasDeEntrega(entrega);
+  return [{ titulo: "Entregó", ...f.entrega }, { titulo: "Recibió", ...f.recibe }];
+};
+
 // Informe de un período. resumen = resumenPeriodo(...). cajas: [{ id, nombre }].
 export async function pdfInforme({ iglesia, logoUrl, moneda, titulo, periodo, resumen, cajas, conDetalle = true }) {
   const doc = await nuevoDoc();
@@ -154,7 +174,7 @@ export async function pdfInforme({ iglesia, logoUrl, moneda, titulo, periodo, re
 }
 
 // Comprobante de un movimiento (o del conteo de la ofrenda, con sus firmas).
-export async function pdfComprobante({ iglesia, logoUrl, moneda, movimiento, caja, anotadoPor, conteo = null }) {
+export async function pdfComprobante({ iglesia, logoUrl, moneda, movimiento, caja, anotadoPor, conteo = null, entrega = null }) {
   const doc = await nuevoDoc();
   const W = doc.internal.pageSize.getWidth();
   const esConteo = !!conteo;
@@ -189,6 +209,8 @@ export async function pdfComprobante({ iglesia, logoUrl, moneda, movimiento, caj
       doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...GRIS);
       doc.text(`Contó: ${n || ""}`, x + ancho / 2, y + ancho / 3 + 18, { align: "center" });
     });
+  } else if (entrega) {
+    firmasConImagen(doc, y, ladosDeEntrega(entrega));
   } else {
     firmas(doc, y, ["Entregó", "Recibió"]);
   }
@@ -220,12 +242,7 @@ export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, vent
     doc.setDrawColor(...LINEA); doc.line(40, y + 22, W - 40, y + 22);
     y += 26;
   });
-  y = saltoSiHaceFalta(doc, y + 14, 130);
-  const ancho = (W - 80) / 2;
-  if (entrega.firma) { try { doc.addImage(entrega.firma, "PNG", 40, y, ancho, ancho / 3); } catch { /* firma ilegible */ } }
-  doc.setDrawColor(...GRIS); doc.line(40, y + ancho / 3 + 4, 40 + ancho, y + ancho / 3 + 4);
-  doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...GRIS);
-  doc.text(`Firma de ${entrega.firmo || ""}`, 40 + ancho / 2, y + ancho / 3 + 18, { align: "center" });
+  firmasConImagen(doc, y, ladosDeEntrega(entrega));
   pie(doc);
   return doc.output("blob");
 }

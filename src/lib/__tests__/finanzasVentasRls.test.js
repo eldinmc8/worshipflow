@@ -67,8 +67,10 @@ describe("finanzas: ventas de grupos (RLS real)", () => {
   it("el hermano firma al entregar: entra a la caja del grupo con recibo numerado", async () => {
     await actuarComo(db, ENCARGADO);
     await expect(db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 100, '')`, [venta, juan])).rejects.toThrow(/firma/);
-    const e1 = (await db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 150, $3)`, [venta, juan, FIRMA])).rows[0];
-    const e2 = (await db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 50, $3)`, [venta, ana, FIRMA])).rows[0];
+    await expect(db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 100, $3)`, [venta, juan, FIRMA])).rejects.toThrow(/firma de quien recibe/);
+    const e1 = (await db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 150, $3, p_firma2 => $3)`, [venta, juan, FIRMA])).rows[0];
+    expect(e1.firma2).toBe(FIRMA);
+    const e2 = (await db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 50, $3, p_firma2 => $3)`, [venta, ana, FIRMA])).rows[0];
     expect([e1.numero, e2.numero]).toEqual([1, 2]);
     expect(e1).toMatchObject({ tipo: "hermano", de_nombre: "Juan", para_nombre: "Encargado", caja_id: cajaAlabanza });
     await expect(db.query(`insert into public.finanzas_entregas (tipo, caja_id, monto, de_nombre, para_nombre, firmo, firma) values ('tesorero', $1, 1, 'a', 'b', 'b', 'x')`, [cajaAlabanza])).rejects.toThrow();
@@ -81,7 +83,8 @@ describe("finanzas: ventas de grupos (RLS real)", () => {
   it("entrega al tesorero con firma; el encargado no puede anular; el líder sí", async () => {
     await actuarComo(db, ENCARGADO);
     await expect(db.query(`select * from public.finanzas_entregar_tesorero(null, $1, 200, '', $2)`, [venta, FIRMA])).rejects.toThrow(/quién/);
-    const t = (await db.query(`select * from public.finanzas_entregar_tesorero(null, $1, 200, 'Tesorero', $2)`, [venta, FIRMA])).rows[0];
+    await expect(db.query(`select * from public.finanzas_entregar_tesorero(null, $1, 200, 'Tesorero', $2)`, [venta, FIRMA])).rejects.toThrow(/firma de quien entrega/);
+    const t = (await db.query(`select * from public.finanzas_entregar_tesorero(null, $1, 200, 'Tesorero', $2, p_firma2 => $2)`, [venta, FIRMA])).rows[0];
     expect(t).toMatchObject({ tipo: "tesorero", para_nombre: "Tesorero", movimiento_id: null, numero: 3 });
     const e1 = (await db.query(`select id from public.finanzas_entregas where numero = 1`)).rows[0].id;
     await expect(db.query(`select public.finanzas_anular_entrega($1, 'error')`, [e1])).rejects.toThrow(/permiso/);
@@ -147,7 +150,7 @@ describe("finanzas: venta en mesa (RLS real)", () => {
     await expect(db.query(`select public.finanzas_mesa_sumar($1, 't', 1)`, [mesa])).rejects.toThrow(/permiso/);
     await actuarComo(db, CAJERA);
     await expect(db.query(`select * from public.finanzas_cerrar_mesa($1, 20, 'Líder', '')`, [mesa])).rejects.toThrow(/firma/);
-    const e = (await db.query(`select * from public.finanzas_cerrar_mesa($1, 20, 'Líder', $2, 8)`, [mesa, FIRMA])).rows[0];
+    const e = (await db.query(`select * from public.finanzas_cerrar_mesa($1, 20, 'Líder', $2, 8, p_firma2 => $2)`, [mesa, FIRMA])).rows[0];
     expect(e).toMatchObject({ tipo: "mesa", para_nombre: "Líder", de_nombre: "Cajera" });
     await expect(db.query(`select public.finanzas_mesa_sumar($1, 't', 1)`, [mesa])).rejects.toThrow(/cerró/);
     await actuarComo(db, PASTOR);
@@ -221,7 +224,7 @@ describe("finanzas: venta por pedidos (RLS real)", () => {
     await expect(db.query(`update public.finanzas_pedidos set anulado_en = now() where id = $1`, [p1.id])).rejects.toThrow(/anula/);
     await db.query(`update public.finanzas_pedidos set anulado_en = now() where id = $1`, [p2.id]);
     await actuarComo(db, ENC);
-    await db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 80, $3)`, [venta, juan, FIRMA]);
+    await db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 80, $3, p_firma2 => $3)`, [venta, juan, FIRMA]);
     await actuarComo(db, LIDER);
     const m = (await db.query(`select monto::float as monto from public.finanzas_movimientos where caja_id = $1`, [caja])).rows;
     expect(m).toEqual([{ monto: 80 }]);
