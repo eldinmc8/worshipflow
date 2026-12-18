@@ -174,7 +174,10 @@ export default function AuthGate() {
       } catch { /* sin storage */ }
       return false;
     };
-    supabase.from("usuarios").select("*, iglesias(nombre, activa, slug, logo_url, color_primario, color_acento, categorias_canciones, formato_letra, dividir_versiculos, zona_horaria)").eq("id", userId).single()
+    // La relación se nombra (usuarios_iglesia_id_fkey): desde que existe finanzas_acceso (llave
+    // iglesia_id + usuario_id) la base ve dos caminos usuarios→iglesias y sin el nombre contesta
+    // PGRST201, y a quien no tenía el perfil guardado le salía "No pudimos cargar tu cuenta".
+    supabase.from("usuarios").select("*, iglesias!usuarios_iglesia_id_fkey(nombre, activa, slug, logo_url, color_primario, color_acento, categorias_canciones, formato_letra, dividir_versiculos, zona_horaria)").eq("id", userId).single()
       .then(async ({ data, error }) => {
         if (!vigente) return;
         // Sin internet: NUNCA cerrar la sesión por no poder leer el perfil (antes, recargar la app sin
