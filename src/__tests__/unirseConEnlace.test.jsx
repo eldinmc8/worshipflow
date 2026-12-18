@@ -104,6 +104,7 @@ describe("enlace para unirse", () => {
     expect(screen.getByText("Tu solicitud está en espera")).toBeTruthy();
     expect(screen.queryByText(/todavía no está en ninguna iglesia/)).toBeNull();
     expect(estado.llamadas).not.toContain("descartar-acceso-no-invitado");
+    expect(estado.llamadas).toContain("notificar-asignacion"); // avisa a los administradores
     expect(localStorage.getItem("worshipflow_codigo_unirse")).toBeNull();
   });
 

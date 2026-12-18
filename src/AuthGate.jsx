@@ -206,6 +206,8 @@ export default function AuthGate() {
             if (codigo && (!mia || mia.estado === "rechazada")) {
               const r = await solicitarIngreso(codigo, nombreDeSesion(actual));
               olvidarCodigo();
+              // Avisa a los administradores de esa iglesia (campanita + push). Si falla, la solicitud ya quedó.
+              if (r?.estado === "pendiente") callUsersFunction("notificar-asignacion", { accion: "solicitud_ingreso" }).catch(() => {});
               if (!vigente) return;
               if (r?.estado === "miembro") { setReintento((n) => n + 1); return; }
               if (r?.estado === "pendiente" || r?.estado === "rechazada") mia = r;

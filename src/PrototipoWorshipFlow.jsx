@@ -1725,6 +1725,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       marcarLeida(n.id).catch(() => {});
     }
     if (n.evento_id) { setShowNotifications(false); goToEvent(n.evento_id); }
+    // "Pide entrar a la iglesia" (notificar-asignacion, accion solicitud_ingreso): lleva a Miembros, donde se aprueba.
+    else if (n.titulo === "Pide entrar a la iglesia" && realIsAdmin && onGoToUsuarios) { setShowNotifications(false); onGoToUsuarios(); }
   };
   const markAllNotificationsRead = () => {
     setNotifications((ns) => ns.map((n) => ({ ...n, leido: true })));

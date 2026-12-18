@@ -106,6 +106,39 @@ async function avisarBosquejoEnviado(
   return json({ success: true, avisados: destinatarios.length }, 200);
 }
 
+// "Pide entrar a la iglesia" (2026-12-18): quien abrió el enlace para unirse acaba de quedar pendiente
+// y se les avisa a los administradores activos de ESA iglesia (campanita + push). Quien llama todavía no
+// tiene fila en "usuarios", así que esto va antes de ese chequeo; el servidor saca todo de la solicitud
+// (nada del cuerpo), solo si está pendiente y es de los últimos 10 minutos, y no repite el aviso de la
+// misma persona en 12 horas (volver a abrir el enlace no manda otro).
+const TITULO_SOLICITUD = "Pide entrar a la iglesia";
+async function avisarSolicitudIngreso(admin: ReturnType<typeof createClient>, callerId: string) {
+  const { data: sol } = await admin.from("solicitudes_ingreso").select("iglesia_id, nombre, email, estado, creado_at")
+    .eq("usuario_id", callerId).maybeSingle();
+  if (!sol || sol.estado !== "pendiente") return json({ error: "No hay una solicitud pendiente." }, 400);
+  if (Date.now() - new Date(sol.creado_at).getTime() > 10 * 60_000) return json({ success: true, avisados: 0 }, 200);
+
+  const { data: admins } = await admin.from("usuarios").select("id")
+    .eq("iglesia_id", sol.iglesia_id).eq("rol", "admin").eq("estado", "activo");
+  const ids = [...new Set((admins ?? []).map((u: { id: string }) => u.id))];
+  if (!ids.length) return json({ success: true, avisados: 0 }, 200);
+
+  const quien = sol.nombre || sol.email;
+  const cuerpo = `${quien} (${sol.email}) abrió el enlace para unirse. Apruébalo en Ajustes → Miembros y roles.`;
+  const desde = new Date(Date.now() - 12 * 3600_000).toISOString();
+  const { data: yaAvisados } = await admin.from("notificaciones").select("usuario_id")
+    .in("usuario_id", ids).eq("titulo", TITULO_SOLICITUD).like("cuerpo", `%(${sol.email})%`).gte("created_at", desde);
+  const saltar = new Set((yaAvisados ?? []).map((n: { usuario_id: string }) => n.usuario_id));
+
+  let avisados = 0;
+  for (const usuarioId of ids) {
+    if (saltar.has(usuarioId)) continue;
+    const { error } = await admin.from("notificaciones").insert({ usuario_id: usuarioId, tipo: "general", titulo: TITULO_SOLICITUD, cuerpo, iglesia_id: sol.iglesia_id });
+    if (!error) { avisados++; await enviarPush(admin, usuarioId, { title: TITULO_SOLICITUD, body: cuerpo }); }
+  }
+  return json({ success: true, avisados }, 200);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -127,6 +160,9 @@ Deno.serve(async (req: Request) => {
     });
     const { data: { user: caller }, error: callerError } = await callerClient.auth.getUser();
     if (callerError || !caller) return json({ error: "Sesión inválida." }, 401);
+    const body = await req.json();
+    if (body.accion === "solicitud_ingreso") return await avisarSolicitudIngreso(admin, caller.id);
+
     const { data: callerRow } = await admin.from("usuarios").select("rol, rol_id, iglesia_id").eq("id", caller.id).single();
     if (!callerRow) return json({ error: "No autorizado." }, 403);
     let puedeAsignar = callerRow.rol === "admin";
@@ -140,7 +176,6 @@ Deno.serve(async (req: Request) => {
         .eq("lider_id", caller.id).eq("iglesia_id", callerRow.iglesia_id);
       puedeAsignar = (count ?? 0) > 0;
     }
-    const body = await req.json();
 
     // "Bosquejo listo" (2026-11-01): el predicador acaba de enviar su bosquejo y se le avisa a Multimedia.
     // Lo puede pedir el predicador asignado aunque no pueda asignar gente; los destinatarios los decide el
