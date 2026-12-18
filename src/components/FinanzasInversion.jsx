@@ -20,7 +20,7 @@ const chip = (on) => ({ border: "none", borderRadius: 999, padding: "7px 12px", 
 const boton = { ...addBtnStyle, justifyContent: "center", marginTop: 8 };
 const TITULO_RECIBO = { inversion: "Dinero para invertir", devolucion: "Devolución de lo que sobró", reembolso: "Devolución de inversión" };
 
-export function TarjetaInversion({ venta, datos, caja, moneda, pdfBase, iglesiaId, soyLider, miId, onCambio }) {
+export function TarjetaInversion({ venta, datos, caja, moneda, pdfBase, iglesiaId, soyLider, miId, miembros = [], onCambio }) {
   const [ventana, setVentana] = useState(null); // { tipo: "recibir" | "gasto" | "devolver" | "reembolso" | "recibo" | "gastoVer", ... }
   const [cajas, setCajas] = useState([]);
   const fm = (v) => formatoMonto(v, moneda);
@@ -76,7 +76,7 @@ export function TarjetaInversion({ venta, datos, caja, moneda, pdfBase, iglesiaI
       </div>
       {hayAlgo && <div style={{ marginTop: 10 }}><BotonesPdf nombre={`Resumen ${venta.nombre}.pdf`} armar={() => pdfResumenVenta({ ...pdfBase, venta, caja, resumen: r, nombreCaja })} /></div>}
 
-      {ventana?.tipo === "recibir" && <VentanaRecibirInversion venta={venta} caja={caja} cajas={cajas} moneda={moneda} onCerrar={() => setVentana(null)} onListo={listo} />}
+      {ventana?.tipo === "recibir" && <VentanaRecibirInversion venta={venta} caja={caja} cajas={cajas} moneda={moneda} recibe={venta.encargado_id && venta.encargado_id !== miId ? miembros.find((m) => m.id === venta.encargado_id)?.nombre : null} onCerrar={() => setVentana(null)} onListo={listo} />}
       {ventana?.tipo === "gasto" && <VentanaGasto venta={venta} caja={caja} iglesiaId={iglesiaId} moneda={moneda} sobra={r.enManos} onCerrar={() => setVentana(null)} onListo={() => listo(null)} />}
       {ventana?.tipo === "devolver" && <VentanaDevolver venta={venta} origenes={devolubles} enManos={r.enManos} nombreCaja={nombreCaja} moneda={moneda} onCerrar={() => setVentana(null)} onListo={listo} />}
       {ventana?.tipo === "reembolso" && <VentanaReembolso venta={venta} caja={caja} origen={ventana.origen} moneda={moneda} onCerrar={() => setVentana(null)} onListo={listo} />}
@@ -152,15 +152,17 @@ function Pie({ error, trabajando, texto, onClick }) {
   </>);
 }
 
-function VentanaRecibirInversion({ venta, caja, cajas, moneda, onCerrar, onListo }) {
+function VentanaRecibirInversion({ venta, caja, cajas, moneda, recibe, onCerrar, onListo }) {
   const [monto, setMonto] = useState("");
-  const [origen, setOrigen] = useState(caja?.id || cajas[0]?.id || "persona"); // id de caja o "persona"
+  // Solo las cajas que maneja quien anota (Eldin, 2026-12-18: nadie más le baja a la Caja general).
+  const permitidas = cajas.filter((c) => c.puedo_sacar !== false);
+  const [origen, setOrigen] = useState(permitidas.find((c) => c.id === caja?.id)?.id || permitidas[0]?.id || "persona"); // id de caja o "persona"
   const [de, setDe] = useState("");
   const [nota, setNota] = useState("");
   const [firma, setFirma] = useState(null);
   const [firma2, setFirma2] = useState(null);
   const { trabajando, error, enviar } = useEnvio();
-  const opciones = cajas.length ? cajas : caja ? [{ id: caja.id, nombre: caja.nombre }] : [];
+  const opciones = permitidas;
   const persona = origen === "persona";
   return (
     <ModalShell title="Recibir dinero para invertir" icon={Coins} color={C.azul} onClose={onCerrar} alto>
@@ -174,14 +176,15 @@ function VentanaRecibirInversion({ venta, caja, cajas, moneda, onCerrar, onListo
         </div>
         <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 6, lineHeight: 1.5 }}>
           {persona ? "Lo que se gaste de su dinero se le devuelve después de la caja de la venta." : "Sale como gasto de esa caja. Lo que sobre se le devuelve."}
+          {!permitidas.length && " Si el dinero sale de una caja de la iglesia, lo anota el tesorero desde su teléfono."}
         </div>
         <label style={lbl}>{persona ? "¿Quién lo pone?" : "¿Quién te lo entrega?"}</label>
         <input value={de} onChange={(e) => setDe(e.target.value.slice(0, 80))} placeholder={persona ? "Nombre del hermano" : "Nombre del tesorero"} style={inputStyle} />
         <Detalles valor={nota} onCambiar={setNota} ejemplo="Ej.: Para comprar pollo y arroz" />
-        <DosFirmas entrega={de.trim()} recibe="tú" firmaEntrega={firma} firmaRecibe={firma2} setFirmaEntrega={setFirma} setFirmaRecibe={setFirma2} />
+        <DosFirmas entrega={de.trim()} recibe={recibe || "tú"} firmaEntrega={firma} firmaRecibe={firma2} setFirmaEntrega={setFirma} setFirmaRecibe={setFirma2} />
       </div>
       <Pie error={error} trabajando={trabajando} texto="Guardar y dar recibo" onClick={() => enviar(
-        () => !(leerMonto(monto) > 0) ? "Escribe cuánto te dan" : !de.trim() ? (persona ? "Escribe quién lo pone" : "Escribe quién te lo entrega") : !firma ? "Falta la firma de quien entrega" : !firma2 ? "Falta tu firma (quien recibe)" : null,
+        () => !(leerMonto(monto) > 0) ? "Escribe cuánto te dan" : !de.trim() ? (persona ? "Escribe quién lo pone" : "Escribe quién te lo entrega") : !firma ? "Falta la firma de quien entrega" : !firma2 ? (recibe ? `Falta la firma de ${recibe}` : "Falta tu firma (quien recibe)") : null,
         () => recibirInversion({ ventaId: venta.id, monto, cajaId: persona ? null : origen, de: de.trim(), firma, firma2, nota: nota.trim() }), onListo)} />
     </ModalShell>
   );

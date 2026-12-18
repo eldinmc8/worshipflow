@@ -36,8 +36,13 @@ describe("finanzas: inversión de una venta (RLS real)", () => {
   it("pedir Q500 de la caja, gastar Q410 y devolver Q90: la caja queda con Q410 menos", async () => {
     await actuarComo(db, ENCARGADA);
     expect((await db.query(`select nombre from public.finanzas_cajas_nombres()`)).rows.map((r) => r.nombre)).toEqual(["Caja general"]);
+    expect((await db.query(`select puedo_sacar from public.finanzas_cajas_nombres()`)).rows[0].puedo_sacar).toBe(false);
+    // La encargada no le baja a la Caja general (Eldin, 2026-12-18): lo anota quien la maneja.
+    await expect(db.query(`select * from public.finanzas_inversion_recibir($1, 500, $2, 'Tesorero', $3, $3)`, [venta, general, F])).rejects.toThrow(/Solo el tesorero/);
+    await actuarComo(db, PASTOR);
     await expect(db.query(`select * from public.finanzas_inversion_recibir($1, 500, $2, 'Tesorero', $3, '')`, [venta, general, F])).rejects.toThrow(/firma de quien recibe/);
     const e = (await db.query(`select * from public.finanzas_inversion_recibir($1, 500, $2, 'Tesorero', $3, $3)`, [venta, general, F])).rows[0];
+    await actuarComo(db, ENCARGADA);
     expect(e).toMatchObject({ tipo: "inversion", de_nombre: "Tesorero", para_nombre: "Encargada", origen_caja_id: general });
     await expect(db.query(`insert into public.finanzas_venta_gastos (venta_id, descripcion, monto) values ($1, 'Directo', 1)`, [venta])).rejects.toThrow();
     await db.query(`select * from public.finanzas_anotar_gasto_venta($1, 'Pollo', 300)`, [venta]);

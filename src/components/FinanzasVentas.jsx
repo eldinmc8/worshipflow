@@ -460,7 +460,7 @@ function VentanaMesa({ venta, datos, caja, miembros, moneda, pdfBase, iglesiaId,
             {Number(venta.cierre.gasto) > 0 && <><br />Ingredientes: {fm(venta.cierre.gasto)} · Ganancia: <b>{fm(Number(venta.cierre.contado) - Number(venta.cierre.gasto))}</b></>}
           </div>
         )}
-        <TarjetaInversion venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} onCambio={onCambio} />
+        <TarjetaInversion venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       {abierta && <button onClick={() => setPaso("cerrar")} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Lock size={15} /> Cerrar la mesa</button>}
@@ -614,7 +614,7 @@ function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, iglesia
           ))}
         </>)}
 
-        <TarjetaInversion venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} onCambio={onCambio} />
+        <TarjetaInversion venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
         <div style={{ ...etiqueta, marginTop: 16 }}>Ayudantes</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 13, padding: "8px 0" }}>
           <span style={{ color: ayudantes.length ? "var(--wf-text)" : "var(--wf-muted)" }}>{ayudantes.length ? ayudantes.join(", ") : "Nadie más anota pedidos"}</span>
