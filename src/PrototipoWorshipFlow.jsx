@@ -31,6 +31,7 @@ import { updateMusicoLive, clearMusicoLive, getMusicoLive, subscribeMusicoLive }
 import { canalDeEnsayo, useEnsayoDirigido } from "./lib/ensayoDirigido.js";
 import { useEspejo } from "./lib/espejoMusicos.js";
 import AvisoDirigir from "./components/AvisoDirigir.jsx";
+import { FinanzasVerComo } from "./components/TesoreroGrupo.jsx";
 import AgregarCancionRapido from "./components/AgregarCancionRapido.jsx";
 import { insertarDespues } from "./lib/agregarRapido.js";
 import { escucharEstadoVideo } from "./lib/liveSession.js";
@@ -2548,7 +2549,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // Pestañas de la barra de abajo (una sola lista: la usan la barra y el deslizar de lado).
   const pestanasNav = [["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["finanzas", "Finanzas", Wallet], ["asistente", "Asistente", MessageCircle], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
     .filter(([val]) => !isCompact || (val !== "envivo" && val !== "proyeccion")) // Control en vivo/Proyección son de escritorio: en celular no aparecen
-    .filter(([val]) => val !== "finanzas" || (!nameOverride && !roleOverride && (!!finanzasEstado?.veo || !!finanzasEstado?.parcial))) // Finanzas: el fundador y quienes él designe (nunca en "Ver como": los datos serían los del admin real); el líder de un grupo con caja y el encargado de una venta ven solo lo suyo (lib/finanzas.js)
+    .filter(([val]) => val !== "finanzas" || (nameOverride && !roleOverride && !!finanzasEstado?.veo) || (!nameOverride && !roleOverride && (!!finanzasEstado?.veo || !!finanzasEstado?.parcial))) // En "Ver como" sale solo una nota de qué vería esa persona (FinanzasVerComo). Finanzas: el fundador y quienes él designe (nunca en "Ver como": los datos serían los del admin real); el líder de un grupo con caja y el encargado de una venta ven solo lo suyo (lib/finanzas.js)
     .filter(([val]) => val !== "ministerios" || canSeeGrupos) // Grupos: solo admins o quien lidera al menos uno
     .filter(([val]) => val !== "canciones" || canSeeCanciones) // Canciones: solo admins, músicos o rol con "ver_canciones"
     .filter(([val]) => val !== "asistente"); // Escondido a propósito (2026-09-30, pedido de Eldin: no convence todavía) — el código y la
@@ -3017,6 +3018,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             miembros={usuariosReales} grupos={ministries} miId={userId} onCerrar={() => setTab("inicio")} /></Suspense>
         </ConPlan>
       )}
+      {tab === "finanzas" && nameOverride && !roleOverride && finanzasEstado?.veo && (
+        <FinanzasVerComo key={myUserId} persona={myUserId} nombre={myName} fundadorId={finanzasEstado.fundador} grupos={ministries} />
+      )}
       {controlRemotoAbierto && puedeControlRemoto && (
         <ControlRemoto evento={liveEvent} slideAlAire={slideAlAireRemoto} negro={negroRemoto} library={library} onCerrar={() => setControlRemotoAbierto(false)} />
       )}
@@ -3075,6 +3079,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           puedeCrearEventos={puedeGestionarEventos || gruposQueLideroYo.has(selectedMinistryId)}
           onCrearEvento={(datos) => { createEvent(datos); setTab("eventos"); }}
           onAbrirEvento={(id) => { setTab("eventos"); setSelectedEventId(id); }}
+          finanzas={!nameOverride && !roleOverride && finanzasEstado?.activo ? finanzasEstado : null}
+          myUserId={userId}
         />
       )}
 

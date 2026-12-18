@@ -4,13 +4,14 @@ import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/co
 import { confirmDialog } from "../lib/confirm.js";
 import { callUsersFunction } from "../lib/supabaseClient.js";
 import {
-  formatoMonto, leerMonto, resumenVenta, porEntregarAlTesorero, crearVenta, agregarHermano, cerrarVenta, recibirDeHermano, entregarTesorero, anularEntrega,
+  formatoMonto, leerMonto, resumenVenta, diezmoDeVenta, resumenInversion, porEntregarAlTesorero, crearVenta, agregarHermano, cerrarVenta, recibirDeHermano, entregarTesorero, anularEntrega,
   totalMesa, ultimaMesa, mesaSumar, cerrarMesa, ponerVendedores, guardarProductos,
   resumenPedidos, textoPedido, textoWhatsAppPedidos, guardarPedido, marcarPedido, ponerAyudantes, personaDeVenta,
 } from "../lib/finanzas.js";
 import { pdfReciboEntrega } from "../lib/finanzasPdf.js";
 import { BotonesPdf, Firma, C } from "./FinanzasPiezas.jsx";
 import { TarjetaInversion } from "./FinanzasInversion.jsx";
+import { TarjetaDiezmo } from "./FinanzasDiezmo.jsx";
 
 // Ventas de los grupos (Eldin, 2026-12-16). Ver "Ventas de grupos" en lib/finanzas.js.
 // El hermano NO necesita la app: firma con el dedo en el teléfono del encargado y se le manda el recibo por WhatsApp.
@@ -30,10 +31,16 @@ function Barra({ valor, total, color = C.verde }) {
 }
 
 // ---------- Tarjeta "Ventas" en la portada de Finanzas ----------
-export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNueva }) {
+export function TarjetaVentas({ datos, cajas, moneda, diezmo, puedoCrear, onAbrir, onNueva }) {
   const [verCerradas, setVerCerradas] = useState(false);
   const fm = (v) => formatoMonto(v, moneda);
   const nombreCaja = (id) => cajas.find((c) => c.id === id)?.nombre || "";
+  // Venta cerrada que todavía debe diezmo a la Caja general (Eldin, 2026-12-18).
+  const diezmoPendiente = (v, cobrado = 0) => {
+    if (v.estado === "abierta" || !diezmo || diezmo.modo === "no" || cajas.find((c) => c.id === v.caja_id)?.tipo === "general") return null;
+    const d = diezmoDeVenta(v, datos.entregas, resumenInversion(v, datos.entregas, datos.gastos, cobrado), diezmo);
+    return d.falta > 0 ? <small style={{ ...sub, color: "var(--wf-brand-accent)", fontWeight: 700 }}>Diezmo pendiente: {fm(d.falta)}</small> : null;
+  };
   const abiertas = datos.ventas.filter((v) => v.estado === "abierta");
   const cerradas = datos.ventas.filter((v) => v.estado !== "abierta");
   const filaVenta = (v) => {
@@ -42,7 +49,7 @@ export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNue
       return (
         <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, opacity: v.estado === "abierta" ? 1 : 0.6 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><Store size={17} color="var(--wf-brand-accent)" />
-            <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · Venta en mesa{v.estado !== "abierta" ? " · cerrada" : ""}</small></span></span>
+            <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · Venta en mesa{v.estado !== "abierta" ? " · cerrada" : ""}</small>{diezmoPendiente(v)}</span></span>
           <b style={{ whiteSpace: "nowrap" }}>{fm(v.cierre?.contado ?? t.total)}</b>
         </button>
       );
@@ -53,7 +60,7 @@ export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNue
         <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: v.estado === "abierta" ? 1 : 0.6 }}>
           <span style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><ClipboardList size={17} color="var(--wf-brand-accent)" />
-              <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · {rp.pedidos.length} {rp.pedidos.length === 1 ? "pedido" : "pedidos"}{rp.porCobrar > 0 ? ` · falta cobrar ${fm(rp.porCobrar)}` : ""}{v.estado !== "abierta" ? " · cerrada" : ""}</small></span></span>
+              <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · {rp.pedidos.length} {rp.pedidos.length === 1 ? "pedido" : "pedidos"}{rp.porCobrar > 0 ? ` · falta cobrar ${fm(rp.porCobrar)}` : ""}{v.estado !== "abierta" ? " · cerrada" : ""}</small>{diezmoPendiente(v, rp.cobrado)}</span></span>
             <span style={{ textAlign: "right", whiteSpace: "nowrap" }}><b>{fm(rp.cobrado)}</b>{rp.total > 0 && <small style={sub}>de {fm(rp.total)}</small>}</span>
           </span>
           {rp.total > 0 && <Barra valor={rp.cobrado} total={rp.total} />}
@@ -64,7 +71,7 @@ export function TarjetaVentas({ datos, cajas, moneda, puedoCrear, onAbrir, onNue
     return (
       <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: v.estado === "abierta" ? 1 : 0.6 }}>
         <span style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-          <span style={{ minWidth: 0 }}>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)}{r.hermanos.length ? ` · ${r.hermanos.length} ${r.hermanos.length === 1 ? "hermano" : "hermanos"}` : ""}{v.estado !== "abierta" ? " · cerrada" : ""}</small></span>
+          <span style={{ minWidth: 0 }}>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)}{r.hermanos.length ? ` · ${r.hermanos.length} ${r.hermanos.length === 1 ? "hermano" : "hermanos"}` : ""}{v.estado !== "abierta" ? " · cerrada" : ""}</small>{diezmoPendiente(v)}</span>
           <span style={{ textAlign: "right", whiteSpace: "nowrap" }}><b>{fm(r.juntado)}</b>{r.meta > 0 && <small style={sub}>de {fm(r.meta)}</small>}</span>
         </span>
         {r.meta > 0 && <Barra valor={r.juntado} total={r.meta} />}
@@ -178,7 +185,7 @@ export function VentanaVenta(props) {
   return <VentanaHermanos {...props} />;
 }
 
-function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, puedoCerrar = soyLider, onCerrar, onCambio }) {
+function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, soyLider, puedoCerrar = soyLider, onCerrar, onCambio }) {
   const [paso, setPaso] = useState(null); // { tipo: "recibir", hermano } | { tipo: "tesorero" } | { tipo: "recibo", entrega } | { tipo: "hermano" }
   const [error, setError] = useState(null);
   const [anulando, setAnulando] = useState(null); // id de la entrega
@@ -186,7 +193,7 @@ function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLid
   const fm = (v) => formatoMonto(v, moneda);
   const r = resumenVenta(venta, datos.hermanos, datos.entregas);
   const abierta = venta.estado === "abierta";
-  const entregas = datos.entregas.filter((e) => e.venta_id === venta.id).sort((a, b) => (b.numero || 0) - (a.numero || 0));
+  const entregas = datos.entregas.filter((e) => e.venta_id === venta.id && e.tipo !== "diezmo").sort((a, b) => (b.numero || 0) - (a.numero || 0));
   const encargado = miembros.find((m) => m.id === venta.encargado_id)?.nombre;
   const reciboPdf = (entrega) => pdfReciboEntrega({ ...pdfBase, entrega, venta, caja });
   const nombreRecibo = (e) => `Recibo ${e.numero} - ${e.de_nombre}.pdf`;
@@ -265,6 +272,7 @@ function VentanaHermanos({ venta, datos, caja, miembros, moneda, pdfBase, soyLid
             )}
           </div>))}
         </>)}
+        <TarjetaDiezmo venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       {r.enManos > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Landmark size={15} /> Entregar al tesorero · {fm(r.enManos)}</button>}
@@ -374,7 +382,7 @@ function VentanaHermano({ venta, miembros, onCerrar, onListo }) {
 }
 
 // ---------- Venta en mesa: botones grandes, pedido actual, cerrar y cuadrar ----------
-function VentanaMesa({ venta, datos, caja, miembros, moneda, pdfBase, iglesiaId, miId, soyLider, puedoCerrar = soyLider, onCerrar, onCambio }) {
+function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, iglesiaId, miId, soyLider, puedoCerrar = soyLider, onCerrar, onCambio }) {
   const [vendido, setVendido] = useState(venta.vendido || {});
   const [pedido, setPedido] = useState({}); // lo que lleva el cliente que está pagando (solo en este teléfono)
   const [paso, setPaso] = useState(null); // "cerrar" | { tipo: "recibo", entrega }
@@ -461,6 +469,7 @@ function VentanaMesa({ venta, datos, caja, miembros, moneda, pdfBase, iglesiaId,
           </div>
         )}
         <TarjetaInversion venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
+        <TarjetaDiezmo venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       {abierta && <button onClick={() => setPaso("cerrar")} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Lock size={15} /> Cerrar la mesa</button>}
@@ -521,7 +530,7 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
 }
 
 // ---------- Venta por pedidos ----------
-function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, iglesiaId, soyLider, puedoCerrar = soyLider, miId, onCerrar, onCambio }) {
+function VentanaPedidos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, iglesiaId, soyLider, puedoCerrar = soyLider, miId, onCerrar, onCambio }) {
   const [paso, setPaso] = useState(null); // { tipo: "pedido", pedido? } | { tipo: "recibir", hermano } | { tipo: "tesorero" } | { tipo: "recibo", entrega } | { tipo: "ayudantes" }
   const [filtro, setFiltro] = useState("todos");
   const [error, setError] = useState(null);
@@ -615,6 +624,7 @@ function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, iglesia
         </>)}
 
         <TarjetaInversion venta={venta} datos={datos} cobrado={r.cobrado} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
+        <TarjetaDiezmo venta={venta} datos={datos} cobrado={r.cobrado} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
         <div style={{ ...etiqueta, marginTop: 16 }}>Ayudantes</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 13, padding: "8px 0" }}>
           <span style={{ color: ayudantes.length ? "var(--wf-text)" : "var(--wf-muted)" }}>{ayudantes.length ? ayudantes.join(", ") : "Nadie más anota pedidos"}</span>

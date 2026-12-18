@@ -8,8 +8,9 @@ import { confirmDialog } from "../lib/confirm.js";
 import {
   formatoMonto, leerMonto, rangoMes, nombreMes, resumenPeriodo, saldosPorCaja, ordenarCajas, categoriasPara, categoriasUsadas,
   lineasIniciales, totalConteo, faltaParaCerrar, cargarFinanzas, subirRecibo, urlRecibo, guardarMovimiento, anularMovimiento,
-  guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda, crearCaja, cargarVentas,
+  guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda, crearCaja, cargarVentas, cargarDiezmo, ponerDiezmo, MODOS_DIEZMO,
 } from "../lib/finanzas.js";
+import { VentanaElegirTesorero } from "./TesoreroGrupo.jsx";
 import { pdfInforme, pdfComprobante, fechaLarga } from "../lib/finanzasPdf.js";
 import { BotonesPdf, Firma, achicarFoto } from "./FinanzasPiezas.jsx";
 import { TarjetaVentas, VentanaNuevaVenta, VentanaVenta, VentanaVendedores } from "./FinanzasVentas.jsx";
@@ -40,8 +41,9 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   // completo = el fundador o alguien designado. Si no, es líder de un grupo (solo su caja) o encargado de una venta.
   const completo = !!estado?.veo;
   const [ventas, setVentas] = useState({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] });
-  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] }))])
-    .then(([d, v]) => { setDatos(d); setVentas(v); }).catch((e) => setError(e.message));
+  const [diezmo, setDiezmo] = useState({ modo: "no", pct: 10 }); // cómo da diezmo la iglesia de sus ventas
+  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] })), cargarDiezmo()])
+    .then(([d, v, z]) => { setDatos(d); setVentas(v); setDiezmo(z); }).catch((e) => setError(e.message));
   useEffect(() => { recargar(); }, []);
 
   const cajas = useMemo(() => ordenarCajas(datos?.cajas), [datos]);
@@ -59,7 +61,9 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const maxIngreso = Math.max(1, ...resumen.ingresos.map((x) => x.total));
 
   const pdfBase = { iglesia: iglesiaNombre, logoUrl, moneda };
-  const lideroCaja = (c) => completo || (!!c?.ministerio_id && grupos.find((g) => g.id === c.ministerio_id)?.leaderId === miId);
+  // Maneja la caja: quien ve todo, el líder del grupo de la caja o su tesorero (Eldin, 2026-12-18).
+  const liderDe = (c) => (c?.ministerio_id ? grupos.find((g) => g.id === c.ministerio_id)?.leaderId : null);
+  const lideroCaja = (c) => completo || (!!c && (c.tesorero_id === miId || (!!c.ministerio_id && liderDe(c) === miId)));
   const misCajas = cajas.filter(lideroCaja);
   const soloVentas = !completo && misCajas.length === 0; // encargado de una venta, sin caja propia
   // Encargadas de ventas: están en la lista "Pueden crear ventas" de una caja (no ven su dinero).
@@ -159,7 +163,12 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
               )).flatMap((fila, i) => {
                 const c = cajas[i];
                 if (c.tipo === "ayuda" || !lideroCaja(c)) return [fila];
-                return [fila, (
+                const elijoTesorero = !!c.ministerio_id && (completo || liderDe(c) === miId);
+                return [fila, ...(c.ministerio_id ? [(
+                  <button key={`${c.id}-t`} disabled={!elijoTesorero} onClick={() => setVentana({ tipo: "tesoreroCaja", id: c.id })} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "0 0 4px 25px", fontSize: 12, color: "var(--wf-muted)", cursor: elijoTesorero ? "pointer" : "default", fontFamily: "inherit" }}>
+                    Líder: <b style={{ color: "var(--wf-text)" }}>{nombreDe(liderDe(c)) || "sin líder"}</b> · Tesorero: <b style={{ color: "var(--wf-text)" }}>{nombreDe(c.tesorero_id) || "no hay"}</b>{elijoTesorero && <> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>Elegir</span></>}
+                  </button>
+                )] : []), (
                   <button key={`${c.id}-v`} onClick={() => setVentana({ tipo: "vendedores", id: c.id })} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "0 0 10px 25px", fontSize: 12, color: "var(--wf-muted)", cursor: "pointer", fontFamily: "inherit" }}>
                     Pueden crear ventas: <b style={{ color: "var(--wf-text)" }}>{nombresDe(c.vendedores) || "solo el líder"}</b> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>Elegir</span>
                   </button>
@@ -170,7 +179,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
             </>)}
 
             {!ventas.sinVentas && (completo || misCajas.length > 0 || cajasCrear.length > 0 || ventas.ventas.length > 0) && (
-              <TarjetaVentas datos={ventas} cajas={cajas} moneda={moneda} puedoCrear={cajasCrear.length > 0}
+              <TarjetaVentas datos={ventas} cajas={cajas} moneda={moneda} diezmo={diezmo} puedoCrear={cajasCrear.length > 0}
                 onAbrir={(v) => setVentana({ tipo: "venta", id: v.id })} onNueva={() => setVentana({ tipo: "nuevaVenta" })} />
             )}
 
@@ -237,8 +246,12 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       {ventana?.tipo === "vendedores" && cajas.find((c) => c.id === ventana.id) && (
         <VentanaVendedores caja={cajas.find((c) => c.id === ventana.id)} miembros={miembros} onCerrar={() => setVentana(null)} onListo={() => { setVentana(null); recargar(); }} />
       )}
+      {ventana?.tipo === "tesoreroCaja" && cajas.find((c) => c.id === ventana.id) && (
+        <VentanaElegirTesorero caja={cajas.find((c) => c.id === ventana.id)} miembros={miembros} liderId={liderDe(cajas.find((c) => c.id === ventana.id))}
+          onCerrar={() => setVentana(null)} onListo={() => { setVentana(null); recargar(); }} />
+      )}
       {ventaAbierta && (
-        <VentanaVenta venta={ventaAbierta} datos={ventas} iglesiaId={iglesiaId} caja={cajas.find((c) => c.id === ventaAbierta.caja_id)} miembros={miembros} moneda={moneda} pdfBase={pdfBase}
+        <VentanaVenta venta={ventaAbierta} diezmo={diezmo} datos={ventas} iglesiaId={iglesiaId} caja={cajas.find((c) => c.id === ventaAbierta.caja_id)} miembros={miembros} moneda={moneda} pdfBase={pdfBase}
           soyLider={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id))}
           puedoCerrar={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id)) || (ventaAbierta.creado_por === miId && vendoEn(cajas.find((c) => c.id === ventaAbierta.caja_id)))} miId={miId} onCerrar={() => setVentana(null)} onCambio={recargar} />
       )}
@@ -246,7 +259,8 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
         <VentanaCaja grupos={grupos} cajas={cajas} onCerrar={() => setVentana(null)} onCreada={() => { setVentana(null); recargar(); }} />
       )}
       {ventana?.tipo === "ajustes" && (
-        <VentanaAjustes estado={estado} miembros={miembros} acceso={datos?.acceso || []} moneda={moneda}
+        <VentanaAjustes estado={estado} miembros={miembros} acceso={datos?.acceso || []} moneda={moneda} diezmo={diezmo}
+          onDiezmo={async (modo, pct) => { await ponerDiezmo(modo, pct); setDiezmo({ modo, pct: Number(pct) }); }}
           onMoneda={async (m) => { await cambiarMoneda(m); setMoneda(m); }} onCambioAcceso={recargar} onCerrar={() => setVentana(null)} />
       )}
     </div>
@@ -513,8 +527,11 @@ function VentanaReporte({ movimientos, cajas, moneda, pdfBase, mesInicial, onCer
 }
 
 // ---------- Quién ve las finanzas y moneda ----------
-function VentanaAjustes({ estado, miembros, acceso, moneda, onMoneda, onCambioAcceso, onCerrar }) {
+function VentanaAjustes({ estado, miembros, acceso, moneda, diezmo, onDiezmo, onMoneda, onCambioAcceso, onCerrar }) {
   const [m, setM] = useState(moneda);
+  const [modoDiezmo, setModoDiezmo] = useState(diezmo?.modo || "no");
+  const [pct, setPct] = useState(String(diezmo?.pct || 10));
+  const [diezmoGuardado, setDiezmoGuardado] = useState(false);
   const [error, setError] = useState(null);
   const [trabajando, setTrabajando] = useState(null);
   const cambiar = async (id, dar) => {
@@ -546,6 +563,20 @@ function VentanaAjustes({ estado, miembros, acceso, moneda, onMoneda, onCambioAc
         <input value={m} onChange={(e) => setM(e.target.value.slice(0, 6))} aria-label="Moneda" style={{ ...inputStyle, width: 90 }} />
         <button onClick={async () => { setError(null); try { await onMoneda(m.trim() || "Q"); } catch (e) { setError(e.message); } }} disabled={m.trim() === moneda} style={{ ...primaryBtn, width: "auto", padding: "9px 16px", opacity: m.trim() === moneda ? 0.5 : 1 }}>Guardar</button>
       </div>
+      {/* Diezmo de las ventas (Eldin, 2026-12-18): cada iglesia lo dice una vez; cada venta muestra cuánto le toca. */}
+      <label style={lbl}>Diezmo de las ventas</label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {MODOS_DIEZMO.map(([v, t]) => <button key={v} onClick={() => { setModoDiezmo(v); setDiezmoGuardado(false); }} aria-pressed={modoDiezmo === v} style={pill(modoDiezmo === v)}>{t}</button>)}
+      </div>
+      {modoDiezmo !== "no" && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13 }}>
+          <input inputMode="decimal" value={pct} onChange={(e) => { setPct(e.target.value.replace(/[^0-9.]/g, "").slice(0, 5)); setDiezmoGuardado(false); }} aria-label="Porcentaje del diezmo" style={{ ...inputStyle, width: 64 }} />
+          <span>% {modoDiezmo === "vendido" ? "de lo vendido" : "de la ganancia (lo que entró menos lo gastado)"}</span>
+        </div>
+      )}
+      <button onClick={async () => { setError(null); try { await onDiezmo(modoDiezmo, Number(pct) || 10); setDiezmoGuardado(true); } catch (e) { setError(e.message); } }}
+        disabled={modoDiezmo === diezmo?.modo && Number(pct) === Number(diezmo?.pct)} style={{ ...primaryBtn, width: "auto", padding: "9px 16px", marginTop: 8, opacity: modoDiezmo === diezmo?.modo && Number(pct) === Number(diezmo?.pct) ? 0.5 : 1 }}>{diezmoGuardado ? "Guardado ✓" : "Guardar"}</button>
+      {modoDiezmo !== "no" && <p style={{ fontSize: 12, color: "var(--wf-muted)", margin: "6px 0 0", lineHeight: 1.5 }}>Cada venta muestra cuánto diezmo le toca, y quien maneja la caja del grupo lo pasa a la Caja general con firma y recibo.</p>}
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
     </ModalShell>
   );

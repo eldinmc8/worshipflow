@@ -95,7 +95,7 @@ export function TarjetaInversion({ venta, datos, cobrado = 0, caja, moneda, pdfB
   );
 }
 
-function AnularBoton({ texto, onAnular }) {
+export function AnularBoton({ texto, onAnular }) {
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState(null);
@@ -108,7 +108,7 @@ function AnularBoton({ texto, onAnular }) {
   </>);
 }
 
-function CampoMonto({ moneda, valor, onCambiar, autoFocus }) {
+export function CampoMonto({ moneda, valor, onCambiar, autoFocus }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       <span style={{ fontWeight: 700, color: "var(--wf-muted)" }}>{moneda}</span>
@@ -117,7 +117,7 @@ function CampoMonto({ moneda, valor, onCambiar, autoFocus }) {
   );
 }
 
-function Detalles({ valor, onCambiar, ejemplo }) {
+export function Detalles({ valor, onCambiar, ejemplo }) {
   return (<>
     <label style={lbl}>Detalles (opcional)</label>
     <textarea value={valor} onChange={(e) => onCambiar(e.target.value.slice(0, 300))} rows={2} placeholder={ejemplo} style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
@@ -125,7 +125,7 @@ function Detalles({ valor, onCambiar, ejemplo }) {
 }
 
 // Dos firmas: la de quien entrega y la de quien recibe.
-function DosFirmas({ entrega, recibe, firmaEntrega, firmaRecibe, setFirmaEntrega, setFirmaRecibe }) {
+export function DosFirmas({ entrega, recibe, firmaEntrega, firmaRecibe, setFirmaEntrega, setFirmaRecibe }) {
   return (<>
     <label style={lbl}>Firma de quien entrega{entrega ? `: ${entrega}` : ""}</label>
     <Firma valor={firmaEntrega} onCambiar={setFirmaEntrega} etiquetaAria="Firma de quien entrega" />
@@ -134,7 +134,7 @@ function DosFirmas({ entrega, recibe, firmaEntrega, firmaRecibe, setFirmaEntrega
   </>);
 }
 
-function useEnvio() {
+export function useEnvio() {
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState(null);
   const enviar = async (validar, hacer, onListo) => {
@@ -145,7 +145,7 @@ function useEnvio() {
   return { trabajando, error, enviar };
 }
 
-function Pie({ error, trabajando, texto, onClick }) {
+export function Pie({ error, trabajando, texto, onClick }) {
   return (<>
     {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
     <button onClick={onClick} disabled={trabajando} style={{ ...primaryBtn, marginTop: 14, padding: 12, opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Guardando…" : texto}</button>

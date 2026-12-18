@@ -225,16 +225,16 @@ export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, vent
   const alTesorero = entrega.tipo === "tesorero";
   const mesa = entrega.tipo === "mesa";
   const fecha = (entrega.creado_en || "").slice(0, 10);
-  const TITULOS = { tesorero: "Entrega al tesorero", mesa: "Cierre de la mesa", inversion: "Dinero para invertir", devolucion: "Devolución de lo que sobró", reembolso: "Devolución de inversión" };
+  const TITULOS = { tesorero: "Entrega al tesorero", mesa: "Cierre de la mesa", inversion: "Dinero para invertir", devolucion: "Devolución de lo que sobró", reembolso: "Devolución de inversión", diezmo: "Diezmo de la venta" };
   let y = await encabezado(doc, { iglesia, logoUrl, titulo: TITULOS[entrega.tipo] || "Recibo", subtitulo: `No. ${entrega.numero ?? ""}` });
   y = tarjetasTotales(doc, y, mesa && venta?.cierre
     ? [["Vendido", venta.cierre.vendido, AZUL], ["Dinero contado", venta.cierre.contado, VERDE], ...(Number(venta.cierre.gasto) ? [["Ingredientes", venta.cierre.gasto, ROJO]] : [])]
-    : [[alTesorero || entrega.tipo === "devolucion" || entrega.tipo === "reembolso" ? "Entregado" : "Recibido", entrega.monto, VERDE]], moneda);
+    : [[alTesorero || entrega.tipo === "devolucion" || entrega.tipo === "reembolso" || entrega.tipo === "diezmo" ? "Entregado" : "Recibido", entrega.monto, VERDE]], moneda);
   if (mesa) {
     const lineas = (venta?.productos || []).map((p) => [`${p.nombre} × ${Number(venta.vendido?.[p.id]) || 0}`, (Number(venta.vendido?.[p.id]) || 0) * Number(p.precio)]).filter((l) => l[1] > 0);
     if (lineas.length) y = tabla(doc, y, "Lo que se vendió", lineas, moneda);
   }
-  const datos = [["Fecha", fecha ? fechaLarga(fecha) : ""], [mesa ? "Cobró" : "Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""], ["Detalles", entrega.nota || ""]];
+  const datos = [["Fecha", fecha ? fechaLarga(fecha) : ""], [mesa ? "Cobró" : "Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""], ...(entrega.tipo === "diezmo" ? [["Pasó a", "Caja general"]] : []), ["Detalles", entrega.nota || ""]];
   if (entrega.anulada_en) datos.push(["ANULADO", entrega.motivo_anulacion || ""]);
   doc.setFontSize(11);
   datos.filter(([, v]) => v).forEach(([k, v]) => {

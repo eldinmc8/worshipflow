@@ -235,7 +235,8 @@ export function resumenVenta(venta, hermanos, entregas) {
   const juntado = Math.round(deHermanos.reduce((s, e) => s + Number(e.monto), 0) * 100) / 100;
   const alTesorero = Math.round(mias.filter((e) => e.tipo === "tesorero").reduce((s, e) => s + Number(e.monto), 0) * 100) / 100;
   const meta = Math.round(filas.reduce((s, f) => s + f.meta, 0) * 100) / 100;
-  return { hermanos: filas, juntado, meta, alTesorero, enManos: Math.max(0, Math.round((juntado - alTesorero) * 100) / 100), cantidad: filas.reduce((s, f) => s + (Number(f.cantidad) || 0), 0) };
+  const diezmo = mias.filter((e) => e.tipo === "diezmo").reduce((s, e) => s + Number(e.monto), 0); // ya pasado a la Caja general
+  return { hermanos: filas, juntado, meta, alTesorero, enManos: Math.max(0, Math.round((juntado - alTesorero - diezmo) * 100) / 100), cantidad: filas.reduce((s, f) => s + (Number(f.cantidad) || 0), 0) };
 }
 
 // Lo que la encargada todavía tiene en la mano para entregar al tesorero: lo que entró de la venta
@@ -247,7 +248,7 @@ export function porEntregarAlTesorero(venta, entregas, gastos) {
   const suma = (arr) => arr.reduce((s, x) => s + Number(x.monto || 0), 0);
   const entro = suma(mias.filter((e) => e.tipo === "hermano" || e.tipo === "mesa"));
   const pagado = suma((gastos || []).filter((g) => g.venta_id === venta?.id && !g.anulado_en && g.de_la_venta))
-    + suma(mias.filter((e) => e.tipo === "reembolso")) + (Number(venta?.cierre?.gasto) || 0);
+    + suma(mias.filter((e) => e.tipo === "reembolso" || e.tipo === "diezmo")) + (Number(venta?.cierre?.gasto) || 0);
   return Math.max(0, r2(entro - pagado - suma(mias.filter((e) => e.tipo === "tesorero"))));
 }
 
@@ -432,6 +433,47 @@ export async function ponerAyudantes(ventaId, ids) {
 // Lista "Pueden crear ventas" de una caja (la pone quien ve todo o el líder del grupo).
 export async function ponerVendedores(cajaId, ids) {
   err((await supabase.rpc("finanzas_caja_vendedores", { p_caja: cajaId, p_vendedores: ids })).error);
+}
+
+// Tesorero de la caja de un grupo (Eldin, 2026-12-18): lo elige el líder del grupo (o quien ve todo); null lo quita.
+// El líder y el tesorero manejan la caja igual (wf_lidero_caja).
+export async function ponerTesorero(cajaId, usuarioId) {
+  err((await supabase.rpc("finanzas_caja_tesorero", { p_caja: cajaId, p_usuario: usuarioId || null })).error);
+}
+
+// ---------- Diezmo de las ventas (Eldin, 2026-12-18) ----------
+// Cada iglesia dice una vez si da diezmo de sus ventas: de la ganancia (lo que entró menos lo gastado) o de lo
+// vendido, y qué porcentaje. Pasarlo saca el dinero de la caja de la venta y lo mete a la Caja general.
+export const MODOS_DIEZMO = [["no", "No damos diezmo de las ventas"], ["ganancia", "De la ganancia"], ["vendido", "De lo vendido"]];
+
+export async function cargarDiezmo() {
+  const { data, error } = await supabase.rpc("finanzas_diezmo");
+  if (error) return { modo: "no", pct: 10 }; // antes de correr el SQL
+  const f = unaFila(data);
+  return { modo: f?.modo || "no", pct: Number(f?.pct) || 10 };
+}
+
+export async function ponerDiezmo(modo, pct) {
+  err((await supabase.rpc("finanzas_poner_diezmo", { p_modo: modo, p_pct: Number(pct) })).error);
+}
+
+// Cuánto diezmo le toca a una venta y cuánto falta pasar. inv = resumenInversion(...) de esa venta.
+export function diezmoDeVenta(venta, entregas, inv, config) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const modo = config?.modo || "no";
+  const pct = Number(config?.pct) || 10;
+  const pagos = vivas(entregas).filter((e) => e.venta_id === venta?.id && e.tipo === "diezmo");
+  const pagado = r2(pagos.reduce((s, e) => s + Number(e.monto || 0), 0));
+  if (modo === "no") return { aplica: pagado > 0, modo, pct, base: 0, toca: 0, pagado, falta: 0, pagos };
+  const base = r2(Math.max(0, modo === "vendido" ? inv.entro : inv.ganancia));
+  const toca = r2(base * pct / 100);
+  return { aplica: true, modo, pct, base, toca, pagado, falta: r2(Math.max(0, toca - pagado)), pagos };
+}
+
+export async function pagarDiezmo({ ventaId, monto, recibe, firma, firma2, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_pagar_diezmo", { p_venta: ventaId, p_monto: leerMonto(monto), p_recibe: recibe, p_firma: firma, p_firma2: firma2, p_nota: nota });
+  err(error);
+  return unaFila(data);
 }
 
 // Quien cobra o lleva pedidos es una "persona" de la venta (finanzas_venta_hermanos); se crea con solo el nombre.

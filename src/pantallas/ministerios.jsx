@@ -6,6 +6,7 @@ import { Plus, Users, LayoutGrid, ArrowLeft, Trash2, ChevronLeft, ChevronRight, 
 import { subirArchivoRecurso, getResumenMensual, guardarResumenMensual } from "../lib/ministerios.js";
 import { notifyError } from "../lib/toast.js";
 import { PERMISOS_LIDER } from "../lib/roles.js";
+import { CajaDelGrupo } from "../components/TesoreroGrupo.jsx";
 import { iconGhost, ModalShell, Field, inputStyle, primaryBtn, nextMinistryChildId, miniBtnStyle, addBtnStyle, EncabezadoPestana, BotonAgregar } from "./compartido.jsx";
 
 const MINISTRY_COLORS = ["var(--wf-brand-accent)", "#2E86AB", "#B15EA0", "#1F8A73", "#C23B32", "#5661B3"];
@@ -175,7 +176,7 @@ function VistaAnual({ anio, ministry, plan, eventos, onAbrirMes, onAbrirEvento }
   );
 }
 
-export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminViewer, canEdit, onBack, onSavePlan, onAddResource, onEditResource, onRemoveResource, onSetLeader, onSetName, onSetColor, onSetPermisosLider, onDelete, eventos = [], puedeCrearEventos = false, onCrearEvento, onAbrirEvento }) {
+export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminViewer, canEdit, onBack, onSavePlan, onAddResource, onEditResource, onRemoveResource, onSetLeader, onSetName, onSetColor, onSetPermisosLider, onDelete, eventos = [], puedeCrearEventos = false, onCrearEvento, onAbrirEvento, finanzas = null, myUserId = null }) {
   const [showResourceForm, setShowResourceForm] = useState(false);
   const [resourceDraft, setResourceDraft] = useState({ title: "", link: "" });
   // null = agregando uno nuevo; con valor = editando ese recurso ya existente (mismo modal para los dos).
@@ -368,6 +369,9 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
           </button>
         )}
       </div>
+
+      {/* Caja del grupo en Finanzas (Eldin, 2026-12-18): el líder elige aquí al tesorero; no se asigna dos veces. */}
+      {finanzas && <CajaDelGrupo key={ministry.id} ministerioId={ministry.id} nombreGrupo={ministry.name} liderId={ministry.leaderId} miId={myUserId} puedoElegir={!!finanzas.veo} miembros={usuariosReales} />}
 
       {/* Mini guía cuando el grupo todavía no tiene nada. */}
       {canEdit && grupoVacio && (
