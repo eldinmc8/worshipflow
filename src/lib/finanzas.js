@@ -458,10 +458,11 @@ export function resumenInversion(venta, entregas, gastos) {
     o.puedeVolver = r2(o.puso - o.devuelto - o.reembolsado); // lo que todavía se le puede devolver
   });
   const invertido = suma(inv), gastado = suma(susGastos), devuelto = suma(dev);
+  const gastadoDeInversion = suma(susGastos.filter((g) => !g.de_la_venta));
   const entro = suma(mias.filter((e) => e.tipo === "hermano" || e.tipo === "mesa"));
   const ingredientes = r2(Number(venta?.cierre?.gasto) || 0);
   return {
-    invertido, gastado, devuelto, reembolsado: suma(reem), enManos: Math.max(0, r2(invertido - gastado - devuelto)),
+    invertido, gastado, devuelto, reembolsado: suma(reem), enManos: Math.max(0, r2(invertido - gastadoDeInversion - devuelto)),
     gastos: susGastos, movimientos: mias.filter(esDeInversion), origenes,
     entro, ganancia: r2(entro - gastado - ingredientes), ingredientes,
     seDebe: origenes.filter((o) => !o.cajaId && o.puedeVolver > 0),
@@ -492,7 +493,8 @@ export async function reembolsarInversion({ ventaId, monto, para, firma, firma2,
   return unaFila(data);
 }
 
-export async function anotarGastoVenta({ iglesiaId, ventaId, descripcion, monto, archivo = null }) {
+// deLaVenta: se pagó con lo que entró de la venta (sale de la caja de la venta); si no, del dinero para invertir.
+export async function anotarGastoVenta({ iglesiaId, ventaId, descripcion, monto, archivo = null, deLaVenta = false }) {
   let recibo_path = null;
   if (archivo) {
     const ext = (archivo.name?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
@@ -500,10 +502,9 @@ export async function anotarGastoVenta({ iglesiaId, ventaId, descripcion, monto,
     const { error } = await supabase.storage.from("finanzas-recibos").upload(recibo_path, archivo, { contentType: archivo.type || undefined });
     err(error);
   }
-  const { data, error } = await supabase.from("finanzas_venta_gastos")
-    .insert({ venta_id: ventaId, descripcion: descripcion.trim().slice(0, 120), monto: leerMonto(monto), recibo_path }).select().single();
+  const { data, error } = await supabase.rpc("finanzas_anotar_gasto_venta", { p_venta: ventaId, p_descripcion: descripcion.trim().slice(0, 120), p_monto: leerMonto(monto), p_recibo_path: recibo_path, p_de_la_venta: deLaVenta });
   err(error);
-  return data;
+  return unaFila(data);
 }
 
 export async function anularGastoVenta(id, motivo) {

@@ -168,6 +168,10 @@ describe("resumenInversion (Eldin, 2026-12-18)", async () => {
     expect(r.seDebe).toEqual([expect.objectContaining({ persona: "Juan", puso: 200, devuelto: 10, puedeVolver: 190 })]);
     expect(r.origenes.find((o) => o.cajaId === "g")).toMatchObject({ puso: 500, devuelto: 90 });
   });
+  it("un gasto pagado con lo que entró de la venta no baja lo que sobra de la inversión", () => {
+    const r = resumenInversion(venta, entregas.slice(0, 1), [{ id: "x", venta_id: "v", descripcion: "Gas", monto: 25, de_la_venta: true }, { id: "y", venta_id: "v", descripcion: "Pollo", monto: 100 }]);
+    expect(r).toMatchObject({ gastado: 125, enManos: 400 });
+  });
   it("en una entrega de inversión, firma es de quien entrega", () => {
     expect(firmasDeEntrega(entregas[0])).toEqual({ entrega: { nombre: "Tesorero", firma: "E" }, recibe: { nombre: "Ana", firma: "R" } });
   });

@@ -33,12 +33,12 @@ export function TarjetaInversion({ venta, datos, caja, moneda, pdfBase, iglesiaI
 
   return (
     <div style={{ marginTop: 16, padding: "12px 12px 10px", borderRadius: 14, border: "1px solid var(--wf-divider)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}><Coins size={15} color={C.azul} /><span style={{ ...etiqueta, color: "var(--wf-text-2)" }}>Inversión</span></div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}><Coins size={15} color={C.azul} /><span style={{ ...etiqueta, color: "var(--wf-text-2)" }}>Gastos e inversión</span></div>
       {!hayAlgo ? (
-        <div style={{ fontSize: 13, color: "var(--wf-muted)", margin: "6px 0 2px", lineHeight: 1.5 }}>¿Se necesitó dinero para comprar lo que se vende? Anótalo aquí y la app te dice cuánto sobra y cuánto se ganó.</div>
+        <div style={{ fontSize: 13, color: "var(--wf-muted)", margin: "6px 0 2px", lineHeight: 1.5 }}>¿Se compró algo para la venta? Anota el gasto y sale de lo que entró de la venta. Si pidieron dinero aparte para comprar, usa "Recibir dinero para invertir".</div>
       ) : (<>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginTop: 8 }}>
-          {[["Recibido", fm(r.invertido), "var(--wf-heading)"], ["Gastado", fm(r.gastado), C.rojo], ["Sobra", fm(r.enManos), r.enManos > 0 ? C.verde : "var(--wf-muted)"]].map(([k, v, col]) => (
+        <div style={{ display: "grid", gridTemplateColumns: r.invertido > 0 ? "1fr 1fr 1fr" : "1fr", gap: 6, marginTop: 8 }}>
+          {(r.invertido > 0 ? [["Recibido", fm(r.invertido), "var(--wf-heading)"], ["Gastado", fm(r.gastado), C.rojo], ["Sobra", fm(r.enManos), r.enManos > 0 ? C.verde : "var(--wf-muted)"]] : [["Gastado", fm(r.gastado), C.rojo]]).map(([k, v, col]) => (
             <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 10 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
           ))}
         </div>
@@ -51,7 +51,7 @@ export function TarjetaInversion({ venta, datos, caja, moneda, pdfBase, iglesiaI
         {r.gastos.length > 0 && <div style={{ ...etiqueta, marginTop: 12 }}>Gastos</div>}
         {r.gastos.map((g) => (
           <button key={g.id} onClick={() => setVentana({ tipo: "gastoVer", gasto: g })} style={fila}>
-            <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>{g.recibo_path && <Paperclip size={13} color="var(--wf-muted)" />}<span style={{ overflowWrap: "anywhere" }}>{g.descripcion}</span></span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>{g.recibo_path && <Paperclip size={13} color="var(--wf-muted)" />}<span style={{ overflowWrap: "anywhere" }}>{g.descripcion}<small style={sub}>{g.de_la_venta ? "De lo que entró de la venta" : "Del dinero para invertir"}</small></span></span>
             <b style={{ color: C.rojo, whiteSpace: "nowrap" }}>− {fm(g.monto)}</b>
           </button>
         ))}
@@ -69,15 +69,15 @@ export function TarjetaInversion({ venta, datos, caja, moneda, pdfBase, iglesiaI
         </div>
       </>)}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
-        <button onClick={() => setVentana({ tipo: "recibir" })} style={{ ...chip(!hayAlgo), display: "flex", alignItems: "center", gap: 4 }}><Plus size={13} /> {hayAlgo ? "Recibir más" : "Recibir dinero para invertir"}</button>
-        {hayAlgo && <button onClick={() => setVentana({ tipo: "gasto" })} style={{ ...chip(true), display: "flex", alignItems: "center", gap: 4 }}><Receipt size={13} /> Anotar gasto</button>}
+        <button onClick={() => setVentana({ tipo: "recibir" })} style={{ ...chip(false), display: "flex", alignItems: "center", gap: 4 }}><Plus size={13} /> {r.invertido > 0 ? "Recibir más para invertir" : "Recibir dinero para invertir"}</button>
+        <button onClick={() => setVentana({ tipo: "gasto" })} style={{ ...chip(true), display: "flex", alignItems: "center", gap: 4 }}><Receipt size={13} /> Anotar gasto</button>
         {r.enManos > 0 && devolubles.length > 0 && <button onClick={() => setVentana({ tipo: "devolver" })} style={{ ...chip(false), display: "flex", alignItems: "center", gap: 4 }}><Undo2 size={13} /> Devolver lo que sobró</button>}
         {r.enManos === 0 && r.seDebe.map((o) => <button key={o.clave} onClick={() => setVentana({ tipo: "reembolso", origen: o })} style={{ ...chip(false), display: "flex", alignItems: "center", gap: 4 }}><Undo2 size={13} /> Devolverle a {o.persona} · {fm(o.puedeVolver)}</button>)}
       </div>
       {hayAlgo && <div style={{ marginTop: 10 }}><BotonesPdf nombre={`Resumen ${venta.nombre}.pdf`} armar={() => pdfResumenVenta({ ...pdfBase, venta, caja, resumen: r, nombreCaja })} /></div>}
 
       {ventana?.tipo === "recibir" && <VentanaRecibirInversion venta={venta} caja={caja} cajas={cajas} moneda={moneda} onCerrar={() => setVentana(null)} onListo={listo} />}
-      {ventana?.tipo === "gasto" && <VentanaGasto venta={venta} iglesiaId={iglesiaId} moneda={moneda} sobra={r.enManos} onCerrar={() => setVentana(null)} onListo={() => listo(null)} />}
+      {ventana?.tipo === "gasto" && <VentanaGasto venta={venta} caja={caja} iglesiaId={iglesiaId} moneda={moneda} sobra={r.enManos} onCerrar={() => setVentana(null)} onListo={() => listo(null)} />}
       {ventana?.tipo === "devolver" && <VentanaDevolver venta={venta} origenes={devolubles} enManos={r.enManos} nombreCaja={nombreCaja} moneda={moneda} onCerrar={() => setVentana(null)} onListo={listo} />}
       {ventana?.tipo === "reembolso" && <VentanaReembolso venta={venta} caja={caja} origen={ventana.origen} moneda={moneda} onCerrar={() => setVentana(null)} onListo={listo} />}
       {ventana?.tipo === "gastoVer" && <VentanaVerGasto gasto={ventana.gasto} moneda={moneda} puedoAnular={soyLider || ventana.gasto.creado_por === miId} onCerrar={() => setVentana(null)} onListo={() => listo(null)} />}
@@ -187,7 +187,8 @@ function VentanaRecibirInversion({ venta, caja, cajas, moneda, onCerrar, onListo
   );
 }
 
-function VentanaGasto({ venta, iglesiaId, moneda, sobra, onCerrar, onListo }) {
+function VentanaGasto({ venta, caja, iglesiaId, moneda, sobra, onCerrar, onListo }) {
+  const [deLaVenta, setDeLaVenta] = useState(!(sobra > 0));
   const [descripcion, setDescripcion] = useState("");
   const [monto, setMonto] = useState("");
   const [archivo, setArchivo] = useState(null);
@@ -199,7 +200,14 @@ function VentanaGasto({ venta, iglesiaId, moneda, sobra, onCerrar, onListo }) {
       <input value={descripcion} onChange={(e) => setDescripcion(e.target.value.slice(0, 120))} placeholder="Ej.: Pollo, arroz y tortillas" style={inputStyle} autoFocus />
       <label style={lbl}>¿Cuánto costó?</label>
       <CampoMonto moneda={moneda} valor={monto} onCambiar={setMonto} />
-      {sobra > 0 && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 6 }}>Del dinero para invertir quedan {formatoMonto(sobra, moneda)}.</div>}
+      {sobra > 0 ? (<>
+        <label style={lbl}>¿Con qué dinero se pagó?</label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          <button onClick={() => setDeLaVenta(false)} style={chip(!deLaVenta)}>Del dinero para invertir · quedan {formatoMonto(sobra, moneda)}</button>
+          <button onClick={() => setDeLaVenta(true)} style={chip(deLaVenta)}>De lo que entró de la venta</button>
+        </div>
+      </>) : null}
+      {deLaVenta && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 6 }}>Sale como gasto de la caja {caja?.nombre || "de la venta"}.</div>}
       <label style={lbl}>Foto de la factura (opcional)</label>
       <input ref={fotoRef} type="file" accept="image/*,application/pdf" capture="environment" style={{ display: "none" }} onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
       <button onClick={() => fotoRef.current?.click()} style={{ ...addBtnStyle, justifyContent: "center", border: "2px dashed var(--wf-border)", boxShadow: "none", padding: 14 }}>
@@ -207,7 +215,7 @@ function VentanaGasto({ venta, iglesiaId, moneda, sobra, onCerrar, onListo }) {
       </button>
       <Pie error={error} trabajando={trabajando} texto="Guardar gasto" onClick={() => enviar(
         () => !descripcion.trim() ? "Escribe qué se compró" : !(leerMonto(monto) > 0) ? "Escribe cuánto costó" : null,
-        async () => anotarGastoVenta({ iglesiaId, ventaId: venta.id, descripcion, monto, archivo: archivo ? await achicarFoto(archivo) : null }), onListo)} />
+        async () => anotarGastoVenta({ iglesiaId, ventaId: venta.id, descripcion, monto, deLaVenta, archivo: archivo ? await achicarFoto(archivo) : null }), onListo)} />
     </ModalShell>
   );
 }
