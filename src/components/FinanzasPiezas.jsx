@@ -63,3 +63,16 @@ export function Firma({ valor, onCambiar, etiquetaAria }) {
   );
 }
 
+// Achica la foto del recibo antes de subirla (los teléfonos sacan fotos de 4-10 MB).
+export async function achicarFoto(archivo) {
+  if (!archivo?.type?.startsWith("image/") || /heic|heif/i.test(archivo.type)) return archivo;
+  try {
+    const bmp = await createImageBitmap(archivo);
+    const escala = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * escala); canvas.height = Math.round(bmp.height * escala);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+    return blob ? new File([blob], "recibo.jpg", { type: "image/jpeg" }) : archivo;
+  } catch { return archivo; }
+}

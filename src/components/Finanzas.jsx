@@ -11,7 +11,7 @@ import {
   guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda, crearCaja, cargarVentas,
 } from "../lib/finanzas.js";
 import { pdfInforme, pdfComprobante, fechaLarga } from "../lib/finanzasPdf.js";
-import { BotonesPdf, Firma } from "./FinanzasPiezas.jsx";
+import { BotonesPdf, Firma, achicarFoto } from "./FinanzasPiezas.jsx";
 import { TarjetaVentas, VentanaNuevaVenta, VentanaVenta, VentanaVendedores } from "./FinanzasVentas.jsx";
 
 // Finanzas de la iglesia (Eldin, 2026-12-16). Ver lib/finanzas.js. Pantalla completa que se abre desde la
@@ -26,20 +26,6 @@ const GUIA_KEY = "wf_finanzas_guia_vista";
 
 const hoyIso = () => { const d = todayLocal(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-// Achica la foto del recibo antes de subirla (los teléfonos sacan fotos de 4-10 MB).
-async function achicarFoto(archivo) {
-  if (!archivo?.type?.startsWith("image/") || /heic|heif/i.test(archivo.type)) return archivo;
-  try {
-    const bmp = await createImageBitmap(archivo);
-    const escala = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bmp.width * escala); canvas.height = Math.round(bmp.height * escala);
-    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.82));
-    return blob ? new File([blob], "recibo.jpg", { type: "image/jpeg" }) : archivo;
-  } catch { return archivo; }
-}
-
 // embebido (Eldin, 2026-12-16): es una pestaña de la barra de abajo, no una capa encima.
 export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, miembros = [], grupos = [], miId, onCerrar, embebido = false }) {
   useCerrarConAtras(!embebido, onCerrar);
@@ -53,8 +39,8 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
 
   // completo = el fundador o alguien designado. Si no, es líder de un grupo (solo su caja) o encargado de una venta.
   const completo = !!estado?.veo;
-  const [ventas, setVentas] = useState({ ventas: [], hermanos: [], entregas: [], pedidos: [] });
-  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [] }))])
+  const [ventas, setVentas] = useState({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] });
+  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] }))])
     .then(([d, v]) => { setDatos(d); setVentas(v); }).catch((e) => setError(e.message));
   useEffect(() => { recargar(); }, []);
 
@@ -252,7 +238,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
         <VentanaVendedores caja={cajas.find((c) => c.id === ventana.id)} miembros={miembros} onCerrar={() => setVentana(null)} onListo={() => { setVentana(null); recargar(); }} />
       )}
       {ventaAbierta && (
-        <VentanaVenta venta={ventaAbierta} datos={ventas} caja={cajas.find((c) => c.id === ventaAbierta.caja_id)} miembros={miembros} moneda={moneda} pdfBase={pdfBase}
+        <VentanaVenta venta={ventaAbierta} datos={ventas} iglesiaId={iglesiaId} caja={cajas.find((c) => c.id === ventaAbierta.caja_id)} miembros={miembros} moneda={moneda} pdfBase={pdfBase}
           soyLider={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id))}
           puedoCerrar={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id)) || (ventaAbierta.creado_por === miId && vendoEn(cajas.find((c) => c.id === ventaAbierta.caja_id)))} miId={miId} onCerrar={() => setVentana(null)} onCambio={recargar} />
       )}

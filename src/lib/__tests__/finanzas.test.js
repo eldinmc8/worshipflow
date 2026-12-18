@@ -148,3 +148,32 @@ describe("venta por pedidos", async () => {
     expect(t).not.toContain("Anulado");
   });
 });
+
+describe("resumenInversion (Eldin, 2026-12-18)", async () => {
+  const { resumenInversion, firmasDeEntrega } = await import("../finanzas.js");
+  const { pdfResumenVenta, pdfReciboEntrega } = await import("../finanzasPdf.js");
+  const venta = { id: "v", nombre: "Almuerzos" };
+  const entregas = [
+    { id: 1, numero: 1, venta_id: "v", tipo: "inversion", monto: 500, origen_caja_id: "g", de_nombre: "Tesorero", para_nombre: "Ana", firma: "E", firma2: "R" },
+    { id: 2, numero: 2, venta_id: "v", tipo: "inversion", monto: 200, origen_caja_id: null, de_nombre: "Juan", para_nombre: "Ana" },
+    { id: 3, numero: 3, venta_id: "v", tipo: "devolucion", monto: 90, origen_caja_id: "g", de_nombre: "Ana", para_nombre: "Tesorero" },
+    { id: 4, numero: 4, venta_id: "v", tipo: "hermano", monto: 900, de_nombre: "Ana", para_nombre: "Ana" },
+    { id: 5, numero: 5, venta_id: "v", tipo: "devolucion", monto: 10, origen_caja_id: null, de_nombre: "Ana", para_nombre: "juan " },
+    { id: 6, numero: 6, venta_id: "v", tipo: "inversion", monto: 999, origen_caja_id: "g", de_nombre: "X", anulada_en: "2026-12-18" },
+  ];
+  const gastos = [{ id: "a", venta_id: "v", descripcion: "Pollo", monto: 400 }, { id: "b", venta_id: "v", descripcion: "Arroz", monto: 200 }, { id: "c", venta_id: "v", descripcion: "Error", monto: 5, anulado_en: "x" }];
+  it("cuenta lo recibido, gastado, lo que sobra, lo que se le debe al hermano y la ganancia", () => {
+    const r = resumenInversion(venta, entregas, gastos);
+    expect(r).toMatchObject({ invertido: 700, gastado: 600, devuelto: 100, enManos: 0, entro: 900, ganancia: 300 });
+    expect(r.seDebe).toEqual([expect.objectContaining({ persona: "Juan", puso: 200, devuelto: 10, puedeVolver: 190 })]);
+    expect(r.origenes.find((o) => o.cajaId === "g")).toMatchObject({ puso: 500, devuelto: 90 });
+  });
+  it("en una entrega de inversión, firma es de quien entrega", () => {
+    expect(firmasDeEntrega(entregas[0])).toEqual({ entrega: { nombre: "Tesorero", firma: "E" }, recibe: { nombre: "Ana", firma: "R" } });
+  });
+  it("arma el PDF del resumen y el recibo", async () => {
+    const r = resumenInversion(venta, entregas, gastos);
+    expect((await pdfResumenVenta({ iglesia: "Iglesia", moneda: "Q", venta, caja: { nombre: "Caja general" }, resumen: r, nombreCaja: () => "Caja general" })).size).toBeGreaterThan(1500);
+    expect((await pdfReciboEntrega({ iglesia: "Iglesia", moneda: "Q", entrega: entregas[0], venta, caja: { nombre: "Caja general" } })).size).toBeGreaterThan(1500);
+  });
+});

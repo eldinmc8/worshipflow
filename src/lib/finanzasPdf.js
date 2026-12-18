@@ -225,10 +225,11 @@ export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, vent
   const alTesorero = entrega.tipo === "tesorero";
   const mesa = entrega.tipo === "mesa";
   const fecha = (entrega.creado_en || "").slice(0, 10);
-  let y = await encabezado(doc, { iglesia, logoUrl, titulo: alTesorero ? "Entrega al tesorero" : mesa ? "Cierre de la mesa" : "Recibo", subtitulo: `No. ${entrega.numero ?? ""}` });
+  const TITULOS = { tesorero: "Entrega al tesorero", mesa: "Cierre de la mesa", inversion: "Dinero para invertir", devolucion: "Devolución de lo que sobró", reembolso: "Devolución de inversión" };
+  let y = await encabezado(doc, { iglesia, logoUrl, titulo: TITULOS[entrega.tipo] || "Recibo", subtitulo: `No. ${entrega.numero ?? ""}` });
   y = tarjetasTotales(doc, y, mesa && venta?.cierre
     ? [["Vendido", venta.cierre.vendido, AZUL], ["Dinero contado", venta.cierre.contado, VERDE], ...(Number(venta.cierre.gasto) ? [["Ingredientes", venta.cierre.gasto, ROJO]] : [])]
-    : [[alTesorero ? "Entregado" : "Recibido", entrega.monto, VERDE]], moneda);
+    : [[alTesorero || entrega.tipo === "devolucion" || entrega.tipo === "reembolso" ? "Entregado" : "Recibido", entrega.monto, VERDE]], moneda);
   if (mesa) {
     const lineas = (venta?.productos || []).map((p) => [`${p.nombre} × ${Number(venta.vendido?.[p.id]) || 0}`, (Number(venta.vendido?.[p.id]) || 0) * Number(p.precio)]).filter((l) => l[1] > 0);
     if (lineas.length) y = tabla(doc, y, "Lo que se vendió", lineas, moneda);
@@ -258,4 +259,30 @@ export async function compartirODescargar(blob, nombre, { compartir = false } = 
   a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   return "descargado";
+}
+
+// Resumen de una venta con su inversión: lo que entró, lo gastado y la ganancia (Eldin, 2026-12-18).
+// resumen = resumenInversion(...). nombreCaja(id) da el nombre de la caja de donde salió el dinero.
+export async function pdfResumenVenta({ iglesia, logoUrl, moneda, venta, caja, resumen, nombreCaja = () => "" }) {
+  const doc = await nuevoDoc();
+  let y = await encabezado(doc, { iglesia, logoUrl, titulo: venta?.nombre || "Venta", subtitulo: `Resumen de la venta${caja?.nombre ? ` · ${caja.nombre}` : ""}` });
+  y = tarjetasTotales(doc, y, [["Entró de la venta", resumen.entro, VERDE], ["Gastado", resumen.gastado + resumen.ingredientes, ROJO], ["Ganancia", resumen.ganancia, resumen.ganancia >= 0 ? AZUL : ROJO]], moneda);
+  const gastos = resumen.gastos.map((g) => [g.descripcion, Number(g.monto)]);
+  if (resumen.ingredientes) gastos.push(["Ingredientes (al cerrar la mesa)", resumen.ingredientes]);
+  if (gastos.length) y = tabla(doc, y, "Gastos", gastos, moneda, { total: resumen.gastado + resumen.ingredientes, colorTotal: ROJO });
+  if (resumen.origenes.length) {
+    const filas = [];
+    resumen.origenes.forEach((o) => {
+      const quien = o.cajaId ? nombreCaja(o.cajaId) : o.persona;
+      filas.push([`Recibido de ${quien}`, o.puso]);
+      if (o.devuelto) filas.push([`Devuelto a ${quien} (sobró)`, -o.devuelto]);
+      if (o.reembolsado) filas.push([`Devuelto a ${quien} (lo que puso)`, -o.reembolsado]);
+    });
+    y = tabla(doc, y, "Dinero para invertir", filas, moneda);
+    if (resumen.enManos) y = tabla(doc, y, "Falta devolver", [["Sobra del dinero para invertir", resumen.enManos]], moneda);
+    if (resumen.seDebe.length) y = tabla(doc, y, "Se debe", resumen.seDebe.map((o) => [o.persona, o.puedeVolver]), moneda);
+  }
+  firmas(doc, y, ["Encargada", "Tesorero"]);
+  pie(doc);
+  return doc.output("blob");
 }

@@ -239,16 +239,17 @@ export function resumenVenta(venta, hermanos, entregas) {
 }
 
 export async function cargarVentas() {
-  const [ventas, hermanos, entregas, pedidos] = await Promise.all([
+  const [ventas, hermanos, entregas, pedidos, gastos] = await Promise.all([
     supabase.from("finanzas_ventas").select("*").order("creado_en", { ascending: false }),
     supabase.from("finanzas_venta_hermanos").select("*"),
     traerTodas(() => supabase.from("finanzas_entregas").select("*").order("numero")),
     traerTodas(() => supabase.from("finanzas_pedidos").select("*").order("creado_en").order("id")),
+    traerTodas(() => supabase.from("finanzas_venta_gastos").select("*").order("creado_en").order("id")),
   ]);
   // Antes de correr el SQL de ventas las tablas no existen: Finanzas sigue funcionando sin ventas.
-  if (ventas.error) return { ventas: [], hermanos: [], entregas: [], pedidos: [], sinVentas: true };
+  if (ventas.error) return { ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [], sinVentas: true };
   [hermanos, entregas].forEach((r) => err(r.error));
-  return { ventas: ventas.data || [], hermanos: hermanos.data || [], entregas: entregas.data || [], pedidos: pedidos.error ? [] : pedidos.data || [] };
+  return { ventas: ventas.data || [], hermanos: hermanos.data || [], entregas: entregas.data || [], pedidos: pedidos.error ? [] : pedidos.data || [], gastos: gastos.error ? [] : gastos.data || [] };
 }
 
 export async function crearVenta({ cajaId, nombre, precio, encargadoId, hermanos = [], modo = "hermanos", productos = [] }) {
@@ -280,7 +281,7 @@ export async function cerrarVenta(ventaId, cerrada = true) {
 // (entrega); en 'tesorero' y 'mesa' es de quien recibe. firma2 es la otra (desde 2026-12-17; antes solo había una).
 export function firmasDeEntrega(e) {
   if (!e) return null;
-  const hermano = e.tipo === "hermano";
+  const hermano = e.tipo !== "tesorero" && e.tipo !== "mesa"; // hermano e inversión: firma = quien entrega
   return {
     entrega: { nombre: e.de_nombre || "", firma: (hermano ? e.firma : e.firma2) || null },
     recibe: { nombre: e.para_nombre || "", firma: (hermano ? e.firma2 : e.firma) || null },
@@ -425,4 +426,87 @@ export async function personaDeVenta(ventaId, hermanos, nombre, usuarioId = null
   const ya = (hermanos || []).find((h) => h.venta_id === ventaId && (h.nombre || "").trim().toLowerCase() === nombre.trim().toLowerCase());
   if (ya) return ya;
   return agregarHermano(ventaId, { nombre, usuarioId, cantidad: 0 });
+}
+
+// ---------- Inversión de una venta (Eldin, 2026-12-18) ----------
+// Pedir para invertir (sale de una caja o lo pone un hermano), gastos de la venta, devolver lo que sobró y
+// devolverle al hermano lo que puso. Ver migración 20261218000000_finanzas_inversion_venta.sql.
+const TIPOS_INVERSION = new Set(["inversion", "devolucion", "reembolso"]);
+export const esDeInversion = (e) => TIPOS_INVERSION.has(e?.tipo);
+const clavePersona = (n) => (n || "").trim().toLocaleLowerCase("es");
+
+export function resumenInversion(venta, entregas, gastos) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const mias = vivas(entregas).filter((e) => e.venta_id === venta?.id);
+  const susGastos = (gastos || []).filter((g) => g.venta_id === venta?.id && !g.anulado_en);
+  const suma = (arr) => r2(arr.reduce((s, x) => s + Number(x.monto || 0), 0));
+  const inv = mias.filter((e) => e.tipo === "inversion");
+  const dev = mias.filter((e) => e.tipo === "devolucion");
+  const reem = mias.filter((e) => e.tipo === "reembolso");
+  const origenes = [];
+  const origen = (cajaId, persona) => {
+    const clave = cajaId ? `caja:${cajaId}` : `persona:${clavePersona(persona)}`;
+    let o = origenes.find((x) => x.clave === clave);
+    if (!o) { o = { clave, cajaId: cajaId || null, persona: cajaId ? null : (persona || "").trim(), puso: 0, devuelto: 0, reembolsado: 0 }; origenes.push(o); }
+    return o;
+  };
+  inv.forEach((e) => { origen(e.origen_caja_id, e.de_nombre).puso += Number(e.monto); });
+  dev.forEach((e) => { origen(e.origen_caja_id, e.para_nombre).devuelto += Number(e.monto); });
+  reem.forEach((e) => { origen(null, e.para_nombre).reembolsado += Number(e.monto); });
+  origenes.forEach((o) => {
+    o.puso = r2(o.puso); o.devuelto = r2(o.devuelto); o.reembolsado = r2(o.reembolsado);
+    o.puedeVolver = r2(o.puso - o.devuelto - o.reembolsado); // lo que todavía se le puede devolver
+  });
+  const invertido = suma(inv), gastado = suma(susGastos), devuelto = suma(dev);
+  const entro = suma(mias.filter((e) => e.tipo === "hermano" || e.tipo === "mesa"));
+  const ingredientes = r2(Number(venta?.cierre?.gasto) || 0);
+  return {
+    invertido, gastado, devuelto, reembolsado: suma(reem), enManos: Math.max(0, r2(invertido - gastado - devuelto)),
+    gastos: susGastos, movimientos: mias.filter(esDeInversion), origenes,
+    entro, ganancia: r2(entro - gastado - ingredientes), ingredientes,
+    seDebe: origenes.filter((o) => !o.cajaId && o.puedeVolver > 0),
+  };
+}
+
+export async function cajasNombres() {
+  const { data, error } = await supabase.rpc("finanzas_cajas_nombres");
+  err(error);
+  return data || [];
+}
+
+export async function recibirInversion({ ventaId, monto, cajaId = null, de, firma, firma2, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_inversion_recibir", { p_venta: ventaId, p_monto: leerMonto(monto), p_caja: cajaId, p_de: de, p_firma: firma, p_firma2: firma2, p_nota: nota });
+  err(error);
+  return unaFila(data);
+}
+
+export async function devolverInversion({ ventaId, monto, cajaId = null, para, firma, firma2, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_inversion_devolver", { p_venta: ventaId, p_monto: leerMonto(monto), p_caja: cajaId, p_para: para, p_firma: firma, p_firma2: firma2, p_nota: nota });
+  err(error);
+  return unaFila(data);
+}
+
+export async function reembolsarInversion({ ventaId, monto, para, firma, firma2, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_inversion_reembolsar", { p_venta: ventaId, p_monto: leerMonto(monto), p_para: para, p_firma: firma, p_firma2: firma2, p_nota: nota });
+  err(error);
+  return unaFila(data);
+}
+
+export async function anotarGastoVenta({ iglesiaId, ventaId, descripcion, monto, archivo = null }) {
+  let recibo_path = null;
+  if (archivo) {
+    const ext = (archivo.name?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
+    recibo_path = `${iglesiaId}/ventas/${ventaId}/${crypto.randomUUID()}.${ext}`;
+    const { error } = await supabase.storage.from("finanzas-recibos").upload(recibo_path, archivo, { contentType: archivo.type || undefined });
+    err(error);
+  }
+  const { data, error } = await supabase.from("finanzas_venta_gastos")
+    .insert({ venta_id: ventaId, descripcion: descripcion.trim().slice(0, 120), monto: leerMonto(monto), recibo_path }).select().single();
+  err(error);
+  return data;
+}
+
+export async function anularGastoVenta(id, motivo) {
+  const { error } = await supabase.rpc("finanzas_anular_gasto_venta", { p_id: id, p_motivo: motivo });
+  err(error);
 }

@@ -10,6 +10,7 @@ import {
 } from "../lib/finanzas.js";
 import { pdfReciboEntrega } from "../lib/finanzasPdf.js";
 import { BotonesPdf, Firma, C } from "./FinanzasPiezas.jsx";
+import { TarjetaInversion } from "./FinanzasInversion.jsx";
 
 // Ventas de los grupos (Eldin, 2026-12-16). Ver "Ventas de grupos" en lib/finanzas.js.
 // El hermano NO necesita la app: firma con el dedo en el teléfono del encargado y se le manda el recibo por WhatsApp.
@@ -367,7 +368,7 @@ function VentanaHermano({ venta, miembros, onCerrar, onListo }) {
 }
 
 // ---------- Venta en mesa: botones grandes, pedido actual, cerrar y cuadrar ----------
-function VentanaMesa({ venta, caja, miembros, moneda, pdfBase, soyLider, puedoCerrar = soyLider, onCerrar, onCambio }) {
+function VentanaMesa({ venta, datos, caja, miembros, moneda, pdfBase, iglesiaId, miId, soyLider, puedoCerrar = soyLider, onCerrar, onCambio }) {
   const [vendido, setVendido] = useState(venta.vendido || {});
   const [pedido, setPedido] = useState({}); // lo que lleva el cliente que está pagando (solo en este teléfono)
   const [paso, setPaso] = useState(null); // "cerrar" | { tipo: "recibo", entrega }
@@ -442,6 +443,7 @@ function VentanaMesa({ venta, caja, miembros, moneda, pdfBase, soyLider, puedoCe
             {Number(venta.cierre.gasto) > 0 && <><br />Ingredientes: {fm(venta.cierre.gasto)} · Ganancia: <b>{fm(Number(venta.cierre.contado) - Number(venta.cierre.gasto))}</b></>}
           </div>
         )}
+        <TarjetaInversion venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} onCambio={onCambio} />
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
       {abierta && <button onClick={() => setPaso("cerrar")} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Lock size={15} /> Cerrar la mesa</button>}
@@ -483,7 +485,7 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
           <input inputMode="decimal" value={contado} onChange={(e) => setContado(e.target.value)} style={{ ...inputStyle, fontSize: 22, fontWeight: 800 }} />
         </div>
         <div style={{ fontSize: 12.5, marginTop: 6, fontWeight: 700, color: dif === 0 ? C.verde : C.rojo }}>{dif === 0 ? "Cuadra exacto" : dif > 0 ? `Sobran ${fm(dif)}` : `Faltan ${fm(-dif)}`}</div>
-        <label style={lbl}>¿Se gastó en ingredientes? (opcional)</label>
+        <label style={lbl}>¿Se gastó en ingredientes? (opcional, si no lo anotaste en Inversión)</label>
         <input inputMode="decimal" value={gasto} onChange={(e) => setGasto(e.target.value)} placeholder="Ej.: 150" style={inputStyle} />
         <label style={lbl}>¿Quién recibe el dinero?</label>
         <input value={recibe} onChange={(e) => setRecibe(e.target.value.slice(0, 80))} placeholder="La líder o el tesorero" style={inputStyle} />
@@ -501,7 +503,7 @@ function VentanaCerrarMesa({ venta, total, moneda, onCerrar, onListo }) {
 }
 
 // ---------- Venta por pedidos ----------
-function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLider, puedoCerrar = soyLider, miId, onCerrar, onCambio }) {
+function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, iglesiaId, soyLider, puedoCerrar = soyLider, miId, onCerrar, onCambio }) {
   const [paso, setPaso] = useState(null); // { tipo: "pedido", pedido? } | { tipo: "recibir", hermano } | { tipo: "tesorero" } | { tipo: "recibo", entrega } | { tipo: "ayudantes" }
   const [filtro, setFiltro] = useState("todos");
   const [error, setError] = useState(null);
@@ -590,6 +592,7 @@ function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, soyLide
           ))}
         </>)}
 
+        <TarjetaInversion venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} onCambio={onCambio} />
         <div style={{ ...etiqueta, marginTop: 16 }}>Ayudantes</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 13, padding: "8px 0" }}>
           <span style={{ color: ayudantes.length ? "var(--wf-text)" : "var(--wf-muted)" }}>{ayudantes.length ? ayudantes.join(", ") : "Nadie más anota pedidos"}</span>
