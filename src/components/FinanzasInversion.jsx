@@ -3,7 +3,7 @@ import { Coins, Plus, Undo2, Receipt, Camera, Paperclip, Check, Ban, FileText } 
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
 import {
   formatoMonto, leerMonto, resumenInversion, cajasNombres, recibirInversion, devolverInversion, reembolsarInversion,
-  anotarGastoVenta, anularGastoVenta, urlRecibo, anularEntrega,
+  anotarGastoVenta, anularGastoVenta, dividirGasto, urlRecibo, anularEntrega,
 } from "../lib/finanzas.js";
 import { pdfReciboEntrega, pdfResumenVenta } from "../lib/finanzasPdf.js";
 import { BotonesPdf, Firma, C, achicarFoto } from "./FinanzasPiezas.jsx";
@@ -20,11 +20,11 @@ const chip = (on) => ({ border: "none", borderRadius: 999, padding: "7px 12px", 
 const boton = { ...addBtnStyle, justifyContent: "center", marginTop: 8 };
 const TITULO_RECIBO = { inversion: "Dinero para invertir", devolucion: "Devolución de lo que sobró", reembolso: "Devolución de inversión" };
 
-export function TarjetaInversion({ venta, datos, caja, moneda, pdfBase, iglesiaId, soyLider, miId, miembros = [], onCambio }) {
+export function TarjetaInversion({ venta, datos, cobrado = 0, caja, moneda, pdfBase, iglesiaId, soyLider, miId, miembros = [], onCambio }) {
   const [ventana, setVentana] = useState(null); // { tipo: "recibir" | "gasto" | "devolver" | "reembolso" | "recibo" | "gastoVer", ... }
   const [cajas, setCajas] = useState([]);
   const fm = (v) => formatoMonto(v, moneda);
-  const r = resumenInversion(venta, datos.entregas, datos.gastos);
+  const r = resumenInversion(venta, datos.entregas, datos.gastos, cobrado);
   const nombreCaja = (id) => cajas.find((c) => c.id === id)?.nombre || (id === caja?.id ? caja?.nombre : "") || "Caja";
   useEffect(() => { cajasNombres().then(setCajas).catch(() => setCajas([])); }, []);
   const listo = (entrega) => { onCambio?.(); setVentana(entrega ? { tipo: "recibo", entrega } : null); };
@@ -191,12 +191,17 @@ function VentanaRecibirInversion({ venta, caja, cajas, moneda, recibe, onCerrar,
 }
 
 function VentanaGasto({ venta, caja, iglesiaId, moneda, sobra, onCerrar, onListo }) {
-  const [deLaVenta, setDeLaVenta] = useState(!(sobra > 0));
+  // "inversion" | "venta" | "dos" (parte y parte: primero lo que sobra del dinero para invertir, el resto de la venta)
+  const [con, setCon] = useState(sobra > 0 ? "inversion" : "venta");
   const [descripcion, setDescripcion] = useState("");
   const [monto, setMonto] = useState("");
   const [archivo, setArchivo] = useState(null);
   const fotoRef = useRef(null);
   const { trabajando, error, enviar } = useEnvio();
+  const fm = (v) => formatoMonto(v, moneda);
+  const cuanto = leerMonto(monto) || 0;
+  const pasaSobra = con === "inversion" && cuanto > sobra;
+  const partes = dividirGasto(cuanto, sobra);
   return (
     <ModalShell title="Anotar gasto de la venta" icon={Receipt} color={C.rojo} onClose={onCerrar}>
       <label style={lbl}>¿Qué se compró?</label>
@@ -206,19 +211,24 @@ function VentanaGasto({ venta, caja, iglesiaId, moneda, sobra, onCerrar, onListo
       {sobra > 0 ? (<>
         <label style={lbl}>¿Con qué dinero se pagó?</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-          <button onClick={() => setDeLaVenta(false)} style={chip(!deLaVenta)}>Del dinero para invertir · quedan {formatoMonto(sobra, moneda)}</button>
-          <button onClick={() => setDeLaVenta(true)} style={chip(deLaVenta)}>De lo que entró de la venta</button>
+          <button onClick={() => setCon("inversion")} style={chip(con === "inversion")}>Del dinero para invertir · quedan {fm(sobra)}</button>
+          <button onClick={() => setCon("venta")} style={chip(con === "venta")}>De lo que entró de la venta</button>
+          <button onClick={() => setCon("dos")} style={chip(con === "dos")}>De los dos</button>
         </div>
       </>) : null}
-      {deLaVenta && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 6 }}>Sale como gasto de la caja {caja?.nombre || "de la venta"}.</div>}
+      {con === "venta" && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 6 }}>Sale como gasto de la caja {caja?.nombre || "de la venta"}.</div>}
+      {con === "dos" && <div style={{ fontSize: 12.5, marginTop: 8, padding: "8px 10px", borderRadius: 10, background: "var(--wf-hover)", lineHeight: 1.6 }}>
+        {cuanto > 0 ? <>Del dinero para invertir: <b>{fm(partes.deInversion)}</b><br />De lo que entró de la venta: <b>{fm(partes.deVenta)}</b> (gasto de la caja {caja?.nombre || "de la venta"})</> : `Primero se usa lo que sobra del dinero para invertir (${fm(sobra)}) y el resto sale de lo que entró de la venta.`}
+      </div>}
+      {pasaSobra && <div style={{ fontSize: 12.5, color: C.rojo, marginTop: 8 }}>Del dinero para invertir solo quedan {fm(sobra)}. <button onClick={() => setCon("dos")} style={{ background: "none", border: "none", padding: 0, color: "var(--wf-brand-accent)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5 }}>Pagar con los dos</button></div>}
       <label style={lbl}>Foto de la factura (opcional)</label>
       <input ref={fotoRef} type="file" accept="image/*,application/pdf" capture="environment" style={{ display: "none" }} onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
       <button onClick={() => fotoRef.current?.click()} style={{ ...addBtnStyle, justifyContent: "center", border: "2px dashed var(--wf-border)", boxShadow: "none", padding: 14 }}>
         {archivo ? <><Paperclip size={15} /> {archivo.name.slice(0, 30)}</> : <><Camera size={15} /> Tomar foto o subir</>}
       </button>
       <Pie error={error} trabajando={trabajando} texto="Guardar gasto" onClick={() => enviar(
-        () => !descripcion.trim() ? "Escribe qué se compró" : !(leerMonto(monto) > 0) ? "Escribe cuánto costó" : null,
-        async () => anotarGastoVenta({ iglesiaId, ventaId: venta.id, descripcion, monto, deLaVenta, archivo: archivo ? await achicarFoto(archivo) : null }), onListo)} />
+        () => !descripcion.trim() ? "Escribe qué se compró" : !(cuanto > 0) ? "Escribe cuánto costó" : pasaSobra ? `Del dinero para invertir solo quedan ${fm(sobra)}. Elige "De los dos".` : null,
+        async () => anotarGastoVenta({ iglesiaId, ventaId: venta.id, descripcion, monto, deLaVenta: con === "venta", sobraParaDividir: con === "dos" ? sobra : null, archivo: archivo ? await achicarFoto(archivo) : null }), onListo)} />
     </ModalShell>
   );
 }

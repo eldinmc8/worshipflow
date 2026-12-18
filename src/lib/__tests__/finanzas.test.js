@@ -172,6 +172,16 @@ describe("resumenInversion (Eldin, 2026-12-18)", async () => {
     const r = resumenInversion(venta, entregas.slice(0, 1), [{ id: "x", venta_id: "v", descripcion: "Gas", monto: 25, de_la_venta: true }, { id: "y", venta_id: "v", descripcion: "Pollo", monto: 100 }]);
     expect(r).toMatchObject({ gastado: 125, enManos: 400 });
   });
+  it("en pedidos cuenta lo cobrado aunque todavía no se pase a la caja", () => {
+    const r = resumenInversion(venta, entregas.slice(0, 1), [{ id: "y", venta_id: "v", descripcion: "Pollo", monto: 480 }, { id: "z", venta_id: "v", descripcion: "Carbón", monto: 50, de_la_venta: true }], 1000);
+    expect(r).toMatchObject({ entro: 1000, gastado: 530, ganancia: 470 });
+  });
+  it("divide un gasto: primero lo que sobra de la inversión y el resto de la venta", async () => {
+    const { dividirGasto } = await import("../finanzas.js");
+    expect(dividirGasto(50, 20)).toEqual({ deInversion: 20, deVenta: 30 });
+    expect(dividirGasto(10, 20)).toEqual({ deInversion: 10, deVenta: 0 });
+    expect(dividirGasto(50, 0)).toEqual({ deInversion: 0, deVenta: 50 });
+  });
   it("en una entrega de inversión, firma es de quien entrega", () => {
     expect(firmasDeEntrega(entregas[0])).toEqual({ entrega: { nombre: "Tesorero", firma: "E" }, recibe: { nombre: "Ana", firma: "R" } });
   });

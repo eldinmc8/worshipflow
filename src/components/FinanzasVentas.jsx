@@ -614,7 +614,7 @@ function VentanaPedidos({ venta, datos, caja, miembros, moneda, pdfBase, iglesia
           ))}
         </>)}
 
-        <TarjetaInversion venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
+        <TarjetaInversion venta={venta} datos={datos} cobrado={r.cobrado} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
         <div style={{ ...etiqueta, marginTop: 16 }}>Ayudantes</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 13, padding: "8px 0" }}>
           <span style={{ color: ayudantes.length ? "var(--wf-text)" : "var(--wf-muted)" }}>{ayudantes.length ? ayudantes.join(", ") : "Nadie más anota pedidos"}</span>

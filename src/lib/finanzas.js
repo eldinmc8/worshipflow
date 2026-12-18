@@ -448,7 +448,8 @@ const TIPOS_INVERSION = new Set(["inversion", "devolucion", "reembolso"]);
 export const esDeInversion = (e) => TIPOS_INVERSION.has(e?.tipo);
 const clavePersona = (n) => (n || "").trim().toLocaleLowerCase("es");
 
-export function resumenInversion(venta, entregas, gastos) {
+// cobrado: en ventas por pedidos, lo ya cobrado de los pedidos (aunque la encargada todavía no lo pase a la caja).
+export function resumenInversion(venta, entregas, gastos, cobrado = 0) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const mias = vivas(entregas).filter((e) => e.venta_id === venta?.id);
   const susGastos = (gastos || []).filter((g) => g.venta_id === venta?.id && !g.anulado_en);
@@ -472,7 +473,7 @@ export function resumenInversion(venta, entregas, gastos) {
   });
   const invertido = suma(inv), gastado = suma(susGastos), devuelto = suma(dev);
   const gastadoDeInversion = suma(susGastos.filter((g) => !g.de_la_venta));
-  const entro = suma(mias.filter((e) => e.tipo === "hermano" || e.tipo === "mesa"));
+  const entro = Math.max(suma(mias.filter((e) => e.tipo === "hermano" || e.tipo === "mesa")), r2(Number(cobrado) || 0));
   const ingredientes = r2(Number(venta?.cierre?.gasto) || 0);
   return {
     invertido, gastado, devuelto, reembolsado: suma(reem), enManos: Math.max(0, r2(invertido - gastadoDeInversion - devuelto)),
@@ -506,18 +507,42 @@ export async function reembolsarInversion({ ventaId, monto, para, firma, firma2,
   return unaFila(data);
 }
 
-// deLaVenta: se pagó con lo que entró de la venta (sale de la caja de la venta); si no, del dinero para invertir.
-export async function anotarGastoVenta({ iglesiaId, ventaId, descripcion, monto, archivo = null, deLaVenta = false }) {
-  let recibo_path = null;
-  if (archivo) {
-    const ext = (archivo.name?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
-    recibo_path = `${iglesiaId}/ventas/${ventaId}/${crypto.randomUUID()}.${ext}`;
-    const { error } = await supabase.storage.from("finanzas-recibos").upload(recibo_path, archivo, { contentType: archivo.type || undefined });
-    err(error);
-  }
-  const { data, error } = await supabase.rpc("finanzas_anotar_gasto_venta", { p_venta: ventaId, p_descripcion: descripcion.trim().slice(0, 120), p_monto: leerMonto(monto), p_recibo_path: recibo_path, p_de_la_venta: deLaVenta });
+// Un gasto pagado parte con lo que sobra del dinero para invertir y parte con lo que entró de la venta
+// (Eldin, 2026-12-18): primero se usa todo lo que sobra y el resto sale de la venta.
+export function dividirGasto(monto, sobra) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const total = r2(Math.max(0, Number(monto) || 0));
+  const deInversion = r2(Math.min(total, Math.max(0, Number(sobra) || 0)));
+  return { deInversion, deVenta: r2(total - deInversion) };
+}
+
+async function subirFacturaVenta(iglesiaId, ventaId, archivo) {
+  if (!archivo) return null;
+  const ext = (archivo.name?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
+  const path = `${iglesiaId}/ventas/${ventaId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from("finanzas-recibos").upload(path, archivo, { contentType: archivo.type || undefined });
+  err(error);
+  return path;
+}
+
+async function rpcGastoVenta(ventaId, descripcion, monto, reciboPath, deLaVenta) {
+  const { data, error } = await supabase.rpc("finanzas_anotar_gasto_venta", { p_venta: ventaId, p_descripcion: descripcion.trim().slice(0, 120), p_monto: monto, p_recibo_path: reciboPath, p_de_la_venta: deLaVenta });
   err(error);
   return unaFila(data);
+}
+
+// deLaVenta: se pagó con lo que entró de la venta (sale de la caja de la venta); si no, del dinero para invertir.
+// sobraParaDividir (número): parte y parte; lo que sobra del dinero para invertir primero, el resto de la venta.
+// Quedan dos gastos con la misma descripción y la misma foto.
+export async function anotarGastoVenta({ iglesiaId, ventaId, descripcion, monto, archivo = null, deLaVenta = false, sobraParaDividir = null }) {
+  const reciboPath = await subirFacturaVenta(iglesiaId, ventaId, archivo);
+  const total = leerMonto(monto);
+  if (sobraParaDividir == null) return rpcGastoVenta(ventaId, descripcion, total, reciboPath, deLaVenta);
+  const { deInversion, deVenta } = dividirGasto(total, sobraParaDividir);
+  let primero = null;
+  if (deInversion > 0) primero = await rpcGastoVenta(ventaId, descripcion, deInversion, reciboPath, false);
+  const segundo = deVenta > 0 ? await rpcGastoVenta(ventaId, descripcion, deVenta, reciboPath, true) : null;
+  return segundo || primero;
 }
 
 export async function anularGastoVenta(id, motivo) {
