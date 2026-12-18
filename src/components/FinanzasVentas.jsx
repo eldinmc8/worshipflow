@@ -7,7 +7,9 @@ import {
   formatoMonto, leerMonto, resumenVenta, diezmoDeVenta, resumenInversion, porEntregarAlTesorero, crearVenta, agregarHermano, cerrarVenta, recibirDeHermano, entregarTesorero, anularEntrega,
   totalMesa, ultimaMesa, mesaSumar, cerrarMesa, ponerVendedores, guardarProductos,
   resumenPedidos, textoPedido, textoWhatsAppPedidos, guardarPedido, marcarPedido, ponerAyudantes, personaDeVenta,
+  estadoEtapas, pasoGuardado, guardarPaso, ESTADO_ETAPA,
 } from "../lib/finanzas.js";
+import { BarraEtapas, GuiaEtapa, PistaEtapa, VentaTerminada, useVistaEtapa } from "./FinanzasEtapas.jsx";
 import { pdfReciboEntrega } from "../lib/finanzasPdf.js";
 import { BotonesPdf, Firma, C } from "./FinanzasPiezas.jsx";
 import { TarjetaInversion } from "./FinanzasInversion.jsx";
@@ -41,15 +43,18 @@ export function TarjetaVentas({ datos, cajas, moneda, diezmo, puedoCrear, onAbri
     const d = diezmoDeVenta(v, datos.entregas, resumenInversion(v, datos.entregas, datos.gastos, cobrado), diezmo);
     return d.falta > 0 ? <small style={{ ...sub, color: "var(--wf-brand-accent)", fontWeight: 700 }}>Diezmo pendiente: {fm(d.falta)}</small> : null;
   };
-  const abiertas = datos.ventas.filter((v) => v.estado === "abierta");
-  const cerradas = datos.ventas.filter((v) => v.estado !== "abierta");
+  // En curso = todavía no se entrega todo a tesorería (aunque ya esté cerrada); terminadas abajo.
+  const etapa = Object.fromEntries(datos.ventas.map((v) => [v.id, estadoEtapas({ venta: v, datos, diezmo, caja: cajas.find((c) => c.id === v.caja_id), paso: pasoGuardado(v.id) }).actual]));
+  const abiertas = datos.ventas.filter((v) => etapa[v.id] !== "terminada");
+  const cerradas = datos.ventas.filter((v) => etapa[v.id] === "terminada");
+  const etiquetaEtapa = (v) => <span style={{ fontWeight: 700, color: etapa[v.id] === "terminada" ? C.verde : "var(--wf-brand-accent)" }}> · {ESTADO_ETAPA[etapa[v.id]]}</span>;
   const filaVenta = (v) => {
     if (v.modo === "mesa") {
       const t = totalMesa(v);
       return (
-        <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, opacity: v.estado === "abierta" ? 1 : 0.6 }}>
+        <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, opacity: etapa[v.id] !== "terminada" ? 1 : 0.6 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><Store size={17} color="var(--wf-brand-accent)" />
-            <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · Venta en mesa{v.estado !== "abierta" ? " · cerrada" : ""}</small>{diezmoPendiente(v)}</span></span>
+            <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · Venta en mesa{etiquetaEtapa(v)}</small>{diezmoPendiente(v)}</span></span>
           <b style={{ whiteSpace: "nowrap" }}>{fm(v.cierre?.contado ?? t.total)}</b>
         </button>
       );
@@ -57,10 +62,10 @@ export function TarjetaVentas({ datos, cajas, moneda, diezmo, puedoCrear, onAbri
     if (v.modo === "pedidos") {
       const rp = resumenPedidos(v, datos.pedidos, datos.hermanos, datos.entregas);
       return (
-        <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: v.estado === "abierta" ? 1 : 0.6 }}>
+        <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: etapa[v.id] !== "terminada" ? 1 : 0.6 }}>
           <span style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}><ClipboardList size={17} color="var(--wf-brand-accent)" />
-              <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · {rp.pedidos.length} {rp.pedidos.length === 1 ? "pedido" : "pedidos"}{rp.porCobrar > 0 ? ` · falta cobrar ${fm(rp.porCobrar)}` : ""}{v.estado !== "abierta" ? " · cerrada" : ""}</small>{diezmoPendiente(v, rp.cobrado)}</span></span>
+              <span>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)} · {rp.pedidos.length} {rp.pedidos.length === 1 ? "pedido" : "pedidos"}{rp.porCobrar > 0 ? ` · falta cobrar ${fm(rp.porCobrar)}` : ""}{etiquetaEtapa(v)}</small>{diezmoPendiente(v, rp.cobrado)}</span></span>
             <span style={{ textAlign: "right", whiteSpace: "nowrap" }}><b>{fm(rp.cobrado)}</b>{rp.total > 0 && <small style={sub}>de {fm(rp.total)}</small>}</span>
           </span>
           {rp.total > 0 && <Barra valor={rp.cobrado} total={rp.total} />}
@@ -69,9 +74,9 @@ export function TarjetaVentas({ datos, cajas, moneda, diezmo, puedoCrear, onAbri
     }
     const r = resumenVenta(v, datos.hermanos, datos.entregas);
     return (
-      <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: v.estado === "abierta" ? 1 : 0.6 }}>
+      <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: etapa[v.id] !== "terminada" ? 1 : 0.6 }}>
         <span style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-          <span style={{ minWidth: 0 }}>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)}{r.hermanos.length ? ` · ${r.hermanos.length} ${r.hermanos.length === 1 ? "hermano" : "hermanos"}` : ""}{v.estado !== "abierta" ? " · cerrada" : ""}</small>{diezmoPendiente(v)}</span>
+          <span style={{ minWidth: 0 }}>{v.nombre}<small style={sub}>{nombreCaja(v.caja_id)}{r.hermanos.length ? ` · ${r.hermanos.length} ${r.hermanos.length === 1 ? "hermano" : "hermanos"}` : ""}{etiquetaEtapa(v)}</small>{diezmoPendiente(v)}</span>
           <span style={{ textAlign: "right", whiteSpace: "nowrap" }}><b>{fm(r.juntado)}</b>{r.meta > 0 && <small style={sub}>de {fm(r.meta)}</small>}</span>
         </span>
         {r.meta > 0 && <Barra valor={r.juntado} total={r.meta} />}
@@ -81,10 +86,10 @@ export function TarjetaVentas({ datos, cajas, moneda, diezmo, puedoCrear, onAbri
   return (
     <div style={card}>
       <div style={etiqueta}>Ventas de los grupos</div>
-      {!datos.ventas.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "10px 0 0", lineHeight: 1.5 }}>Dos formas: <b>por pedidos</b> (almuerzos por encargo), <b>venta en mesa</b> (tostadas, atol) donde cobra una sola hermana con botones, o <b>cada hermano vende</b> su cantidad.</div>}
+      {!datos.ventas.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "10px 0 0", lineHeight: 1.5 }}>Cada venta va paso a paso: planificar, comprar, vender, cerrar y entregar a tesorería. Tres formas: <b>por pedidos</b> (almuerzos por encargo), <b>venta en mesa</b> (tostadas, atol) donde cobra una sola hermana con botones, o <b>cada hermano vende</b> su cantidad.</div>}
       {abiertas.map(filaVenta)}
       {cerradas.length > 0 && (verCerradas ? cerradas.map(filaVenta)
-        : <button onClick={() => setVerCerradas(true)} style={{ ...linkBtn, color: "var(--wf-muted)", fontWeight: 600 }}>Ver ventas cerradas ({cerradas.length})</button>)}
+        : <button onClick={() => setVerCerradas(true)} style={{ ...linkBtn, color: "var(--wf-muted)", fontWeight: 600 }}>Ver ventas terminadas ({cerradas.length})</button>)}
       {puedoCrear && <div><button onClick={onNueva} style={linkBtn}>+ Nueva venta</button></div>}
     </div>
   );
@@ -199,6 +204,9 @@ function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase
   const nombreRecibo = (e) => `Recibo ${e.numero} - ${e.de_nombre}.pdf`;
 
   const listo = (entrega) => { onCambio(); setPaso({ tipo: "recibo", entrega }); };
+  const est = estadoEtapas({ venta, datos, diezmo, caja });
+  const [vista, setVista] = useVistaEtapa(est.actual);
+  const enLaActual = vista === est.actual || (vista === "entregar" && est.actual === "terminada");
 
   if (paso?.tipo === "recibir") return <VentanaRecibir venta={venta} hermano={paso.hermano} moneda={moneda} onCerrar={() => setPaso(null)} onListo={listo} />;
   if (paso?.tipo === "tesorero") return <VentanaTesorero venta={venta} enManos={r.enManos} moneda={moneda} onCerrar={() => setPaso(null)} onListo={listo} />;
@@ -225,8 +233,21 @@ function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase
   return (
     <ModalShell title={venta.nombre} icon={ShoppingBag} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
       <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
-        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre}{venta.precio ? ` · ${fm(venta.precio)} c/u` : ""}{encargado ? ` · Encargado: ${encargado}` : ""}{!abierta ? " · Cerrada" : ""}</div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 10 }}>
+        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre}{venta.precio ? ` · ${fm(venta.precio)} c/u` : ""}{encargado ? ` · Encargado: ${encargado}` : ""} · {ESTADO_ETAPA[est.actual]}</div>
+        <BarraEtapas etapas={est.etapas} actual={est.actual} vista={vista} onVer={setVista} />
+
+        {vista === "planificar" && (<>
+          <GuiaEtapa>Cada hermano se lleva su cantidad para vender y después entrega el dinero al encargado. Puedes agregar hermanos cuando quieras.</GuiaEtapa>
+          <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>Precio de cada uno: <b>{venta.precio ? fm(venta.precio) : "sin precio fijo"}</b><br />Encargado: <b>{encargado || "Nadie por ahora"}</b></div>
+          <div style={{ ...etiqueta, marginTop: 14 }}>Hermanos</div>
+          {!r.hermanos.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "10px 0" }}>Todavía no hay hermanos en esta venta.</div>}
+          {r.hermanos.map((h) => <div key={h.id} style={{ ...fila, cursor: "default" }}><span>{h.nombre}</span><span style={{ color: "var(--wf-muted)", fontSize: 13 }}>{Number(h.cantidad) ? `${Number(h.cantidad)} para vender` : "Sin cantidad"}</span></div>)}
+          {abierta && <button onClick={() => setPaso({ tipo: "hermano" })} style={linkBtn}>+ Agregar hermano</button>}
+          {!abierta && puedoCerrar && <button onClick={cambiarEstado} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 12 }}><Unlock size={14} /> Volver a abrir la venta</button>}
+        </>)}
+
+        {vista === "vender" && (<>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
           <div><div style={etiqueta}>Juntado</div><b style={{ fontSize: 24, color: C.verde }}>{fm(r.juntado)}</b></div>
           {r.meta > 0 && <div style={{ textAlign: "right" }}><div style={etiqueta}>Meta</div><b style={{ fontSize: 16 }}>{fm(r.meta)}</b></div>}
         </div>
@@ -249,6 +270,12 @@ function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase
         ))}
         {abierta && <button onClick={() => setPaso({ tipo: "hermano" })} style={linkBtn}>+ Agregar hermano</button>}
 
+        </>)}
+
+        {vista === "entregar" && (<>
+          {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.toca > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " (La venta sigue abierta: si ya tienes dinero puedes entregarlo.)" : ""}</GuiaEtapa>}
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, padding: "8px 10px", borderRadius: 10, background: "var(--wf-hover)" }}><span>En manos del encargado</span><b>{fm(r.enManos)}</b></div>
+          <TarjetaDiezmo venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
         {entregas.length > 0 && (<>
           <div style={{ ...etiqueta, marginTop: 16 }}>Recibos</div>
           {entregas.map((e) => (<div key={e.id}>
@@ -272,11 +299,16 @@ function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase
             )}
           </div>))}
         </>)}
-        <TarjetaDiezmo venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
+        </>)}
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
-      {r.enManos > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Landmark size={15} /> Entregar al tesorero · {fm(r.enManos)}</button>}
-      {puedoCerrar && <button onClick={cambiarEstado} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>{abierta ? <><Lock size={14} /> Cerrar venta</> : <><Unlock size={14} /> Volver a abrir</>}</button>}
+      {enLaActual && vista === "vender" && abierta && (puedoCerrar
+        ? <><button onClick={cambiarEstado} style={botonSiguiente}><Lock size={15} /> Siguiente: ya terminamos de vender →</button>
+            <PistaEtapa texto={r.hermanos.some((h) => h.meta && !h.completo) ? "Hay hermanos que todavía no entregan todo. Recíbeles antes de cerrar." : "Después solo falta entregar a tesorería."} /></>
+        : <PistaEtapa texto="Cuando todos entreguen, el líder cierra la venta." />)}
+      {vista === "entregar" && r.enManos > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={enLaActual && !(est.diezmoFalta > 0) ? botonSiguiente : { ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={15} /> Entregar al tesorero · {fm(r.enManos)}</button>}
+      {enLaActual && vista === "entregar" && est.actual !== "terminada" && <PistaEtapa texto={est.diezmoFalta > 0 ? "Primero pasa el diezmo; así lo que entregas al tesorero ya va sin él." : "Al entregar todo, la venta queda Terminada."} />}
+      {!enLaActual && <PistaEtapa volverA={est.actual} onVolver={() => setVista(est.actual)} />}
     </ModalShell>
   );
 }
@@ -393,6 +425,10 @@ function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, ig
   const totalPedido = (venta.productos || []).reduce((s, p) => s + (pedido[p.id] || 0) * Number(p.precio), 0);
   const cobra = miembros.find((m) => m.id === venta.encargado_id)?.nombre;
   const alTesorero = abierta ? 0 : porEntregarAlTesorero(venta, datos.entregas, datos.gastos);
+  const [pasoLocal, setPasoLocal] = useState(() => pasoGuardado(venta.id));
+  const est = estadoEtapas({ venta: { ...venta, vendido }, datos, diezmo, caja, paso: pasoLocal });
+  const [vista, setVista] = useVistaEtapa(est.actual);
+  const enLaActual = vista === est.actual || (vista === "entregar" && est.actual === "terminada");
 
   const tocar = async (p, cuanto) => {
     if (!abierta) return;
@@ -412,11 +448,11 @@ function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, ig
     </ModalShell>
   );
   if (paso?.tipo === "recibo") return (
-    <ModalShell title="Mesa cerrada" icon={Check} color={C.verde} onClose={onCerrar}>
+    <ModalShell title="Mesa cerrada" icon={Check} color={C.verde} onClose={() => setPaso(null)}>
       <p style={{ fontSize: 14, margin: "0 0 4px" }}>Entraron <b>{fm(paso.entrega.monto)}</b> a la caja {caja?.nombre}. Recibió {paso.entrega.para_nombre}.</p>
       <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 14px" }}>Recibo No. {paso.entrega.numero}.</p>
       <BotonesPdf nombre={`Cierre ${venta.nombre}.pdf`} armar={() => pdfReciboEntrega({ ...pdfBase, entrega: paso.entrega, venta: paso.venta, caja })} />
-      <button onClick={onCerrar} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>Listo</button>
+      <button onClick={() => setPaso(null)} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>Listo</button>
     </ModalShell>
   );
   if (paso === "productos") return <VentanaProductos venta={venta} moneda={moneda} usados={new Set(Object.keys(vendido).filter((k) => Number(vendido[k]) > 0))}
@@ -426,13 +462,31 @@ function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, ig
   if (paso === "cerrar") return <VentanaCerrarMesa venta={venta} total={t} moneda={moneda} onCerrar={() => setPaso(null)}
     onListo={(entrega, cierre) => { onCambio(); setPaso({ tipo: "recibo", entrega, venta: { ...venta, vendido, cierre, estado: "cerrada" } }); }} />;
 
+  const volverAAbrir = async () => { try { await cerrarVenta(venta.id, false); onCambio(); } catch (e) { setError(e.message); } };
   return (
     <ModalShell title={venta.nombre} icon={Store} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
       <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
-        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre} · Venta en mesa{cobra ? ` · Cobra: ${cobra}` : ""}{!abierta ? " · Cerrada" : ""}</div>
-        {abierta && puedoCerrar && <button onClick={() => setPaso("productos")} style={botonEditarPrecios}><Pencil size={13} /> Editar productos y precios</button>}
+        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre} · Venta en mesa{cobra ? ` · Cobra: ${cobra}` : ""} · {ESTADO_ETAPA[est.actual]}</div>
+        <BarraEtapas etapas={est.etapas} actual={est.actual} vista={vista} onVer={setVista} />
+
+        {vista === "planificar" && (<>
+          <GuiaEtapa>Esto se decidió al abrir la mesa. Los productos y precios se pueden cambiar mientras la mesa esté abierta.</GuiaEtapa>
+          <div style={etiqueta}>Productos</div>
+          {(venta.productos || []).map((p) => <div key={p.id} style={{ ...fila, cursor: "default" }}><span>{p.nombre}</span><b>{fm(p.precio)}</b></div>)}
+          {abierta && puedoCerrar && <button onClick={() => setPaso("productos")} style={botonEditarPrecios}><Pencil size={13} /> Editar productos y precios</button>}
+          <div style={{ ...etiqueta, marginTop: 16 }}>Quién cobra</div>
+          <div style={{ fontSize: 13.5, padding: "8px 0" }}>{cobra || "Nadie por ahora"}</div>
+          {!abierta && puedoCerrar && <button onClick={volverAAbrir} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 12 }}><Unlock size={14} /> Volver a abrir la mesa</button>}
+        </>)}
+
+        {vista === "comprar" && (<>
+          <GuiaEtapa>¿Compraron ingredientes o algo para la mesa? Anota cada compra con la foto de la factura. Si alguien les dio dinero para comprar, anótalo también.</GuiaEtapa>
+          <TarjetaInversion parte="comprar" venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
+        </>)}
+
+        {vista === "vender" && (<>
         {abierta ? (<>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, padding: "10px 12px", borderRadius: 14, background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 0, padding: "10px 12px", borderRadius: 14, background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)" }}>
             <div><div style={{ fontSize: 11, opacity: 0.8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Este cliente paga</div><b style={{ fontSize: 26 }}>{fm(totalPedido)}</b></div>
             <button onClick={() => setPedido({})} disabled={!totalPedido} style={{ border: "none", borderRadius: 10, padding: "9px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
               background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", opacity: totalPedido ? 1 : 0.5 }}>Siguiente cliente</button>
@@ -468,13 +522,39 @@ function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, ig
             {Number(venta.cierre.gasto) > 0 && <><br />Ingredientes: {fm(venta.cierre.gasto)} · Ganancia: <b>{fm(Number(venta.cierre.contado) - Number(venta.cierre.gasto))}</b></>}
           </div>
         )}
-        <TarjetaInversion venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
-        <TarjetaDiezmo venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
+        </>)}
+
+        {vista === "cerrar" && (<>
+          <GuiaEtapa>{abierta ? "Cuando terminen de vender, toca \"Cerrar la mesa\" en Vender: se cuenta el dinero y se firma." : "La mesa ya se cerró. Si sobró dinero para comprar o se le debe a alguien, devuélvelo aquí."}</GuiaEtapa>
+          {!abierta && <div style={{ ...etiqueta }}>Lo que se vendió</div>}
+          {!abierta && <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", fontSize: 14 }}><span>Total vendido</span><b style={{ color: C.verde }}>{fm(t.total)}</b></div>}
+          {venta.cierre && <div style={{ fontSize: 13, padding: "8px 10px", borderRadius: 10, background: "var(--wf-hover)" }}>Dinero contado: <b>{fm(venta.cierre.contado)}</b></div>}
+          <TarjetaInversion parte="cerrar" venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
+        </>)}
+
+        {vista === "entregar" && (<>
+          {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.toca > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " Primero hay que cerrar la mesa." : ""}</GuiaEtapa>}
+          {!abierta && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, padding: "8px 10px", borderRadius: 10, background: "var(--wf-hover)" }}><span>Por entregar al tesorero</span><b>{fm(alTesorero)}</b></div>}
+          <TarjetaDiezmo venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
+          {est.actual === "terminada" && <TarjetaInversion parte="cerrar" venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />}
+        </>)}
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
-      {abierta && <button onClick={() => setPaso("cerrar")} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Lock size={15} /> Cerrar la mesa</button>}
-      {alTesorero > 0 && <button onClick={() => setPaso("tesorero")} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={14} /> Entregar al tesorero · {fm(alTesorero)}</button>}
-      {!abierta && puedoCerrar && <button onClick={async () => { try { await cerrarVenta(venta.id, false); onCambio(); } catch (e) { setError(e.message); } }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Unlock size={14} /> Volver a abrir</button>}
+      {enLaActual && vista === "comprar" && (<>
+        <button onClick={() => { guardarPaso(venta.id, "vender"); setPasoLocal("vender"); }} style={botonSiguiente}>Siguiente: empezar a vender →</button>
+        <PistaEtapa texto="¿No compraron nada? Igual toca Siguiente." />
+      </>)}
+      {enLaActual && vista === "vender" && abierta && (<>
+        <button onClick={() => setPaso("cerrar")} style={botonSiguiente}><Lock size={15} /> Siguiente: cerrar la mesa y contar →</button>
+        <PistaEtapa texto="Se cuenta el dinero, firman las dos y entra a la caja." />
+      </>)}
+      {enLaActual && vista === "cerrar" && <PistaEtapa texto="Termina lo de arriba para pasar a Entregar." />}
+      {enLaActual && vista === "entregar" && alTesorero > 0 && <button onClick={() => setPaso("tesorero")} style={est.diezmoFalta > 0 ? { ...addBtnStyle, justifyContent: "center", marginTop: 8 } : botonSiguiente}><Landmark size={15} /> Entregar al tesorero · {fm(alTesorero)}{est.diezmoFalta > 0 ? "" : " →"}</button>}
+      {enLaActual && vista === "entregar" && est.actual !== "terminada" && <PistaEtapa texto={est.diezmoFalta > 0 ? "Primero pasa el diezmo; así lo que entregas al tesorero ya va sin él." : "Al entregar todo, la venta queda Terminada."} />}
+      {!enLaActual && <>
+        {vista === "entregar" && alTesorero > 0 && <button onClick={() => setPaso("tesorero")} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={14} /> Entregar al tesorero · {fm(alTesorero)}</button>}
+        <PistaEtapa volverA={est.actual} onVolver={() => setVista(est.actual)} />
+      </>}
     </ModalShell>
   );
 }
@@ -546,6 +626,10 @@ function VentanaPedidos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase,
   const listo = (entrega) => { onCambio(); setPaso({ tipo: "recibo", entrega }); };
   const yoNombre = miembros.find((m) => m.id === miId)?.nombre;
   const esYo = (h) => h.usuario_id === miId || (!!yoNombre && h.nombre === yoNombre);
+  const [pasoLocal, setPasoLocal] = useState(() => pasoGuardado(venta.id));
+  const est = estadoEtapas({ venta, datos, diezmo, caja, paso: pasoLocal });
+  const [vista, setVista] = useVistaEtapa(est.actual);
+  const avanzar = (p) => { guardarPaso(venta.id, p); setPasoLocal(p); };
 
   const mandarWhatsApp = async () => {
     const texto = textoWhatsAppPedidos(venta, r, moneda);
@@ -576,67 +660,121 @@ function VentanaPedidos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase,
   const ayudantes = (venta.ayudantes || []).map((id) => miembros.find((m) => m.id === id)?.nombre).filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
   const porEntregar = r.personas.filter((h) => h.tiene > 0);
 
+  const enLaActual = vista === est.actual || (vista === "entregar" && est.actual === "terminada");
+  const cerrarLaVenta = async () => {
+    const avisos = [];
+    if (r.porCobrar > 0) avisos.push(`Faltan ${fm(r.porCobrar)} por cobrar (se pueden seguir marcando como pagados).`);
+    if (porEntregar.length) avisos.push(`Todavía hay dinero por recoger de ${porEntregar.map((h) => h.nombre).join(", ")}: después de cerrar ya no se puede recibir.`);
+    if (!(await confirmDialog([...avisos, "Ya no se podrán anotar pedidos. Se puede volver a abrir."].join(" "), { titulo: "¿Cerrar la venta?", textoConfirmar: "Cerrar venta" }))) return;
+    try { await cerrarVenta(venta.id, true); onCambio(); } catch (e) { setError(e.message); }
+  };
+  const volverAAbrir = async () => { try { await cerrarVenta(venta.id, false); onCambio(); } catch (e) { setError(e.message); } };
+  const listaPorRecoger = porEntregar.map((h) => (
+    <div key={h.id} style={{ ...fila, cursor: "default" }}>
+      <span>{h.nombre}<small style={sub}>Cobró {fm(h.cobro)}{h.entrego ? ` · ya entregó ${fm(h.entrego)}` : ""}</small></span>
+      <button disabled={!abierta} onClick={() => setPaso({ tipo: "recibir", hermano: { ...h, falta: h.tiene, meta: 0 } })} style={{ ...pill(true), display: "flex", alignItems: "center", gap: 4, opacity: abierta ? 1 : 0.5 }}><HandCoins size={13} /> {esYo(h) ? "Pasar a la caja" : "Recibir"} {fm(h.tiene)}</button>
+    </div>
+  ));
+
   return (
     <ModalShell title={venta.nombre} icon={ClipboardList} color="var(--wf-brand-accent)" onClose={onCerrar} alto>
       <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
-        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre} · Por pedidos{encargada ? ` · Encargada: ${encargada}` : ""}{!abierta ? " · Cerrada" : ""}</div>
-        {abierta && puedoCerrar && <button onClick={() => setPaso({ tipo: "productos" })} style={botonEditarPrecios}><Pencil size={13} /> Editar productos y precios</button>}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginTop: 10 }}>
-          {[["Pedidos", r.pedidos.length, "var(--wf-heading)"], ["Cobrado", fm(r.cobrado), C.verde], ["Falta cobrar", fm(r.porCobrar), r.porCobrar > 0 ? C.rojo : "var(--wf-muted)"]].map(([k, v, col]) => (
-            <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 10 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
-          ))}
-        </div>
-        {r.preparar.length > 0 && (
-          <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 12, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
-            <div style={{ ...etiqueta, color: "var(--wf-text-2)" }}>Hay que preparar</div>
-            <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>{r.preparar.map((p) => `${p.cantidad} ${p.nombre}`).join(" · ")}</div>
+        <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{caja?.nombre} · Por pedidos{encargada ? ` · Encargada: ${encargada}` : ""} · {ESTADO_ETAPA[est.actual]}</div>
+        <BarraEtapas etapas={est.etapas} actual={est.actual} vista={vista} onVer={setVista} />
+
+        {vista === "planificar" && (<>
+          <GuiaEtapa>Esto se decidió al crear la venta. Los productos y precios se pueden cambiar mientras la venta esté abierta.</GuiaEtapa>
+          <div style={etiqueta}>Productos</div>
+          {(venta.productos || []).map((p) => <div key={p.id} style={{ ...fila, cursor: "default" }}><span>{p.nombre}</span><b>{fm(p.precio)}</b></div>)}
+          {abierta && puedoCerrar && <button onClick={() => setPaso({ tipo: "productos" })} style={botonEditarPrecios}><Pencil size={13} /> Editar productos y precios</button>}
+          <div style={{ ...etiqueta, marginTop: 16 }}>Encargada</div>
+          <div style={{ fontSize: 13.5, padding: "8px 0" }}>{encargada || "Nadie por ahora"}</div>
+          <div style={{ ...etiqueta, marginTop: 8 }}>Ayudantes</div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 13, padding: "8px 0" }}>
+            <span style={{ color: ayudantes.length ? "var(--wf-text)" : "var(--wf-muted)" }}>{ayudantes.length ? ayudantes.join(", ") : "Nadie más anota pedidos"}</span>
+            {puedoAyudantes && <button onClick={() => setPaso({ tipo: "ayudantes" })} style={{ ...pill(false), display: "flex", alignItems: "center", gap: 4 }}><UserPlus size={13} /> Elegir</button>}
           </div>
-        )}
-        {abierta && <button onClick={() => setPaso({ tipo: "pedido" })} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 12 }}><Plus size={16} /> Anotar pedido</button>}
-        <button onClick={mandarWhatsApp} disabled={!r.pedidos.length} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8, opacity: r.pedidos.length ? 1 : 0.5 }}><Send size={14} /> {copiado ? "Lista copiada: pégala en WhatsApp" : "Mandar lista por WhatsApp"}</button>
-
-        <div style={{ display: "flex", gap: 6, marginTop: 14, flexWrap: "wrap" }}>
-          {[["todos", `Todos (${r.pedidos.length})`], ["entregar", `Por entregar (${r.sinEntregar.length})`], ["pagar", `Falta pagar (${r.sinPagar.length})`]].map(([k, t]) => <button key={k} onClick={() => setFiltro(k)} style={pill(filtro === k)}>{t}</button>)}
-        </div>
-        {!lista.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "12px 0" }}>{r.pedidos.length ? "Nada aquí." : "Todavía no hay pedidos. Toca \"Anotar pedido\"."}</div>}
-        {lista.map((p) => (
-          <button key={p.id} onClick={() => setPaso({ tipo: "pedido", pedido: p })} style={{ ...fila, alignItems: "flex-start" }}>
-            <span style={{ minWidth: 0 }}>
-              <span style={{ fontWeight: 600 }}>{p.cliente}</span>
-              <small style={sub}>{textoPedido(p, venta.productos)}{p.entrega_id && nombrePersona[p.entrega_id] ? ` · lo lleva ${nombrePersona[p.entrega_id]}` : ""}</small>
-              <span style={{ display: "flex", gap: 5, marginTop: 5 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.entregado_en ? "#E3F3EE" : "var(--wf-hover)", color: p.entregado_en ? C.verde : "var(--wf-muted)" }}>{p.entregado_en ? "✓ Entregado" : "Sin entregar"}</span>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.pagado_en ? "#E3F3EE" : "#FCECEA", color: p.pagado_en ? C.verde : C.rojo }}>{p.pagado_en ? `✓ Pagado${nombrePersona[p.cobro_id] ? ` a ${nombrePersona[p.cobro_id]}` : ""}` : "Falta pagar"}</span>
-              </span>
-            </span>
-            <b style={{ whiteSpace: "nowrap" }}>{fm(p.total)}</b>
-          </button>
-        ))}
-
-        {porEntregar.length > 0 && (<>
-          <div style={{ ...etiqueta, marginTop: 16 }}>Dinero por entregar a la encargada</div>
-          {porEntregar.map((h) => (
-            <div key={h.id} style={{ ...fila, cursor: "default" }}>
-              <span>{h.nombre}<small style={sub}>Cobró {fm(h.cobro)}{h.entrego ? ` · ya entregó ${fm(h.entrego)}` : ""}</small></span>
-              <button onClick={() => setPaso({ tipo: "recibir", hermano: { ...h, falta: h.tiene, meta: 0 } })} style={{ ...pill(true), display: "flex", alignItems: "center", gap: 4 }}><HandCoins size={13} /> {esYo(h) ? "Pasar a la caja" : "Recibir"} {fm(h.tiene)}</button>
-            </div>
-          ))}
+          {!abierta && puedoCerrar && <button onClick={volverAAbrir} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 12 }}><Unlock size={14} /> Volver a abrir la venta</button>}
         </>)}
 
-        <TarjetaInversion venta={venta} datos={datos} cobrado={r.cobrado} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
-        <TarjetaDiezmo venta={venta} datos={datos} cobrado={r.cobrado} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
-        <div style={{ ...etiqueta, marginTop: 16 }}>Ayudantes</div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 13, padding: "8px 0" }}>
-          <span style={{ color: ayudantes.length ? "var(--wf-text)" : "var(--wf-muted)" }}>{ayudantes.length ? ayudantes.join(", ") : "Nadie más anota pedidos"}</span>
-          {puedoAyudantes && <button onClick={() => setPaso({ tipo: "ayudantes" })} style={{ ...pill(false), display: "flex", alignItems: "center", gap: 4 }}><UserPlus size={13} /> Elegir</button>}
-        </div>
+        {vista === "comprar" && (<>
+          <GuiaEtapa>¿Compraron algo para la venta? Anota cada compra con la foto de la factura. Si alguien les dio dinero para comprar, anótalo también.</GuiaEtapa>
+          <TarjetaInversion parte="comprar" venta={venta} datos={datos} cobrado={r.cobrado} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
+        </>)}
+
+        {vista === "vender" && (<>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+            {[["Pedidos", r.pedidos.length, "var(--wf-heading)"], ["Cobrado", fm(r.cobrado), C.verde], ["Falta cobrar", fm(r.porCobrar), r.porCobrar > 0 ? C.rojo : "var(--wf-muted)"]].map(([k, v, col]) => (
+              <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 10 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
+            ))}
+          </div>
+          {r.preparar.length > 0 && (
+            <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 12, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
+              <div style={{ ...etiqueta, color: "var(--wf-text-2)" }}>Hay que preparar</div>
+              <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>{r.preparar.map((p) => `${p.cantidad} ${p.nombre}`).join(" · ")}</div>
+            </div>
+          )}
+          {abierta && <button onClick={() => setPaso({ tipo: "pedido" })} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 10, padding: 12, fontWeight: 700 }}><Plus size={16} /> Anotar pedido</button>}
+          <button onClick={mandarWhatsApp} disabled={!r.pedidos.length} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8, opacity: r.pedidos.length ? 1 : 0.5 }}><Send size={14} /> {copiado ? "Lista copiada: pégala en WhatsApp" : "Mandar lista por WhatsApp"}</button>
+          <div style={{ display: "flex", gap: 6, marginTop: 14, flexWrap: "wrap" }}>
+            {[["todos", `Todos (${r.pedidos.length})`], ["entregar", `Por entregar (${r.sinEntregar.length})`], ["pagar", `Falta pagar (${r.sinPagar.length})`]].map(([k, t]) => <button key={k} onClick={() => setFiltro(k)} style={pill(filtro === k)}>{t}</button>)}
+          </div>
+          {!lista.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "12px 0" }}>{r.pedidos.length ? "Nada aquí." : "Todavía no hay pedidos. Toca \"Anotar pedido\"."}</div>}
+          {lista.map((p) => (
+            <button key={p.id} onClick={() => setPaso({ tipo: "pedido", pedido: p })} style={{ ...fila, alignItems: "flex-start" }}>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ fontWeight: 600 }}>{p.cliente}</span>
+                <small style={sub}>{textoPedido(p, venta.productos)}{p.entrega_id && nombrePersona[p.entrega_id] ? ` · lo lleva ${nombrePersona[p.entrega_id]}` : ""}</small>
+                <span style={{ display: "flex", gap: 5, marginTop: 5 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.entregado_en ? "#E3F3EE" : "var(--wf-hover)", color: p.entregado_en ? C.verde : "var(--wf-muted)" }}>{p.entregado_en ? "✓ Entregado" : "Sin entregar"}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.pagado_en ? "#E3F3EE" : "#FCECEA", color: p.pagado_en ? C.verde : C.rojo }}>{p.pagado_en ? `✓ Pagado${nombrePersona[p.cobro_id] ? ` a ${nombrePersona[p.cobro_id]}` : ""}` : "Falta pagar"}</span>
+                </span>
+              </span>
+              <b style={{ whiteSpace: "nowrap" }}>{fm(p.total)}</b>
+            </button>
+          ))}
+          {porEntregar.length > 0 && (<>
+            <div style={{ ...etiqueta, marginTop: 16 }}>Dinero por entregar a la encargada</div>
+            {listaPorRecoger}
+          </>)}
+        </>)}
+
+        {vista === "cerrar" && (<>
+          <GuiaEtapa>{abierta ? "Ya no se venden más. Recoge el dinero de quien cobró y, si sobró dinero para comprar, devuélvelo. Después cierra la venta." : "La venta está cerrada. Si sobró dinero para comprar o se le debe a alguien, devuélvelo aquí."}</GuiaEtapa>
+          {r.porCobrar > 0 && <div style={{ fontSize: 13, color: C.rojo, marginBottom: 8 }}>Faltan {fm(r.porCobrar)} por cobrar ({r.sinPagar.length} {r.sinPagar.length === 1 ? "pedido" : "pedidos"}). Se marcan como pagados en Vender.</div>}
+          <div style={etiqueta}>Dinero por recoger</div>
+          {porEntregar.length ? listaPorRecoger : <div style={{ fontSize: 13, color: C.verde, padding: "8px 0", fontWeight: 600 }}>✓ Ya se recogió todo lo cobrado</div>}
+          {!abierta && porEntregar.length > 0 && <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginTop: 6 }}>Para recibir este dinero hay que volver a abrir la venta.</div>}
+          {!abierta && porEntregar.length > 0 && puedoCerrar && <button onClick={volverAAbrir} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Unlock size={14} /> Volver a abrir para recibirlo</button>}
+          <TarjetaInversion parte="cerrar" venta={venta} datos={datos} cobrado={r.cobrado} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />
+        </>)}
+
+        {vista === "entregar" && (<>
+          {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.toca > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " (La venta sigue abierta: lo normal es entregar al final, pero si ya tienes dinero puedes entregarlo.)" : ""}</GuiaEtapa>}
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, padding: "8px 10px", borderRadius: 10, background: "var(--wf-hover)" }}><span>Por entregar al tesorero</span><b>{fm(alTesorero)}</b></div>
+          <TarjetaDiezmo venta={venta} datos={datos} cobrado={r.cobrado} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
+          {est.actual === "terminada" && <TarjetaInversion parte="cerrar" venta={venta} datos={datos} cobrado={r.cobrado} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} onCambio={onCambio} />}
+        </>)}
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
-      {alTesorero > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={14} /> Entregar al tesorero · {fm(alTesorero)}</button>}
-      {puedoCerrar && <button onClick={async () => {
-        if (abierta && !(await confirmDialog("Ya no se podrán anotar pedidos. Se puede volver a abrir.", { titulo: "¿Cerrar la venta?", textoConfirmar: "Cerrar venta" }))) return;
-        try { await cerrarVenta(venta.id, abierta); onCambio(); } catch (e) { setError(e.message); }
-      }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>{abierta ? <><Lock size={14} /> Cerrar venta</> : <><Unlock size={14} /> Volver a abrir</>}</button>}
+      {enLaActual && vista === "comprar" && (<>
+        <button onClick={() => avanzar("vender")} style={botonSiguiente}>Siguiente: empezar a vender →</button>
+        <PistaEtapa texto="¿No compraron nada? Igual toca Siguiente." />
+      </>)}
+      {enLaActual && vista === "vender" && (<>
+        <button onClick={() => avanzar("cerrar")} style={botonSiguiente}>Siguiente: ya terminamos de vender →</button>
+        <PistaEtapa texto={r.porCobrar > 0 ? `${r.sinPagar.length === 1 ? "Falta 1 pedido" : `Faltan ${r.sinPagar.length} pedidos`} por cobrar. Puedes seguir igual.` : null} />
+      </>)}
+      {enLaActual && vista === "cerrar" && abierta && (puedoCerrar
+        ? <><button onClick={cerrarLaVenta} style={botonSiguiente}><Lock size={15} /> Listo: cerrar la venta →</button>
+            <PistaEtapa texto={porEntregar.length || est.devolver || est.reembolsos.length ? "Primero termina lo de arriba." : "Después solo falta entregar a tesorería."} /></>
+        : <PistaEtapa texto="Cuando esté todo recogido, la líder cierra la venta." />)}
+      {enLaActual && vista === "entregar" && alTesorero > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={est.diezmoFalta > 0 ? { ...addBtnStyle, justifyContent: "center", marginTop: 8 } : botonSiguiente}><Landmark size={15} /> Entregar al tesorero · {fm(alTesorero)}{est.diezmoFalta > 0 ? "" : " →"}</button>}
+      {enLaActual && vista === "entregar" && est.actual !== "terminada" && <PistaEtapa texto={est.diezmoFalta > 0 ? "Primero pasa el diezmo; así lo que entregas al tesorero ya va sin él." : "Al entregar todo, la venta queda Terminada."} />}
+      {!enLaActual && <>
+        {vista === "entregar" && alTesorero > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={14} /> Entregar al tesorero · {fm(alTesorero)}</button>}
+        <PistaEtapa volverA={est.actual} onVolver={() => setVista(est.actual)} />
+      </>}
     </ModalShell>
   );
 }
@@ -797,6 +935,7 @@ export function VentanaVendedores({ caja, miembros, onCerrar, onListo }) {
   );
 }
 
+const botonSiguiente = { ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 13, fontSize: 15 };
 const botonEditarPrecios = { display: "inline-flex", alignItems: "center", gap: 5, marginTop: 6, background: "none", border: "none", padding: 0, color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" };
 
 // Editar productos y precios de una venta abierta (Eldin, 2026-12-17). Un producto que ya se vendió o

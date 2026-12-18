@@ -591,3 +591,50 @@ export async function anularGastoVenta(id, motivo) {
   const { error } = await supabase.rpc("finanzas_anular_gasto_venta", { p_id: id, p_motivo: motivo });
   err(error);
 }
+
+// ---------- Venta por etapas (Eldin, 2026-12-18) ----------
+// Una venta no se hace de una vez: Planificar → Comprar → Vender → Cerrar → Entregar a tesorería.
+// La etapa se calcula con lo que ya pasó (sin columna nueva). Solo dos toques que no dejan rastro en la base se
+// recuerdan en el equipo (localStorage): "empezamos a vender sin comprar nada" y "ya terminamos de vender"
+// (en pedidos, Cerrar pasa con la venta todavía abierta porque recibir el dinero de quien cobró lo pide).
+export const NOMBRE_ETAPA = { planificar: "Planificar", comprar: "Comprar", vender: "Vender", cerrar: "Cerrar", entregar: "Entregar", terminada: "Terminada" };
+export const ESTADO_ETAPA = { comprar: "Comprando", vender: "Vendiendo", cerrar: "Por cuadrar", entregar: "Falta entregar", terminada: "Terminada" };
+
+// "Cada hermano vende" no compra nada antes ni tiene cuentas que cuadrar: solo Planificar, Vender y Entregar.
+export const etapasDe = (modo) => (modo === "mesa" || modo === "pedidos")
+  ? ["planificar", "comprar", "vender", "cerrar", "entregar"]
+  : ["planificar", "vender", "entregar"];
+
+const clavePaso = (id) => `wf_venta_paso_${id}`;
+export function pasoGuardado(ventaId) { try { return localStorage.getItem(clavePaso(ventaId)) || null; } catch { return null; } }
+export function guardarPaso(ventaId, paso) { try { if (paso) localStorage.setItem(clavePaso(ventaId), paso); else localStorage.removeItem(clavePaso(ventaId)); } catch { /* sin almacenamiento */ } }
+
+// Todo lo que pide cada etapa, para la pantalla de la venta y para la lista.
+// paso: lo guardado en el equipo ("vender" = empezamos a vender, "cerrar" = ya terminamos de vender).
+export function estadoEtapas({ venta, datos, diezmo, caja, paso = null }) {
+  const modo = venta?.modo === "mesa" || venta?.modo === "pedidos" ? venta.modo : "hermanos";
+  const entregas = datos?.entregas || [], gastos = datos?.gastos || [];
+  const rp = modo === "pedidos" ? resumenPedidos(venta, datos?.pedidos, datos?.hermanos, entregas) : null;
+  const inv = resumenInversion(venta, entregas, gastos, rp?.cobrado || 0);
+  const d = diezmo && caja?.tipo !== "general" ? diezmoDeVenta(venta, entregas, inv, diezmo) : null;
+  const abierta = venta?.estado === "abierta";
+  const alTesorero = modo === "hermanos" ? resumenVenta(venta, datos?.hermanos, entregas).enManos
+    : modo === "mesa" && abierta ? 0 : porEntregarAlTesorero(venta, entregas, gastos);
+  const porRecoger = rp ? rp.personas.filter((h) => h.tiene > 0) : [];
+  const vendioAlgo = modo === "pedidos" ? rp.pedidos.length > 0
+    : modo === "mesa" ? totalMesa(venta).total > 0
+    : vivas(entregas).some((e) => e.venta_id === venta?.id && e.tipo === "hermano");
+  const devolver = inv.enManos > 0 && inv.origenes.some((o) => (o.cajaId ? o.puso - o.devuelto : o.puedeVolver) > 0);
+  const reembolsos = inv.enManos === 0 ? inv.seDebe : [];
+  const pendientesCerrar = porRecoger.length + (devolver ? 1 : 0) + reembolsos.length;
+  const diezmoFalta = d?.falta > 0 ? d.falta : 0;
+  let actual;
+  if (abierta) {
+    if (modo === "hermanos") actual = "vender";
+    else if (modo === "pedidos" && paso === "cerrar") actual = "cerrar";
+    else actual = vendioAlgo || paso === "vender" || paso === "cerrar" ? "vender" : "comprar";
+  } else if (modo !== "hermanos" && pendientesCerrar > 0) actual = "cerrar";
+  else if (diezmoFalta > 0 || alTesorero > 0) actual = "entregar";
+  else actual = "terminada";
+  return { modo, etapas: etapasDe(modo), actual, abierta, rp, inv, diezmo: d, diezmoFalta, alTesorero, porRecoger, devolver, reembolsos, pendientesCerrar, vendioAlgo };
+}
