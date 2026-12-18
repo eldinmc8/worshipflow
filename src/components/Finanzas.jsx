@@ -49,9 +49,13 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const cajas = useMemo(() => ordenarCajas(datos?.cajas), [datos]);
   const nombreCaja = useMemo(() => Object.fromEntries((datos?.cajas || []).map((c) => [c.id, c.nombre])), [datos]);
   const saldos = useMemo(() => saldosPorCaja(datos?.movimientos), [datos]);
-  const totalCajas = cajas.reduce((s, c) => s + (saldos[c.id] || 0), 0);
+  // Detalle de una caja (Eldin, 2026-12-18): al tocar una caja, todo lo de abajo (entró, salió, por tipo, movimientos) es solo de ella.
+  const [cajaVer, setCajaVer] = useState(null);
+  const cajaVista = cajaVer ? cajas.find((c) => c.id === cajaVer) : null;
+  const deLaCaja = (m) => !cajaVista || m.caja_id === cajaVista.id;
+  const totalCajas = cajaVista ? (saldos[cajaVista.id] || 0) : cajas.reduce((s, c) => s + (saldos[c.id] || 0), 0);
   const rango = rangoMes(mes.anio, mes.mes);
-  const resumen = useMemo(() => resumenPeriodo(datos?.movimientos, rangoMes(mes.anio, mes.mes)), [datos, mes]);
+  const resumen = useMemo(() => resumenPeriodo(datos?.movimientos, { ...rangoMes(mes.anio, mes.mes), cajaIds: cajaVer ? [cajaVer] : null }), [datos, mes, cajaVer]);
   const nombreDe = (id) => miembros.find((m) => m.id === id)?.nombre || "";
   const conteoAbierto = (datos?.conteos || []).find((c) => c.estado === "abierto");
   const fm = (v) => formatoMonto(v, moneda);
@@ -134,8 +138,14 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
             )}
 
             {!soloVentas && (<>
+            {cajaVista && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <span style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>Viendo solo: {cajaVista.nombre}</span>
+                <button onClick={() => setCajaVer(null)} style={{ ...pill(false), display: "flex", alignItems: "center", gap: 4 }}><X size={13} /> Ver todas las cajas</button>
+              </div>
+            )}
             <div style={card}>
-              <div style={etiqueta}>En caja</div>
+              <div style={etiqueta}>{cajaVista ? `En ${cajaVista.nombre}` : "En caja"}</div>
               <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em" }}>{fm(totalCajas)}</div>
               <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>
                 <div><div style={etiqueta}>Entró en {nombreMes(mes.anio, mes.mes).split(" ")[0].toLowerCase()}</div><b style={{ color: C.verde, fontSize: 16 }}>+ {fm(resumen.entro)}</b></div>
@@ -151,14 +161,17 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
             </div>
 
             <div style={card}>
-              <div style={etiqueta}>Cajas</div>
+              <div style={etiqueta}>Cajas <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>· toca una para ver su detalle</span></div>
               {cajas.map((c) => (
-                <div key={c.id} style={filaLista}>
+                <div key={c.id} role="button" tabIndex={0} aria-label={`Ver solo ${c.nombre}`} aria-pressed={cajaVer === c.id}
+                  onClick={() => { setCajaVer(cajaVer === c.id ? null : c.id); window.scrollTo?.({ top: 0, behavior: "smooth" }); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setCajaVer(cajaVer === c.id ? null : c.id); } }}
+                  style={{ ...filaLista, cursor: "pointer", background: cajaVer === c.id ? "color-mix(in srgb, var(--wf-brand-accent) 10%, transparent)" : "none", borderRadius: cajaVer === c.id ? 10 : 0 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     {c.tipo === "ayuda" ? <HeartHandshake size={17} color={C.azul} /> : c.tipo === "grupo" ? <Users size={17} color="#5661B3" /> : <Wallet size={17} color={C.verde} />}
                     <span>{c.nombre}<small style={sub}>{c.tipo === "ayuda" ? "Ofrenda de amor para quien lo necesita" : c.tipo === "general" ? "Diezmos y ofrendas" : c.ministerio_id ? `Grupo ${grupos.find((g) => g.id === c.ministerio_id)?.name || ""}` : ""}</small></span>
                   </span>
-                  <b>{fm(saldos[c.id] || 0)}</b>
+                  <span style={{ display: "flex", alignItems: "center", gap: 4 }}><b>{fm(saldos[c.id] || 0)}</b><ChevronRight size={15} color="var(--wf-muted)" /></span>
                 </div>
               )).flatMap((fila, i) => {
                 const c = cajas[i];
@@ -185,6 +198,15 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
 
             {!soloVentas && (<>
 
+            {cajaVista && resumen.gastos.length > 0 && (
+              <div style={card}>
+                <div style={etiqueta}>Lo que salió, por tipo</div>
+                {resumen.gastos.map((x) => (
+                  <div key={x.categoria} style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, marginTop: 10 }}><span>{x.categoria}</span><b style={{ color: C.rojo }}>{fm(x.total)}</b></div>
+                ))}
+              </div>
+            )}
+
             {resumen.ingresos.length > 0 && (
               <div style={card}>
                 <div style={etiqueta}>Lo que entró, por tipo</div>
@@ -198,15 +220,15 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
             )}
 
             <div style={card}>
-              <div style={etiqueta}>Movimientos de {nombreMes(mes.anio, mes.mes).split(" ")[0].toLowerCase()}</div>
-              {!resumen.movimientos.length && !datos.movimientos.some((m) => m.anulado_en && m.fecha >= rango.desde && m.fecha <= rango.hasta) && (
+              <div style={etiqueta}>Movimientos de {nombreMes(mes.anio, mes.mes).split(" ")[0].toLowerCase()}{cajaVista ? ` · ${cajaVista.nombre}` : ""}</div>
+              {!resumen.movimientos.length && !datos.movimientos.some((m) => m.anulado_en && deLaCaja(m) && m.fecha >= rango.desde && m.fecha <= rango.hasta) && (
                 <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "12px 0" }}>Todavía no hay nada anotado este mes.</div>
               )}
-              {datos.movimientos.filter((m) => m.fecha >= rango.desde && m.fecha <= rango.hasta).sort((a, b) => (a.fecha !== b.fecha ? (a.fecha < b.fecha ? 1 : -1) : (b.numero || 0) - (a.numero || 0))).map((m) => (
+              {datos.movimientos.filter((m) => deLaCaja(m) && m.fecha >= rango.desde && m.fecha <= rango.hasta).sort((a, b) => (a.fecha !== b.fecha ? (a.fecha < b.fecha ? 1 : -1) : (b.numero || 0) - (a.numero || 0))).map((m) => (
                 <button key={m.id} onClick={() => setVentana({ tipo: "detalle", mov: m })} style={{ ...filaLista, width: "100%", background: "none", border: "none", borderBottom: "1px solid var(--wf-divider)", cursor: "pointer", textAlign: "left", fontFamily: "inherit", color: "inherit", opacity: m.anulado_en ? 0.5 : 1 }}>
                   <span style={{ minWidth: 0 }}>
                     <span style={{ textDecoration: m.anulado_en ? "line-through" : "none" }}>{m.categoria || (m.tipo === "ingreso" ? "Ingreso" : "Gasto")}</span>
-                    <small style={sub}>{fechaCorta(m.fecha)}{cajas.length > 1 ? ` · ${nombreCaja[m.caja_id] || ""}` : ""}{m.conteo_id ? " · contada por 2" : ""}{m.recibo_path ? " · recibo" : ""}{m.anulado_en ? " · anulado" : ""}</small>
+                    <small style={sub}>{fechaCorta(m.fecha)}{cajas.length > 1 && !cajaVista ? ` · ${nombreCaja[m.caja_id] || ""}` : ""}{m.conteo_id ? " · contada por 2" : ""}{m.recibo_path ? " · recibo" : ""}{m.anulado_en ? " · anulado" : ""}</small>
                   </span>
                   <b style={{ color: m.tipo === "ingreso" ? C.verde : C.rojo, whiteSpace: "nowrap" }}>{m.tipo === "ingreso" ? "+" : "−"} {fm(m.monto)}</b>
                 </button>
@@ -237,7 +259,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
         </ModalShell>
       )}
       {ventana?.tipo === "reporte" && datos && (
-        <VentanaReporte movimientos={datos.movimientos} cajas={cajas} moneda={moneda} pdfBase={pdfBase} mesInicial={mes} onCerrar={() => setVentana(null)} />
+        <VentanaReporte movimientos={datos.movimientos} cajas={cajas} moneda={moneda} pdfBase={pdfBase} mesInicial={mes} cajaInicial={cajaVer} onCerrar={() => setVentana(null)} />
       )}
       {ventana?.tipo === "nuevaVenta" && (
         <VentanaNuevaVenta cajas={cajasCrear} miembros={miembros} miId={miId} ventas={ventas.ventas}
@@ -477,12 +499,12 @@ function AgregarLinea({ cajas, onAgregar }) {
 }
 
 // ---------- Reporte PDF ----------
-function VentanaReporte({ movimientos, cajas, moneda, pdfBase, mesInicial, onCerrar }) {
+function VentanaReporte({ movimientos, cajas, moneda, pdfBase, mesInicial, cajaInicial = null, onCerrar }) {
   const hoy = todayLocal();
   const [periodo, setPeriodo] = useState("mes");
   const [desde, setDesde] = useState(rangoMes(mesInicial.anio, mesInicial.mes).desde);
   const [hasta, setHasta] = useState(hoyIso());
-  const [cajaId, setCajaId] = useState("todas");
+  const [cajaId, setCajaId] = useState(cajaInicial || "todas");
   const [detalle, setDetalle] = useState(true);
   const anterior = new Date(mesInicial.anio, mesInicial.mes - 1, 1);
   const opciones = {
