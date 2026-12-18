@@ -238,6 +238,19 @@ export function resumenVenta(venta, hermanos, entregas) {
   return { hermanos: filas, juntado, meta, alTesorero, enManos: Math.max(0, Math.round((juntado - alTesorero) * 100) / 100), cantidad: filas.reduce((s, f) => s + (Number(f.cantidad) || 0), 0) };
 }
 
+// Lo que la encargada todavía tiene en la mano para entregar al tesorero: lo que entró de la venta
+// (hermanos y cierre de la mesa) menos lo ya entregado y lo que se pagó con ese dinero (gastos de la
+// venta, ingredientes de la mesa, devolverle al hermano lo que puso).
+export function porEntregarAlTesorero(venta, entregas, gastos) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const mias = vivas(entregas).filter((e) => e.venta_id === venta?.id);
+  const suma = (arr) => arr.reduce((s, x) => s + Number(x.monto || 0), 0);
+  const entro = suma(mias.filter((e) => e.tipo === "hermano" || e.tipo === "mesa"));
+  const pagado = suma((gastos || []).filter((g) => g.venta_id === venta?.id && !g.anulado_en && g.de_la_venta))
+    + suma(mias.filter((e) => e.tipo === "reembolso")) + (Number(venta?.cierre?.gasto) || 0);
+  return Math.max(0, r2(entro - pagado - suma(mias.filter((e) => e.tipo === "tesorero"))));
+}
+
 export async function cargarVentas() {
   const [ventas, hermanos, entregas, pedidos, gastos] = await Promise.all([
     supabase.from("finanzas_ventas").select("*").order("creado_en", { ascending: false }),

@@ -181,3 +181,24 @@ describe("resumenInversion (Eldin, 2026-12-18)", async () => {
     expect((await pdfReciboEntrega({ iglesia: "Iglesia", moneda: "Q", entrega: entregas[0], venta, caja: { nombre: "Caja general" } })).size).toBeGreaterThan(1500);
   });
 });
+
+describe("porEntregarAlTesorero (prueba de todos los flujos, 2026-12-18)", async () => {
+  const { porEntregarAlTesorero } = await import("../finanzas.js");
+  it("resta lo que se pagó con el dinero de la venta y lo ya entregado", () => {
+    const venta = { id: "v" };
+    const entregas = [
+      { venta_id: "v", tipo: "hermano", monto: 225 },
+      { venta_id: "v", tipo: "inversion", monto: 200 },
+      { venta_id: "v", tipo: "reembolso", monto: 150 },
+      { venta_id: "v", tipo: "tesorero", monto: 10 },
+      { venta_id: "v", tipo: "hermano", monto: 99, anulada_en: "2026-12-18" },
+    ];
+    const gastos = [{ venta_id: "v", monto: 60, de_la_venta: true }, { venta_id: "v", monto: 150 }, { venta_id: "v", monto: 5, de_la_venta: true, anulado_en: "x" }];
+    expect(porEntregarAlTesorero(venta, entregas, gastos)).toBe(5);
+  });
+  it("en la mesa cuenta el cierre y quita los ingredientes", () => {
+    const venta = { id: "m", cierre: { contado: 25, gasto: 5 } };
+    expect(porEntregarAlTesorero(venta, [{ venta_id: "m", tipo: "mesa", monto: 25 }], [])).toBe(20);
+    expect(porEntregarAlTesorero(venta, [{ venta_id: "m", tipo: "mesa", monto: 25 }, { venta_id: "m", tipo: "tesorero", monto: 20 }], [])).toBe(0);
+  });
+});
