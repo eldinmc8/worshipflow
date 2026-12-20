@@ -47,6 +47,8 @@ function slugify(texto: string): string {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Mismo formato que src/lib/telefonoWhatsapp.js (telefonoValido) y la tabla contactos_whatsapp: + y de 8 a 15 dígitos.
+const TELEFONO_RE = /^\+[1-9][0-9]{7,14}$/;
 // Cualquier zona horaria válida del mundo (2026-11-09, antes solo 9 fijas: faltaba Venezuela, etc.).
 // La base vuelve a comprobarla (trigger wf_validar_zona_horaria); si no es válida, la de siempre.
 function zonaValida(zona: unknown): zona is string {
@@ -94,7 +96,7 @@ Deno.serve(async (req: Request) => {
 
     // Con Google (2026-11-26): quien ya entró con Google (o con una cuenta sin iglesia) crea su iglesia con ESA
     // sesión: el correo sale de la sesión (no del formulario) y no hace falta contraseña. Ver src/SinIglesia.jsx.
-    let usuarioSesion: { id: string; email?: string } | null = null;
+    let usuarioSesion: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null = null;
     if (body.con_sesion) {
       const authHeader = req.headers.get("Authorization") || "";
       const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -109,6 +111,11 @@ Deno.serve(async (req: Request) => {
     const adminNombre = String(body.admin_nombre || "").trim();
     const adminEmail = usuarioSesion ? String(usuarioSesion.email).trim().toLowerCase() : String(body.admin_email || "").trim().toLowerCase();
     const adminPassword = String(body.admin_password || "");
+    // WhatsApp de quien crea la iglesia (Eldin, 2026-12-20): la app lo pide siempre (+50239816407). Si viene mal escrito
+    // se rechaza; si no viene (una versión vieja de la app guardada en el teléfono), la iglesia se crea igual. Con correo
+    // confirmado también viaja en user_metadata (CrearIglesia.jsx lo pone al registrarse).
+    const telefono = String(body.telefono || usuarioSesion?.user_metadata?.telefono || "").replace(/[\s()-]/g, "");
+    if (telefono && !TELEFONO_RE.test(telefono)) return json({ error: "Revisa tu número de WhatsApp: escríbelo con el código de tu país." }, 400);
 
     if (!iglesiaNombre) return json({ error: "El nombre de la iglesia es obligatorio." }, 400);
     if (!adminNombre) return json({ error: "Tu nombre es obligatorio." }, 400);
@@ -187,6 +194,18 @@ Deno.serve(async (req: Request) => {
       if (!usuarioSesion) await admin.auth.admin.deleteUser(userId); // la cuenta de Google es de la persona: no se borra
       await admin.from("iglesias").delete().eq("id", iglesia.id);
       return await fallar("No se pudo guardar el usuario: " + insertError.message, 400);
+    }
+
+    // 3b) Su WhatsApp, en una tabla que solo ven la persona y el super admin (no en usuarios: esa la lee toda la
+    // iglesia). Si falla (por ejemplo, si todavía no se corrió la migración), la iglesia se crea igual.
+    if (telefono) {
+      try {
+        const { error: errTelefono } = await admin.from("contactos_whatsapp")
+          .upsert({ usuario_id: userId, iglesia_id: iglesia.id, telefono }, { onConflict: "usuario_id" });
+        if (errTelefono) console.error(`WhatsApp no se guardó para iglesia ${iglesia.id}:`, errTelefono);
+      } catch (e) {
+        console.error(`WhatsApp no se guardó para iglesia ${iglesia.id}:`, e);
+      }
     }
 
     // 4) Sembrar los 5 roles de fábrica para esta iglesia -- a diferencia de los 3 pasos de arriba,

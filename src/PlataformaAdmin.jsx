@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Shield, Copy, RefreshCw, KeyRound, Power, Radio, Search, Users, Music, CalendarDays, Tv, ChevronRight, AlertTriangle, CheckCircle2, Circle, Mail, Sparkles, Link2, Bot, LayoutGrid, Eye, Trash2, X, Star } from "lucide-react";
+import { ArrowLeft, Shield, Copy, RefreshCw, KeyRound, Power, Radio, Search, Users, Music, CalendarDays, Tv, ChevronRight, AlertTriangle, CheckCircle2, Circle, Mail, Sparkles, Link2, Bot, LayoutGrid, Eye, Trash2, X, Star, MessageCircle } from "lucide-react";
 import { createPortal } from "react-dom";
 import { supabase, callUsersFunction } from "./lib/supabaseClient.js";
 import { showToast } from "./lib/toast.js";
@@ -12,6 +12,7 @@ import { ESTADOS_SALUD, estadoSalud, alertasIglesia, pasosArranque, ultimaActivi
 import { useCerrarConAtras } from "./lib/atras.js";
 import { listarOpiniones, revisarOpinion } from "./lib/opiniones.js";
 import { Estrellas } from "./components/BurbujaOpinion.jsx";
+import { enlaceWhatsApp, mensajeBienvenidaWhatsApp, mostrarTelefono } from "./lib/telefonoWhatsapp.js";
 const cardStyle = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "14px 16px", marginBottom: 12 };
 const ghostBtn = { background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "7px 11px", fontSize: 12, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontFamily: "inherit" };
 const dangerBtn = { ...ghostBtn, color: "#C23B32" };
@@ -51,6 +52,18 @@ function Dato({ icon: Icon, color, valor, label, extra }) {
   );
 }
 
+// Botón verde para escribirle por WhatsApp a quien creó la iglesia (Eldin, 2026-12-20), con el mensaje ya escrito.
+function BotonWhatsapp({ telefono, nombre, iglesia }) {
+  if (!telefono) return null;
+  return (
+    <a href={enlaceWhatsApp(telefono, mensajeBienvenidaWhatsApp(nombre, iglesia))} target="_blank" rel="noopener noreferrer"
+      aria-label={`Escribirle por WhatsApp a ${nombre || "el administrador"}`}
+      style={{ ...ghostBtn, textDecoration: "none", color: "#1F8A73", background: "rgba(31,138,115,0.10)", border: "1px solid rgba(31,138,115,0.30)", padding: "4px 9px" }}>
+      <MessageCircle size={13} /> {mostrarTelefono(telefono)}
+    </a>
+  );
+}
+
 // Consola general de WorshipFlow (solo super admin). Un perfil por iglesia con su ACTIVIDAD (cuándo entraron,
 // si agregan canciones, gente o eventos, cuándo transmitieron) para que ninguna iglesia fundadora se quede
 // sin usar la app — nunca muestra el contenido (letras, setlists, mensajes). Más las acciones de soporte.
@@ -59,6 +72,7 @@ export default function PlataformaAdmin({ onExit }) {
   const [resumen, setResumen] = useState([]);
   const [sinActividad, setSinActividad] = useState(false); // falta correr la migración de la consola
   const [usuariosBasicos, setUsuariosBasicos] = useState([]);
+  const [telefonos, setTelefonos] = useState(() => new Map()); // usuario_id → WhatsApp (solo el super admin lo ve)
   const [abierta, setAbierta] = useState(null); // id de la iglesia cuyo perfil se está viendo
   useCerrarConAtras(!!abierta, () => setAbierta(null)); // atrás regresa a la lista (con el mismo filtro y búsqueda)
   const [filtro, setFiltro] = useState("atencion");
@@ -72,8 +86,10 @@ export default function PlataformaAdmin({ onExit }) {
       supabase.from("usuarios").select("id, nombre, email, rol, iglesia_id"),
       supabase.rpc("planes_plataforma"),
       supabase.rpc("en_vivo_plataforma"), // quién transmite ahora (si la migración no corrió, la consola sigue sin el detalle)
-    ]).then(([res, igl, usr, pla, vivo]) => {
+      supabase.from("contactos_whatsapp").select("usuario_id, telefono"), // si la migración no corrió, sin teléfonos
+    ]).then(([res, igl, usr, pla, vivo, tel]) => {
       setUsuariosBasicos(ordenarPor(usr.data, (u) => u.nombre));
+      setTelefonos(new Map((tel.error ? [] : tel.data || []).map((t) => [t.usuario_id, t.telefono])));
       // Planes de suscripción (si la migración de planes ya corrió; si no, la consola sigue igual).
       const planes = new Map((pla.error ? [] : pla.data || []).map((p) => [p.iglesia_id, p]));
       const enVivo = new Map((vivo.error ? [] : vivo.data || []).map((v) => [v.iglesia_id, v]));
@@ -98,7 +114,7 @@ export default function PlataformaAdmin({ onExit }) {
 
   const iglesia = abierta ? resumen.find((r) => r.id === abierta) : null;
   if (iglesia) {
-    return <PerfilIglesia r={iglesia} sinActividad={sinActividad} usuariosBasicos={usuariosBasicos.filter((u) => u.iglesia_id === iglesia.id)} onVolver={() => setAbierta(null)} onCambio={cargar} onBorrada={() => { setAbierta(null); cargar(); }} />;
+    return <PerfilIglesia r={iglesia} sinActividad={sinActividad} usuariosBasicos={usuariosBasicos.filter((u) => u.iglesia_id === iglesia.id)} telefonos={telefonos} onVolver={() => setAbierta(null)} onCambio={cargar} onBorrada={() => { setAbierta(null); cargar(); }} />;
   }
 
   return (
@@ -114,7 +130,7 @@ export default function PlataformaAdmin({ onExit }) {
       </div>
 
       {cargando ? <div style={{ fontSize: 13, color: "var(--wf-faint)" }}>Cargando…</div> : (
-        <ListaIglesias resumen={resumen} sinActividad={sinActividad} usuariosBasicos={usuariosBasicos}
+        <ListaIglesias resumen={resumen} sinActividad={sinActividad} usuariosBasicos={usuariosBasicos} telefonos={telefonos}
           filtro={filtro} setFiltro={setFiltro} busqueda={busqueda} setBusqueda={setBusqueda} onAbrir={setAbierta} />
       )}
     </div>
@@ -183,7 +199,7 @@ function OpinionesUsuarios({ resumen, usuariosBasicos }) {
 // Iglesias nuevas de la semana (Eldin, 2026-12-07): para escribirles a mano. Muestra el correo de sus administradores
 // y si ya proyectaron alguna vez. El correo automático del día 3 (función ayuda-primer-culto) solo va a las que no.
 const ASUNTO_AYUDA = "¿Te ayudo con tu primer culto en WorshipFlow?";
-function NuevasDeLaSemana({ resumen, usuariosBasicos, onAbrir }) {
+function NuevasDeLaSemana({ resumen, usuariosBasicos, telefonos, onAbrir }) {
   const hace7 = Date.now() - 7 * 86400000;
   const nuevas = ordenarPor(resumen.filter((r) => r.creada && new Date(r.creada).getTime() >= hace7), (r) => r.nombre);
   const adminsDe = (id) => ordenarPor(usuariosBasicos.filter((u) => u.iglesia_id === id && u.rol === "admin" && u.email), (u) => u.nombre);
@@ -223,9 +239,10 @@ function NuevasDeLaSemana({ resumen, usuariosBasicos, onAbrir }) {
             <span style={{ flex: "1 1 100%", display: "flex", gap: 6, flexWrap: "wrap", paddingLeft: 40 }}>
               {admins.length === 0 && <span style={{ fontSize: 12, color: "var(--wf-faint)" }}>Sin administrador con correo</span>}
               {admins.map((u) => (
-                <span key={u.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <span key={u.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                   <a href={`mailto:${u.email}?subject=${encodeURIComponent(ASUNTO_AYUDA)}`} style={{ fontSize: 12.5, color: "#2F5FA8", fontWeight: 600 }}>{u.nombre ? `${u.nombre} · ` : ""}{u.email}</a>
                   <button onClick={() => copiar(u.email)} aria-label={`Copiar ${u.email}`} style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: "var(--wf-muted)", display: "flex" }}><Copy size={12} /></button>
+                  <BotonWhatsapp telefono={telefonos?.get(u.id)} nombre={u.nombre} iglesia={r.nombre} />
                 </span>
               ))}
             </span>
@@ -236,7 +253,7 @@ function NuevasDeLaSemana({ resumen, usuariosBasicos, onAbrir }) {
   );
 }
 
-function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFiltro, busqueda, setBusqueda, onAbrir }) {
+function ListaIglesias({ resumen, sinActividad, usuariosBasicos, telefonos, filtro, setFiltro, busqueda, setBusqueda, onAbrir }) {
   const ahora = Date.now();
   const conSalud = useMemo(() => resumen.map((r) => ({ r, estado: estadoSalud(r, ahora), alertas: sinActividad ? [] : alertasIglesia(r, ahora) })), [resumen, sinActividad, ahora]);
   const vivo = conSalud.filter((x) => x.r.en_vivo_ahora).sort((a, b) => a.r.nombre.localeCompare(b.r.nombre, "es"));
@@ -309,7 +326,7 @@ function ListaIglesias({ resumen, sinActividad, usuariosBasicos, filtro, setFilt
       </div>
 
       {/* Nuevas esta semana: cerrada en una línea, debajo del resumen (Eldin, 2026-12-07). */}
-      <NuevasDeLaSemana resumen={resumen} usuariosBasicos={usuariosBasicos} onAbrir={onAbrir} />
+      <NuevasDeLaSemana resumen={resumen} usuariosBasicos={usuariosBasicos} telefonos={telefonos} onAbrir={onAbrir} />
       <OpinionesUsuarios resumen={resumen} usuariosBasicos={usuariosBasicos} />
 
       {/* Filtros y búsqueda */}
@@ -620,7 +637,7 @@ function PlanIglesia({ r, onCambio }) {
   );
 }
 
-function PerfilIglesia({ r, sinActividad, usuariosBasicos, onVolver, onCambio, onBorrada }) {
+function PerfilIglesia({ r, sinActividad, usuariosBasicos, telefonos, onVolver, onCambio, onBorrada }) {
   const [equipo, setEquipo] = useState(null);
   const [busy, setBusy] = useState(false);
   const ahora = Date.now();
@@ -814,6 +831,7 @@ function PerfilIglesia({ r, sinActividad, usuariosBasicos, onVolver, onCambio, o
               <div style={{ fontSize: 13.5, fontWeight: 600 }}>{u.nombre} {u.rol === "admin" && <span style={{ fontSize: 10.5, fontWeight: 700, color: "#E8821E", marginLeft: 4 }}>ADMIN</span>}</div>
               <div style={{ fontSize: 11.5, color: "var(--wf-muted)" }}>{u.email}{u.ultimo_ingreso !== undefined && ` · entró ${haceCuanto(u.ultimo_ingreso)}`}</div>
             </div>
+            <BotonWhatsapp telefono={telefonos?.get(u.id)} nombre={u.nombre} iglesia={r.nombre} />
             <button disabled={busy} onClick={() => resetearPassword(u)} style={{ ...ghostBtn, opacity: busy ? 0.5 : 1 }}><KeyRound size={13} /> Nueva contraseña</button>
             <button disabled={busy} onClick={() => corregirCorreo(u)} style={{ ...ghostBtn, opacity: busy ? 0.5 : 1 }}><Mail size={13} /> Corregir correo</button>
           </div>

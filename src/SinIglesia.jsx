@@ -5,6 +5,8 @@ import { callUsersFunction } from "./lib/supabaseClient.js";
 import MarkCircle from "./MarkCircle.jsx";
 import CodigoDelEnlace, { mensajeErrorCodigo } from "./components/CodigoDelEnlace.jsx";
 import { nombreSugerido, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
+import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
+import { armarTelefono, paisSugerido, separarTelefono } from "./lib/telefonoWhatsapp.js";
 
 const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 8, padding: "10px 12px", fontSize: 14, color: "var(--wf-text)", outline: "none", boxSizing: "border-box", fontFamily: "inherit" };
 const labelStyle = { fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 4, display: "block" };
@@ -24,6 +26,11 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
   const [zonaHoraria, setZonaHoraria] = useState(() => meta.zona_horaria || zonaDelDispositivo() || "Etc/GMT+6");
   const [adminNombre, setAdminNombre] = useState(() => nombreSugerido(session?.user));
   const [codigo, setCodigo] = useState(codigoInicial || String(meta.codigo_invitacion || ""));
+  // WhatsApp (Eldin, 2026-12-20): si lo escribió en Crear mi iglesia viene en user_metadata; con Google se pide aquí.
+  const telGuardado = separarTelefono(meta.telefono, paisSugerido(zonaHoraria));
+  const [paisManual, setPaisManual] = useState(() => (meta.telefono ? telGuardado.pais : ""));
+  const paisTel = paisManual || paisSugerido(zonaHoraria);
+  const [telefono, setTelefono] = useState(() => telGuardado.numero);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
 
@@ -31,6 +38,8 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
     e.preventDefault();
     if (!iglesiaNombre.trim()) { setError("Escribe el nombre de la iglesia."); return; }
     if (!adminNombre.trim()) { setError("Escribe tu nombre."); return; }
+    const tel = armarTelefono(paisTel, telefono);
+    if (tel.error) { setError(tel.error); return; }
     setCargando(true); setError("");
     try {
       await callUsersFunction("crear-iglesia", {
@@ -39,6 +48,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
         iglesia_nombre: iglesiaNombre.trim(),
         zona_horaria: zonaHoraria,
         admin_nombre: adminNombre.trim(),
+        telefono: tel.telefono,
       });
       olvidarPedidoCrear();
       onCreada();
@@ -103,6 +113,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
               <span style={labelStyle}>Tu nombre</span>
               <input required placeholder="Ej. María López" value={adminNombre} onChange={(e) => setAdminNombre(e.target.value)} style={inputStyle} />
             </div>
+            <CampoWhatsapp pais={paisTel} onPais={setPaisManual} numero={telefono} onNumero={setTelefono} estiloCampo={inputStyle} estiloLabel={labelStyle} />
             <CodigoDelEnlace codigo={codigo} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigo(""); setError(""); }} />
             {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
             <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas con 14 días gratis del plan Iglesia completo, sin tarjeta. Después pasas solo al plan Gratis.</div>

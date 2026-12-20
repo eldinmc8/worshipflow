@@ -9,6 +9,8 @@ import CodigoDelEnlace, { mensajeErrorCodigo } from "./components/CodigoDelEnlac
 import { GoogleIcon } from "./Login.jsx";
 import ComentariosUsuarios from "./components/ComentariosUsuarios.jsx";
 import { guardarPedidoCrear, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
+import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
+import { armarTelefono, paisSugerido } from "./lib/telefonoWhatsapp.js";
 
 const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 8, padding: "10px 12px", fontSize: 14, color: "var(--wf-text)", outline: "none", boxSizing: "border-box" };
 const labelStyle = { fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 4, display: "block" };
@@ -31,6 +33,11 @@ export default function CrearIglesia() {
   const [adminNombre, setAdminNombre] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
+  // WhatsApp (Eldin, 2026-12-20): obligatorio, para acompañar a cada iglesia nueva. El país sale de la zona horaria
+  // hasta que la persona elija otro.
+  const [paisManual, setPaisManual] = useState("");
+  const paisTel = paisManual || paisSugerido(zonaHoraria);
+  const [telefono, setTelefono] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [listo, setListo] = useState(false);
@@ -44,6 +51,8 @@ export default function CrearIglesia() {
 
   const submit = async (e) => {
     e.preventDefault();
+    const tel = armarTelefono(paisTel, telefono);
+    if (tel.error) { setError(tel.error); return; }
     const errPassword = validarPassword(adminPassword);
     if (errPassword) { setError(errPassword); return; }
     setLoading(true); setError("");
@@ -51,7 +60,7 @@ export default function CrearIglesia() {
     const { data, error: errSignUp } = await supabase.auth.signUp({
       email, password: adminPassword,
       options: {
-        data: { nombre: adminNombre.trim(), iglesia_nombre: iglesiaNombre.trim(), zona_horaria: zonaHoraria, codigo_invitacion: codigoInvitacion.trim() },
+        data: { nombre: adminNombre.trim(), iglesia_nombre: iglesiaNombre.trim(), zona_horaria: zonaHoraria, codigo_invitacion: codigoInvitacion.trim(), telefono: tel.telefono },
         emailRedirectTo: window.location.origin,
       },
     });
@@ -69,7 +78,7 @@ export default function CrearIglesia() {
       try {
         await callUsersFunction("crear-iglesia", {
           con_sesion: true, codigo_invitacion: codigoInvitacion.trim(), iglesia_nombre: iglesiaNombre.trim(),
-          zona_horaria: zonaHoraria, admin_nombre: adminNombre.trim(),
+          zona_horaria: zonaHoraria, admin_nombre: adminNombre.trim(), telefono: tel.telefono,
         });
         olvidarPedidoCrear();
         setListo(true);
@@ -156,6 +165,7 @@ export default function CrearIglesia() {
             <span style={labelStyle}>Tu nombre</span>
             <input required placeholder="Ej. María López" value={adminNombre} onChange={(e) => setAdminNombre(e.target.value)} style={inputStyle} />
           </div>
+          <CampoWhatsapp pais={paisTel} onPais={setPaisManual} numero={telefono} onNumero={setTelefono} estiloCampo={inputStyle} estiloLabel={labelStyle} />
           <div>
             <span style={labelStyle}>Tu correo</span>
             <input type="email" required placeholder="Correo" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} style={inputStyle} />

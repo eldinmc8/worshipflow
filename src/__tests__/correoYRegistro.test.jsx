@@ -25,6 +25,8 @@ beforeEach(() => { vi.clearAllMocks(); try { localStorage.clear(); } catch { /* 
 function llenar() {
   fireEvent.change(screen.getByPlaceholderText("Ej. Iglesia Fe y Esperanza"), { target: { value: "Sala Evangélica" } });
   fireEvent.change(screen.getByPlaceholderText("Ej. María López"), { target: { value: "Ana Pérez" } });
+  fireEvent.change(screen.getByLabelText("País de tu número"), { target: { value: "GT" } });
+  fireEvent.change(screen.getByLabelText("Tu WhatsApp"), { target: { value: "3981 6407" } });
   fireEvent.change(screen.getByPlaceholderText("Correo"), { target: { value: "Ana@Ejemplo.com" } });
   fireEvent.change(screen.getByPlaceholderText(/Mínimo 8/), { target: { value: "Clave1234x" } });
 }
@@ -39,7 +41,17 @@ describe("Registro con correo y contraseña", () => {
     expect(signUp).toHaveBeenCalledTimes(1);
     expect(signUp.mock.calls[0][0].email).toBe("ana@ejemplo.com");
     expect(signUp.mock.calls[0][0].options.data.iglesia_nombre).toBe("Sala Evangélica");
+    expect(signUp.mock.calls[0][0].options.data.telefono).toBe("+50239816407");
     expect(callUsersFunction).not.toHaveBeenCalled();
+  });
+
+  it("pide el WhatsApp antes de registrar (Eldin, 2026-12-20)", async () => {
+    render(<CrearIglesia />);
+    llenar();
+    fireEvent.change(screen.getByLabelText("Tu WhatsApp"), { target: { value: "123" } });
+    fireEvent.click(screen.getByText("Crear mi iglesia", { selector: "button" }));
+    await waitFor(() => expect(screen.getByText(/8 dígitos/)).toBeTruthy());
+    expect(signUp).not.toHaveBeenCalled();
   });
 
   it("deja reenviar el correo", async () => {

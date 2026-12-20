@@ -3,7 +3,9 @@ import { useState, useEffect, useRef } from "react";
 import SelectorZonaHoraria from "../components/SelectorZonaHoraria.jsx";
 import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { supabase } from "../lib/supabaseClient.js";
-import { Radio, Palette, Download, KeyRound, Play, Image as ImgIcon, LayoutGrid, Trash2, Clock, Music } from "lucide-react";
+import { Radio, Palette, Download, KeyRound, Play, Image as ImgIcon, LayoutGrid, Trash2, Clock, Music, MessageCircle } from "lucide-react";
+import CampoWhatsapp from "../components/CampoWhatsapp.jsx";
+import { armarTelefono, paisSugerido, separarTelefono, mostrarTelefono } from "../lib/telefonoWhatsapp.js";
 import { FORMATOS_LETRA } from "../lib/dividirTexto.js";
 import AppLogo from "../AppLogo.jsx";
 import { validarPassword } from "../lib/passwordSegura.js";
@@ -333,6 +335,59 @@ export function ChangeEmailModal({ emailActual = "", onClose }) {
           <input type="email" required placeholder="Correo nuevo" value={correo} onChange={(e) => setCorreo(e.target.value)} style={inputStyle} autoFocus autoComplete="email" />
           {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
           <button type="submit" disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : "Enviar enlace de confirmación"}</button>
+        </form>
+      )}
+    </ModalShell>
+  );
+}
+
+// Mi WhatsApp (Eldin, 2026-12-20): el número que se pidió al crear la iglesia, para corregirlo o ponerlo si la iglesia
+// es de antes. Tabla contactos_whatsapp: solo lo ven la persona y el equipo de WorshipFlow.
+export function MiWhatsappModal({ userId, iglesiaId, zona, onClose }) {
+  const [cargando, setCargando] = useState(true);
+  const [paisManual, setPaisManual] = useState("");
+  const [numero, setNumero] = useState("");
+  const [guardado, setGuardado] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pais = paisManual || paisSugerido(zona);
+
+  useEffect(() => {
+    let vivo = true;
+    supabase.from("contactos_whatsapp").select("telefono").eq("usuario_id", userId).maybeSingle().then(({ data }) => {
+      if (!vivo) return;
+      if (data?.telefono) {
+        const partes = separarTelefono(data.telefono, paisSugerido(zona));
+        setPaisManual(partes.pais); setNumero(partes.numero); setGuardado(data.telefono);
+      }
+      setCargando(false);
+    });
+    return () => { vivo = false; };
+  }, [userId, zona]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const tel = armarTelefono(pais, numero);
+    if (tel.error) { setError(tel.error); return; }
+    setBusy(true); setError("");
+    const { error: err } = await supabase.from("contactos_whatsapp")
+      .upsert({ usuario_id: userId, iglesia_id: iglesiaId, telefono: tel.telefono }, { onConflict: "usuario_id" });
+    setBusy(false);
+    if (err) { setError("No se pudo guardar. Intenta de nuevo en un momento."); return; }
+    showToast("Tu WhatsApp quedó guardado");
+    onClose();
+  };
+
+  return (
+    <ModalShell title="Mi WhatsApp" icon={MessageCircle} color="#1F8A73" onClose={onClose}>
+      {cargando ? <div style={{ fontSize: 13, color: "var(--wf-faint)" }}>Cargando…</div> : (
+        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {guardado && <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>Tu número ahora: <b>{mostrarTelefono(guardado)}</b></div>}
+          <CampoWhatsapp pais={pais} onPais={setPaisManual} numero={numero} onNumero={setNumero} estiloCampo={inputStyle}
+            estiloLabel={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 4, display: "block" }}
+            etiqueta={guardado ? "Número nuevo" : "Tu WhatsApp"} autoFocus />
+          {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
+          <button type="submit" disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>{busy ? "Guardando…" : "Guardar"}</button>
         </form>
       )}
     </ModalShell>
