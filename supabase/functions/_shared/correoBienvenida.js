@@ -11,13 +11,16 @@ export const RESPONDER_A_BIENVENIDA = "worshipflowiglesia@gmail.com";
 const WHATSAPP = "50239816407";
 
 // Mismos videos que src/lib/videosTutoriales.js (una prueba revisa que los ids existan allá).
+// Orden del primer culto (Eldin, 2026-12-20): el mismo camino que "Prepara tu próximo culto" en Inicio (canciones →
+// culto → computadora → proyectar) y después el equipo y los grupos. Antes empezaba por instalar e invitar, y casi
+// ninguna iglesia llegaba a proyectar.
 export const PASOS_BIENVENIDA = [
-  { titulo: "Instala la app", texto: "Ábrela en tu celular y en la computadora de la iglesia y agrégala a la pantalla de inicio. Así entras con un toque, como cualquier otra app.", videos: [["VDZtfADkb90", "Cómo instalar la app"]] },
-  { titulo: "Invita a tu equipo", texto: "En <b>Ajustes &rarr; Miembros</b> invita a cada persona por correo, o comparte el <b>Enlace para unirse</b> por WhatsApp. Tú apruebas a cada quien y le das su rol.", videos: [["kBFEUZ3Mimk", "Invita a tu equipo"]] },
+  { titulo: "Carga tus canciones", texto: "En <b>Canciones</b> búscalas en internet (letra y acordes), impórtalas de Holyrics, ProPresenter, OpenLP o PDF, o pégalas con <b>Pegar canción completa</b>. ¿Tienes una lista? Mándanosla por WhatsApp y te ayudamos a cargarla.", videos: [["TMReTl_FJBc", "Cómo agregar canciones"]] },
+  { titulo: "Arma tu primer culto", texto: "Ya tienes un <b>Culto de ejemplo</b> en <b>Eventos</b>: cámbiale las canciones por las tuyas, o crea tu culto con su orden (canciones, versículos y anuncios) y asigna a quién le toca qué.", videos: [["J98U--i1gq8", "Setlist y roles de alabanza"], ["yMcJjtS_y9k", "Plantillas de cultos"]] },
+  { titulo: "Ábrelo en la computadora de la iglesia", texto: "La que está conectada al proyector o al televisor. Entra con tu misma cuenta y agrégala a la pantalla de inicio para abrirla con un toque.", videos: [["VDZtfADkb90", "Cómo instalar la app"], ["9MQxBvSmv78", "Conectando las pantallas"]] },
+  { titulo: "Proyecta el domingo", texto: "En esa computadora abre tu culto, toca <b>Iniciar</b> y pon la proyección en la pantalla. Pasa las diapositivas desde la computadora o desde tu celular como control remoto.", videos: [["NPKCCjuh3ek", "Multimedia se prepara"], ["nfbdwABIyEw", "El culto en vivo"]] },
+  { titulo: "Invita a tu equipo", texto: "En <b>Ajustes &rarr; Miembros</b> invita a cada persona por correo, o comparte el <b>Enlace para unirse</b> por WhatsApp. Tú apruebas a cada quien y le das su rol.", videos: [["kBFEUZ3Mimk", "Invita a tu equipo"], ["ckA4SaZcd0I", "Eventos, grupos y alertas"]] },
   { titulo: "Arma tus Grupos", texto: "Crea los grupos de tu iglesia (Alabanza, Multimedia, Jóvenes, Escuela dominical…) y nombra a su líder. Cada líder organiza a su gente y su planificación.", videos: [["UJ9j0TZZASo", "Organizar grupos ministeriales"]] },
-  { titulo: "Sube tus canciones", texto: "Ya tienes canciones de ejemplo. Agrega las tuyas paso a paso, o usa <b>Pegar canción completa</b> y la app arma la letra, los acordes y las diapositivas.", videos: [["TMReTl_FJBc", "Cómo agregar canciones"]] },
-  { titulo: "Planifica tu primer culto", texto: "En <b>Eventos</b> crea el culto, arma el setlist (canciones, versículos y anuncios) y asigna a quién le toca qué. Cada persona recibe su aviso y confirma. Guárdalo como plantilla para la próxima semana.", videos: [["J98U--i1gq8", "Setlist y roles de alabanza"], ["yMcJjtS_y9k", "Plantillas de cultos"], ["ckA4SaZcd0I", "Eventos, grupos y alertas"]] },
-  { titulo: "Prepara el domingo", texto: "En la computadora conectada al proyector elige el rol <b>Multimedia</b> en Ajustes, abre la proyección en la pantalla y pasa las diapositivas desde la computadora o desde tu celular como control remoto.", videos: [["NPKCCjuh3ek", "Multimedia se prepara"], ["9MQxBvSmv78", "Conectando las pantallas"], ["nfbdwABIyEw", "El culto en vivo"]] },
 ];
 export const EQUIPO_BIENVENIDA = [
   { titulo: "Para tus músicos", sub: "Acordes, tonos y ensayo", video: ["ftBr5FwkdVE", "Guía para el músico"] },

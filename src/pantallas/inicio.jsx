@@ -1,4 +1,6 @@
 // Inicio: lo que le toca a cada quien esta semana, estadísticas y accesos rápidos. Separada de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
+import PrepararCulto, { useRecordadoPreparar } from "../components/PrepararCulto.jsx";
+import { pasosPrepararCulto } from "../lib/prepararCulto.js";
 import { parseIsoDateLocal, isUpcoming, compareByDay, todayLocal, buildMonthWeeks, MONTH_NAMES_FULL, DOW_LABELS } from "../lib/dates.js";
 import { useState, useMemo } from "react";
 import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, ChevronLeft, Heart, Radio, Smartphone } from "lucide-react";
@@ -130,8 +132,14 @@ function Iniciales({ nombre, fondo = "var(--wf-hover)", color = "var(--wf-text)"
   return <span style={{ width: 36, height: 36, borderRadius: 18, background: fondo, color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{ini}</span>;
 }
 
-export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, onProbarProyeccion = null }) {
+export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, onProbarProyeccion = null, preparar = null }) {
   const liveEvent = liveLibre ? EVENTO_LIBRE : events.find((e) => e.id === liveEventId);
+  // "Prepara tu próximo culto" (Eldin, 2026-12-20): solo para el administrador de una iglesia nueva (en prueba).
+  // Mientras se ve, Inicio esconde lo que estorba al empezar: el aviso de notificaciones, "Necesita tu atención"
+  // (los "falta" del culto de ejemplo) y "Esta semana no tienes servicio asignado".
+  const [recordadoPreparar, marcarPreparar] = useRecordadoPreparar(preparar?.iglesiaId, !!liveEvent);
+  const datosPreparar = useMemo(() => (preparar ? pasosPrepararCulto({ library, events, esComputadora: !isCompact, recordado: recordadoPreparar, enVivo: !!liveEvent }) : null), [preparar, library, events, isCompact, recordadoPreparar, liveEvent]);
+  const preparando = !!datosPreparar && !recordadoPreparar.oculta && datosPreparar.pasos.some((p) => !p.hecho);
   const [showFavorites, setShowFavorites] = useState(false);
   const [verMes, setVerMes] = useState(false);
   const [verEquipo, setVerEquipo] = useState(false);
@@ -227,7 +235,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
         </TarjetaInicio>
       )}
     </>
-  ) : (
+  ) : preparando ? null : (
     <TarjetaInicio style={{ padding: 18 }}>
       <div style={{ fontSize: 17, fontWeight: 700, color: "var(--wf-text)" }}>Esta semana no tienes servicio asignado</div>
       {nextEvent ? (
@@ -281,7 +289,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
     </>
   );
 
-  const seccionAtencion = atencion.length > 0 && (
+  const seccionAtencion = atencion.length > 0 && !preparando && (
     <>
       <TituloSeccion derecha={<span style={{ fontSize: 13, color: "var(--wf-muted)" }}>próximos 14 días</span>}>Necesita tu atención</TituloSeccion>
       <TarjetaInicio>
@@ -438,7 +446,12 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
         )}
         {/* Prueba de 14 días (2026-12-07): días que quedan, y en computadora probar la proyección con un ejemplo. */}
         <AvisoPrueba />
-        {!liveEvent && !isCompact && <ProbarProyeccion onProbar={onProbarProyeccion} />}
+        {preparando && (
+          <PrepararCulto pasos={datosPreparar.pasos} evento={datosPreparar.evento} onMarcar={marcarPreparar} iglesiaNombre={teamName} miCorreo={preparar.miCorreo}
+            esComputadora={!isCompact} onBuscarInternet={preparar.onBuscarInternet} onImportar={preparar.onImportar} onNuevaCancion={preparar.onNuevaCancion}
+            onAbrirEvento={onSelectEvent} onIrAEventos={preparar.onIrAEventos} onProbarProyeccion={onProbarProyeccion} />
+        )}
+        {!liveEvent && !isCompact && !preparando && <ProbarProyeccion onProbar={onProbarProyeccion} />}
         {/* Control remoto (2026-11-13): quien controla el en vivo mueve las diapositivas desde su celular. */}
         {liveEvent && onControlRemoto && (
           <button onClick={onControlRemoto} aria-label="Controlar las diapositivas desde este teléfono"
@@ -450,7 +463,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
         {/* Califica WorshipFlow (Eldin, 2026-12-10): solo si ya lleva 7 días y su iglesia proyectó; nunca con un culto en vivo. */}
         {!liveEvent && <BurbujaOpinion miNombre={myName} miIglesia={teamName} />}
 
-        {avisoPush && <AvisoActivarPush estado={avisoPush} onActivar={onActivarPush} onCerrar={onOcultarPush} />}
+        {avisoPush && !preparando && <AvisoActivarPush estado={avisoPush} onActivar={onActivarPush} onCerrar={onOcultarPush} />}
 
         {isCompact ? (
           <>

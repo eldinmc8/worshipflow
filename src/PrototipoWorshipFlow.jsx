@@ -3011,7 +3011,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       <div key={tab} className={entradaPestana ? `song-slide-in-${entradaPestana}` : undefined} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setEntradaPestana(null); }}
         style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "inicio" && (
-        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null} />
+        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null}
+          preparar={realIsAdmin && !nameOverride && !roleOverride && planIglesia?.en_prueba ? {
+            iglesiaId: perfil?.iglesia_id, miCorreo: perfil?.email || "",
+            onBuscarInternet: () => setBuscandoWeb(true), onImportar: () => setImportandoPdf(true),
+            onNuevaCancion: () => { setTab("canciones"); setOpenSong({ id: null, mode: "edit" }); },
+            onIrAEventos: () => setTab("eventos"),
+          } : null} />
       )}
       {/* Finanzas como pestaña de la barra (Eldin, 2026-12-16), solo para quien la ve. */}
       {tab === "finanzas" && !nameOverride && !roleOverride && (finanzasEstado?.veo || finanzasEstado?.parcial) && (

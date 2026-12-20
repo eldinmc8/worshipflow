@@ -267,10 +267,12 @@ const DISPOSITIVOS = [
   { icono: Cast, nombre: "Proyector y TV", texto: "Conecta la pantalla y proyecta." },
 ];
 
+// Los mismos pasos que "Prepara tu próximo culto" en la app y el correo de bienvenida (Eldin, 2026-12-20).
 const PASOS = [
-  { titulo: "Crea tu iglesia", texto: "Regístrate gratis en minutos, sin pedirle nada a nadie. Quedas como administrador." },
-  { titulo: "Invita a tu equipo", texto: "Agrega a tus músicos, cantantes y técnicos. Cada uno ve sus roles y confirma." },
-  { titulo: "Proyecta el domingo", texto: "Arma el setlist, conecta la pantalla y controla todo desde el celular." },
+  { titulo: "Crea tu iglesia", texto: "Regístrate gratis en minutos, sin tarjeta. Quedas como administrador." },
+  { titulo: "Carga tus canciones", texto: "Búscalas en internet con letra y acordes, impórtalas de tu programa de siempre o mándanos tu lista y te ayudamos." },
+  { titulo: "Arma tu culto", texto: "Ya traes un culto de ejemplo: ponle tus canciones, el versículo y los anuncios, y asigna a tu equipo." },
+  { titulo: "Proyecta el domingo", texto: "Ábrelo en la computadora conectada a la pantalla y pasa las diapositivas, también desde el celular." },
 ];
 
 // Las preguntas frecuentes viven en lib/sitioWebDatos.js (también van a Google como datos FAQ).
@@ -375,8 +377,8 @@ function Inicio() {
         {/* Cómo empezar */}
         <section style={{ background: NIEBLA, padding: "clamp(64px, 9vw, 96px) 0" }}>
           <div style={{ ...contenedor, display: "flex", flexDirection: "column", gap: 36 }}>
-            <h2 style={{ ...h2, textAlign: "center", fontSize: "clamp(28px, 4vw, 40px)" }}>Listos para el domingo en tres pasos</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
+            <h2 style={{ ...h2, textAlign: "center", fontSize: "clamp(28px, 4vw, 40px)" }}>Listos para el domingo en cuatro pasos</h2>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
               {PASOS.map((p, i) => (
                 <div key={p.titulo} style={{ background: "#fff", borderRadius: 14, padding: 30, display: "flex", flexDirection: "column", gap: 12 }}>
                   <span style={{ fontSize: 13, fontWeight: 700, color: SUAVE }}>0{i + 1}</span>

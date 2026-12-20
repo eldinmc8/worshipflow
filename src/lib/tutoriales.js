@@ -23,77 +23,51 @@ export const CLAVES_TUTORIAL = {
 };
 export const TUTORIALES = Object.values(CLAVES_TUTORIAL);
 
+// Bienvenida corta (Eldin, 2026-12-20): antes eran 11 pasos (9 en el celular), una sección por paso, y la gente
+// los saltaba. Ahora 5-6 pasos y, para el administrador, termina mandando a "Prepara tu próximo culto" en Inicio.
 export function pasosBienvenida({ esAdmin, puedeGestionarEventos, puedeGestionarCanciones }) {
   const pasos = [
     {
       titulo: "¡Bienvenido/a a WorshipFlow!",
       texto: esAdmin
-        ? "En un minuto te mostramos cómo moverte y cuáles son tus primeros pasos como administrador. Puedes saltarlo cuando quieras."
-        : "En un minuto te mostramos cómo moverte por la app. Puedes saltarlo cuando quieras.",
+        ? "En 30 segundos te mostramos dónde está todo para preparar tu primer culto. Puedes saltarlo cuando quieras."
+        : "En 30 segundos te mostramos cómo moverte por la app. Puedes saltarlo cuando quieras.",
     },
     {
       target: "nav",
       titulo: "Tu barra de navegación",
-      texto: "Desde aquí vas a todas las secciones. La burbuja naranja te dice dónde estás.",
-    },
-    {
-      target: "nav-inicio",
-      titulo: "Inicio",
-      texto: "Tu resumen: el próximo evento, lo que te toca y accesos rápidos.",
+      texto: "Desde aquí vas a Inicio, Canciones, Eventos, Grupos y Ajustes. La burbuja naranja te dice dónde estás.",
     },
     {
       target: "nav-canciones",
       titulo: "Canciones",
       texto: puedeGestionarCanciones
-        ? "La biblioteca de la iglesia, con letra y acordes. Aquí agregas canciones nuevas y preparas lo que se proyecta."
+        ? "La biblioteca de la iglesia, con letra y acordes. Búscalas en internet, impórtalas de otro programa o pégalas."
         : "La biblioteca de la iglesia, con letra y acordes. Búscalas y marca tus favoritas.",
     },
     {
       target: "nav-eventos",
       titulo: "Eventos",
       texto: puedeGestionarEventos
-        ? "Aquí creas cada culto, armas el Setlist y asignas a quién le toca qué."
+        ? "Aquí armas cada culto: el orden, las canciones y a quién le toca qué."
         : "Aquí ves los cultos y lo que te toca en cada uno. Cuando te asignen algo, entra y confirma que lo viste.",
-    },
-    {
-      target: "nav-envivo",
-      titulo: "En vivo",
-      texto: "La consola para proyectar durante el culto: letra, versículos y diapositivas. Se usa desde la computadora y solo la maneja quien tiene el rol de Multimedia.",
-    },
-    {
-      target: "nav-proyeccion",
-      titulo: "Pantalla",
-      texto: "Lo que se está viendo en el proyector en este momento.",
-    },
-    {
-      target: "nav-ministerios",
-      titulo: "Grupos",
-      texto: "La planificación semanal y los recursos de cada ministerio.",
     },
     {
       target: "campana",
       titulo: "Notificaciones",
       texto: "Te avisamos cuando te asignen en un evento o cuando se acerque uno.",
     },
-    {
-      target: "nav-ajustes",
-      titulo: "Ajustes",
-      texto: esAdmin
-        ? "Tu perfil, invitar a tu equipo (Usuarios), definir Roles y poner el logo y los colores de tu iglesia."
-        : "Tu perfil, activar las notificaciones, instalar la app y volver a ver este tutorial.",
-    },
   ];
   if (esAdmin) {
     pasos.push({
-      titulo: "Tus primeros pasos",
+      titulo: "Tu primer culto, paso a paso",
       lista: [
-        "Ponle el logo y los colores de tu iglesia: Ajustes → Identidad de la iglesia. Ahí también eliges cómo se reparte la letra según el tamaño de tu pantalla.",
-        "Invita a tu equipo: Ajustes → Usuarios.",
-        "Agrega tus canciones en Canciones con el botón +.",
-        "Crea tu primer evento en Eventos con el botón + y arma su Setlist.",
-        "El día del culto, abre el evento y toca Iniciar evento para proyectar desde la computadora.",
+        "Carga tus canciones.",
+        "Arma tu culto (ya tienes un Culto de ejemplo para empezar).",
+        "Ábrelo en la computadora de la iglesia, la del proyector o el televisor.",
+        "Proyéctalo y pasa las diapositivas, también desde tu celular.",
       ],
-      texto: "La primera vez que entres a cada sección te daremos un consejo rápido.",
+      texto: "Lo tienes en Inicio, en \"Prepara tu próximo culto\". Puedes repetir este recorrido desde Ajustes.",
       boton: "¡Empezar!",
     });
   } else {
