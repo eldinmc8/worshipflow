@@ -1614,7 +1614,10 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
     const corridos = Object.fromEntries(Object.entries(blocks).map(([k, b]) => { const l = (b.lines || []).filter((x) => String(x).trim()); return [k, { ...b, lines: l.length ? l : [""] }]; }));
     setDraft((d) => ({ ...d, blocks: corridos, letra, defaultStructure: defaultStructure?.length ? defaultStructure : Object.keys(blocks), key: d.key || key || "", title: d.title.trim() ? d.title : (title || ""), artist: d.artist.trim() ? d.artist : "Unknown" }));
     setPegando(false);
-    irA("letra");
+    // Si la letra pegada no traía título o tonalidad, se regresa a Datos para completarlos (antes se iba a Letra y el
+    // botón Guardar quedaba apagado sin decir por qué).
+    const faltaAlgo = !(draft.title.trim() || String(title || "").trim()) || !(draft.key || key);
+    irA(faltaAlgo ? "datos" : "letra");
   };
 
   const altoNav = "var(--bottom-nav-height, 78px)";
@@ -1635,7 +1638,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
         <div role="tablist" style={{ display: keyboardInset > 0 ? "none" : "flex", gap: 4, marginTop: 12 }}>
           {[...PASOS_CANCION, ...(nueva ? [] : [["animacion", "Animación"]])].map(([val, label], i) => {
             const activo = subTab === val;
-            const hecho = nueva && i < pasoIdx;
+            const hecho = nueva && i < pasoIdx && (i > 0 || canSave); // Datos solo lleva palomita si está completo
             const bloqueado = nueva && i > 0 && !canSave;
             return (
               <button key={val} role="tab" aria-selected={activo} data-tour={`cancion-${val}`} disabled={bloqueado} onClick={() => irA(val)}
@@ -1721,7 +1724,11 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
             ) : (
               <span style={{ flex: 1, fontSize: 12.5, color: "var(--wf-muted)" }}>{canSave ? "" : `Falta ${faltan}`}</span>
             )}
-            {pasoIdx > 0 && <span style={{ flex: 1 }} />}
+            {pasoIdx > 0 && (canSave ? <span style={{ flex: 1 }} /> : (
+              <button type="button" onClick={() => irA("datos")} style={{ flex: 1, minWidth: 0, background: "none", border: "none", padding: 0, textAlign: "left", fontSize: 12.5, color: "#C23B32", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                Falta {faltan} · Completar
+              </button>
+            ))}
             {pasoIdx < PASOS_CANCION.length - 1 ? (
               <button type="button" disabled={!canSave} onClick={() => irA(PASOS_CANCION[pasoIdx + 1][0])} style={{ ...botonPie, border: "none", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent, #fff)", opacity: canSave ? 1 : 0.4, cursor: canSave ? "pointer" : "not-allowed" }}>
                 Siguiente <ChevronRight size={18} />

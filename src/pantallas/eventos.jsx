@@ -1,6 +1,7 @@
 // Eventos: calendario y lista, detalle del evento y su Setlist (bloques, encargados, equipo de alabanza, bosquejo). Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
+import AbrirEnComputadora from "../components/AbrirEnComputadora.jsx";
 import ConPlan from "../components/ConPlan.jsx";
-import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, Monitor, MessageCircle, History } from "lucide-react";
+import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, Monitor, History } from "lucide-react";
 import OrdenCancionEvento from "../components/OrdenCancionEvento.jsx";
 import CopiarDeOtroCulto from "../components/CopiarDeOtroCulto.jsx";
 import { arreglosAnteriores, arreglosPorCancion, fechaCorta } from "../lib/copiarCantos.js";
@@ -8,7 +9,7 @@ import { ElegirRepertorio } from "../components/Repertorios.jsx";
 import { AvisoPlan } from "../components/ConPlan.jsx";
 import { ordenEventoDe, resumenOrden } from "../lib/ordenEvento.js";
 import { bosquejoTieneCambiosSinEnviar, esBloquePredicacion } from "../lib/bosquejos.js";
-import { esCultoDemo, leerGuia, marcarPasoGuia, ocultarGuia, pasosGuiaDemo, soloYoEnLaIglesia, enlaceParaComputadora, mensajeParaComputadora } from "../lib/guiaCultoDemo.js";
+import { esCultoDemo, leerGuia, marcarPasoGuia, ocultarGuia, pasosGuiaDemo, soloYoEnLaIglesia } from "../lib/guiaCultoDemo.js";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { todayLocal, monthKey, monthLabelFromKey, parseIsoDateLocal, isUpcoming, compareByDay, MONTH_ABBR, formatFullDate, horaDeEvento } from "../lib/dates.js";
 import { acordeEn, getNotacion, escalaPagina } from "../lib/preferencias.js";
@@ -523,9 +524,15 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
           {isProximos ? "MÁS ADELANTE" : `${monthOptions.find((m) => m.value === monthFilter)?.label.toUpperCase()} · ${rest.length} EVENTOS`}
         </div>
       )}
-      {rest.length === 0 && (
+      {/* Con un solo evento próximo ya se ve arriba (PRÓXIMO EVENTO): no decir "No hay eventos próximos" debajo. */}
+      {rest.length === 0 && !hero && (
         <div style={{ textAlign: "center", color: "var(--wf-faint)", fontSize: 13, padding: "40px 0" }}>
           {isProximos ? "No hay eventos próximos." : "No hay eventos en este mes."}
+        </div>
+      )}
+      {rest.length === 0 && hero && puedeCrear && (
+        <div style={{ textAlign: "center", color: "var(--wf-faint)", fontSize: 13, padding: "24px 0" }}>
+          Es el único evento por ahora. Crea el siguiente con el botón +.
         </div>
       )}
       {rest.map((ev) => filaEvento(ev, !isProximos && !isUpcoming(ev)))}
@@ -1468,7 +1475,7 @@ function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor,
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 14.5, fontWeight: 700 }}>Tu primer culto en {pasosDemo.length} pasos</div>
                 <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>
-                  {pasosDemo.every((p) => p.hecho) ? "¡Listo! Ya sabes armar y transmitir un culto. Puedes usar este o crear el tuyo." : `Este es un culto de ejemplo. Llevas ${pasosDemo.filter((p) => p.hecho).length} de ${pasosDemo.length}.`}
+                  {pasosDemo.every((p) => p.hecho) ? "¡Listo! Ya sabes armar y proyectar un culto. Puedes usar este o crear el tuyo." : `Este es un culto de ejemplo. Llevas ${pasosDemo.filter((p) => p.hecho).length} de ${pasosDemo.length}.`}
                 </div>
               </div>
               <button onClick={() => setGuiaDemo(ocultarGuia(event.id))} title="No mostrar más" aria-label="No mostrar más la guía" style={{ ...iconGhost, width: 26, height: 26 }}><X size={14} /></button>
@@ -1490,24 +1497,7 @@ function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor,
             })}
           </div>
         )}
-        {paraComputadora && (
-          <ModalShell title="Transmite desde la computadora" icon={Monitor} color="var(--wf-brand-accent)" onClose={() => setParaComputadora(false)}>
-            <div style={{ fontSize: 14, color: "var(--wf-text-2)", lineHeight: 1.5 }}>
-              La transmisión se maneja desde la <b>computadora conectada al proyector o al televisor</b> de la iglesia. Abre WorshipFlow ahí, entra con tu misma cuenta y abre este <b>Culto de ejemplo</b> en Eventos.
-            </div>
-            <div style={{ fontSize: 13, color: "var(--wf-muted)", margin: "10px 0 14px" }}>Después, desde este celular puedes pasar las diapositivas como control remoto.</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <button className="hoverable" onClick={() => { navigator.clipboard?.writeText(enlaceParaComputadora()).then(() => showToast("Enlace copiado. Ábrelo en la computadora.", "info"), () => showToast(enlaceParaComputadora(), "info")); }}
-                style={{ ...primaryBtn, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                <Copy size={15} /> Copiar el enlace
-              </button>
-              <a href={`https://wa.me/?text=${encodeURIComponent(mensajeParaComputadora(enlaceParaComputadora()))}`} target="_blank" rel="noopener noreferrer" className="hoverable"
-                style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 14, fontWeight: 700, padding: "11px 14px", borderRadius: 14, border: "1.5px solid #1F8A73", color: "#1F8A73", textDecoration: "none" }}>
-                <MessageCircle size={15} /> Mandármelo por WhatsApp
-              </a>
-            </div>
-          </ModalShell>
-        )}
+        {paraComputadora && <AbrirEnComputadora onClose={() => setParaComputadora(false)} correo={usuariosReales?.find?.((u) => u.id === userId)?.email || ""} queAbrir="este Culto de ejemplo en Eventos" />}
         {pasosInicio && (
           <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", marginBottom: 14, overflow: "hidden" }}>
             <div style={{ padding: "12px 14px 6px", display: "flex", alignItems: "flex-start", gap: 8 }}>
