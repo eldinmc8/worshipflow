@@ -3111,17 +3111,15 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           )} />
       )}
       {avisoRepertorios && <AvisoPlan funcion="repertorios" onCerrar={() => setAvisoRepertorios(false)} />}
+      {/* Cargar canciones (importar archivos y buscar en internet) es libre en todos los planes (Eldin, 2026-12-20):
+          sin canciones una iglesia nueva no llega a su primer culto. El plan Gratis sigue con su tope de canciones. */}
       {importandoPdf && (
-        <ConPlan funcion="importar_canciones" onCerrar={() => setImportandoPdf(false)}>
         <ImportarCancionesPdf library={library} clasificaciones={clasificaciones} iglesiaId={myIglesiaId} userId={userId}
           onCerrar={() => setImportandoPdf(false)} onImportadas={() => reloadLibrary()} />
-        </ConPlan>
       )}
       {buscandoWeb && (
-        <ConPlan funcion="importar" onCerrar={() => setBuscandoWeb(false)}>
         <BuscarCancionWeb library={library} clasificaciones={clasificaciones} userId={userId}
           onCerrar={() => setBuscandoWeb(false)} onImportadas={() => reloadLibrary()} />
-        </ConPlan>
       )}
       {tab === "canciones" && openSong && openSong.mode === "view" && openSong.repertorioId && (() => {
         // Ensayar un repertorio como un álbum: Anterior/Siguiente pasan por las canciones de ese repertorio.

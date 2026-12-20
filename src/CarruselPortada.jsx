@@ -323,33 +323,17 @@ function VentanaPredicar() {
 }
 
 // ---------- 11. Asistente ----------
-function VentanaAsistente() {
-  return (
-    <Ventana titulo="Asistente" insignia={<span className="wfc-chip">Con IA</span>}>
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", padding: 14, gap: 10, background: NIEBLA }}>
-        <div style={{ alignSelf: "flex-end", maxWidth: "86%", background: AZUL, color: "#fff", borderRadius: "14px 14px 4px 14px", padding: "9px 12px", fontSize: 14, lineHeight: 1.35 }}>Arma el culto del domingo con 3 canciones de alabanza.</div>
-        <div style={{ alignSelf: "flex-start", maxWidth: "92%", background: "#fff", color: TINTA, borderRadius: "14px 14px 14px 4px", padding: "10px 12px", fontSize: 14, lineHeight: 1.4 }}>
-          Te propongo este orden:
-          <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 3, color: SUAVE, fontSize: 13.5 }}><span>1. Bienvenida</span><span>2. Santo, Santo, Santo</span><span>3. Sublime gracia</span></div>
-        </div>
-        <span className="wfc-btn" style={{ alignSelf: "flex-start", padding: "9px 16px", background: NARANJA, color: SOBRE_NARANJA, marginTop: "auto" }}>Aplicar al culto</span>
-      </div>
-    </Ventana>
-  );
-}
-
 const SLIDES = [
   { id: "culto", nombre: "Culto del domingo", frase: "Arma el orden del culto y proyecta en vivo con un toque.", Ventana: VentanaCulto },
   { id: "musico", nombre: "Modo Músico", frase: "Acordes arriba de la letra que avanzan solos al ritmo del tempo.", Ventana: VentanaMusico },
   { id: "escenario", nombre: "Pantalla de escenario", frase: "Quien está en la plataforma ve qué sigue, la letra, el reloj y mensajes.", Ventana: VentanaEscenario },
   { id: "control", nombre: "Control remoto", frase: "Cambia diapositivas y pon la pantalla en negro desde el celular.", Ventana: VentanaControl },
   { id: "biblia", nombre: "Biblia integrada", frase: "RVR1960, NVI, TLA, DHH y NTV. Busca un pasaje y proyéctalo.", Ventana: VentanaBiblia },
-  { id: "canciones", nombre: "Biblioteca de canciones", frase: "Letras con acordes. Búscalas en internet o impórtalas desde PDF.", Ventana: VentanaCanciones },
+  { id: "canciones", nombre: "Biblioteca de canciones", frase: "Letras con acordes. Búscalas en internet o impórtalas de Holyrics, ProPresenter, OpenLP o PDF.", Ventana: VentanaCanciones },
   { id: "letras", nombre: "Letras animadas y estilo", frase: "Cambia fondos, tipografía y animaciones en vivo, sin interrumpir.", Ventana: VentanaLetras },
   { id: "grupos", nombre: "Grupos", frase: "Cada grupo con su líder, su planificación mensual y sus recursos.", Ventana: VentanaGrupos },
   { id: "equipo", nombre: "Equipo del culto", frase: "Roles, confirmaciones y avisos para cada persona del equipo.", Ventana: VentanaEquipo },
   { id: "predicar", nombre: "Bosquejo y Modo Predicar", frase: "El predicador sigue su bosquejo en su celular, con notas privadas.", Ventana: VentanaPredicar },
-  { id: "asistente", nombre: "Asistente con IA", frase: "Pídele que arme el orden del culto y aplícalo con un toque.", Ventana: VentanaAsistente },
 ];
 
 export default function CarruselPortada() {

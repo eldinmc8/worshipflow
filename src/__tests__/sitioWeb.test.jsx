@@ -163,11 +163,13 @@ describe("carrusel de funciones en la portada", () => {
     const { container } = abrir("/web");
     const region = container.querySelector('[aria-roledescription="carrusel"]');
     expect(region).toBeTruthy();
-    for (const f of ["Culto del domingo", "Modo Músico", "Pantalla de escenario", "Control remoto", "Biblia integrada", "Biblioteca de canciones", "Letras animadas y estilo", "Grupos", "Equipo del culto", "Bosquejo y Modo Predicar", "Asistente con IA"]) {
+    for (const f of ["Culto del domingo", "Modo Músico", "Pantalla de escenario", "Control remoto", "Biblia integrada", "Biblioteca de canciones", "Letras animadas y estilo", "Grupos", "Equipo del culto", "Bosquejo y Modo Predicar"]) {
       expect(region.textContent).toContain(f);
     }
     const puntos = region.querySelectorAll("button.wfc-dot");
-    expect(puntos.length).toBe(11);
+    expect(puntos.length).toBe(10);
+    // El asistente está escondido en la app (2026-09-30): la web no lo anuncia (Eldin, 2026-12-20).
+    expect(region.textContent).not.toContain("Asistente con IA");
     fireEvent.click(puntos[2]);
     expect(puntos[2].getAttribute("aria-current")).toBe("true");
   });
