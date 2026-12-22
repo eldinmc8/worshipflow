@@ -12,6 +12,7 @@ import { leerCodigoDeUrl, codigoPendiente, solicitarIngreso, miSolicitud, olvida
 import { validarPassword } from "./lib/passwordSegura.js";
 import { leerSuscribirseDeUrl, guardarPendiente, hayPendiente } from "./lib/suscribirse.js";
 import { leerRetoDeUrl, guardarPedidoReto } from "./lib/retoDiciembre.js";
+import { planDeQuienEntro } from "./lib/planes.js";
 import MedidorPassword from "./MedidorPassword.jsx";
 import UsersAdmin from "./UsersAdmin.jsx";
 import RolesAdmin from "./RolesAdmin.jsx";
@@ -239,6 +240,11 @@ export default function AuthGate() {
       });
     return () => { vigente = false; };
   }, [userId, reintento]);
+
+  // Los planes se preguntan con la sesión de quien entró; al salir se olvidan (ver planDeQuienEntro).
+  const perfilId = userId && perfil?.id === userId ? perfil.id : null;
+  const iglesiaDelPerfil = perfilId ? perfil.iglesia_id : null;
+  useEffect(() => { planDeQuienEntro(perfilId, iglesiaDelPerfil).catch(() => {}); }, [perfilId, iglesiaDelPerfil]);
 
   // Ir a Usuarios empuja su propia entrada del historial ("usuarios-root") — así el botón/gesto
   // "atrás" regresa a la app en vez de salir de golpe. El propio WorshipFlowPrototype maneja sus

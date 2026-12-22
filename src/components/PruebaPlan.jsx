@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Crown, MonitorPlay, X } from "lucide-react";
 import { usePlan, diasRestantes, abrirPlanes } from "../lib/planes.js";
+import { CAPA_BARRAS } from "../pantallas/compartido.jsx";
 
 const leer = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const guardar = (k) => { try { localStorage.setItem(k, "1"); } catch { /* sin almacenamiento */ } };
@@ -50,7 +51,7 @@ export function BarraPrueba() {
   const dias = diasRestantes(plan.vence);
   if (dias == null) return null;
   return (
-    <div role="status" style={{ position: "sticky", top: 0, zIndex: 150, background: "#16324F", color: "#fff", padding: "calc(7px + env(safe-area-inset-top)) 10px 7px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700 }}>
+    <div role="status" style={{ position: "sticky", top: 0, zIndex: CAPA_BARRAS, background: "#16324F", color: "#fff", padding: "calc(7px + env(safe-area-inset-top)) 10px 7px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700 }}>
       <Crown size={16} color="#F0B86E" style={{ flexShrink: 0 }} />
       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>{textoBarraPrueba(dias)}</span>
       <button onClick={abrirPlanes} style={{ background: "#E8821E", color: "#fff", border: "none", borderRadius: 12, padding: "6px 12px", fontSize: 12.5, fontWeight: 800, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" }}>Ver planes</button>

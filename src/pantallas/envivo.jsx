@@ -3,7 +3,7 @@ import ConPlan, { AvisoPlan } from "../components/ConPlan.jsx";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { Pause, Square, Volume2, VolumeX, Speaker } from "lucide-react";
-import { Music, Search, Image as ImgIcon, ChevronLeft, ChevronRight, MonitorOff, Radio, BookOpen, Type, PenTool, FileUp, Plus, Pencil, MoreHorizontal, Trash2, GraduationCap, Pin, MessageSquare, AlertTriangle, PinOff, ListMusic, Palette, Play, SkipBack, SkipForward, X, Sparkles, Tv, EyeOff, Eye, ArrowRightLeft, CopyPlus, Ungroup, Timer, RotateCcw, Megaphone } from "lucide-react";
+import { Music, Search, Image as ImgIcon, ChevronLeft, ChevronRight, MonitorOff, Radio, BookOpen, Type, PenTool, FileUp, Plus, Pencil, MoreHorizontal, Trash2, GraduationCap, Pin, MessageSquare, AlertTriangle, PinOff, ListMusic, Palette, Play, SkipBack, SkipForward, X, Sparkles, Tv, EyeOff, Eye, ArrowRightLeft, CopyPlus, Ungroup, Timer, RotateCcw, Megaphone, MonitorPlay } from "lucide-react";
 import { acordeEn, escalaPagina } from "../lib/preferencias.js";
 import { loadCache, saveCache } from "../lib/offlineCache.js";
 import { escucharProyeccion } from "../lib/liveSession.js";
@@ -185,7 +185,7 @@ export function ControlesVideo({ control, estado, onAccion, url = "" }) {
 
 // ---------------- CONTROL MULTIMEDIA (EN VIVO) ----------------
 
-export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession, library, slides, activeIdx, adHocIdx, goto, gotoPlanSlide, blanked, setBlanked, current, next, onEnd, canEnd, liveOwner, liveStyle: estiloCompleto, setLiveStyle: setEstiloCompleto, isCompact, adHoc, onExitAdHoc, onStartAdHocBible, onStartAdHocSong, onStartAdHocVideo, onStartAdHocCuenta = null, onReiniciarCuenta = null, eventoInfo = null, onOpenPublicScreen, onNavigateBibleVerse, onAddLiveSlide, onEditLiveSlide, onRemoveLiveSlide, onEditSongSlide, onAddSongSlide, onRearmarSeccion, onAgregarCancion, onReordenarOrden, onQuitarDelOrden, onInsertarItems, myIglesiaId , palabrasPorParte = 40, onAbrirEditor, onDisenarNueva, onMoverDiapositiva, onQuitarDiapositivaGrupo, onReordenarEnGrupo, enPractica = false, onAyuda, ocultos = null, onOcultar, onMostrarOcultos, fijada = null, onFijar, onSoltar, eventoId = null, iglesiaNombre = "", usuarioId = null, pasoDiseno = 0, setPasoDiseno = () => {}, onEditarLetraCompleta, mensajeEscenario = "", onMensajeEscenario = null, iglesiaSlug = null, temporizador = null, onTemporizador = null, autoTemporizador = null, onAutoTemporizador = null, controlVideo = null, estadoVideo = null, onControlVideo = null, avanceRemotoRef = null, onGuardarPista = null }) {
+export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession, library, slides, activeIdx, adHocIdx, goto, gotoPlanSlide, blanked, setBlanked, current, next, onEnd, canEnd, liveOwner, liveStyle: estiloCompleto, setLiveStyle: setEstiloCompleto, isCompact, adHoc, onExitAdHoc, onStartAdHocBible, onStartAdHocSong, onStartAdHocVideo, onStartAdHocCuenta = null, onReiniciarCuenta = null, eventoInfo = null, onOpenPublicScreen, onNavigateBibleVerse, onAddLiveSlide, onEditLiveSlide, onRemoveLiveSlide, onEditSongSlide, onAddSongSlide, onRearmarSeccion, onAgregarCancion, onReordenarOrden, onQuitarDelOrden, onInsertarItems, myIglesiaId , palabrasPorParte = 40, onAbrirEditor, onDisenarNueva, onMoverDiapositiva, onQuitarDiapositivaGrupo, onReordenarEnGrupo, enPractica = false, onAyuda, ocultos = null, onOcultar, onMostrarOcultos, fijada = null, onFijar, onSoltar, eventoId = null, iglesiaNombre = "", usuarioId = null, pasoDiseno = 0, setPasoDiseno = () => {}, onEditarLetraCompleta, mensajeEscenario = "", onMensajeEscenario = null, iglesiaSlug = null, temporizador = null, onTemporizador = null, autoTemporizador = null, onAutoTemporizador = null, controlVideo = null, estadoVideo = null, onControlVideo = null, avanceRemotoRef = null, onGuardarPista = null, sinMando = null }) {
   // Riel de íconos a la izquierda (estilo Proyektor): qué panel se muestra en la columna principal.
   // "transmision" es el que ya existía (grid de diapositivas); "biblia" y "estilo" antes eran cajones
   // que tapaban la pantalla — ahora son pestañas fijas para no perder de vista la vista previa de al lado.
@@ -273,7 +273,8 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
     const inicio = Date.now();
     return escucharProyeccion(myIglesiaId, (hay) => { if (hay || Date.now() - inicio > 8000) setHayProyeccion(hay); });
   }, [myIglesiaId, enPractica]);
-  const mostrarAvisoProyeccion = !enPractica && hayProyeccion === false && !avisoProyeccionOculto;
+  // sinMando = { quien, onTomar, avisar }: otro equipo transmite y esta consola solo mira (2026-12-22).
+  const mostrarAvisoProyeccion = !enPractica && !sinMando && hayProyeccion === false && !avisoProyeccionOculto;
   // Finalizar siempre pide confirmar: un clic de más no debe cortar la proyección a mitad del culto.
   const finalizarConConfirmacion = async () => {
     if (enPractica) { onEnd(); return; }
@@ -346,11 +347,12 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
   useEffect(() => {
     if (!avisoCong) return undefined;
     const t = setInterval(() => {
-      if (segundosRestantesAviso(avisoCong) <= 0) quitarAviso(avisoCong.id);
+      // Lo quita el equipo que transmite; aquí, si solo se mira, basta con dejar de contarlo.
+      if (segundosRestantesAviso(avisoCong) <= 0 && !sinMando) quitarAviso(avisoCong.id);
       else setTicAviso((n) => n + 1);
     }, 1000);
     return () => clearInterval(t);
-  }, [avisoCong?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [avisoCong?.id, !sinMando]); // eslint-disable-line react-hooks/exhaustive-deps
   const segAviso = avisoCong ? segundosRestantesAviso(avisoCong) : 0;
   // Al poner un fondo propio con letras animadas, se avisa una vez que la letra irá sobre ese fondo (oscurecido para que se lea).
   const avisarFondoPropioAnimada = () => {
@@ -437,6 +439,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
   // versículo de la Biblia partido en varias partes: primero recorre sus partes y, ya en la última (o la
   // primera), salta al versículo de al lado.
   const avanzar = (dir) => {
+    if (sinMando) { sinMando.avisar(); return; }
     // Diapositiva diseñada con elementos "al clic": primero se revelan (o se esconden al volver) sus pasos.
     const pasosTotales = current?.diseno ? pasosDeDiapositiva(current.diseno) : 0;
     if (dir > 0 && pasosTotales > 0 && pasoDiseno < pasosTotales) { setPasoDiseno(pasoDiseno + 1); return; }
@@ -1186,6 +1189,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
   );
   const franjasDeEstado = (
     <>
+      {sinMando && franja("#2F5FA8", "#fff", <Eye size={17} />, <>{sinMando.quien ? `${sinMando.quien} está transmitiendo desde otro equipo` : "Otro equipo está transmitiendo este culto"} · aquí solo lo ves, lo que toques no cambia la pantalla</>, botonFranja("Tomar el control aquí", sinMando.onTomar))}
       {enPractica && franja("#1F8A73", "#fff", <GraduationCap size={17} />, <>MODO PRÁCTICA · nada de esto sale en la pantalla de la iglesia. Toca, avanza y equivócate tranquilo.</>, botonFranja("Salir de la práctica", onEnd))}
       {fijada && franja("#7B3FA0", "#fff", <Pin size={17} />, <>Pantalla FIJADA en "{fijada.type === "cancion" ? `${fijada.songTitle} · ${fijada.blockLabel}` : fijada.type === "biblia" ? fijada.reference : fijada.nombre || fijada.title || "Diapositiva"}" · puedes tocar y moverte, nada sale en la pantalla</>, botonFranja("Soltar y proyectar lo que veo", onSoltar))}
       {avisoCong && segAviso > 0 && franja("#16324F", "#fff", <Megaphone size={17} />, <>En el PROYECTOR: «{avisoCong.texto}» · se quita en {segAviso} s</>, botonFranja("Quitar ya", () => quitarAviso()))}
@@ -1214,7 +1218,18 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
   // lugar, en cualquier pestaña. Reemplaza al interruptor "Vista sencilla / Más herramientas": lo
   // esencial ya no se esconde y lo demás está en las pestañas. A la derecha queda libre la esquina del
   // botón redondo del menú de la app (ver navEncogida en PrototipoWorshipFlow).
-  const barraDeMando = (
+  // Sin el mando (otro equipo transmite), en su lugar va un solo botón: tomar el control. Botones que no hacen
+  // nada confundían: la gente pasaba diapositivas que nadie veía.
+  const barraDeMando = sinMando ? (
+    <div data-tour="envivo-mando" style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 76px 12px 16px", background: "var(--wf-card)", boxShadow: "0 -1px 3px rgba(22,50,79,0.10)", flexShrink: 0, position: "relative", zIndex: 5 }}>
+      <Eye size={22} color="var(--wf-azul)" style={{ flexShrink: 0 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 15, fontWeight: 800, color: "var(--wf-text)" }}>{sinMando.quien ? `La pantalla la maneja ${sinMando.quien}` : "La pantalla se maneja desde otro equipo"}</div>
+        <div style={{ fontSize: 13, color: "var(--wf-muted)", lineHeight: 1.4 }}>Esta consola te muestra lo que está al aire. Puedes preparar el orden del culto sin interrumpir.</div>
+      </div>
+      {botonGrande({ icon: MonitorPlay, label: "Tomar el control aquí", onClick: sinMando.onTomar, fondo: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", ancho: 220, titulo: "La pantalla sigue igual y se maneja desde esta computadora" })}
+    </div>
+  ) : (
     <div data-tour="envivo-mando" role="toolbar" aria-label="Mando de la proyección" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 76px 12px 16px", background: "var(--wf-card)", boxShadow: "0 -1px 3px rgba(22,50,79,0.10)", flexShrink: 0, position: "relative", zIndex: 5 }}>
       {botonGrande({ icon: ChevronLeft, label: "Anterior", onClick: () => avanzar(-1), ancho: 130 })}
       {botonGrande({ icon: ChevronRight, label: "Siguiente", sub: cambiaDeElemento ? `Pasas a: ${nombreSiguiente}` : next ? null : "Es la última", onClick: () => avanzar(1), fondo: "var(--wf-brand-accent)", color: "var(--wf-brand-primary)", tour: "envivo-siguiente", ancho: 170, crece: true })}
@@ -1532,7 +1547,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
             <span style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.5 }}>ORDEN DEL CULTO</span>
           </div>
           <div style={{ padding: "0 2px 4px" }}>{botonAgregarConsola({ ancho: true, tour: "envivo-agregar" })}</div>
-          {serviceOrder.length > 0 && <div style={{ fontSize: 11, color: "var(--wf-faint)", padding: "0 4px 2px" }}>Toca cualquiera para proyectarlo.</div>}
+          {serviceOrder.length > 0 && <div style={{ fontSize: 11, color: "var(--wf-faint)", padding: "0 4px 2px" }}>{sinMando ? "Toca cualquiera para ver sus diapositivas." : "Toca cualquiera para proyectarlo."}</div>}
           {serviceOrder.length === 0 && <div style={{ fontSize: 12, color: "var(--wf-faint)", padding: "8px 4px" }}>Todavía no hay nada en el orden de este culto.</div>}
           {/* Una fila por elemento, en el orden real del Setlist (los bloques son filas más), para poder
               arrastrar con el mismo gesto del Setlist — ver arrastreOrden. */}
@@ -1605,11 +1620,11 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
                   // Un versículo o una cita del orden lleva a la pestaña Biblia, abierta en ese capítulo
                   // (pedido de Eldin, 2026-12-03). "Siguiente" sigue pasando versículo por versículo.
                   if (it.type === "biblia" && it.bookId) setMmPanel("biblia");
-                  if (alAire) return;
+                  if (alAire || sinMando) return; // sin el mando, tocar el orden solo muestra sus diapositivas
                   const i = indicePrimeraDiapositiva(it.id);
                   if (i !== -1) gotoPlanSlide(i);
                 }}
-                title={alAire ? "Ya está al aire · Arrastra para cambiar el orden" : "Clic: proyectar · Arrastra para cambiar el orden"}
+                title={alAire ? "Ya está al aire · Arrastra para cambiar el orden" : sinMando ? "Clic: ver sus diapositivas · Arrastra para cambiar el orden" : "Clic: proyectar · Arrastra para cambiar el orden"}
                 style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: dentroDeBloque ? 12 : 0, padding: "7px 9px", borderRadius: 10, textAlign: "left", fontSize: 12.5, color: "var(--wf-text)", fontWeight: alAire || visto ? 700 : 500, background: alAire ? "var(--wf-active-bg)" : visto ? "var(--wf-hover)" : "var(--wf-card)", border: visto ? "1px solid var(--wf-border)" : "1px solid transparent", ...arrastreOrden.estiloFila(idx), cursor: cursorFila("pointer") }}
               >
                 <span style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: TYPE_META[it.type]?.color || "#5B6472" }} />
@@ -1688,7 +1703,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
         {/* Lo que está al aire y lo que sigue — siempre visibles, en cualquier pestaña */}
         <aside aria-label="Vista previa" data-tour="envivo-alaire" style={{ width: "clamp(300px, 32vw, 480px)", flexShrink: 0, display: "flex", flexDirection: "column", gap: 8, minHeight: 0, overflowY: "auto", paddingRight: 2 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 700, color: "#C23B32", letterSpacing: 0.4 }}><Radio size={11} /> AL AIRE</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 700, color: "#C23B32", letterSpacing: 0.4 }}><Radio size={11} /> AL AIRE{sinMando ? " · DESDE OTRO EQUIPO" : ""}</span>
             {alAire && <span style={{ fontSize: 11, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>{blanked ? "Pantalla en negro" : alAire.type === "cancion" ? `${alAire.songTitle} · ${alAire.blockLabel}` : alAire.type === "biblia" ? alAire.reference : alAire.nombre || alAire.title}</span>}
           </div>
           <div style={{ width: "100%", aspectRatio: "16/9", borderRadius: 14, overflow: "hidden", boxShadow: "0 2px 12px rgba(22,50,79,0.18)", border: "2px solid #C23B32", flexShrink: 0 }}>
@@ -1720,7 +1735,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
               izquierda (pedido de Eldin, 2026-10-11): aquí abajo ya no se repite. */}
         </aside>
       </div>
-      <FilaBotonesRapidos botones={botonesRapidos} onEjecutar={conPlan("botones_rapidos", ejecutarBotonRapido)} onEditar={conPlan("botones_rapidos", () => setShowEditorBotones(true))} />
+      {!sinMando && <FilaBotonesRapidos botones={botonesRapidos} onEjecutar={conPlan("botones_rapidos", ejecutarBotonRapido)} onEditar={conPlan("botones_rapidos", () => setShowEditorBotones(true))} />}
       {barraDeMando}
       </>
       )}

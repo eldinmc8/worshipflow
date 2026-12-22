@@ -446,12 +446,14 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
         )}
         {/* Prueba de 14 días (2026-12-07): días que quedan, y en computadora probar la proyección con un ejemplo. */}
         <AvisoPrueba />
+        {/* Arriba de la guía del primer culto (2026-12-22): antes se escondía mientras la guía estuviera, o sea, justo
+            en las iglesias nuevas, que son las que necesitan ver cómo se proyecta. */}
+        {!liveEvent && !isCompact && <ProbarProyeccion onProbar={onProbarProyeccion} />}
         {preparando && (
           <PrepararCulto pasos={datosPreparar.pasos} evento={datosPreparar.evento} onMarcar={marcarPreparar} iglesiaNombre={teamName} miCorreo={preparar.miCorreo}
             esComputadora={!isCompact} onBuscarInternet={preparar.onBuscarInternet} onImportar={preparar.onImportar} onNuevaCancion={preparar.onNuevaCancion}
             onAbrirEvento={onSelectEvent} onIrAEventos={preparar.onIrAEventos} onProbarProyeccion={onProbarProyeccion} />
         )}
-        {!liveEvent && !isCompact && !preparando && <ProbarProyeccion onProbar={onProbarProyeccion} />}
         {/* Control remoto (2026-11-13): quien controla el en vivo mueve las diapositivas desde su celular. */}
         {liveEvent && onControlRemoto && (
           <button onClick={onControlRemoto} aria-label="Controlar las diapositivas desde este teléfono"
