@@ -2,7 +2,7 @@
 // La lógica (qué cuenta, quién entra) vive en la base; ver lib/retoDiciembre.js.
 import { useState } from "react";
 import { Trophy, Check, X, ChevronRight } from "lucide-react";
-import { ModalShell, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
+import { ModalShell, primaryBtn, addBtnStyle, CAPA_BARRAS } from "../pantallas/compartido.jsx";
 import { usePlan, recargarPlan } from "../lib/planes.js";
 import { retoVisible, pasosReto, avanceReto } from "../lib/retoDiciembre.js";
 import { fechaBeneficio } from "../lib/beneficios.js";
@@ -27,7 +27,7 @@ export function BarraReto({ onAbrir }) {
   if (!retoVisible(r) || r.ganado || cerrada || cerradaHoy(plan?.iglesia_id)) return null;
   const { hechos, total, fraccion } = avanceReto(r);
   return (
-    <div role="status" style={{ position: "sticky", top: 0, zIndex: 150, background: "#16324F", color: "#fff", padding: "calc(7px + env(safe-area-inset-top)) 6px 8px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10 }}>
+    <div role="status" style={{ position: "sticky", top: 0, zIndex: CAPA_BARRAS, background: "#16324F", color: "#fff", padding: "calc(7px + env(safe-area-inset-top)) 6px 8px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10 }}>
       <Trophy size={17} color="#F0B86E" style={{ flexShrink: 0 }} />
       <button onClick={onAbrir} style={{ flex: 1, minWidth: 0, background: "none", border: "none", color: "#fff", textAlign: "left", padding: 0, cursor: "pointer", fontFamily: "inherit" }}>
         <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, marginBottom: 5 }}>

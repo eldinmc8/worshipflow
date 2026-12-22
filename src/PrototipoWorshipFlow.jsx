@@ -56,7 +56,7 @@ import BosquejoWizard from "./components/BosquejoWizard.jsx";
 import { stripBibleSearchMarkup } from "./lib/textoBiblia.js";
 import { cancionParaElEvento, leerClaveOtra, cancionesPrestadas } from "./lib/ordenEvento.js";
 import OrdenCancionEvento from "./components/OrdenCancionEvento.jsx";
-import { semitoneShift, transposeLine, CLASIFICACIONES_DEFAULT, fijarClasificacionesActuales, EVENTO_LIBRE, isWorshipBlock, serviceItemLabel, DEFAULT_COVERS, lideraBloque, nextMinistryChildId, misAsignacionesEnEvento, ModalShell, ghostToggleBtn, primaryBtn, fetchBibleChapter, fetchBibleBooks } from "./pantallas/compartido.jsx";
+import { semitoneShift, transposeLine, CLASIFICACIONES_DEFAULT, fijarClasificacionesActuales, EVENTO_LIBRE, isWorshipBlock, serviceItemLabel, DEFAULT_COVERS, lideraBloque, nextMinistryChildId, misAsignacionesEnEvento, ModalShell, ghostToggleBtn, primaryBtn, fetchBibleChapter, fetchBibleBooks, CAPA_BARRAS } from "./pantallas/compartido.jsx";
 import { InicioView } from "./pantallas/inicio.jsx";
 import { SettingsView } from "./pantallas/ajustes.jsx";
 import { MinistriesList, MinistryDetail } from "./pantallas/ministerios.jsx";
@@ -77,7 +77,7 @@ import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBenefic
 import VentanaBeneficio from "./components/VentanaBeneficio.jsx";
 import { BarraReto, VentanaReto } from "./components/RetoDiciembre.jsx";
 import { hayPedidoReto, olvidarPedidoReto } from "./lib/retoDiciembre.js";
-import { idEquipo, esteEquipoLleva } from "./lib/equipo.js";
+import { idEquipo, esteEquipoLleva, soloMiraLaConsola, ubicarAlAire } from "./lib/equipo.js";
 export { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 
 // El editor de diapositivas (solo escritorio) se descarga recién la primera vez que se abre.
@@ -515,6 +515,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // del bosquejo para seguir solo al predicador por su bosquejo cuando no hay pantalla de escenario.
   const [slideAlAireRemoto, setSlideAlAireRemoto] = useState(null);
   const [negroRemoto, setNegroRemoto] = useState(false); // pantalla en negro, según la sesión en vivo (para el control remoto)
+  const [etiquetaRemota, setEtiquetaRemota] = useState(null); // nombre de lo improvisado que está al aire (ad_hoc_label)
   // Código secreto de las pantallas sin sesión (enlace que vence, 2026-11-02): va en el enlace/QR y en el
   // nombre del canal por el que la consola les manda lo que está al aire. La base lo cambia sola al
   // finalizar la transmisión, así que se vuelve a pedir al empezar y al terminar.
@@ -1905,6 +1906,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [mensajeEscenario, setMensajeEscenario] = useState("");
   const [inicioVivo, setInicioVivo] = useState(null);
   const llevoLaTransmision = !practica && !!(liveEventId || liveLibre) && esteEquipo;
+  // Otra computadora lleva el culto y esta consola solo mira (2026-12-22, ver "Otro equipo transmite" más abajo).
+  const soloMirando = !isCompact && soloMiraLaConsola({ practica, hayEnVivo: !!(liveEventId || liveLibre), esteEquipo });
   // Temporizador del mensaje (2026-11-02): lo maneja Multimedia desde el panel Escenario; se ve grande en
   // la pantalla de escenario. Puede arrancar solo al empezar la predicación (autoTemporizador).
   const [temporizador, setTemporizador] = useState(null);
@@ -1985,7 +1988,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (slides[activeIdx]?.slideId === slideId && activeIdx < slides.length - 1) goto(activeIdx + 1);
   };
   useEffect(() => {
-    if (!sueneAudioAqui) { detenerAudio(); return; }
+    // Si otra computadora tomó el control, la música de esta se baja poco a poco (no de golpe).
+    if (!sueneAudioAqui) { if (soloMirando) bajarAudio(); else detenerAudio(); return; }
     if (alAireAudio) {
       const { url, nombre, repetir, seguir, alTerminar } = alAireAudio.audio;
       const id = alAireAudio.slideId;
@@ -2062,6 +2066,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       .catch((e) => { if (esFalloDeConexion(e) || e?.sinSesion) sincroPendienteRef.current = true; else notifyError("No se pudo actualizar la proyección", e); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, blanked, liveStyle, liveEventId, liveLibre, liveOwnerId, adHoc, userId, myIglesiaId, practica, fijada, escenarioClave, codigoPantalla, controlVideo, esteEquipo]);
+  // Quien ya no transmite no le contesta a una pantalla recién abierta con lo suyo, que quedó viejo.
+  useEffect(() => { if (!llevoLaTransmision) filaAlAireRef.current = null; }, [llevoLaTransmision]);
   // Código vigente de las pantallas: al abrir la app y cada vez que empieza una transmisión (al terminar
   // lo pide endEvent, DESPUÉS de cerrar la sesión, para no quedarse con el código que acaba de vencer).
   const codigoPedidoRef = useRef(false);
@@ -2125,6 +2131,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         setLiveEventId(fila?.evento_id || null); setLiveOwnerId(fila?.liderado_por || null); setLiveLibre(!!fila?.libre);
         setSlideAlAireRemoto(fila?.slide_actual || null);
         setNegroRemoto(!!fila?.blanked);
+        setEtiquetaRemota(fila?.ad_hoc_label || null);
         ponerEquipoDeSesion(fila);
         adoptarEstiloGuardado(fila?.estilo_en_vivo);
       })
@@ -2135,10 +2142,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       setLiveLibre(!!fila.libre);
       setSlideAlAireRemoto(fila.slide_actual || null);
       setNegroRemoto(!!fila.blanked);
+      setEtiquetaRemota(fila.ad_hoc_label || null);
       ponerEquipoDeSesion(fila);
       // Solo si lo cambió OTRO dispositivo: quien transmite ya tiene su estilo, y adoptar su propio eco
-      // volvería a disparar el envío de la sesión.
-      if (fila.liderado_por !== userIdRef.current) adoptarEstiloGuardado(fila.estilo_en_vivo);
+      // volvería a disparar el envío de la sesión. (Otro dispositivo puede ser de la misma persona.)
+      const equipoFila = fila.slide_actual?.equipo;
+      if (fila.liderado_por !== userIdRef.current || (equipoFila && equipoFila !== idEquipo())) adoptarEstiloGuardado(fila.estilo_en_vivo);
     });
     return unsubscribe;
   }, [myIglesiaId]);
@@ -2160,6 +2169,57 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // La computadora que transmite tampoco debe apagar su pantalla con una diapositiva fija.
   useMantenerPantallaEncendida(!!transmitiendoAqui);
   useBloquearAtras(tab === "envivo" && transmitiendoAqui, () => showToast("Estás transmitiendo en vivo. Para salir de la consola, toca otra pestaña.", "info"));
+
+  // ---- Otro equipo transmite (2026-12-22) ----
+  // Abrir la consola en una segunda computadora (o en otro navegador de la misma) la mostraba como si mandara:
+  // decía "AL AIRE" con su propia diapositiva y nada de lo que se tocaba salía en la pantalla. Ahora esa consola
+  // sigue a la que transmite (diapositiva, negro, pasos), lo dice arriba y ofrece "Tomar el control aquí".
+  const siguiendoOtroEquipo = soloMirando && (tab === "envivo" || tab === "proyeccion");
+  const indiceAlAireRemoto = siguiendoOtroEquipo ? ubicarAlAire(slides, slideAlAireRemoto).indice : -1;
+  useEffect(() => {
+    if (!siguiendoOtroEquipo) return;
+    setFijada(null);
+    setBlanked(negroRemoto);
+  }, [siguiendoOtroEquipo, negroRemoto]);
+  // Los pasos "al clic" ya mostrados y la hora final de la cuenta regresiva: así, si se toma el control, siguen igual.
+  useEffect(() => {
+    const s = siguiendoOtroEquipo ? slideAlAireRemoto : null;
+    if (s?.diseno) setPasoGuardado({ id: s.slideId, paso: s.paso || 0 });
+    const hasta = s?.cuenta?.hasta;
+    if (hasta) setHorasFinalesCuenta((h) => (h[s.slideId] === hasta ? h : { ...h, [s.slideId]: hasta }));
+  }, [siguiendoOtroEquipo, slideAlAireRemoto]);
+  // Solo cambia algo cuando de verdad es distinto (slides se arma de nuevo en cada dibujo de una transmisión libre).
+  useEffect(() => {
+    if (!siguiendoOtroEquipo) return;
+    if (indiceAlAireRemoto !== -1 || !slideAlAireRemoto?.slideId) {
+      if (adHoc) { setAdHoc(null); setAdHocIdx(0); }
+      if (indiceAlAireRemoto !== -1 && activeIdx !== indiceAlAireRemoto) setActiveIdx(indiceAlAireRemoto);
+      return;
+    }
+    // Algo que no está en el orden (un versículo suelto, una transmisión libre): se ve tal cual.
+    if (adHoc?.de !== slideAlAireRemoto) {
+      setAdHoc({ label: etiquetaRemota || "Al aire ahora", slides: [ubicarAlAire([], slideAlAireRemoto).diapositiva], de: slideAlAireRemoto });
+      setAdHocIdx(0);
+    }
+  }, [siguiendoOtroEquipo, slideAlAireRemoto, etiquetaRemota, indiceAlAireRemoto, activeIdx, adHoc]);
+  const quienTransmite = liveOwnerId && liveOwnerId !== userId ? usuariosReales.find((u) => u.id === liveOwnerId)?.nombre || null : null;
+  const avisarSinMando = () => showToast(`${quienTransmite ? `${quienTransmite} está transmitiendo desde otro equipo` : "Otro equipo está transmitiendo"}. Para manejar la pantalla desde aquí, toca «Tomar el control aquí».`, "info");
+  const siMando = (fn) => (soloMirando ? avisarSinMando : fn);
+  const alAireRemotoRef = useRef(null); // lo último que mandó el otro equipo (pudo avanzar mientras se confirmaba)
+  alAireRemotoRef.current = slideAlAireRemoto;
+  const tomarControl = async () => {
+    const ok = await confirmDialog("La pantalla de la iglesia sigue igual, en la misma diapositiva. El otro equipo deja de manejarla y, si tenía música, se apaga.", { titulo: "¿Manejar la pantalla desde esta computadora?", textoConfirmar: "Sí, tomar el control" });
+    if (!ok) return;
+    // Lo que no se ve en la diapositiva también pasa a esta computadora: el video por donde va, el reloj del
+    // culto, el temporizador y el mensaje del escenario.
+    const { escenario: esc, video } = alAireRemotoRef.current || {};
+    const clave = liveEventId || "libre";
+    if (esc?.inicio) saveCache("escenario_inicio", { clave, inicio: esc.inicio });
+    if (esc) { saveCache("escenario_temporizador", { clave, t: esc.temporizador || null }); setMensajeEscenario(esc.mensaje || ""); }
+    if (video) setControlVideo(video);
+    inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo()); setLiveOwnerId(userId);
+    showToast("Listo. Ahora la pantalla se maneja desde esta computadora.", "info");
+  };
 
   // ---- Control remoto (pedido de Eldin, 2026-11-13; ver lib/controlRemoto.js) ----
   // La computadora que lleva la transmisión escucha las órdenes del celular (Multimedia o el predicador)
@@ -2852,7 +2912,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           del color del encabezado detrás de la hora/batería del teléfono. */}
       {editandoCancion && <div aria-hidden="true" style={{ position: "sticky", top: 0, zIndex: 150, height: "env(safe-area-inset-top)", background: "var(--wf-brand-primary)", flexShrink: 0 }} />}
       {verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && (
-        <div style={{ position: "sticky", top: 0, zIndex: 150, background: "#E8821E", color: "#16324F", padding: "calc(8px + env(safe-area-inset-top)) 10px 8px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700 }}>
+        <div style={{ position: "sticky", top: 0, zIndex: CAPA_BARRAS, background: "#E8821E", color: "#16324F", padding: "calc(8px + env(safe-area-inset-top)) 10px 8px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700 }}>
           <Gift size={17} style={{ flexShrink: 0 }} />
           <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>{textoBarraBeneficio(planIglesia.beneficio)}</span>
           <button onClick={irAPagoBeneficio} style={{ background: "#16324F", color: "#fff", border: "none", borderRadius: 12, padding: "7px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" }}>Activar</button>
@@ -3440,16 +3500,17 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             myIglesiaId={myIglesiaId} palabrasPorParte={palabrasPorParte} iglesiaNombre={myIglesia.nombre} usuarioId={userId} avanceRemotoRef={avanceRemotoRef} onGuardarPista={guardarPistaCancion}
             pasoDiseno={pasoDiseno} setPasoDiseno={setPasoDiseno}
             eventTitle={liveEvent.title} serviceOrder={liveEvent.serviceOrder || []} isFreeSession={liveLibre} library={library} slides={slides} activeIdx={activeIdx} adHocIdx={adHocIdx}
-            goto={goto} gotoPlanSlide={gotoPlanSlide} blanked={blanked} setBlanked={setBlanked} current={current} next={next}
+            goto={siMando(goto)} gotoPlanSlide={siMando(gotoPlanSlide)} blanked={blanked} setBlanked={siMando(setBlanked)} current={current} next={next}
+            sinMando={soloMirando ? { quien: quienTransmite, onTomar: tomarControl, avisar: avisarSinMando } : null}
             onEnd={enPractica ? salirPractica : endEvent} canEnd={enPractica || isAdminViewer || userId === liveOwnerId}
             enPractica={enPractica} onAyuda={() => setTourActivo(CLAVES_TUTORIAL.envivo)}
-            fijada={fijada} onFijar={() => setFijada(current ? { ...current } : null)} onSoltar={() => setFijada(null)} liveOwner={usuariosReales.find((u) => u.id === liveOwnerId)?.nombre || "otro dispositivo"} liveStyle={liveStyle} setLiveStyle={setLiveStyle} isCompact={isCompact}
-            adHoc={adHocVista} onExitAdHoc={exitAdHoc} onStartAdHocBible={startAdHocBible} onStartAdHocSong={startAdHocSong} onStartAdHocVideo={startAdHocVideo} onStartAdHocCuenta={startAdHocCuenta} onReiniciarCuenta={reiniciarCuenta} eventoInfo={liveEvent}
-            controlVideo={controlVideo} estadoVideo={estadoVideoPantalla} onControlVideo={controlarVideo}
+            fijada={fijada} onFijar={siMando(() => setFijada(current ? { ...current } : null))} onSoltar={() => setFijada(null)} liveOwner={usuariosReales.find((u) => u.id === liveOwnerId)?.nombre || "otro dispositivo"} liveStyle={liveStyle} setLiveStyle={siMando(setLiveStyle)} isCompact={isCompact}
+            adHoc={adHocVista} onExitAdHoc={siMando(exitAdHoc)} onStartAdHocBible={siMando(startAdHocBible)} onStartAdHocSong={siMando(startAdHocSong)} onStartAdHocVideo={siMando(startAdHocVideo)} onStartAdHocCuenta={siMando(startAdHocCuenta)} onReiniciarCuenta={siMando(reiniciarCuenta)} eventoInfo={liveEvent}
+            controlVideo={controlVideo} estadoVideo={estadoVideoPantalla} onControlVideo={siMando(controlarVideo)}
             onOpenPublicScreen={enPractica ? () => avisoPractica("abre el proyector") : startPresentation}
-            mensajeEscenario={mensajeEscenario} onMensajeEscenario={setMensajeEscenario} iglesiaSlug={myIglesia?.slug || null}
-            temporizador={temporizador} onTemporizador={setTemporizador} autoTemporizador={autoTemporizador} onAutoTemporizador={setAutoTemporizador}
-            onNavigateBibleVerse={navigateBibleVerse}
+            mensajeEscenario={mensajeEscenario} onMensajeEscenario={siMando(setMensajeEscenario)} iglesiaSlug={myIglesia?.slug || null}
+            temporizador={temporizador} onTemporizador={siMando(setTemporizador)} autoTemporizador={autoTemporizador} onAutoTemporizador={setAutoTemporizador}
+            onNavigateBibleVerse={siMando(navigateBibleVerse)}
             onAddLiveSlide={addLiveSlide} onEditLiveSlide={editLiveSlide} onRemoveLiveSlide={removeLiveSlide}
             onEditSongSlide={enPractica ? () => avisoPractica("cambian las canciones") : editSongSlideLive}
             onAddSongSlide={enPractica ? () => avisoPractica("cambian las canciones") : addSongSlideLive}

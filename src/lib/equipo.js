@@ -27,3 +27,20 @@ export function esteEquipoLleva({ userId, liveOwnerId, equipoEnVivo, isCompact, 
   if (!userId || userId !== liveOwnerId) return false;
   return equipoEnVivo ? equipoEnVivo === miEquipo : !isCompact;
 }
+
+// ---- Otro equipo transmite (2026-12-22) ----
+// ¿Esta consola solo mira? Hay un culto al aire y lo lleva otro equipo (otra computadora, u otro navegador de la
+// misma). En práctica no: ahí la consola es de mentira a propósito.
+export function soloMiraLaConsola({ practica, hayEnVivo, esteEquipo }) {
+  return !practica && !!hayEnVivo && !esteEquipo;
+}
+
+// Lo que está al aire según la sesión en vivo, ubicado en el orden de esta consola: { diapositiva, indice }.
+// indice -1 = no está en el orden (versículo suelto, transmisión libre). La diapositiva va sin lo que se le agrega
+// solo para el viaje (equipo que transmite, resumen del escenario y control del video).
+export function ubicarAlAire(slides, slideActual) {
+  if (!slideActual?.slideId) return { diapositiva: null, indice: -1 };
+  const diapositiva = { ...slideActual };
+  delete diapositiva.equipo; delete diapositiva.escenario; delete diapositiva.video;
+  return { diapositiva, indice: (slides || []).findIndex((s) => s.slideId === slideActual.slideId) };
+}

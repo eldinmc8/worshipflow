@@ -422,6 +422,11 @@ export function ModalShell({ title, icon: Icon, color, onClose, children, alto =
 }
 
 // ---------------- estilos compartidos ----------------
+// Altura (z-index) de las barras de arriba: días de prueba, reto y beneficio. Tiene que quedar DEBAJO de toda ventana
+// de pantalla completa (la más baja es 45): estaban en 150 y tapaban el encabezado y la X del control remoto, de "Nuevo
+// evento" y del Modo Predicar, y al querer cerrar se tocaba "Ver planes" (2026-12-22).
+export const CAPA_BARRAS = 40;
+
 export const iconGhost = { background: "transparent", border: "none", color: "var(--wf-muted)", cursor: "pointer", width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 10 };
 
 export const miniBtnStyle = { display: "flex", alignItems: "center", gap: 4, background: "transparent", border: "1px solid var(--wf-border)", borderRadius: 10, padding: "4px 8px", fontSize: 10, color: "#2F5FA8", cursor: "pointer" };

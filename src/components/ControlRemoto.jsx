@@ -58,7 +58,7 @@ export default function ControlRemoto({ evento, slideAlAire, negro = false, libr
 
   return createPortal(
     <div role="dialog" aria-label="Control remoto de las diapositivas" style={{ position: "fixed", inset: 0, zIndex: 70, background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: "1px solid var(--wf-divider)", background: "var(--wf-card)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(14px + env(safe-area-inset-top)) 16px 14px", borderBottom: "1px solid var(--wf-divider)", background: "var(--wf-card)" }}>
         <Smartphone size={20} color="var(--wf-brand-accent)" />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 18, fontWeight: 600 }}>Control remoto</div>

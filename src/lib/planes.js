@@ -18,15 +18,35 @@ let pedido = null;
 const listeners = new Set();
 const avisar = () => listeners.forEach((fn) => fn(actual));
 
+let turno = 0; // si se pide otra vez antes de que conteste el anterior, solo vale la última respuesta
 export function recargarPlan() {
+  const mio = ++turno;
   // El reto de diciembre (lib/retoDiciembre.js) viaja junto al plan: abre el Modo Músico y muestra la barra del reto.
   pedido = Promise.all([supabase.rpc("mi_plan"), cargarReto()]).then(([{ data, error }, reto]) => {
+    if (mio !== turno) return pedido;
     // Si falla (sin conexión, migración aún no aplicada), no se bloquea nada: la base igual protege.
     actual = error ? null : (data && reto ? { ...data, reto } : data);
     avisar();
     return actual;
   });
   return pedido;
+}
+
+// ---- El plan es de quien entró (2026-12-22) ----
+// PlanesHost está puesto desde antes de iniciar sesión, así que el primer pedido salía sin sesión, volvía vacío
+// y ya no se repetía: quien iniciaba sesión o acababa de crear su iglesia no veía sus días de prueba ni su plan
+// hasta recargar la página. AuthGate avisa aquí quién entró (persona + iglesia), y al salir (null) se olvida.
+let duenio = null;
+export async function planDeQuienEntro(personaId, iglesiaId) {
+  const quien = personaId && iglesiaId ? `${personaId}:${iglesiaId}` : null;
+  if (quien === duenio) return;
+  const habiaAlguien = !!duenio;
+  duenio = quien;
+  if (!quien || habiaAlguien) { turno++; pedido = null; actual = null; avisar(); }
+  if (!quien) return;
+  // Si la app se abrió con la sesión ya puesta, el primer pedido salió bien: no se repite.
+  const plan = pedido ? await pedido.catch(() => null) : null;
+  if (duenio === quien && plan?.iglesia_id !== iglesiaId) await recargarPlan();
 }
 
 export function usePlan() {
