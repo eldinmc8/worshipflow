@@ -211,12 +211,12 @@ export default function ControlRemoto({
     <div {...gesto} style={{ touchAction: "pan-y", flexShrink: 0 }}>
       <div ref={marco} role="group" aria-label="Lo que está al aire" style={{ position: "relative", width: "100%", aspectRatio: "16/9", borderRadius: 18, overflow: "hidden", background: "#0E141C", color: "#fff", display: "flex" }}>
         {slideAlAire ? (
-          <div style={{ position: "absolute", inset: 0, display: "flex", opacity: negro ? 0.28 : 1, transition: "opacity .25s" }}>
+          <div style={{ position: "absolute", inset: 0, zIndex: 0, display: "flex", opacity: negro ? 0.28 : 1, transition: "opacity .25s", pointerEvents: "none" }}>
             <ProjectionPanel slide={slideAlAire} blanked={false} split={false} liveStyle={estilo} thumbnail limpia transicion />
           </div>
         ) : <div style={{ margin: "auto", padding: 20, textAlign: "center", fontSize: 15, lineHeight: 1.45, opacity: 0.75 }}>{remoto ? "Nada al aire todavía" : "Nada en la pantalla todavía. Elige abajo qué mostrar."}</div>}
         {negro && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 15, fontWeight: 800 }}><MonitorOff size={18} /> Pantalla en negro</div>}
-        {slideAlAire && <button type="button" className="wf-toque" onClick={() => setEnGrande(true)} aria-label="Ver en grande" title="Ver en grande" style={{ position: "absolute", right: 8, bottom: 8, width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(10,16,24,.5)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 }}><Maximize2 size={18} /></button>}
+        {slideAlAire && <button type="button" className="wf-toque" onClick={() => setEnGrande(true)} aria-label="Ver en grande" title="Ver en grande" style={{ position: "absolute", zIndex: 1, right: 8, bottom: 8, width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(10,16,24,.5)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 }}><Maximize2 size={18} /></button>}
       </div>
     </div>
   );

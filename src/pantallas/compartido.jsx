@@ -258,7 +258,7 @@ export function serviceItemLabel(item, library) {
   if (item.type === "seccion") return item.title || "Bloque";
   if (item.type === "cancion") return library.find((s) => s.id === item.songId)?.title || "Canción";
   if (item.type === "biblia") return `Lectura: ${item.reference}`;
-  if (item.type === "slide") return item.title ? `Diapositiva: ${item.title}` : "Diapositiva";
+  if (item.type === "slide") return item.title ? `Diapositiva: ${item.title}` : item.bgType === "video" ? "Video" : item.bgType === "imagen" ? "Imagen" : "Diapositiva";
   return "Ítem del Setlist";
 }
 
