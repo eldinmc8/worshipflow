@@ -108,6 +108,27 @@ export function quitarParte(orden, idx) {
   return orden.filter((_, i) => i !== idx);
 }
 
+// Partes que la canción trae en su orden del cancionero y que aquí no se cantan (ocultas), sin repetir.
+export function partesOcultas(song, orden) {
+  return [...new Set(ordenInicial(song, null))].filter((k) => !orden.includes(k));
+}
+
+// Vuelve a mostrar una parte oculta donde va: después de la parte que la precede en el cancionero
+// (o antes de la que le sigue; si no queda ninguna, al final).
+export function mostrarParte(song, orden, clave) {
+  const original = ordenInicial(song, null);
+  const pos = original.indexOf(clave);
+  for (let i = pos - 1; i >= 0; i--) {
+    const en = orden.indexOf(original[i]);
+    if (en >= 0) return insertarDespues(orden, en, clave);
+  }
+  for (let i = pos + 1; pos >= 0 && i < original.length; i++) {
+    const en = orden.indexOf(original[i]);
+    if (en >= 0) return [...orden.slice(0, en), clave, ...orden.slice(en)];
+  }
+  return [...orden, clave];
+}
+
 // Repite la parte justo después de donde está (x2), que es lo que se hace en un ensayo.
 export function repetirAqui(orden, idx) {
   if (idx < 0 || idx >= orden.length) return orden;

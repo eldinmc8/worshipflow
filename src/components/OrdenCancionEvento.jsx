@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ListMusic, ChevronUp, ChevronDown, X, Plus, Repeat, Search, ArrowLeft, RotateCcw, ArrowUp, History, Check } from "lucide-react";
+import { ListMusic, ChevronUp, ChevronDown, X, Plus, Repeat, Search, ArrowLeft, RotateCcw, ArrowUp, History, Check, Eye, EyeOff } from "lucide-react";
 import { ModalShell, primaryBtn, BorrarBusqueda } from "../pantallas/compartido.jsx";
 import { badgeColor } from "../pantallas/canciones.jsx";
 import { useArrastreLista } from "../lib/arrastreLista.js";
@@ -8,7 +8,7 @@ import { distintivoDe } from "../lib/textoCancion.js";
 import { acordeEn } from "../lib/preferencias.js";
 import {
   cancionParaElEvento, ordenInicial, ordenEventoDe, esIgualAlOriginal, claveDeOtra, leerClaveOtra,
-  moverParte, quitarParte, repetirAqui, agregarAlFinal, resumenOrden,
+  moverParte, quitarParte, repetirAqui, agregarAlFinal, resumenOrden, partesOcultas, mostrarParte,
 } from "../lib/ordenEvento.js";
 import { fechaCorta } from "../lib/copiarCantos.js";
 import { semitonosCambio, leerClaveCambio, claveCambioEvento, cambiosPorPosicion, tonoMas, textoCambio } from "../lib/cambioTono.js";
@@ -57,6 +57,9 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
   const visibles = orden.filter((k) => bloques[k]);
   // Los "Sube de tono" de la canción no salen como parte para agregar: para eso está el botón naranja.
   const propias = Object.keys(song.blocks || {}).filter((k) => !semitonosCambio(song.blocks[k]));
+  // Partes del cancionero que aquí no se cantan: se ven aparte y vuelven a su lugar con un toque.
+  const ocultas = partesOcultas(song, visibles).filter((k) => bloques[k]);
+  const delCancionero = new Set(ordenInicial(song, null));
   // Partes de otras canciones que ya están en el orden: para volver a agregarlas con un toque.
   const prestadas = [...new Set(visibles.filter((k) => leerClaveOtra(k)))];
   const teniaEspecial = !!ordenEventoDe(item);
@@ -89,7 +92,7 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
     <ModalShell title={`Orden para este ${donde}`} icon={ListMusic} color="#1F8A73" onClose={onCerrar}>
       <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{song.title}</div>
       <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 2, lineHeight: 1.45 }}>
-        {donde === "repertorio" ? "Solo para este repertorio: repite, quita o deja solo una parte (por ejemplo solo el coro). La canción del cancionero no cambia." : "Solo para este evento. La canción del cancionero no cambia."}
+        {donde === "repertorio" ? "Solo para este repertorio: oculta, repite o cambia de lugar las partes. La canción del cancionero no cambia." : "Solo para este evento: oculta, repite o cambia de lugar las partes. La canción del cancionero no cambia."}
       </div>
 
       {anteriores.length > 0 && (
@@ -129,6 +132,8 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
             const b = bloques[k];
             const sube = semitonosCambio(b);
             const delCulto = leerClaveCambio(k) > 0; // puesto aquí (se puede cambiar); los de la canción no
+            // La última vez que sale una parte de la canción: quitarla es ocultarla (queda en "No se cantan").
+            const seOculta = delCancionero.has(k) && visibles.indexOf(k) === visibles.lastIndexOf(k);
             const editandoEste = eligiendoTono && eligiendoTono.idx === idx;
             return (
               <div key={`${k}-${idx}`}>
@@ -144,7 +149,7 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
                   : <BotonIcono etiqueta={`Repetir ${b.label}`} onClick={() => setOrden((o) => repetirAqui(o, idx))} color="#1F8A73"><Repeat size={15} /></BotonIcono>}
                 <BotonIcono etiqueta={`Subir ${b.label}`} onClick={() => setOrden((o) => moverParte(o, idx, idx - 1))} disabled={idx === 0}><ChevronUp size={17} /></BotonIcono>
                 <BotonIcono etiqueta={`Bajar ${b.label}`} onClick={() => setOrden((o) => moverParte(o, idx, idx + 1))} disabled={idx === visibles.length - 1}><ChevronDown size={17} /></BotonIcono>
-                <BotonIcono etiqueta={`Quitar ${b.label}`} onClick={() => { setEligiendoTono(null); setOrden((o) => quitarParte(o, idx)); }} color="#C23B32"><X size={16} /></BotonIcono>
+                <BotonIcono etiqueta={`${seOculta ? "Ocultar" : "Quitar"} ${b.label}`} onClick={() => { setEligiendoTono(null); setOrden((o) => quitarParte(o, idx)); }} color="#C23B32">{seOculta ? <EyeOff size={16} /> : <X size={16} />}</BotonIcono>
               </div>
               {editandoEste && (
                 <ElegirCambioTono desdeKey={tonoAl(cambios[idx] - sube)} actual={sube} onCancelar={() => setEligiendoTono(null)}
@@ -155,6 +160,22 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
           })}
           {visibles.length > 1 && <div style={{ fontSize: 11.5, color: "var(--wf-faint)", marginTop: 2 }}>Usa las flechas o mantén presionada una parte y arrástrala.</div>}
         </div>
+      )}
+
+      {ocultas.length > 0 && (
+        <>
+          <div style={etiqueta}><EyeOff size={13} /> OCULTAS (NO SE CANTAN)</div>
+          {ocultas.map((k) => (
+            <div key={k} style={{ display: "flex", alignItems: "center", gap: 8, border: "1px dashed var(--wf-border)", borderRadius: 12, padding: "4px 6px 4px 10px", marginBottom: 6, minHeight: TOQUE }}>
+              <span style={{ display: "inline-flex", opacity: 0.5 }}><Distintivo b={bloques[k]} /></span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, color: "var(--wf-muted)", overflowWrap: "anywhere" }}>{bloques[k].label}</span>
+              <button type="button" aria-label={`Mostrar ${bloques[k].label}`} onClick={() => { setEligiendoTono(null); setOrden(mostrarParte(song, visibles, k)); }} className="hoverable"
+                style={{ minHeight: 34, display: "inline-flex", alignItems: "center", gap: 6, padding: "0 10px", border: "none", borderRadius: 10, background: "transparent", color: "#1F8A73", cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit" }}>
+                <Eye size={16} /> Mostrar
+              </button>
+            </div>
+          ))}
+        </>
       )}
 
       <div style={etiqueta}><Plus size={13} /> AGREGAR AL FINAL</div>

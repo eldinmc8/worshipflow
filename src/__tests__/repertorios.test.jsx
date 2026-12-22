@@ -133,7 +133,11 @@ describe("Orden para este repertorio (2026-12-06)", () => {
     render(<RepertoriosPane repertorios={[rep]} library={libConPartes} puedeEditar abiertoId="r1" onAbrir={vi.fn()} onCerrar={vi.fn()} onAbrirCancion={vi.fn()} onCambio={onCambio} />);
     fireEvent.click(screen.getByRole("button", { name: /Orden para este repertorio de Agnus Dei/ }));
     expect(screen.getByText(/Solo para este repertorio/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Quitar Estrofa 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar Estrofa 1" }));
+    // Queda a la vista como oculta y vuelve a su lugar con un toque.
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar Estrofa 1" }));
+    expect(screen.queryByText(/OCULTAS/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar Estrofa 1" }));
     fireEvent.click(screen.getByRole("button", { name: /^Guardar$/ }));
     await vi.waitFor(() => expect(onCambio).toHaveBeenCalled());
     expect(guardado.canciones).toEqual([{ id: "a", orden: ["C"] }]);

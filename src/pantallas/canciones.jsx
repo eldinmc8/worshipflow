@@ -3,7 +3,7 @@ import ConPlan from "../components/ConPlan.jsx";
 import { EditorPista } from "../components/PistaCancion.jsx";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { buscarCanciones } from "../lib/busqueda.js";
-import { FileUp, Globe, Plus, Search, Heart, Pencil, Paperclip, Trash2, ListMusic, Music, Minus, FileText, Image as ImgIcon, Link2, ArrowLeft, ChevronDown, Radio, Pause, Users, Play, PencilLine, ChevronLeft, ChevronRight, RefreshCw, X, Check, ClipboardPaste, Lock, CheckSquare, Square } from "lucide-react";
+import { FileUp, Globe, Plus, Search, Heart, Pencil, Paperclip, Trash2, ListMusic, Music, Minus, FileText, Image as ImgIcon, Link2, ArrowLeft, ChevronDown, Radio, Pause, Users, Play, PencilLine, ChevronLeft, ChevronRight, RefreshCw, X, Check, ClipboardPaste, Lock, CheckSquare, Square, ListOrdered } from "lucide-react";
 import { usePlan, permite, abrirPlanes } from "../lib/planes.js";
 import { registrarModoMusico } from "../lib/retoDiciembre.js";
 import { acordeEn, usePreferencias, lineaEn, setInstrumento, cambiarLetraCancion, LETRA_CANCION_MIN, LETRA_CANCION_MAX } from "../lib/preferencias.js";
@@ -678,7 +678,7 @@ function AdjuntosModal({ song, iglesiaId, puedeEditar, onClose, onCambio }) {
   );
 }
 
-export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = "biblioteca", keyOriginal, autoInicio = false, alTerminar, onBack, onEdit, onTranspose, onDelete, onPrev, onNext, prevTitle, nextTitle, positionLabel, positionDonde = "en el setlist", enterDirection, structureOverride, liveSync, iglesiaId, notasCtx, onAdjuntosChange }) {
+export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, isAdminViewer, mode = "biblioteca", keyOriginal, autoInicio = false, alTerminar, onBack, onEdit, onTranspose, onDelete, onPrev, onNext, prevTitle, nextTitle, positionLabel, positionDonde = "en el setlist", enterDirection, structureOverride, liveSync, iglesiaId, notasCtx, onAdjuntosChange }) {
   const modoMusicoPermitido = permite(usePlan(), "modo_musico");
   // Reto de diciembre: abrir una canción aquí (la vista del músico) cuenta como usar el Modo Músico.
   useEffect(() => { registrarModoMusico(); }, []);
@@ -751,6 +751,8 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
   const [autoMode, setAutoMode] = useState(() => !!autoInicio && modoMusicoPermitido);
   const [liveBpm, setLiveBpm] = useState(Number(song?.tempo) || 120);
   const [currentSectionIdx, setCurrentSectionIdx] = useState(0);
+  // Si se ocultan partes con la canción abierta, la posición no puede quedar más allá de la última.
+  useEffect(() => { if (order.length) setCurrentSectionIdx((i) => Math.min(i, order.length - 1)); }, [order.length]);
   const tapTimesRef = useRef([]);
 
   // ---- Tonalidad + cejilla de ESTA vista — ver TonalidadModal más abajo para el porqué de cada capa:
@@ -1033,6 +1035,7 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
   useEffect(() => {
     const fila = filaPartesRef.current;
     const pill = fila?.querySelector(`[data-pill="${currentSectionIdx}"]`);
+    if (fila && currentSectionIdx === 0) { fila.scrollLeft = 0; return; } // al inicio se ve también "Ocultar u ordenar"
     if (!fila || !pill) return;
     fila.scrollTo({ left: pill.offsetLeft - fila.offsetLeft - fila.clientWidth / 2 + pill.offsetWidth / 2, behavior: "smooth" });
   }, [currentSectionIdx]);
@@ -1388,6 +1391,13 @@ export function SongView({ onAgregarCancion = null, song, isAdminViewer, mode = 
           parte era). Se lee el nombre completo, y la parte que suena queda resaltada; en celular la fila
           se desliza de lado y sigue sola a la parte actual. */}
       <div ref={filaPartesRef} className="chordbar-scroll" style={{ display: "flex", gap: 6, marginBottom: 20, overflowX: "auto", paddingBottom: 2 }}>
+        {/* Ocultar o reordenar partes solo en este culto / repertorio, sin salir de la canción (2026-12-22). */}
+        {onOrdenPartes && (
+          <button onClick={onOrdenPartes} title="Ocultar o cambiar de lugar las partes, solo en esta lista" className="hoverable"
+            style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 6, borderRadius: 18, border: "1.5px dashed #1F8A73", background: "transparent", color: "#1F8A73", fontSize: 12.5, fontWeight: 700, padding: "6px 12px 6px 10px", cursor: "pointer", whiteSpace: "nowrap", fontFamily: "inherit" }}>
+            <ListOrdered size={15} /> Ocultar u ordenar
+          </button>
+        )}
         {order.map((key, i) => {
           const b = song.blocks[key];
           if (!b) return null;

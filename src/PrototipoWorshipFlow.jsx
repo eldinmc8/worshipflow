@@ -1,7 +1,7 @@
 import { tituloDuplicado, mapaIdsCopia, reapuntarBosquejosCopia, bosquejosDeCopia } from "./lib/duplicarEvento.js";
 import ConPlan, { AvisoPlan } from "./components/ConPlan.jsx";
 import { RepertoriosPane } from "./components/Repertorios.jsx";
-import { listarRepertorios, aplicarCambio, cancionesDeRepertorio, repertorioDeLaUrl, tonoEnRepertorio, itemDeRepertorio, ponerTono, guardarRepertorio, idsDe, extrasDe, armarCanciones } from "./lib/repertorios.js";
+import { listarRepertorios, aplicarCambio, cancionesDeRepertorio, repertorioDeLaUrl, tonoEnRepertorio, itemDeRepertorio, ponerTono, guardarRepertorio, idsDe, extrasDe, armarCanciones, ponerOrden } from "./lib/repertorios.js";
 import { lazy, useState, useEffect, useRef, useMemo, Suspense } from "react";
 import { esGrupoDiapositivas, slidesDeGrupo, itemConDiapositivas, tituloBase, diapositivasDeItem, nuevaDiapositiva, moverDiapositiva, quitarDiapositiva as quitarDiapositivaDeGrupo, reordenarEnGrupo } from "./lib/diapositivas.js";
 import { usePreferencias } from "./lib/preferencias.js";
@@ -2406,6 +2406,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // (la canción, la otra de la mezcla o el orden de este culto). ordenDesdeLector = ítem cuyo orden se abre.
   const [elegirEdicion, setElegirEdicion] = useState(null);
   const [ordenDesdeLector, setOrdenDesdeLector] = useState(null);
+  // Lo mismo con la canción abierta dentro de un repertorio: { repId, songId }.
+  const [ordenRepLector, setOrdenRepLector] = useState(null);
   const songDraftGetterRef = useRef(null);
   const [songExitPrompt, setSongExitPrompt] = useState(false);
   const pendingNavigateRef = useRef(null);
@@ -3152,6 +3154,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         return (
           <SongView key={openSong.id} song={songWithKeyOverride(cancionParaElEvento(base, itemRep, library), tonoRep)} keyOriginal={base?.key} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="repertorio"
             onAgregarCancion={puedeGestionarCanciones && rep ? () => setAgregandoRapido({ tipo: "repertorio", repId: rep.id, songId: openSong.id }) : null}
+            onOrdenPartes={puedeGestionarCanciones && rep && base ? () => setOrdenRepLector({ repId: rep.id, songId: openSong.id }) : null}
             onBack={() => window.history.back()} onEdit={() => setOpenSong({ id: openSong.id, mode: "edit", desdeSetlist: true })} onTranspose={guardarTonoRep} onDelete={deleteSong}
             enterDirection={openSong.enterDir}
             autoInicio={!!openSong.modoMusico} alTerminar={openSong.modoMusico && next ? () => ir(next, "next", true) : undefined}
@@ -3202,6 +3205,20 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         return (
           <OrdenCancionEvento song={song} item={it} library={library} onCerrar={() => setOrdenDesdeLector(null)}
             onGuardar={(orden) => { updateOrder((o) => o.map((i) => (i.id === it.id ? { ...i, ordenEvento: orden } : i))); setOrdenDesdeLector(null); showToast(orden ? "Orden guardado solo para este culto" : "Vuelve al orden del cancionero"); }} />
+        );
+      })()}
+      {ordenRepLector && (() => {
+        const rep = repertorios.find((r) => r.id === ordenRepLector.repId);
+        const song = library.find((x) => x.id === ordenRepLector.songId);
+        if (!rep || !song) return null;
+        return (
+          <OrdenCancionEvento donde="repertorio" song={song} item={itemDeRepertorio(rep, song.id)} library={library} onCerrar={() => setOrdenRepLector(null)}
+            onGuardar={(orden) => {
+              setOrdenRepLector(null);
+              guardarRepertorio(rep.id, { canciones: ponerOrden(rep, song.id, orden) })
+                .then((r) => { cambioRepertorio(r); showToast(orden ? "Orden guardado solo para este repertorio" : "Vuelve al orden del cancionero", "info"); })
+                .catch((e) => notifyError("No se pudo guardar el orden del repertorio", e));
+            }} />
         );
       })()}
       {songExitPrompt && (
@@ -3339,6 +3356,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             onAdjuntosChange={marcarAdjuntos}
             song={displaySong} isAdminViewer={puedeGestionarCanciones} mode="setlist" positionLabel={positionLabel}
             onAgregarCancion={puedeEditarSetlistEvento && currentItem ? () => setAgregandoRapido({ tipo: "evento", itemId: currentItem.id }) : null}
+            onOrdenPartes={puedeEditarSetlistEvento && currentItem && baseSong ? () => setOrdenDesdeLector(currentItem.id) : null}
             structureOverride={currentItem?.structure}
             enterDirection={openSong.enterDir}
             onBack={() => window.history.back()}
