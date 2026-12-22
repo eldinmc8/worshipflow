@@ -93,7 +93,7 @@ export default function PublicarVariasFechas({ plantilla, eventos, onPublicar, o
     <AsistentePasos titulo="Publicar en varias fechas" pasos={PASOS} paso={paso} onPaso={irAPaso} onCerrar={onCerrar}
       puedeSeguir={!!puedeSeguir} falta={falta} onFinal={publicar} ocupado={!!publicando}
       textoFinal={publicando ? `Publicando ${publicando.hechos} de ${publicando.total}…` : `Publicar ${elegidas.length} ${elegidas.length === 1 ? "servicio" : "servicios"}`}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: "10px 12px", marginBottom: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: "10px 12px", marginBottom: 16 }}>
         <span style={{ width: 36, height: 36, borderRadius: 12, background: "color-mix(in srgb, #5661B3 15%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><CalendarCheck size={18} color="#5661B3" /></span>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11.5, color: "var(--wf-muted)" }}>Plantilla</div>
@@ -177,7 +177,7 @@ export default function PublicarVariasFechas({ plantilla, eventos, onPublicar, o
             {fechas.map((f) => {
               const on = !fuera.has(f);
               return (
-                <label key={f} style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "10px 12px", cursor: "pointer", opacity: on ? 1 : 0.55 }}>
+                <label key={f} style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "10px 12px", cursor: "pointer", opacity: on ? 1 : 0.55 }}>
                   <input type="checkbox" checked={on} onChange={() => alternarFecha(f)} style={{ width: 20, height: 20, flexShrink: 0 }} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: "block", fontSize: 14, fontWeight: 700 }}>{fechaLarga(f)}</span>

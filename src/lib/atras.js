@@ -22,7 +22,9 @@ const capas = []; // [{ id, cerrar }] — la última es la de arriba
 let retrocesosPendientes = 0;
 const enEspera = [];
 let ultimoPopPropio = false;
-let siguienteId = 1;
+// Empieza en un número distinto cada vez que carga la app: el historial del navegador sobrevive a una recarga, y si los
+// números se repitieran, una ventana nueva se confundiría con la entrada de una de antes y "atrás" no la cerraría.
+let siguienteId = Date.now();
 
 function alPop(e) {
   ultimoPopPropio = false;
@@ -83,6 +85,9 @@ export function abrirCapa(cerrar) {
     });
   };
 }
+
+// ¿Las dos describen la misma pantalla? La navegación lo usa para saber si hay algo nuevo que apilar en el historial.
+export const mismaPantalla = (a, b) => !!a && !!b && a.tab === b.tab && a.selectedEventId === b.selectedEventId && a.openSong === b.openSong && a.selectedMinistryId === b.selectedMinistryId;
 
 export const hayCapasAbiertas = () => capas.length > 0;
 

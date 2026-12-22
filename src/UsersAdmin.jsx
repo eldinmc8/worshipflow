@@ -50,7 +50,7 @@ function OpcionesRol({ rolesApp }) {
 const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "9px 10px", fontSize: 13, color: "var(--wf-text)", outline: "none", boxSizing: "border-box" };
 const primaryBtn = { background: "var(--wf-brand-accent)", border: "none", borderRadius: 12, padding: "9px 16px", fontSize: 13, fontWeight: 700, color: "var(--wf-brand-primary)", cursor: "pointer" };
 const ghostBtn = { background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer" };
-const cardStyle = { background: "var(--wf-card)", borderRadius: 14, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "12px 14px", marginBottom: 8 };
+const cardStyle = { background: "var(--wf-card)", borderRadius: 14, boxShadow: "var(--wf-sombra)", padding: "12px 14px", marginBottom: 8 };
 
 // Todos los eventos (reales, no plantillas) donde este usuario aparece como encargado — ya sea de un
 // ítem del Setlist (miembros_rol.item_servicio_id) o de un rol del equipo de alabanza
@@ -411,7 +411,7 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
 
             <EnlaceUnirse iglesiaId={iglesiaId} opcionesRol={<OpcionesRol rolesApp={rolesApp} />} valorARol={patchDeValorRol} onAprobado={load} />
 
-            <form onSubmit={addUser} style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 16, marginBottom: 20, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
+            <form onSubmit={addUser} style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 16, marginBottom: 20, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
               <div style={{ flex: "1 1 220px" }}>
                 <label style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)" }}>Correo</label>
                 <input type="email" required value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} style={inputStyle} />
@@ -435,7 +435,7 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
             </div>
             {rows && <div style={{ fontSize: 11, color: "var(--wf-faint)", margin: "0 4px 8px" }}>{rows.length} {rows.length === 1 ? "persona" : "personas"} · {activos} {activos === 1 ? "activa" : "activas"}</div>}
 
-            <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", overflow: "hidden" }}>
+            <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", overflow: "hidden" }}>
               {rows === null && <div style={{ padding: 20, color: "var(--wf-faint)", fontSize: 13 }}>Cargando…</div>}
               {rows?.length === 0 && <div style={{ padding: 20, color: "var(--wf-faint)", fontSize: 13 }}>Todavía no hay miembros — invita al primero con su correo.</div>}
               {rows?.length > 0 && filasVisibles.length === 0 && <div style={{ padding: 20, color: "var(--wf-faint)", fontSize: 13 }}>Nadie coincide con "{busqueda}".</div>}

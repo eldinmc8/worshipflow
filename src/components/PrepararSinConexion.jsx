@@ -135,7 +135,7 @@ export default function PrepararSinConexion() {
   const hayAvisos = filas?.some((f) => f.aviso);
 
   return (
-    <div style={{ background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: 14, marginBottom: 8 }}>
+    <div style={{ background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: 14, marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
         <WifiOff size={16} color="var(--wf-brand-accent)" />
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>Preparar para usar sin conexión</div>

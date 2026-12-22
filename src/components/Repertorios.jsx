@@ -15,13 +15,15 @@ import { relativa } from "../lib/cambioTono.js";
 import { confirmDialog } from "../lib/confirm.js";
 import { useCerrarConAtras } from "../lib/atras.js";
 import { notifyError, showToast } from "../lib/toast.js";
+import { useAspectoNuevo } from "../lib/aspecto.js";
 import { NOTES } from "../lib/musicTheory.js";
 import { cancionesDeRepertorio, idsDe, tonosDe, extrasDe, itemDeRepertorio, ponerOrden, armarCanciones, ponerTono, agregarCanciones, quitarCancion, moverCancion, crearRepertorio, guardarRepertorio, borrarRepertorio, enlaceRepertorio, textoWhatsApp } from "../lib/repertorios.js";
 
 const VERDE = "#1F8A73";
 const chip = { fontSize: 11, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 20, padding: "3px 10px", color: "var(--wf-text-2)", flexShrink: 0 };
-const botonSuave = { display: "flex", alignItems: "center", gap: 6, height: 32, padding: "0 12px", borderRadius: 10, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", color: "var(--wf-text)", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" };
-const tarjeta = { display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "14px 16px", marginBottom: 8, cursor: "pointer", color: "var(--wf-text)", fontFamily: "inherit" };
+// Las medidas en var() las agranda el aspecto nuevo (aspecto.css); sin él valen las de siempre.
+const botonSuave = { display: "flex", alignItems: "center", gap: 6, height: "var(--wf-lista-alto, 32px)", padding: "0 var(--wf-lista-lado, 12px)", borderRadius: "var(--wf-lista-radio, 10px)", background: "var(--wf-lista-fondo, var(--wf-hover))", border: "var(--wf-lista-borde, 1px solid var(--wf-border))", boxShadow: "var(--wf-lista-sombra, none)", color: "var(--wf-text)", fontSize: "var(--wf-lista-letra, 12.5px)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" };
+const tarjeta = { display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "14px 16px", marginBottom: 8, cursor: "pointer", color: "var(--wf-text)", fontFamily: "inherit" };
 
 // Las 12 notas, en menor si la canción es menor (igual que el setlist: nunca cambia de mayor a menor).
 function opcionesTono(original, actual) {
@@ -33,6 +35,7 @@ function opcionesTono(original, actual) {
 const nCanciones = (n) => `${n} ${n === 1 ? "canción" : "canciones"}`;
 
 export function RepertoriosPane({ repertorios, library, puedeEditar, bloqueado, onBloqueado, abiertoId, onAbrir, onCerrar, onAbrirCancion, onCambio }) {
+  const nuevo = useAspectoNuevo();
   const abierto = abiertoId ? repertorios.find((r) => r.id === abiertoId) : null;
   const [editando, setEditando] = useState(null); // null | "nuevo" | repertorio
   if (abierto) {
@@ -41,7 +44,7 @@ export function RepertoriosPane({ repertorios, library, puedeEditar, bloqueado, 
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "var(--wf-muted)", lineHeight: 1.45 }}>
+        <div style={{ flex: 1, minWidth: 0, fontSize: nuevo ? 14.5 : 12.5, color: "var(--wf-muted)", lineHeight: 1.45 }}>
           Listas de canciones con nombre propio, sin fecha. Los músicos las abren para ensayar cuando quieran.
         </div>
         {puedeEditar && <BotonAgregar onClick={() => (bloqueado ? onBloqueado() : setEditando("nuevo"))} etiqueta="Nuevo repertorio" icono={bloqueado ? Lock : Plus} />}
@@ -49,13 +52,13 @@ export function RepertoriosPane({ repertorios, library, puedeEditar, bloqueado, 
       {repertorios.map((r) => {
         const n = cancionesDeRepertorio(r, library).length;
         return (
-          <button key={r.id} onClick={() => (bloqueado ? onBloqueado() : onAbrir(r.id))} className="hoverable" style={tarjeta}>
-            <span aria-hidden style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(31,138,115,0.12)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <button key={r.id} onClick={() => (bloqueado ? onBloqueado() : onAbrir(r.id))} className="hoverable" style={nuevo ? { ...tarjeta, borderRadius: 20, padding: "12px 14px 12px 12px", gap: 12, marginBottom: 9 } : tarjeta}>
+            <span aria-hidden style={{ width: nuevo ? 42 : 40, height: nuevo ? 42 : 40, borderRadius: nuevo ? 14 : 12, background: "rgba(31,138,115,0.12)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               <ListMusic size={20} color={VERDE} />
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nombre}</span>
-              <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nCanciones(n)}{r.descripcion ? ` · ${r.descripcion}` : ""}</span>
+              <span style={{ display: "block", fontSize: nuevo ? 16 : 14, fontWeight: 700, letterSpacing: nuevo ? "-0.012em" : undefined, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.nombre}</span>
+              <span style={{ display: "block", fontSize: nuevo ? 14 : 12, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nCanciones(n)}{r.descripcion ? ` · ${r.descripcion}` : ""}</span>
             </span>
             {bloqueado ? <Lock size={15} color="var(--wf-faint)" /> : <ChevronRight size={16} color="var(--wf-faint)" />}
           </button>
@@ -75,6 +78,7 @@ export function RepertoriosPane({ repertorios, library, puedeEditar, bloqueado, 
 }
 
 function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion, onCambio }) {
+  const nuevo = useAspectoNuevo();
   useCerrarConAtras(true, onCerrar); // atrás vuelve a la lista de repertorios
   const [editando, setEditando] = useState(false);
   const [agregando, setAgregando] = useState(false);
@@ -101,18 +105,18 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
 
   return (
     <div>
-      <button onClick={onCerrar} style={{ display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", padding: "2px 0", marginBottom: 10, fontSize: 13, fontWeight: 700, color: "var(--wf-brand-accent)", cursor: "pointer", fontFamily: "inherit" }}>
-        <ArrowLeft size={15} /> Repertorios
+      <button onClick={onCerrar} style={{ display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", padding: "2px 0", marginBottom: 10, minHeight: nuevo ? 40 : undefined, fontSize: nuevo ? 15 : 13, fontWeight: 700, color: nuevo ? "var(--wf-active-text)" : "var(--wf-brand-accent)", cursor: "pointer", fontFamily: "inherit" }}>
+        <ArrowLeft size={nuevo ? 19 : 15} /> Repertorios
       </button>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 6 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h3 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 21, margin: 0, wordBreak: "break-word" }}>{rep.nombre}</h3>
-          <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginTop: 2 }}>{nCanciones(canciones.length)}{rep.descripcion ? ` · ${rep.descripcion}` : ""}</div>
+          <h3 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: nuevo ? 25 : 21, fontWeight: nuevo ? 800 : undefined, margin: 0, wordBreak: "break-word" }}>{rep.nombre}</h3>
+          <div style={{ fontSize: nuevo ? 15 : 12.5, color: "var(--wf-muted)", marginTop: 2 }}>{nCanciones(canciones.length)}{rep.descripcion ? ` · ${rep.descripcion}` : ""}</div>
         </div>
         {puedeEditar && (
           <>
-            <button onClick={() => setEditando(true)} title="Cambiar nombre" aria-label="Cambiar nombre" style={{ ...iconGhost, width: 32, height: 32 }}><Pencil size={16} /></button>
-            <button onClick={borrar} title="Borrar repertorio" aria-label="Borrar repertorio" style={{ ...iconGhost, width: 32, height: 32 }}><Trash2 size={16} color="#C23B32" /></button>
+            <button onClick={() => setEditando(true)} title="Cambiar nombre" aria-label="Cambiar nombre" style={{ ...iconGhost, width: nuevo ? 44 : 32, height: nuevo ? 44 : 32 }}><Pencil size={nuevo ? 19 : 16} /></button>
+            <button onClick={borrar} title="Borrar repertorio" aria-label="Borrar repertorio" style={{ ...iconGhost, width: nuevo ? 44 : 32, height: nuevo ? 44 : 32 }}><Trash2 size={nuevo ? 19 : 16} color="#C23B32" /></button>
           </>
         )}
       </div>
@@ -136,37 +140,38 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
         const tono = tonos[s.id] || s.key;
         const ordenPropio = itemDeRepertorio(rep, s.id).ordenEvento;
         return (
-          <div key={s.id} style={{ marginBottom: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)" }}>
+          <div key={s.id} data-pieza={`cancion-${s.id}`} style={{ marginBottom: nuevo ? 9 : 8, borderRadius: nuevo ? 20 : undefined }}>
+            <div style={{ display: "flex", alignItems: "center", gap: nuevo ? 12 : 10, padding: nuevo ? "11px 8px 11px 12px" : "10px 12px", borderRadius: nuevo ? 20 : 12, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)" }}>
+              {nuevo && <span onClick={ordenando ? undefined : () => onAbrirCancion(rep, s.id)} aria-hidden="true" className="wf-icono" style={{ "--c": "var(--wf-brand-accent)", cursor: ordenando ? "default" : "pointer" }}><Music size={20} /></span>}
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span onClick={ordenando ? undefined : () => onAbrirCancion(rep, s.id)} title="Abrir para tocar" style={{ display: "block", fontSize: 14, fontWeight: 600, lineHeight: 1.3, cursor: ordenando ? "default" : "pointer", overflowWrap: "anywhere" }}>{s.title}</span>
-                <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+                <span onClick={ordenando ? undefined : () => onAbrirCancion(rep, s.id)} title="Abrir para tocar" style={{ display: "block", fontSize: nuevo ? 16 : 14, letterSpacing: nuevo ? "-0.012em" : undefined, fontWeight: nuevo ? 700 : 600, lineHeight: 1.3, cursor: ordenando ? "default" : "pointer", overflowWrap: "anywhere" }}>{s.title}</span>
+                <span style={{ display: "flex", alignItems: "center", gap: nuevo ? 8 : 6, flexWrap: "wrap", marginTop: nuevo ? 1 : 4 }}>
                   {puedeEditar ? (
                     <select value={tono} onChange={(e) => cambiarTono(s, e.target.value)}
                       title="Tono en este repertorio (la canción no cambia)" aria-label={`Tono de ${s.title} en este repertorio`}
-                      style={{ width: getNotacion() === "solfeo" ? 96 : 68, borderRadius: 10, border: `1px solid ${tonos[s.id] ? "var(--wf-brand-accent)" : "var(--wf-border-soft)"}`, fontSize: 10, fontWeight: 700, padding: "3px 2px", color: tonos[s.id] ? "var(--wf-brand-accent)" : "var(--wf-text-2)", background: "var(--wf-card)", flexShrink: 0 }}>
+                      style={nuevo ? { border: "none", borderRadius: 9, background: "transparent", padding: "5px 0", marginLeft: -4, fontSize: 14.5, fontWeight: 700, fontFamily: "inherit", color: tonos[s.id] ? "var(--wf-active-text)" : VERDE, cursor: "pointer", flexShrink: 0 } : { width: getNotacion() === "solfeo" ? 96 : 68, borderRadius: 10, border: `1px solid ${tonos[s.id] ? "var(--wf-brand-accent)" : "var(--wf-border-soft)"}`, fontSize: 10, fontWeight: 700, padding: "3px 2px", color: tonos[s.id] ? "var(--wf-brand-accent)" : "var(--wf-text-2)", background: "var(--wf-card)", flexShrink: 0 }}>
                       {opcionesTono(s.key, tonos[s.id]).map((k) => <option key={k} value={k}>{relativa(k) ? `${acordeEn(k)} / ${acordeEn(relativa(k))}` : acordeEn(k)}</option>)}
                     </select>
                   ) : (
-                    <span title={tonos[s.id] ? `Original ${acordeEn(s.key)}` : undefined} style={{ minWidth: 22, height: 22, padding: "0 4px", boxSizing: "border-box", borderRadius: 11, border: "1px solid var(--wf-border-soft)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{acordeEn(tono)}</span>
+                    <span title={tonos[s.id] ? `Original ${acordeEn(s.key)}` : undefined} style={nuevo ? { fontSize: 14.5, fontWeight: 700, color: VERDE, flexShrink: 0 } : { minWidth: 22, height: 22, padding: "0 4px", boxSizing: "border-box", borderRadius: 11, border: "1px solid var(--wf-border-soft)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{acordeEn(tono)}</span>
                   )}
-                  <span style={{ fontSize: 11, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 16, padding: "3px 8px", flexShrink: 0 }}>{s.tempo} bpm</span>
+                  <span style={nuevo ? { fontSize: 14, color: "var(--wf-muted)", flexShrink: 0 } : { fontSize: 11, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 16, padding: "3px 8px", flexShrink: 0 }}>{s.tempo} bpm</span>
                   {ordenPropio && (
-                    <span onClick={() => onAbrirCancion(rep, s.id)} title="Orden solo para este repertorio" style={{ flex: "1 1 120px", minWidth: 0, fontSize: 11, color: VERDE, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: "pointer" }}>Orden especial: {resumenOrden(s, itemDeRepertorio(rep, s.id), library)}</span>
+                    <span onClick={() => onAbrirCancion(rep, s.id)} title="Orden solo para este repertorio" style={{ flex: "1 1 120px", minWidth: 0, fontSize: nuevo ? 13 : 11, color: VERDE, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: "pointer" }}>Orden especial: {resumenOrden(s, itemDeRepertorio(rep, s.id), library)}</span>
                   )}
                 </span>
               </span>
               {s.hasAttachment && <Paperclip size={14} color="var(--wf-faint)" />}
               {puedeEditar && !ordenando && (
                 <button onClick={() => setOrdenCancion(s.id)} title="Orden para este repertorio" aria-label={`Orden para este repertorio de ${s.title}`}
-                  style={{ ...iconGhost, width: 32, height: 32, color: ordenPropio ? VERDE : "var(--wf-muted)" }}><ListOrdered size={16} /></button>
+                  style={{ ...iconGhost, width: nuevo ? 42 : 32, height: nuevo ? 42 : 32, color: ordenPropio ? VERDE : "var(--wf-muted)" }}><ListOrdered size={nuevo ? 19 : 16} /></button>
               )}
               {puedeEditar && !ordenando && (
                 <button onClick={(e) => {
                   const f = escalaPagina();
                   const r = e.currentTarget.getBoundingClientRect();
                   setMenu({ id: s.id, x: Math.min(r.right / f - 210, window.innerWidth / f - 220), y: Math.min(r.bottom / f + 4, window.innerHeight / f - 220) });
-                }} title="Más opciones" aria-label={`Opciones de ${s.title}`} style={{ ...iconGhost, width: 32, height: 32, borderRadius: 10, border: "1px solid var(--wf-border)", flexShrink: 0 }}><MoreHorizontal size={16} /></button>
+                }} title="Más opciones" aria-label={`Opciones de ${s.title}`} style={{ ...iconGhost, width: nuevo ? 42 : 32, height: nuevo ? 42 : 32, borderRadius: nuevo ? 21 : 10, border: nuevo ? "none" : "1px solid var(--wf-border)", flexShrink: 0 }}><MoreHorizontal size={nuevo ? 20 : 16} /></button>
               )}
               {ordenando && (
                 <>

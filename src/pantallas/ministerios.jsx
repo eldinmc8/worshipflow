@@ -8,6 +8,7 @@ import { notifyError } from "../lib/toast.js";
 import { PERMISOS_LIDER } from "../lib/roles.js";
 import { CajaDelGrupo } from "../components/TesoreroGrupo.jsx";
 import { iconGhost, ModalShell, Field, inputStyle, primaryBtn, nextMinistryChildId, miniBtnStyle, addBtnStyle, EncabezadoPestana, BotonAgregar } from "./compartido.jsx";
+import { useAspectoNuevo } from "../lib/aspecto.js";
 
 const MINISTRY_COLORS = ["var(--wf-brand-accent)", "#2E86AB", "#B15EA0", "#1F8A73", "#C23B32", "#5661B3"];
 
@@ -16,8 +17,25 @@ export const IDEAS_GRUPOS = ["Alabanza", "Caballeros", "Damas", "Jóvenes", "Mul
 const porNombre = (a, b) => (a.name || "").localeCompare(b.name || "", "es", { sensitivity: "base" });
 
 function TarjetaGrupo({ m, proximo, planesMes, nombreMes, onSelect }) {
+  if (useAspectoNuevo()) return (
+    <button type="button" onClick={() => onSelect(m.id)} className="wf-tarjeta wf-grupo" data-pieza={`grupo-${m.id}`} style={{ "--c": m.color }}>
+      <span className="wf-grupo-fila">
+        <span className="wf-icono"><Users size={21} /></span>
+        <span className="wf-fila-textos">
+          <span className="wf-fila-titulo">{m.name}</span>
+          <span className="wf-fila-sub">{m.leaderName ? `Líder: ${m.leaderName}` : "Sin líder todavía"}</span>
+        </span>
+        <ChevronRight size={20} color="var(--wf-faint)" style={{ flexShrink: 0 }} aria-hidden="true" />
+      </span>
+      <span className="wf-grupo-proximo" data-nada={proximo ? undefined : ""}>
+        <CalendarDays size={17} style={{ flexShrink: 0 }} aria-hidden="true" />
+        {proximo ? <span><b>{fechaCorta(proximo.date)}</b> · {proximo.title}</span> : <span>Sin eventos próximos</span>}
+      </span>
+      <span className="wf-fila-sub" style={{ display: "block", marginTop: 9 }}>{planesMes ? `${planesMes} ${planesMes === 1 ? "fecha planificada" : "fechas planificadas"} en ${nombreMes}` : `Nada planificado en ${nombreMes}`}</span>
+    </button>
+  );
   return (
-    <button onClick={() => onSelect(m.id)} className="hoverable" style={{ textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: 14, cursor: "pointer", display: "flex", flexDirection: "column", gap: 10, color: "var(--wf-text)" }}>
+    <button onClick={() => onSelect(m.id)} className="hoverable" style={{ textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: 14, cursor: "pointer", display: "flex", flexDirection: "column", gap: 10, color: "var(--wf-text)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ width: 38, height: 38, borderRadius: 12, background: `${m.color}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           <Users size={18} color={m.color} />
@@ -67,22 +85,23 @@ export function MinistriesList({ ministries, usuariosReales, isAdminViewer, onSe
       {lista.map((m) => <TarjetaGrupo key={m.id} m={m} proximo={proximoDe(m.id)} planesMes={planesDe(m)} nombreMes={nombreMes} onSelect={onSelect} />)}
     </div>
   );
-  const subtitulo = (t) => <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginBottom: 8 }}>{t}</div>;
+  const nuevo = useAspectoNuevo();
+  const subtitulo = (t) => nuevo ? <div className="wf-seccion"><h2>{t[0] + t.slice(1).toLowerCase()}</h2></div> : <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginBottom: 8 }}>{t}</div>;
 
   return (
-    <div className="screen-enter" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+    <div className="screen-enter wf-pantalla" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
       <EncabezadoPestana titulo="Grupos" subtitulo="Alabanza, niños, jóvenes… cada uno planifica su mes" />
       {isAdminViewer && ministries.length > 0 && <BotonAgregar onClick={() => abrirNuevo()} etiqueta="Nuevo grupo" />}
 
       {ministries.length === 0 && (
-        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 18, marginBottom: 18 }}>
+        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 18, marginBottom: 18 }}>
           <div style={{ width: 44, height: 44, borderRadius: 14, background: "rgba(232,130,30,0.14)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 10 }}><Users size={22} color="var(--wf-brand-accent)" /></div>
-          <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Todavía no hay grupos</div>
+          <div style={{ fontSize: nuevo ? 19 : 16, fontWeight: nuevo ? 800 : 700, letterSpacing: nuevo ? "-0.02em" : undefined, marginBottom: 4 }}>Todavía no hay grupos</div>
           {isAdminViewer ? (<>
-            <div style={{ fontSize: 13, color: "var(--wf-muted)", marginBottom: 12, lineHeight: 1.45 }}>Toca uno para crearlo al instante. Después le pones su líder.</div>
+            <div style={{ fontSize: nuevo ? 15 : 13, color: "var(--wf-muted)", marginBottom: 12, lineHeight: 1.45 }}>Toca uno para crearlo al instante. Después le pones su líder.</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
               {IDEAS_GRUPOS.map((n, i) => (
-                <button key={n} onClick={() => onCreate({ name: n, leaderId: "", color: MINISTRY_COLORS[i % MINISTRY_COLORS.length] })} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 5, border: "1px solid var(--wf-border)", background: "var(--wf-hover)", borderRadius: 20, padding: "8px 13px", fontSize: 13, fontWeight: 600, cursor: "pointer", color: "var(--wf-text)" }}>
+                <button key={n} onClick={() => onCreate({ name: n, leaderId: "", color: MINISTRY_COLORS[i % MINISTRY_COLORS.length] })} className={nuevo ? "wf-pastilla" : "hoverable"} style={nuevo ? undefined : { display: "flex", alignItems: "center", gap: 5, border: "1px solid var(--wf-border)", background: "var(--wf-hover)", borderRadius: 20, padding: "8px 13px", fontSize: 13, fontWeight: 600, cursor: "pointer", color: "var(--wf-text)" }}>
                   <Plus size={13} color="var(--wf-brand-accent)" /> {n}
                 </button>
               ))}
@@ -134,6 +153,7 @@ const fechaCorta = (iso) => { const [, m, d] = String(iso || "").split("-").map(
 // Plan anual del ministerio: los 12 meses de un vistazo, con sus eventos y su planificación.
 // Tocar un mes abre ese mes; tocar un evento lo abre.
 function VistaAnual({ anio, ministry, plan, eventos, onAbrirMes, onAbrirEvento }) {
+  const nuevo = useAspectoNuevo();
   const hoy = new Date();
   // Al abrir el año en curso, ir directo al mes actual (lo de antes ya pasó).
   const mesActualRef = useRef(null);
@@ -149,26 +169,26 @@ function VistaAnual({ anio, ministry, plan, eventos, onAbrirMes, onAbrirEvento }
         const esActual = anio === hoy.getFullYear() && i === hoy.getMonth();
         const vacio = !evs.length && !planes.length;
         return (
-          <div key={key} ref={esActual ? mesActualRef : null} style={{ scrollMarginTop: 16, background: "var(--wf-card)", borderRadius: 16, padding: 12, boxShadow: esActual ? `0 0 0 2px ${ministry.color}` : "0 3px 14px rgba(22,50,79,0.08)", display: "flex", flexDirection: "column", gap: 6 }}>
+          <div key={key} ref={esActual ? mesActualRef : null} style={{ scrollMarginTop: 16, background: "var(--wf-card)", borderRadius: nuevo ? 20 : 16, padding: nuevo ? 14 : 12, boxShadow: esActual ? `0 0 0 2px ${ministry.color}` : nuevo ? "var(--wf-sombra)" : "0 3px 14px rgba(22,50,79,0.08)", display: "flex", flexDirection: "column", gap: 6 }}>
             <button onClick={() => onAbrirMes(key)} className="hoverable" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--wf-text)", textAlign: "left" }}>
-              <span style={{ fontSize: 14, fontWeight: 700 }}>{nombre}</span>
-              <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 11, color: "var(--wf-faint)" }}>{vacio ? "Planificar" : "Abrir"} <ChevronRight size={13} /></span>
+              <span style={{ fontSize: nuevo ? 16.5 : 14, fontWeight: 700 }}>{nombre}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: nuevo ? 14 : 11, color: nuevo ? "var(--wf-muted)" : "var(--wf-faint)", minHeight: nuevo ? 34 : undefined }}>{vacio ? "Planificar" : "Abrir"} <ChevronRight size={13} /></span>
             </button>
             {evs.map((e) => (
-              <button key={e.id} onClick={() => onAbrirEvento(e.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 7, background: `${ministry.color}14`, border: "none", borderRadius: 10, padding: "6px 8px", cursor: "pointer", textAlign: "left", color: "var(--wf-text)" }}>
+              <button key={e.id} onClick={() => onAbrirEvento(e.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 7, background: nuevo ? "color-mix(in srgb, var(--c) 11%, transparent)" : `${ministry.color}14`, border: "none", borderRadius: nuevo ? 13 : 10, padding: nuevo ? "10px 11px" : "6px 8px", cursor: "pointer", textAlign: "left", color: "var(--wf-text)" }}>
                 <CalendarDays size={13} color={ministry.color} style={{ flexShrink: 0 }} />
-                <span style={{ fontSize: 11, fontWeight: 700, color: ministry.color, flexShrink: 0 }}>{fechaCorta(e.date)}</span>
-                <span style={{ fontSize: 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.title}</span>
+                <span style={{ fontSize: nuevo ? 13.5 : 11, fontWeight: 700, color: ministry.color, flexShrink: 0 }}>{fechaCorta(e.date)}</span>
+                <span style={{ fontSize: nuevo ? 14.5 : 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.title}</span>
               </button>
             ))}
             {planes.slice(0, 4).map((p) => (
-              <div key={p.id} style={{ display: "flex", gap: 7, fontSize: 12, color: "var(--wf-text-2)", padding: "0 2px" }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-faint)", flexShrink: 0, minWidth: 40 }}>{fechaCorta(p.date)}</span>
+              <div key={p.id} style={{ display: "flex", gap: 7, fontSize: nuevo ? 14.5 : 12, color: "var(--wf-text-2)", padding: "0 2px" }}>
+                <span style={{ fontSize: nuevo ? 13.5 : 11, fontWeight: 700, color: "var(--wf-faint)", flexShrink: 0, minWidth: 40 }}>{fechaCorta(p.date)}</span>
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.title}</span>
               </div>
             ))}
             {planes.length > 4 && <div style={{ fontSize: 11, color: "var(--wf-faint)", paddingLeft: 2 }}>+{planes.length - 4} más</div>}
-            {vacio && <div style={{ fontSize: 12, color: "var(--wf-faint)" }}>Sin planes todavía</div>}
+            {vacio && <div style={{ fontSize: nuevo ? 14 : 12, color: "var(--wf-faint)" }}>Sin planes todavía</div>}
           </div>
         );
       })}
@@ -286,6 +306,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
   const cancelEditResumen = () => { setResumenDraft(resumenGuardado); setExpandedResumen(false); };
 
   const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
+  const nuevo = useAspectoNuevo();
 
   if (!ministry) return null;
 
@@ -336,11 +357,29 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
   };
   const startAddingResource = () => { setEditingResourceId(null); setResourceDraft({ title: "", link: "" }); setShowResourceForm(true); };
   const startEditingResource = (r) => { setEditingResourceId(r.id); setResourceDraft({ title: r.title, link: r.link || "" }); setShowResourceForm(true); };
+  // Título de cada parte en el aspecto nuevo: el mes ya se ve arriba.
+  const tituloParte = (texto, accion = null) => <div className="wf-seccion"><h2>{texto}</h2>{accion}</div>;
   const planForMonth = planDraft.filter((p) => (p.date || "").slice(0, 7) === selectedMonth).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   const resourcesForMonth = ministry.resources.filter((r) => r.month === selectedMonth);
 
   return (
-    <div className="screen-enter" style={{ padding: 20, maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+    <div className="screen-enter wf-pantalla" style={{ padding: nuevo ? "20px 20px 96px" : 20, maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box", "--c": ministry.color }}>
+      {nuevo ? (
+        <header className="wf-hero wf-luz wf-portada" data-pieza={`grupo-${ministry.id}`} data-solo={proximoEvento ? undefined : ""}>
+          <div className="wf-portada-fila">
+            <button type="button" className="wf-redondo" onClick={onBack} aria-label="Volver a Grupos" title="Volver" style={{ marginLeft: -8 }}><ArrowLeft size={22} /></button>
+            <span style={{ flex: 1 }} />
+            {isAdminViewer && <button type="button" className="wf-pastilla" onClick={() => setAjustesAbiertos(true)}><Settings size={17} /> Ajustes</button>}
+          </div>
+          <div className="wf-portada-cuerpo">
+            <span className="wf-icono" style={{ width: 54, height: 54, borderRadius: 18, background: "var(--wf-hover)", color: "inherit" }}><Users size={26} /></span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h1>{ministry.name}</h1>
+              <div className="wf-hero-sub">{ministry.leaderName ? <>Líder: <b>{ministry.leaderName}</b></> : isAdminViewer ? <button type="button" className="wf-poner-lider" onClick={() => setAjustesAbiertos(true)}>+ Poner un líder</button> : "Sin líder todavía"}</div>
+            </div>
+          </div>
+        </header>
+      ) : (<>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
         <button onClick={onBack} style={iconGhost} aria-label="Volver a Grupos"><ArrowLeft size={16} /></button>
         {isAdminViewer && (
@@ -359,7 +398,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
           </div>
         </div>
         {proximoEvento && (
-          <button onClick={() => onAbrirEvento?.(proximoEvento.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 14, background: "var(--wf-card)", border: "none", borderRadius: 12, padding: "10px 12px", cursor: "pointer", textAlign: "left", color: "var(--wf-text)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)" }}>
+          <button onClick={() => onAbrirEvento?.(proximoEvento.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 14, background: "var(--wf-card)", border: "none", borderRadius: 12, padding: "10px 12px", cursor: "pointer", textAlign: "left", color: "var(--wf-text)", boxShadow: "var(--wf-sombra)" }}>
             <CalendarDays size={16} color={ministry.color} style={{ flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4 }}>PRÓXIMO EVENTO</div>
@@ -369,20 +408,40 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
           </button>
         )}
       </div>
+      </>)}
+      {nuevo && proximoEvento && (
+        <button type="button" onClick={() => onAbrirEvento?.(proximoEvento.id)} className="wf-fila wf-evento" data-pieza={`evento-${proximoEvento.id}`} style={{ marginBottom: 14 }}>
+          <span className="wf-dia" data-claro="" aria-hidden="true"><b>{Number(proximoEvento.date.slice(8, 10))}</b><small>{MESES[Number(proximoEvento.date.slice(5, 7)) - 1]?.slice(0, 3)}</small></span>
+          <span className="wf-fila-textos">
+            <span className="wf-fila-sub" style={{ color: "var(--wf-active-text)", fontWeight: 600 }}>Próximo evento</span>
+            <span className="wf-fila-titulo">{proximoEvento.title}</span>
+          </span>
+          <ChevronRight size={20} color="var(--wf-faint)" style={{ flexShrink: 0 }} aria-hidden="true" />
+        </button>
+      )}
 
       {/* Caja del grupo en Finanzas (Eldin, 2026-12-18): el líder elige aquí al tesorero; no se asigna dos veces. */}
       {finanzas && <CajaDelGrupo key={ministry.id} ministerioId={ministry.id} nombreGrupo={ministry.name} liderId={ministry.leaderId} miId={myUserId} puedoElegir={!!finanzas.veo} miembros={usuariosReales} />}
 
       {/* Mini guía cuando el grupo todavía no tiene nada. */}
       {canEdit && grupoVacio && (
-        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 16, marginBottom: 18 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 2 }}>Así se usa un grupo</div>
-          <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 10 }}>Todo lo que pongas aquí lo ve el equipo del grupo.</div>
+        <div style={{ background: "var(--wf-card)", borderRadius: nuevo ? 22 : 16, boxShadow: "var(--wf-sombra)", padding: nuevo ? "18px 16px 8px" : 16, marginBottom: 18 }}>
+          <div style={{ fontSize: nuevo ? 18 : 15, fontWeight: nuevo ? 800 : 700, letterSpacing: nuevo ? "-0.02em" : undefined, marginBottom: 2 }}>Así se usa un grupo</div>
+          <div style={{ fontSize: nuevo ? 14.5 : 12.5, color: "var(--wf-muted)", marginBottom: 10 }}>Todo lo que pongas aquí lo ve el equipo del grupo.</div>
           {[
             { n: 1, t: "Planifica tus semanas", d: "Qué toca cada domingo o reunión.", b: "Agregar una fecha", f: () => { setVista("mes"); addDraftPlanItem(); } },
             { n: 2, t: "Comparte recursos", d: "Enlaces, PDF, audios para ensayar.", b: "Agregar recurso", f: startAddingResource },
             ...(puedeCrearEventos ? [{ n: 3, t: "Crea eventos del grupo", d: "Retiro, vigilia, reunión mensual…", b: "Nuevo evento", f: abrirNuevoEvento }] : []),
-          ].map((paso) => (
+          ].map((paso) => nuevo ? (
+            <button key={paso.n} type="button" className="wf-renglon wf-paso" onClick={paso.f} aria-label={`${paso.t}: ${paso.b}`}>
+              <span className="wf-paso-n" aria-hidden="true">{paso.n}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-0.012em" }}>{paso.t}</span>
+                <span className="wf-fila-sub" style={{ display: "block", whiteSpace: "normal" }}>{paso.d}</span>
+              </span>
+              <span className="wf-paso-mas" aria-hidden="true"><Plus size={19} /></span>
+            </button>
+          ) : (
             <div key={paso.n} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--wf-divider)" }}>
               <div style={{ width: 28, height: 28, borderRadius: "50%", background: `${ministry.color}22`, color: ministry.color, fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{paso.n}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -399,6 +458,19 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
           el mes (se filtran acá por fecha/mes), así que cambiar de mes no pierde nada de lo ya
           cargado en otros meses — solo cambia qué parte de esa lista se ve y a qué mes se etiqueta
           lo nuevo que se agregue. */}
+      {nuevo ? (
+        <div className="wf-tarjeta wf-mes">
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <button type="button" className="wf-redondo" onClick={() => (vista === "anio" ? cambiarAnio(-1) : changeMonth(-1))} aria-label={vista === "anio" ? "Año anterior" : "Mes anterior"}><ChevronLeft size={21} /></button>
+            <b>{vista === "anio" ? anioSel : monthLabelFromKey(selectedMonth)}</b>
+            <button type="button" className="wf-redondo" onClick={() => (vista === "anio" ? cambiarAnio(1) : changeMonth(1))} aria-label={vista === "anio" ? "Año siguiente" : "Mes siguiente"}><ChevronRight size={21} /></button>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+            <button type="button" className="wf-pastilla" style={{ flex: 1 }} aria-pressed={vista === "anio"} onClick={() => setVista(vista === "anio" ? "mes" : "anio")}><CalendarDays size={17} /> {vista === "anio" ? "Ver el mes" : "Año completo"}</button>
+            {puedeCrearEventos && <button type="button" className="wf-pastilla" style={{ flex: 1, background: "color-mix(in srgb, var(--wf-brand-accent) 16%, transparent)", color: "var(--wf-active-text)" }} onClick={abrirNuevoEvento}><Plus size={18} /> Nuevo evento</button>}
+          </div>
+        </div>
+      ) : (
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
         <div style={{ display: "flex", background: "var(--wf-hover)", borderRadius: 14, padding: 3 }}>
           {[["mes", "Mes"], ["anio", "Año completo"]].map(([v, t]) => (
@@ -416,6 +488,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
           </button>
         )}
       </div>
+      )}
 
       {vista === "anio" ? (
         <VistaAnual anio={anioSel} ministry={ministry} plan={planDraft} eventos={eventos}
@@ -425,8 +498,21 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
       {(() => {
         const delMes = eventos.filter((e) => (e.date || "").slice(0, 7) === selectedMonth).sort((a, b) => a.date.localeCompare(b.date));
         if (!delMes.length && !puedeCrearEventos) return null;
+        if (nuevo) return (
+          <>
+            {tituloParte("Eventos")}
+            {delMes.map((e) => (
+              <button key={e.id} type="button" onClick={() => onAbrirEvento?.(e.id)} className="wf-fila wf-evento" data-pieza={e.id === proximoEvento?.id ? undefined : `evento-${e.id}`}>
+                <span className="wf-dia" data-claro="" aria-hidden="true"><b>{Number(e.date.slice(8, 10))}</b><small>{diaSemana(e.date)}</small></span>
+                <span className="wf-fila-textos"><span className="wf-fila-titulo">{e.title}</span>{e.location && <span className="wf-fila-sub">{e.location}</span>}</span>
+                <ChevronRight size={20} color="var(--wf-faint)" style={{ flexShrink: 0 }} aria-hidden="true" />
+              </button>
+            ))}
+            {!delMes.length && <div className="wf-nada">No hay eventos este mes. Toca “Nuevo evento” para crear uno (retiro, vigilia, reunión…).</div>}
+          </>
+        );
         return (
-          <div style={{ background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: 14, marginBottom: 16 }}>
+          <div style={{ background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: 14, marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, marginBottom: delMes.length ? 10 : 6 }}><CalendarDays size={15} color={ministry.color} /> Eventos de {monthLabelFromKey(selectedMonth)}</div>
             {delMes.map((e) => (
               <button key={e.id} onClick={() => onAbrirEvento?.(e.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", background: `${ministry.color}12`, border: "none", borderRadius: 12, padding: "9px 10px", marginBottom: 6, cursor: "pointer", textAlign: "left", color: "var(--wf-text)" }}>
@@ -440,16 +526,26 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
         );
       })()}
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+      {nuevo ? tituloParte("Planificación", canEdit && <button type="button" onClick={addDraftPlanItem} className="wf-pastilla wf-pastilla-chica"><Plus size={16} /> Agregar fecha</button>) : <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}><ClipboardList size={15} color={ministry.color} /> Planificación de {monthLabelFromKey(selectedMonth)}</div>
         {canEdit && <button onClick={addDraftPlanItem} className="hoverable" style={miniBtnStyle}><Plus size={12} /> Agregar fecha</button>}
-      </div>
+      </div>}
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 10 }}>
         {planForMonth.map((p) => {
           const isExpanded = !!expandedPlanIds[p.id];
+          if (!isExpanded && nuevo) return (
+            <button key={p.id} type="button" onClick={() => togglePlanExpanded(p.id)} className="wf-fila wf-evento" style={{ marginBottom: 0 }}>
+              <span className="wf-dia" data-claro="" data-color="" aria-hidden="true"><b>{Number(String(p.date || "").slice(8, 10)) || "?"}</b><small>{diaSemana(p.date)}</small></span>
+              <span className="wf-fila-textos">
+                <span className="wf-fila-titulo" style={{ color: p.title ? undefined : "var(--wf-faint)" }}>{p.title || "Sin título"}</span>
+                {p.detail && <span className="wf-fila-sub">{p.detail.split("\n")[0]}</span>}
+              </span>
+              {canEdit ? <Pencil size={18} color="var(--wf-faint)" style={{ flexShrink: 0 }} /> : <ChevronDown size={18} color="var(--wf-faint)" style={{ flexShrink: 0 }} />}
+            </button>
+          );
           if (!isExpanded) return (
             // Cerrada se lee como una tarjeta ("Dom 20 dic · Tema"); al tocarla se abre para editar o leer el detalle.
-            <button key={p.id} onClick={() => togglePlanExpanded(p.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "10px 12px", cursor: "pointer", color: "var(--wf-text)" }}>
+            <button key={p.id} onClick={() => togglePlanExpanded(p.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "10px 12px", cursor: "pointer", color: "var(--wf-text)" }}>
               <div style={{ width: 46, flexShrink: 0, textAlign: "center", background: `${ministry.color}14`, borderRadius: 10, padding: "5px 0" }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: ministry.color, textTransform: "uppercase" }}>{diaSemana(p.date)}</div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: ministry.color, lineHeight: 1.1 }}>{Number(String(p.date || "").slice(8, 10)) || "?"}</div>
@@ -462,7 +558,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
             </button>
           );
           return (
-          <div key={p.id} style={{ background: "var(--wf-card)", border: "none", boxShadow: `0 0 0 2px ${ministry.color}55`, borderRadius: 14, padding: 14 }}>
+          <div key={p.id} style={{ background: "var(--wf-card)", border: "none", boxShadow: nuevo ? "0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent)" : `0 0 0 2px ${ministry.color}55`, borderRadius: nuevo ? 20 : 14, padding: 14 }}>
             {canEdit ? (<>
               <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
                 <input type="date" value={p.date || ""} onChange={(e) => updateDraftPlanItem(p.id, "date", e.target.value)} style={{ ...inputStyle, width: "auto", flex: "0 0 auto" }} aria-label="Fecha" />
@@ -470,55 +566,55 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
               </div>
               <textarea value={p.detail} onChange={(e) => updateDraftPlanItem(p.id, "detail", e.target.value)} placeholder="Detalle, responsables, qué traer…" rows={4} style={{ ...inputStyle, resize: "vertical" }} />
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-                <button onClick={() => removeDraftPlanItem(p.id)} style={{ display: "flex", alignItems: "center", gap: 5, border: "none", background: "none", color: "#C23B32", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0 }}><Trash2 size={13} /> Quitar</button>
-                <button onClick={() => togglePlanExpanded(p.id)} style={{ display: "flex", alignItems: "center", gap: 4, border: "none", background: "none", color: "var(--wf-muted)", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0 }}>Listo <ChevronUp size={13} /></button>
+                <button onClick={() => removeDraftPlanItem(p.id)} style={{ display: "flex", alignItems: "center", gap: 5, border: "none", background: "none", color: "#C23B32", fontSize: nuevo ? 15 : 12, fontWeight: 700, cursor: "pointer", padding: nuevo ? "10px 4px" : 0, fontFamily: nuevo ? "inherit" : undefined }}><Trash2 size={nuevo ? 16 : 13} /> Quitar</button>
+                <button onClick={() => togglePlanExpanded(p.id)} style={{ display: "flex", alignItems: "center", gap: 4, border: "none", background: "none", color: "var(--wf-muted)", fontSize: nuevo ? 15 : 12, fontWeight: 700, cursor: "pointer", padding: nuevo ? "10px 4px" : 0, fontFamily: nuevo ? "inherit" : undefined }}>Listo <ChevronUp size={nuevo ? 17 : 13} /></button>
               </div>
             </>) : (
               <div onClick={() => togglePlanExpanded(p.id)} style={{ cursor: "pointer" }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: ministry.color }}>{fechaLarga(p.date)}</div>
-                <div style={{ fontSize: 14, fontWeight: 700, margin: "2px 0 6px" }}>{p.title}</div>
-                <div style={{ fontSize: 12.5, color: "var(--wf-text-2)", whiteSpace: "pre-line", lineHeight: 1.5 }}>{p.detail || "Sin detalle."}</div>
+                <div style={{ fontSize: nuevo ? 14 : 12, fontWeight: 700, color: ministry.color }}>{fechaLarga(p.date)}</div>
+                <div style={{ fontSize: nuevo ? 17 : 14, fontWeight: 700, margin: "2px 0 6px" }}>{p.title}</div>
+                <div style={{ fontSize: nuevo ? 15 : 12.5, color: "var(--wf-text-2)", whiteSpace: "pre-line", lineHeight: 1.5 }}>{p.detail || "Sin detalle."}</div>
               </div>
             )}
           </div>
           );
         })}
-        {planForMonth.length === 0 && <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>Aún no hay planificación para {monthLabelFromKey(selectedMonth)}.</div>}
+        {planForMonth.length === 0 && <div className={nuevo ? "wf-nada" : undefined} style={nuevo ? undefined : { color: "var(--wf-faint)", fontSize: 13 }}>Aún no hay planificación para {monthLabelFromKey(selectedMonth)}.</div>}
       </div>
       {/* Nada de lo de arriba se guarda solo — a propósito, para no disparar un guardado por cada tecla
           (ver el comentario junto al estado planDraft). Este botón es el único momento en que se manda
           todo a Supabase de una vez. */}
       {canEdit && (planDirty || savingPlan) && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 22 }}>
-          <button onClick={savePlan} disabled={!planDirty || savingPlan} className="hoverable" style={{ ...primaryBtn, width: "auto", padding: "9px 18px", opacity: planDirty && !savingPlan ? 1 : 0.5, cursor: planDirty && !savingPlan ? "pointer" : "default" }}>
+          <button onClick={savePlan} disabled={!planDirty || savingPlan} className="hoverable" style={{ ...primaryBtn, width: "auto", padding: nuevo ? "14px 22px" : "9px 18px", opacity: planDirty && !savingPlan ? 1 : 0.5, cursor: planDirty && !savingPlan ? "pointer" : "default" }}>
             {savingPlan ? "Guardando…" : "Guardar planificación"}
           </button>
-          {planDirty && !savingPlan && <span style={{ fontSize: 11, color: "var(--wf-brand-accent)", fontWeight: 700 }}>● Cambios sin guardar</span>}
+          {planDirty && !savingPlan && <span style={{ fontSize: nuevo ? 14 : 11, color: nuevo ? "var(--wf-active-text)" : "var(--wf-brand-accent)", fontWeight: 700 }}>● Cambios sin guardar</span>}
         </div>
       )}
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+      {nuevo ? tituloParte("Recursos", canEdit && <button type="button" onClick={startAddingResource} className="wf-pastilla wf-pastilla-chica"><Plus size={16} /> Agregar</button>) : <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}><FolderOpen size={15} color={ministry.color} /> Recursos de {monthLabelFromKey(selectedMonth)}</div>
         {canEdit && <button onClick={startAddingResource} className="hoverable" style={miniBtnStyle}><Plus size={12} /> Agregar recurso</button>}
-      </div>
+      </div>}
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {resourcesForMonth.map((r) => (
-          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 12, padding: "10px 12px" }}>
-            <FolderOpen size={14} color="var(--wf-faint)" />
-            <span style={{ fontSize: 13, flex: 1 }}>{r.title}</span>
-            {r.link && <a href={r.link} target="_blank" rel="noreferrer" style={{ color: "#2F5FA8" }}><ExternalLink size={14} /></a>}
-            {canEdit && <button onClick={() => startEditingResource(r)} title="Editar" style={{ ...iconGhost, color: "#2F5FA8" }}><Pencil size={14} /></button>}
-            {canEdit && <button onClick={() => onRemoveResource(r.id)} title="Eliminar" style={{ ...iconGhost, color: "#C23B32" }}><Trash2 size={14} /></button>}
+          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: nuevo ? 20 : 12, padding: nuevo ? "9px 8px 9px 12px" : "10px 12px" }}>
+            {nuevo ? <span className="wf-icono"><FolderOpen size={20} /></span> : <FolderOpen size={14} color="var(--wf-faint)" />}
+            <span style={{ fontSize: nuevo ? 15.5 : 13, fontWeight: nuevo ? 600 : undefined, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{r.title}</span>
+            {r.link && <a href={r.link} target="_blank" rel="noreferrer" aria-label={`Abrir ${r.title}`} style={{ color: "#2F5FA8", ...(nuevo ? { display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 44 } : {}) }}><ExternalLink size={nuevo ? 19 : 14} /></a>}
+            {canEdit && <button onClick={() => startEditingResource(r)} title="Editar" style={{ ...iconGhost, color: "#2F5FA8", ...(nuevo ? { width: 40, height: 44 } : {}) }}><Pencil size={nuevo ? 18 : 14} /></button>}
+            {canEdit && <button onClick={() => onRemoveResource(r.id)} title="Eliminar" style={{ ...iconGhost, color: "#C23B32", ...(nuevo ? { width: 40, height: 44 } : {}) }}><Trash2 size={nuevo ? 18 : 14} /></button>}
           </div>
         ))}
-        {resourcesForMonth.length === 0 && <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>No hay recursos compartidos para {monthLabelFromKey(selectedMonth)}.</div>}
+        {resourcesForMonth.length === 0 && <div className={nuevo ? "wf-nada" : undefined} style={nuevo ? undefined : { color: "var(--wf-faint)", fontSize: 13 }}>No hay recursos compartidos para {monthLabelFromKey(selectedMonth)}.</div>}
       </div>
 
       {/* Resumen del mes: nota de cierre general, aparte de la planificación semana a semana de abajo —
           a diferencia de esta, no se carga junto con el resto del ministerio (ver getResumenMensual). */}
-      <div style={{ background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: 14, marginTop: 22, marginBottom: 16 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
-          <StickyNote size={15} color={ministry.color} /> Resumen de {monthLabelFromKey(selectedMonth)}
+      <div style={{ background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: nuevo ? 20 : 14, padding: nuevo ? 16 : 14, marginTop: 22, marginBottom: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: nuevo ? 9 : 6, fontSize: nuevo ? 16.5 : 13, fontWeight: nuevo ? 800 : 700, letterSpacing: nuevo ? "-0.015em" : undefined, marginBottom: 8 }}>
+          <StickyNote size={nuevo ? 19 : 15} color={ministry.color} /> Resumen de {monthLabelFromKey(selectedMonth)}
         </div>
         {loadingResumen ? (
           <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>Cargando…</div>
@@ -527,7 +623,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
           // vista previa de una línea; tocar acá lo despliega, ya sea para editarlo o solo para leerlo
           // completo si no se puede editar.
           <div onClick={() => setExpandedResumen(true)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12.5, color: resumenGuardado ? "var(--wf-text-2)" : "var(--wf-faint)" }}>
+            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: nuevo ? 15 : 12.5, color: resumenGuardado ? "var(--wf-text-2)" : "var(--wf-faint)" }}>
               {resumenGuardado || (canEdit ? "Sin resumen todavía — tocar para escribir uno." : "Sin resumen todavía.")}
             </span>
             <ChevronDown size={14} color="var(--wf-faint)" style={{ flexShrink: 0 }} />
@@ -545,12 +641,12 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
                 {savingResumen ? "Guardando…" : "Guardar resumen"}
               </button>
               {!savingResumen && <button onClick={cancelEditResumen} style={{ ...iconGhost, width: "auto", padding: "0 8px", fontSize: 12, fontWeight: 700 }}>Cancelar</button>}
-              {resumenDirty && !savingResumen && <span style={{ fontSize: 11, color: "var(--wf-brand-accent)", fontWeight: 700 }}>● Cambios sin guardar</span>}
+              {resumenDirty && !savingResumen && <span style={{ fontSize: nuevo ? 14 : 11, color: nuevo ? "var(--wf-active-text)" : "var(--wf-brand-accent)", fontWeight: 700 }}>● Cambios sin guardar</span>}
             </div>
           </>
         ) : (
           <div onClick={() => setExpandedResumen(false)} className="hoverable" style={{ cursor: "pointer" }}>
-            <div style={{ fontSize: 12.5, color: "var(--wf-text-2)", whiteSpace: "pre-line", lineHeight: 1.5 }}>{resumenGuardado || "Sin resumen todavía."}</div>
+            <div style={{ fontSize: nuevo ? 15 : 12.5, color: "var(--wf-text-2)", whiteSpace: "pre-line", lineHeight: 1.5 }}>{resumenGuardado || "Sin resumen todavía."}</div>
             <ChevronUp size={14} color="var(--wf-faint)" style={{ marginTop: 6 }} />
           </div>
         )}
@@ -577,15 +673,15 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
             </Field>
             {/* Qué puede hacer el líder (permisos por grupo, 2026-10-30) — así no hace falta darle un rol aparte. */}
             <div style={{ background: "var(--wf-hover)", borderRadius: 14, padding: "10px 14px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4 }}>QUÉ PUEDE HACER EL LÍDER</div>
-              <div style={{ fontSize: 11, color: "var(--wf-faint)", margin: "3px 0 4px", lineHeight: 1.4 }}>Siempre: editar este grupo y, en cada evento, el título y los encargados de los bloques vinculados a él. Además:</div>
+              <div style={{ fontSize: nuevo ? 15.5 : 11, fontWeight: 700, color: nuevo ? "var(--wf-text)" : "var(--wf-muted)", letterSpacing: nuevo ? undefined : 0.4 }}>{nuevo ? "Qué puede hacer el líder" : "QUÉ PUEDE HACER EL LÍDER"}</div>
+              <div style={{ fontSize: nuevo ? 14 : 11, color: nuevo ? "var(--wf-muted)" : "var(--wf-faint)", margin: "3px 0 4px", lineHeight: 1.4 }}>Siempre: editar este grupo y, en cada evento, el título y los encargados de los bloques vinculados a él. Además:</div>
               {PERMISOS_LIDER.map((pl) => {
                 const activo = !!ministry.permisosLider?.[pl.clave];
                 return (
                   <div key={pl.clave} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid var(--wf-divider)" }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{pl.etiqueta}</div>
-                      <div style={{ fontSize: 11, color: "var(--wf-muted)", marginTop: 1 }}>{pl.detalle}</div>
+                      <div style={{ fontSize: nuevo ? 15 : 13, fontWeight: 700, color: "var(--wf-text)" }}>{pl.etiqueta}</div>
+                      <div style={{ fontSize: nuevo ? 13.5 : 11, color: "var(--wf-muted)", marginTop: 1 }}>{pl.detalle}</div>
                     </div>
                     <button
                       type="button" role="switch" aria-checked={activo} aria-label={pl.etiqueta}
@@ -599,8 +695,8 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
               })}
             </div>
             {/* Borrar un grupo afecta a los bloques del Setlist vinculados en cualquier evento: solo administradores. */}
-            <button onClick={() => { setAjustesAbiertos(false); onDelete(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, border: "1px solid rgba(194,59,50,0.35)", background: "transparent", color: "#C23B32", borderRadius: 12, padding: 10, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-              <Trash2 size={14} /> Eliminar este grupo
+            <button onClick={() => { setAjustesAbiertos(false); onDelete(); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, border: "1px solid rgba(194,59,50,0.35)", background: "transparent", color: "#C23B32", borderRadius: nuevo ? 17 : 12, padding: nuevo ? 14 : 10, fontSize: nuevo ? 15.5 : 13, fontWeight: 700, cursor: "pointer", fontFamily: nuevo ? "inherit" : undefined }}>
+              <Trash2 size={nuevo ? 17 : 14} /> Eliminar este grupo
             </button>
           </div>
           <button onClick={() => setAjustesAbiertos(false)} style={{ ...primaryBtn, marginTop: 14 }}>Listo</button>

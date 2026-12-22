@@ -13,7 +13,7 @@ import { useCerrarConAtras } from "./lib/atras.js";
 import { listarOpiniones, revisarOpinion } from "./lib/opiniones.js";
 import { Estrellas } from "./components/BurbujaOpinion.jsx";
 import { enlaceWhatsApp, mensajeBienvenidaWhatsApp, mostrarTelefono } from "./lib/telefonoWhatsapp.js";
-const cardStyle = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "14px 16px", marginBottom: 12 };
+const cardStyle = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: "14px 16px", marginBottom: 12 };
 const ghostBtn = { background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "7px 11px", fontSize: 12, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontFamily: "inherit" };
 const dangerBtn = { ...ghostBtn, color: "#C23B32" };
 const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 10, padding: "9px 10px", fontSize: 13, color: "var(--wf-text)", outline: "none", boxSizing: "border-box" };

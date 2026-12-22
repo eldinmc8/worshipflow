@@ -4,7 +4,7 @@
 import React, { useState } from "react"; // eslint-disable-line no-unused-vars
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
-import { useCerrarConAtras, useBloquearAtras, esPopPropio, cuandoListo, _reiniciarAtras } from "../lib/atras.js";
+import { useCerrarConAtras, useBloquearAtras, esPopPropio, cuandoListo, mismaPantalla, _reiniciarAtras } from "../lib/atras.js";
 
 // Espera a que jsdom entregue el popstate de history.back() (es asíncrono, como en un navegador).
 const esperar = () => act(() => new Promise((r) => setTimeout(r, 30)));
@@ -118,5 +118,28 @@ describe("botón atrás", () => {
     expect(aviso).toHaveBeenCalledTimes(2);
     expect(navego).not.toHaveBeenCalled();
     expect(screen.getByText("Consola en vivo")).toBeTruthy();
+  });
+
+  it("después de recargar la app con una ventana abierta, atrás cierra la ventana nueva (2026-12-22)", async () => {
+    // El historial sobrevive a la recarga: queda una entrada con el número de una ventana de antes.
+    vi.resetModules();
+    const { abrirCapa } = await import("../lib/atras.js");
+    window.history.replaceState({ pantalla: "inicio", capa: 1 }, "");
+    const cerrar = vi.fn();
+    abrirCapa(cerrar);
+    expect(window.history.state.capa).not.toBe(1);
+    await atras();
+    expect(cerrar).toHaveBeenCalledTimes(1);
+  });
+
+  it("mismaPantalla: compara pestaña, evento, canción y grupo", () => {
+    const cancion = { id: "a", mode: "view" };
+    const base = { tab: "inicio", selectedEventId: null, openSong: null, selectedMinistryId: null };
+    expect(mismaPantalla(base, { ...base })).toBe(true);
+    expect(mismaPantalla(base, { ...base, tab: "eventos" })).toBe(false);
+    expect(mismaPantalla(base, { ...base, selectedEventId: "e1" })).toBe(false);
+    expect(mismaPantalla({ ...base, openSong: cancion }, { ...base, openSong: cancion })).toBe(true);
+    expect(mismaPantalla({ ...base, openSong: cancion }, { ...base, openSong: { ...cancion, mode: "edit" } })).toBe(false);
+    expect(mismaPantalla(null, base)).toBe(false);
   });
 });

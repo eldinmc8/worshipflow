@@ -682,7 +682,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
   // del mismo panel) son las bibliotecas: imágenes, videos, fondos en movimiento y letras animadas.
   const tituloEstilo = { fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.5 };
   const pasoBtn = { width: 40, height: 40, flexShrink: 0, borderRadius: 12, border: "1px solid var(--wf-border)", background: "var(--wf-card)", color: "var(--wf-text)", fontSize: 20, fontWeight: 700, lineHeight: 1, cursor: "pointer", fontFamily: "inherit" };
-  const cajaEstilo = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: isCompact ? 12 : 16, display: "flex", flexDirection: "column", gap: 12, boxSizing: "border-box" };
+  const cajaEstilo = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: isCompact ? 12 : 16, display: "flex", flexDirection: "column", gap: 12, boxSizing: "border-box" };
   // Un ajuste con número: − y + grandes a los lados (un toque = un paso) y la barra en medio.
   // fuente/setFuente: de dónde se lee y a dónde se escribe (por defecto el estilo que se edita; con letra
   // animada, la tipografía, el color, el espacio y la sombra van a liveStyle.animLetra — ver estiloLetra).
@@ -1467,7 +1467,7 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
       {mmPanel !== "estilo" && (
         <CintaAdaptable
           tour="envivo-paneles" dibujarGrupo={grupoCinta}
-          estilo={{ padding: "6px 8px 4px", minHeight: 76, boxSizing: "border-box", background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)" }}
+          estilo={{ padding: "6px 8px 4px", minHeight: 76, boxSizing: "border-box", background: "var(--wf-card)", boxShadow: "var(--wf-sombra)" }}
           grupos={(mmPanel === "biblia" ? [
           { ...grupoItem("Color del versículo", coloresBiblia(LIVE_TEXT_COLORS, estiloBiblia.bibliaTextColor || estiloBiblia.textColor || "#FFFFFF", "bibliaTextColor", "Color del versículo"), false, "biblia-color-texto"), mantenerAbierto: true },
           { ...grupoItem("Color de la cita", coloresBiblia(LIVE_REFERENCE_COLORS, estiloBiblia.bibliaReferenciaColor || "#6E9BD1", "bibliaReferenciaColor", "Color de la cita"), false, "biblia-color-cita"), mantenerAbierto: true },

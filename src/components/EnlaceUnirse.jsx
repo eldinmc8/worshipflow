@@ -10,7 +10,7 @@ import {
 const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 8px", fontSize: 12, color: "var(--wf-text)", outline: "none", boxSizing: "border-box" };
 const primaryBtn = { background: "var(--wf-brand-accent)", border: "none", borderRadius: 12, padding: "8px 14px", fontSize: 13, fontWeight: 700, color: "var(--wf-brand-primary)", cursor: "pointer" };
 const ghostBtn = { background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "7px 12px", fontSize: 12, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer" };
-const card = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 16, marginBottom: 20 };
+const card = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 16, marginBottom: 20 };
 
 // En Miembros (2026-11-20): el enlace para unirse a la iglesia y las solicitudes que esperan aprobación.
 // opcionesRol: las <option> del selector de rol de Miembros; valorARol: convierte el valor elegido en

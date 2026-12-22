@@ -21,7 +21,7 @@ const SIN_ORDEN = [];
 const ROJO = "#C23B32";
 const VERDE = "#1F8A73";
 const redondo = { width: 44, height: 44, borderRadius: 22, border: "none", background: "var(--wf-hover)", color: "var(--wf-text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, padding: 0, fontFamily: "inherit" };
-const tarjeta = { background: "var(--wf-card)", borderRadius: 18, boxShadow: "0 1px 3px rgba(22,50,79,0.08)" };
+const tarjeta = { background: "var(--wf-card)", borderRadius: 18, boxShadow: "var(--wf-sombra)" };
 const botonAncho = { ...tarjeta, flex: 1, minWidth: 0, minHeight: 50, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", padding: "10px 12px" };
 const cinta = { fontSize: 14, lineHeight: 1.4, borderRadius: 14, padding: "10px 12px" };
 const botonCinta = { flexShrink: 0, minHeight: 40, border: "none", borderRadius: 13, padding: "0 14px", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" };
@@ -240,7 +240,7 @@ export default function ControlRemoto({
         <div ref={filaPartes} role="group" aria-label="Partes de la canción" style={{ position: "relative", flexShrink: 0, display: "flex", gap: 8, overflowX: "auto", scrollbarWidth: "none", padding: "2px 16px", margin: acostado ? "0 -4px" : "0 -16px" }}>
           {partes.map((p) => (
             <button key={p.destino} type="button" className="wf-toque" onClick={() => mandar("ir_item", { itemId: p.destino })} disabled={!!enviando} aria-label={`Ir a ${p.nombre || p.corto}`} aria-pressed={p.activa}
-              style={{ flexShrink: 0, minWidth: 52, height: 44, borderRadius: 14, border: "none", padding: "0 14px", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", background: p.activa ? "var(--wf-brand-accent)" : "var(--wf-card)", color: p.activa ? "var(--wf-on-brand-accent)" : "var(--wf-text)", boxShadow: p.activa ? "none" : "0 1px 3px rgba(22,50,79,0.08)" }}>{p.corto}</button>
+              style={{ flexShrink: 0, minWidth: 52, height: 44, borderRadius: 14, border: "none", padding: "0 14px", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", background: p.activa ? "var(--wf-brand-accent)" : "var(--wf-card)", color: p.activa ? "var(--wf-on-brand-accent)" : "var(--wf-text)", boxShadow: p.activa ? "none" : "var(--wf-sombra)" }}>{p.corto}</button>
           ))}
         </div>
       )}
@@ -317,7 +317,7 @@ export default function ControlRemoto({
 
   const columna = { display: "flex", flexDirection: "column", gap: 12, minWidth: 0 };
   return createPortal(
-    <div className="wf-control" role="dialog" aria-label={llevo ? "Control del culto" : practica ? "Práctica del culto" : "Control remoto de las diapositivas"} style={{ position: "fixed", inset: 0, zIndex: 70, background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column" }}>
+    <div className="wf-control wf-entera" role="dialog" aria-label={llevo ? "Control del culto" : practica ? "Práctica del culto" : "Control remoto de las diapositivas"} style={{ position: "fixed", inset: 0, zIndex: 70, background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column" }}>
       {encabezado}
       {panel && (
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "8px 16px 0" }}>

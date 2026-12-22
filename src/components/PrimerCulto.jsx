@@ -1,13 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { CheckCircle2, ChevronRight, ClipboardPaste, FileUp, Globe, ListMusic, MessageCircle, Music, Play, UserPlus, X } from "lucide-react";
-import { ProjectionPanel } from "../pantallas/proyeccion.jsx";
+import MiniPantalla from "./MiniPantalla.jsx";
 import HojaInferior from "./HojaInferior.jsx";
 import { esCultoDemo } from "../lib/guiaCultoDemo.js";
-import { gestoDeLado, useConsulta } from "../lib/pantallaTelefono.js";
 import { enlaceListaDeCanciones } from "./PrepararCulto.jsx";
-
-const TOPE_DIAPOSITIVAS = 6;
-const SOLA_MS = 3800; // cada cuánto pasa sola la muestra, hasta que la persona la toca
 
 const cuadro = (color) => ({ width: 42, height: 42, borderRadius: 13, background: `${color}1c`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 });
 const fila = { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 64, textAlign: "left", border: "none", background: "transparent", padding: "9px 14px", cursor: "pointer", fontFamily: "inherit", color: "var(--wf-text)", textDecoration: "none", boxSizing: "border-box" };
@@ -37,33 +33,7 @@ export default function PrimerCulto({
   evento, slides = [], liveStyle = null, pasos = [], yaProyecto = false, equipoInvitado = false, quieta = false, iglesiaNombre = "",
   onProyectar, onAbrirEvento, onIrAEventos, onBuscarInternet, onImportar, onNuevaCancion, onInvitar, onOcultar,
 }) {
-  const [i, setI] = useState(0);
-  const [tocada, setTocada] = useState(false);
   const [comoCanciones, setComoCanciones] = useState(false);
-  const sinMovimiento = useConsulta("(prefers-reduced-motion: reduce)");
-  const n = Math.min(slides.length, TOPE_DIAPOSITIVAS);
-  const actual = Math.min(i, Math.max(0, n - 1));
-  const mover = (dir) => setI((x) => (x + dir + n) % n);
-
-  // La muestra pasa sola, como en un culto, hasta que la persona la toca.
-  useEffect(() => {
-    if (tocada || quieta || sinMovimiento || comoCanciones || n < 2) return undefined;
-    const t = setInterval(() => { if (document.visibilityState !== "hidden") setI((x) => (x + 1) % n); }, SOLA_MS);
-    return () => clearInterval(t);
-  }, [tocada, quieta, sinMovimiento, comoCanciones, n]);
-
-  const dedo = useRef(null);
-  const deslizo = useRef(false);
-  const gestos = {
-    onTouchStart: (e) => { dedo.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; deslizo.current = false; },
-    onTouchEnd: (e) => {
-      const t = dedo.current; dedo.current = null;
-      const lado = t ? gestoDeLado(e.changedTouches[0].clientX - t.x, e.changedTouches[0].clientY - t.y) : 0;
-      if (lado) { deslizo.current = true; setTocada(true); mover(lado); }
-    },
-    onClick: () => { if (deslizo.current) { deslizo.current = false; return; } setTocada(true); mover(1); },
-  };
-
   const canciones = pasos.find((p) => p.clave === "canciones");
   const culto = pasos.find((p) => p.clave === "culto");
   const deEjemplo = esCultoDemo(evento);
@@ -76,16 +46,7 @@ export default function PrimerCulto({
   return (
     <>
       <div style={{ background: "var(--wf-card)", borderRadius: 24, boxShadow: "0 1px 3px rgba(22,50,79,0.08), 0 12px 32px rgba(22,50,79,0.09)", padding: 12, marginBottom: 20 }}>
-        <button type="button" {...gestos} data-sin-deslizar-pestana aria-label={`Diapositiva ${actual + 1} de ${n}. Pasar a la siguiente`}
-          style={{ display: "block", width: "100%", border: "none", padding: 0, borderRadius: 16, overflow: "hidden", cursor: "pointer", background: "#0E141C", aspectRatio: "16/9", position: "relative", touchAction: "pan-y", WebkitTapHighlightColor: "transparent" }}>
-          <span style={{ position: "absolute", inset: 0, display: "flex" }}>
-            <ProjectionPanel slide={slides[actual]} blanked={false} split={false} liveStyle={{ theme: "stage", font: "elegante", fontScale: 1, transicion: "fundido", ...(liveStyle || {}) }} thumbnail limpia transicion />
-          </span>
-        </button>
-        <div aria-hidden style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "11px 0 1px" }}>
-          {Array.from({ length: n }, (_, k) => <span key={k} style={{ width: k === actual ? 18 : 6, height: 6, borderRadius: 3, background: k === actual ? "var(--wf-brand-accent)" : "var(--wf-border)", transition: "width .3s, background .3s" }} />)}
-          <span style={{ fontSize: 13.5, color: "var(--wf-muted)", marginLeft: 6 }}>Toca la pantalla para pasar</span>
-        </div>
+        <MiniPantalla slides={slides} liveStyle={liveStyle} quieta={quieta || comoCanciones} />
         <div style={{ padding: "11px 6px 5px" }}>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
             <div style={{ flex: 1, minWidth: 0, fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: "var(--wf-heading)", lineHeight: 1.2, overflowWrap: "anywhere" }}>{titulo}</div>
@@ -102,7 +63,7 @@ export default function PrimerCulto({
       </div>
 
       <div style={{ fontSize: 17, fontWeight: 800, color: "var(--wf-heading)", margin: "0 4px 9px", letterSpacing: "-0.01em" }}>Hazlo tuyo</div>
-      <div style={{ background: "var(--wf-card)", borderRadius: 20, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "4px 0", marginBottom: 20 }}>
+      <div style={{ background: "var(--wf-card)", borderRadius: 20, boxShadow: "var(--wf-sombra)", padding: "4px 0", marginBottom: 20 }}>
         <Fila Icono={Music} color="#B15EA0" titulo="Pon tus canciones" detalle={canciones?.hecho ? canciones.detalle : "Búscalas, pégalas o mándanos tu lista"} hecho={canciones?.hecho} onClick={() => setComoCanciones(true)} />
         <Fila Icono={ListMusic} color="#5661B3" titulo="Arma tu próximo culto" detalle={culto?.hecho ? culto.detalle : deEjemplo ? "Cambia las canciones de ejemplo por las tuyas" : "Ponle tus canciones"} hecho={culto?.hecho} linea onClick={() => (evento ? onAbrirEvento(evento.id) : onIrAEventos?.())} />
         <Fila Icono={UserPlus} color="#1F8A73" titulo="Invita a tu equipo" detalle={equipoInvitado ? "Ya no estás solo en tu iglesia" : "Músicos, predicador y multimedia"} hecho={equipoInvitado} linea onClick={onInvitar} />

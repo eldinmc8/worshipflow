@@ -20,7 +20,7 @@ import { TarjetaVentas, VentanaNuevaVenta, VentanaVenta, VentanaVendedores } fro
 // Palabras de iglesia, no de contador: "Entró", "Salió", "En caja".
 
 const C = { verde: "#1F8A73", rojo: "#C23B32", azul: "#2F5FA8", naranja: "var(--wf-brand-accent)" };
-const card = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 14, marginBottom: 12 };
+const card = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 14, marginBottom: 12 };
 const etiqueta = { fontSize: 11, color: "var(--wf-muted)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 };
 const pill = (on) => ({ border: "none", borderRadius: 999, padding: "7px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", background: on ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: on ? "var(--wf-on-brand-accent)" : "var(--wf-text)", fontFamily: "inherit" });
 const GUIA_KEY = "wf_finanzas_guia_vista";

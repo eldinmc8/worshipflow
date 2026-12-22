@@ -75,6 +75,12 @@ export function tituloAutomatico(iso, hora) {
   const h = formatHora(hora);
   return `${DIAS_LARGOS[d.getDay()]} ${d.getDate()} de ${MONTH_NAMES_FULL[d.getMonth()].toLowerCase()}${h ? ` · ${h}` : ""}`;
 }
+// "Domingo 27 de diciembre" (con el año solo si no es el actual): lo que una persona necesita saber de un culto.
+export function fechaConDia(iso, hoy = todayLocal()) {
+  const d = parseIsoDateLocal(iso);
+  if (!d) return null;
+  return `${DIAS_LARGOS[d.getDay()]} ${d.getDate()} de ${MONTH_NAMES_FULL[d.getMonth()].toLowerCase()}${d.getFullYear() === hoy.getFullYear() ? "" : ` de ${d.getFullYear()}`}`;
+}
 // Lo que se muestra como hora de un evento: la hora elegida; los eventos viejos que solo tenían la
 // nota de texto ("Hora o nota", ya quitada) siguen mostrando esa nota.
 export function horaDeEvento(ev) {

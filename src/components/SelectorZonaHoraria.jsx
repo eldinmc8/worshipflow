@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search, Check, X } from "lucide-react";
 import { opcionesZonas, etiquetaZona } from "../lib/zonasHorarias.js";
+import { useAspectoNuevo } from "../lib/aspecto.js";
 
 // Selector de zona horaria con buscador (2026-11-09): todos los países y zonas del mundo, los de habla
 // hispana primero. Ver lib/zonasHorarias.js.
@@ -13,7 +14,13 @@ export default function SelectorZonaHoraria({ value, onChange, estiloCampo = {} 
   const buscando = busqueda.trim().length > 0;
   // Sin búsqueda: los países (la lista corta). Buscando: todo lo que coincida, países primero.
   const resultados = buscando ? [...paises, ...otras] : paises;
-  const elegir = (z) => { onChange(z); setBusqueda(""); };
+  const elegir = (z) => { onChange(z); setBusqueda(""); setAbierto(false); };
+  // Aspecto nuevo: se ve la zona que ya puso el equipo (casi siempre es la correcta) y la lista sale solo con "Cambiar".
+  const nuevo = useAspectoNuevo();
+  const [abierto, setAbierto] = useState(false);
+  if (nuevo && value && !abierto) return (
+    <div className="wf-zona"><Check size={18} color="#1F8A73" style={{ flexShrink: 0 }} /><span>{etiquetaZona(value)}</span><button type="button" onClick={() => setAbierto(true)}>Cambiar</button></div>
+  );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {value && (
@@ -21,7 +28,7 @@ export default function SelectorZonaHoraria({ value, onChange, estiloCampo = {} 
           <Check size={14} color="#1F8A73" style={{ flexShrink: 0 }} /> <span>{etiquetaZona(value)}</span>
         </div>
       )}
-      <div style={{ display: "flex", alignItems: "center", gap: 6, ...estiloCampo, padding: "8px 10px" }}>
+      <div className="wf-zona-buscar" style={{ display: "flex", alignItems: "center", gap: 6, ...estiloCampo, padding: "8px 10px" }}>
         <Search size={14} color="var(--wf-faint)" style={{ flexShrink: 0 }} />
         <input
           type="text" value={busqueda} onChange={(e) => setBusqueda(e.target.value)}

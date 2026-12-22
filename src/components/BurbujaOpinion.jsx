@@ -46,7 +46,7 @@ export default function BurbujaOpinion({ miNombre = "", miIglesia = "" }) {
 
   if (!visible) return null;
   const positiva = esPositiva(estrellas);
-  const tarjeta = { position: "relative", background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 18, padding: "16px 16px 14px", marginBottom: 16, color: "var(--wf-text)" };
+  const tarjeta = { position: "relative", background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 18, padding: "16px 16px 14px", marginBottom: 16, color: "var(--wf-text)" };
   const campo = { width: "100%", boxSizing: "border-box", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "10px 12px", fontSize: 14, color: "var(--wf-text)", fontFamily: "inherit", outline: "none" };
 
   if (gracias) {
