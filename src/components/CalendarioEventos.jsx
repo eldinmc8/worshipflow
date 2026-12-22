@@ -1,6 +1,7 @@
 // Vista Calendario de Eventos (pedido de Eldin, 2026-12-10): un mes completo, flechas para pasar de
 // mes (o deslizar el dedo), "Hoy" para regresar, puntitos del color del grupo en los días con eventos
 // y, abajo, las tarjetas de los eventos del día tocado. Lógica en src/lib/calendarioEventos.js.
+import { useAspectoNuevo } from "../lib/aspecto.js";
 import { useState, useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { todayLocal, MONTH_NAMES_FULL } from "../lib/dates.js";
@@ -18,6 +19,8 @@ function leerMes(hoy) {
 }
 
 export default function CalendarioEventos({ events, ministries = [], renderEvento }) {
+  const nuevo = useAspectoNuevo();
+  const diaEscrito = (t) => (nuevo ? t : t.toUpperCase());
   const hoy = todayLocal();
   const [mes, setMesState] = useState(() => leerMes(hoy));
   const porDia = useMemo(() => eventosDelMesPorDia(events, mes.year, mes.month), [events, mes]);
@@ -107,8 +110,8 @@ export default function CalendarioEventos({ events, ministries = [], renderEvent
 
       {fechaElegida ? (
         <>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 10 }}>
-            {`${DIAS_LARGOS[fechaElegida.getDay()]} ${diaElegido} de ${MONTH_NAMES_FULL[mes.month].toLowerCase()}`.toUpperCase()}
+          <div style={nuevo ? { fontSize: 19, fontWeight: 800, letterSpacing: "-0.024em", color: "var(--wf-heading)", margin: "22px 4px 10px" } : { fontSize: 13, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 10 }}>
+            {diaEscrito(`${DIAS_LARGOS[fechaElegida.getDay()]} ${diaElegido} de ${MONTH_NAMES_FULL[mes.month].toLowerCase()}`)}
           </div>
           {delDia.length === 0
             ? <div style={{ textAlign: "center", color: "var(--wf-faint)", fontSize: 13, padding: "20px 0 40px" }}>No hay eventos este día.</div>

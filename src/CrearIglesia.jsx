@@ -84,8 +84,10 @@ export default function CrearIglesia() {
           zona_horaria: zonaHoraria, admin_nombre: adminNombre.trim(), telefono: tel.telefono,
         });
         olvidarPedidoCrear();
+        // En el aspecto nuevo la bienvenida con el nombre de la iglesia sale en la entrada de la app (index.html).
+        if (nuevo) { try { sessionStorage.setItem("wf_bienvenida", iglesiaNombre.trim()); } catch { /* entra sin saludo */ } }
         setListo(true);
-        setTimeout(() => { window.location.href = window.location.origin + window.location.pathname; }, 1200);
+        setTimeout(() => { window.location.href = window.location.origin + window.location.pathname; }, nuevo ? 350 : 1200);
       } catch (err) { setError(mensajeErrorCodigo(err.message)); setLoading(false); }
       return;
     }

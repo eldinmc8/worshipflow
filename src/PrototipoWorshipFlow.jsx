@@ -68,7 +68,7 @@ import { BibleBrowserBody } from "./pantallas/biblia.jsx";
 import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
 import { MultimediaControl, ControlesVideo } from "./pantallas/envivo.jsx";
 import { ProjectionPanel } from "./pantallas/proyeccion.jsx";
-import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras } from "./lib/atras.js";
+import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras, mismaPantalla } from "./lib/atras.js";
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { conMovimiento } from "./lib/movimiento.js";
 import { useCabezaViva } from "./lib/marco.js";
@@ -2646,7 +2646,6 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // del teléfono o del navegador va regresando pantalla por pantalla — como cualquier app real — en vez
   // de salir de la app de un solo salto. Los botones "‹ Volver" de la propia interfaz usan exactamente
   // el mismo mecanismo (history.back()), así que ambos caminos siempre coinciden.
-  const isPoppingNavRef = useRef(false);
   const hasMountedNavRef = useRef(false);
   // Si el estado (sin importar la pestaña) no tiene nada "abierto" es una pantalla raíz de esa pestaña.
   const isRootState = (s) => !s.selectedEventId && !s.openSong && !s.selectedMinistryId;
@@ -2751,7 +2750,6 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       const s = { tab: e.state.tab ?? "inicio", selectedEventId: e.state.selectedEventId ?? null, openSong: e.state.openSong ?? null, selectedMinistryId: e.state.selectedMinistryId ?? null };
       const deDonde = { tab: tabRef.current, selectedEventId: selectedEventIdRef.current, openSong: openSongRef.current, selectedMinistryId: selectedMinistryIdRef.current };
       conMovimiento(() => {
-        isPoppingNavRef.current = true;
         isAtHomeRootRef.current = s.tab === "inicio" && isRootState(s);
         prevNavRef.current = s;
         setTab(s.tab);
@@ -2768,7 +2766,6 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       // Nos volvieron a montar (ej. al volver de Usuarios) con una entrada "app-nav" que ya existía en
       // el historial — sincroniza lo que se ve en pantalla con lo que esa entrada dice de verdad, para
       // que el historial real del navegador y la pantalla nunca queden desalineados.
-      isPoppingNavRef.current = true;
       const s = { tab: history.state.tab ?? "inicio", selectedEventId: history.state.selectedEventId ?? null, openSong: history.state.openSong ?? null, selectedMinistryId: history.state.selectedMinistryId ?? null };
       isAtHomeRootRef.current = s.tab === "inicio" && isRootState(s);
       prevNavRef.current = s;
@@ -2782,8 +2779,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   }, []);
   useEffect(() => {
     if (!hasMountedNavRef.current) { hasMountedNavRef.current = true; return; }
-    if (isPoppingNavRef.current) { isPoppingNavRef.current = false; return; }
     const prev = prevNavRef.current;
+    // Un "atrás" (o volver a montar) ya dejó anotada en prevNavRef la pantalla que puso: no hay nada que apilar. Antes esto
+    // era una marca que se quedaba prendida si la pantalla era la misma (al recargar la app en Inicio): lo primero que se
+    // abría no se apilaba y "atrás" se salía de la app (2026-12-22).
+    if (mismaPantalla(prev, { tab, selectedEventId, openSong, selectedMinistryId })) return;
     const next = { screen: "app-nav", tab, selectedEventId, openSong, selectedMinistryId };
     if (isRootState(next)) {
       // Cambiar de pestaña SIN entrar a nada: antes se reemplazaba (con Inicio como piso), así que

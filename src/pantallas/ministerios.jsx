@@ -465,7 +465,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
             <b>{vista === "anio" ? anioSel : monthLabelFromKey(selectedMonth)}</b>
             <button type="button" className="wf-redondo" onClick={() => (vista === "anio" ? cambiarAnio(1) : changeMonth(1))} aria-label={vista === "anio" ? "Año siguiente" : "Mes siguiente"}><ChevronRight size={21} /></button>
           </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
             <button type="button" className="wf-pastilla" style={{ flex: 1 }} aria-pressed={vista === "anio"} onClick={() => setVista(vista === "anio" ? "mes" : "anio")}><CalendarDays size={17} /> {vista === "anio" ? "Ver el mes" : "Año completo"}</button>
             {puedeCrearEventos && <button type="button" className="wf-pastilla" style={{ flex: 1, background: "color-mix(in srgb, var(--wf-brand-accent) 16%, transparent)", color: "var(--wf-active-text)" }} onClick={abrirNuevoEvento}><Plus size={18} /> Nuevo evento</button>}
           </div>

@@ -84,6 +84,15 @@ export function salirSuave(nodo, { cuadros, hijo = null, cuadrosHijo = null, dur
   copia.setAttribute("aria-hidden", "true"); copia.setAttribute("inert", ""); copia.setAttribute("data-saliendo", "");
   copia.style.pointerEvents = "none"; copia.style.animation = "none";
   copia.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+  // Una copia no trae lo elegido ni lo escrito: sin esto, una lista volvía a su primera opción mientras la ventana se iba.
+  const campos = "input, select, textarea";
+  const deAntes = nodo.querySelectorAll(campos);
+  copia.querySelectorAll(campos).forEach((el, i) => {
+    const de = deAntes[i];
+    if (!de || el.type === "file") return;
+    el.removeAttribute("name"); // dos grupos de opciones con el mismo nombre se quitarían la marca entre sí
+    if (de.type === "checkbox" || de.type === "radio") el.checked = de.checked; else el.value = de.value;
+  });
   copia.querySelectorAll("video, audio, iframe").forEach((el) => el.remove());
   if (suelta) {
     const r = nodo.getBoundingClientRect();
