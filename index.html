@@ -106,7 +106,10 @@
           if (/^\/(web|p|e|t|tv)(\/|$)/.test(l.pathname) || /[?&](screen=|crear-iglesia|unirse=)/.test(q)) return;
           if (/^(www\.)?worshipflowapp\.com$/i.test(l.hostname) && !q) return;
           var pedido = /[?&]nuevo(?:=([^&]*))?(?:&|$)/.exec(q);
-          if (!(pedido ? pedido[1] !== "no" : localStorage.getItem("worshipflow_aspecto") === "nuevo")) return;
+          var elegido = localStorage.getItem("worshipflow_aspecto"); // misma cuenta que leer() en src/lib/aspecto.js
+          var corto = Math.min(screen.width || 0, screen.height || 0);
+          var tel = corto > 0 && corto < 600 && !!window.matchMedia && matchMedia("(pointer: coarse)").matches;
+          if (!(pedido ? pedido[1] !== "no" : elegido ? elegido === "nuevo" : tel)) return;
           // Al recargar (por ejemplo, en pleno culto) sale quieta y corta.
           var ya = sessionStorage.getItem("wf_abierta");
           sessionStorage.setItem("wf_abierta", "1");
