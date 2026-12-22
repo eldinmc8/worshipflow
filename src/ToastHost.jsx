@@ -42,7 +42,7 @@ export default function ToastHost() {
               pointerEvents: "auto", display: "flex", alignItems: "center", gap: 10,
               maxWidth: 420, width: "100%", background: "var(--wf-card)", borderLeft: `4px solid ${accent}`,
               borderRadius: 16, boxShadow: "0 8px 28px rgba(22,50,79,0.22)", padding: "12px 14px",
-              fontFamily: "'Poppins', sans-serif",
+              fontFamily: "var(--wf-font-ui)",
             }}
           >
             <Icon size={18} color={accent} style={{ flexShrink: 0 }} />

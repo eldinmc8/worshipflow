@@ -43,7 +43,7 @@ export function pasosReto(r) {
     { clave: "culto", label: "Prepara un culto", hecho: !!p.culto,
       detalle: p.culto ? "Listo, con sus canciones en el setlist." : `Un evento de aquí al 31 de diciembre, el día que tengan culto, con todas las canciones que van a cantar (al menos ${META_CANTOS}). Llevas ${p.cantos_domingo ?? 0}.` },
     { clave: "vivo", label: "Úsalo en vivo en ese culto", hecho: !!p.vivo,
-      detalle: p.vivo ? "¡Lo usaron en el culto!" : `El día del culto, desde la computadora, transmite el culto y pasa las diapositivas durante el servicio: al menos ${metaMinutos} minutos y ${metaCambios} cambios. Llevas ${minutos} min y ${cambios} cambios.` },
+      detalle: p.vivo ? "¡Lo usaron en el culto!" : `El día del culto, transmítelo desde la computadora o desde tu teléfono y pasa las diapositivas durante el servicio: al menos ${metaMinutos} minutos y ${metaCambios} cambios. Llevas ${minutos} min y ${cambios} cambios.` },
   ];
 }
 

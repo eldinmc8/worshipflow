@@ -12,6 +12,7 @@ vi.mock("../lib/supabaseClient.js", () => ({
   callUsersFunction: vi.fn(),
 }));
 window.scrollTo = () => {};
+globalThis.ResizeObserver ||= class { observe() {} unobserve() {} disconnect() {} };
 afterEach(() => { cleanup(); insertados.length = 0; respuesta.error = null; });
 
 const { default: ControlRemoto } = await import("../components/ControlRemoto.jsx");

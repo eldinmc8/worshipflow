@@ -261,7 +261,7 @@ const FUNCIONES = [
 ];
 
 const DISPOSITIVOS = [
-  { icono: Smartphone, nombre: "Celular", texto: "Controla el culto desde tu mano." },
+  { icono: Smartphone, nombre: "Celular", texto: "Proyecta y controla el culto desde tu mano." },
   { icono: Tablet, nombre: "Tablet", texto: "Acordes y letra para los músicos." },
   { icono: Monitor, nombre: "Computadora", texto: "Prepara eventos con pantalla grande." },
   { icono: Cast, nombre: "Proyector y TV", texto: "Conecta la pantalla y proyecta." },
@@ -272,7 +272,7 @@ const PASOS = [
   { titulo: "Crea tu iglesia", texto: "Regístrate gratis en minutos, sin tarjeta. Quedas como administrador." },
   { titulo: "Carga tus canciones", texto: "Búscalas en internet con letra y acordes, impórtalas de tu programa de siempre o mándanos tu lista y te ayudamos." },
   { titulo: "Arma tu culto", texto: "Ya traes un culto de ejemplo: ponle tus canciones, el versículo y los anuncios, y asigna a tu equipo." },
-  { titulo: "Proyecta el domingo", texto: "Ábrelo en la computadora conectada a la pantalla y pasa las diapositivas, también desde el celular." },
+  { titulo: "Proyecta el domingo", texto: "Ábrelo en la computadora conectada a la pantalla o conecta una Smart TV desde tu celular, y pasa las diapositivas desde tu mano." },
 ];
 
 // Las preguntas frecuentes viven en lib/sitioWebDatos.js (también van a Google como datos FAQ).

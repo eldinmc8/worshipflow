@@ -21,8 +21,9 @@ export function idEquipo() {
 }
 
 // ¿Este equipo lleva la transmisión? La persona tiene que ser quien la inició y, si la sesión ya dice
-// qué equipo transmite, tiene que ser este. Sesiones de antes de este cambio (sin equipo): la llevan las
-// computadoras de esa persona, nunca un celular (desde un celular no se puede iniciar el en vivo).
+// qué equipo transmite, tiene que ser este. Si no lo dice (sesiones viejas): la llevan las computadoras de esa
+// persona, nunca un celular (isCompact). Un teléfono que lleva el culto siempre deja dicho que es él, también sin
+// ninguna diapositiva al aire (ver equipoDeFila).
 export function esteEquipoLleva({ userId, liveOwnerId, equipoEnVivo, isCompact, miEquipo = idEquipo() }) {
   if (!userId || userId !== liveOwnerId) return false;
   return equipoEnVivo ? equipoEnVivo === miEquipo : !isCompact;
@@ -43,4 +44,27 @@ export function ubicarAlAire(slides, slideActual) {
   const diapositiva = { ...slideActual };
   delete diapositiva.equipo; delete diapositiva.escenario; delete diapositiva.video;
   return { diapositiva, indice: (slides || []).findIndex((s) => s.slideId === slideActual.slideId) };
+}
+
+// ---- El teléfono también puede llevar el culto (Eldin, 2026-12-22) ----
+// Con una diapositiva al aire, el equipo que transmite viaja en ella. Sin nada al aire no hay dónde ponerlo, así que
+// viaja en el estilo (equipoSinDiapositiva), igual que el resumen del escenario: sin esto, un teléfono que empezaba
+// una transmisión libre vacía perdía el mando en cuanto le regresaba el aviso de la base.
+export const equipoDeFila = (fila) => fila?.slide_actual?.equipo || fila?.estilo_en_vivo?.equipoSinDiapositiva || null;
+
+// El estilo tal como se guarda y se elige: sin lo que solo se le agrega para el viaje.
+export function estiloSinViaje(estilo) {
+  if (!estilo || typeof estilo !== "object" || !("escenarioSinDiapositiva" in estilo || "equipoSinDiapositiva" in estilo)) return estilo;
+  const limpio = { ...estilo };
+  delete limpio.escenarioSinDiapositiva; delete limpio.equipoSinDiapositiva;
+  return limpio;
+}
+
+// ¿Este equipo es un teléfono? Se mira el lado CORTO de la pantalla, no el ancho de la ventana: al acostar un
+// teléfono grande el ancho pasa de 768 y la app cree que es una computadora (a media canción se cerraría el control).
+export function esTelefono(ventana = typeof window !== "undefined" ? window : null) {
+  if (!ventana?.screen) return false;
+  const corto = Math.min(ventana.screen.width || 0, ventana.screen.height || 0);
+  if (!corto || corto >= 600) return false;
+  try { return !!ventana.matchMedia?.("(pointer: coarse)")?.matches; } catch { return false; }
 }

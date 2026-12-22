@@ -59,6 +59,19 @@ export function BarraPrueba() {
   );
 }
 
+// En el teléfono, los días de la prueba van en el encabezado (2026-12-22): la barra ocupaba un renglón en cada pantalla.
+export function PastillaPrueba() {
+  const plan = usePlan();
+  const dias = plan?.soy_admin && plan.en_prueba ? diasRestantes(plan.vence) : null;
+  if (dias == null) return null;
+  return (
+    <button type="button" className="wf-toque" onClick={abrirPlanes} title={textoBarraPrueba(dias)} aria-label={`${textoBarraPrueba(dias)}. Ver planes`}
+      style={{ height: 40, display: "flex", alignItems: "center", gap: 6, border: "1px solid rgba(240,184,110,.55)", background: "rgba(232,130,30,.18)", color: "#FFD9A8", borderRadius: 20, padding: "0 13px", fontSize: 13, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
+      Prueba · {dias <= 0 ? "último día" : dias === 1 ? "1 día" : `${dias} días`}
+    </button>
+  );
+}
+
 const CLAVE_PROBAR = "wf-probar-proyeccion-oculto";
 
 export function ProbarProyeccion({ onProbar }) {

@@ -44,7 +44,7 @@ export function pasosGuiaDemo({ hechos = [], personasAsignadas = 0, enVivo = fal
     { clave: "equipo", titulo: "Asigna quién dirige la alabanza", detalle: "Elige a la persona en el bloque de Alabanza", hecho: personasAsignadas > 0 },
     { clave: "cancion", titulo: "Abre una canción", detalle: "Mira la letra y los acordes como los ve el músico", hecho: h.has("cancion") },
     { clave: "sermon", titulo: "Mira el sermón", detalle: "El bosquejo y las notas que solo ve el predicador", hecho: h.has("sermon") },
-    { clave: "transmitir", titulo: "Proyéctalo en la pantalla", detalle: esCelular ? "Se hace desde la computadora de la iglesia" : "Ábrelo en la pantalla y pasa las diapositivas", hecho: enVivo || h.has("transmitir") },
+    { clave: "transmitir", titulo: "Proyéctalo en la pantalla", detalle: esCelular ? "En una Smart TV o en la computadora de la iglesia" : "Ábrelo en la pantalla y pasa las diapositivas", hecho: enVivo || h.has("transmitir") },
   ];
 }
 

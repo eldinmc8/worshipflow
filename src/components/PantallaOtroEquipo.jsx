@@ -89,7 +89,7 @@ export default function PantallaOtroEquipo({ iglesiaId, slug: slugInicial, onCer
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
           <span style={{ width: 34, height: 34, borderRadius: 10, background: "var(--wf-brand-accent)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}><MonitorSmartphone size={18} /></span>
           <span style={{ fontSize: 16, fontWeight: 700, color: "var(--wf-heading)", flex: 1 }}>Pantallas y TV</span>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--wf-muted)", display: "flex" }}><X size={18} /></button>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" style={{ width: 44, height: 44, margin: "-8px -10px -8px 0", background: "transparent", border: "none", cursor: "pointer", color: "var(--wf-muted)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><X size={20} /></button>
         </div>
         <div role="tablist" aria-label="Qué pantalla abrir" style={{ display: "flex", gap: 4, background: "var(--wf-hover)", borderRadius: 12, padding: 4, marginBottom: 10 }}>
           {[["proyeccion", "Proyección", "Para la congregación"], ["escenario", "Escenario", "Para la plataforma"], ["transmision", "Transmisión", "Para OBS"]].map(([clave, titulo, sub]) => (

@@ -232,7 +232,8 @@ async function searchBibleVerses(version, query, books) {
 // Cuerpo del buscador de Biblia, sin el modal alrededor — se reutiliza tal cual dentro de un <ModalShell>
 // (Setlist: "Agregar versículo") y también suelto dentro de un panel lateral angosto (En vivo: versículo
 // improvisado), que es justo la manera compacta en la que se quería ver esto en el dashboard en vivo.
-export function BibleBrowserBody({ onAdd, submitLabel = "Agregar al servicio", splitVersesIndividually = false }) {
+// amplio (2026-12-22): en el control del teléfono ocupa toda la pantalla, con letra y botones para el pulgar.
+export function BibleBrowserBody({ onAdd, submitLabel = "Agregar al servicio", splitVersesIndividually = false, amplio = false }) {
   const [mode, setMode] = useState("browse"); // browse: biblia completa en vivo · manual: escribir a mano
   const [version, setVersion] = useState(BIBLE_VERSIONS[0].code);
   const [books, setBooks] = useState(null);
@@ -291,7 +292,7 @@ export function BibleBrowserBody({ onAdd, submitLabel = "Agregar al servicio", s
     <>
       <div style={{ display: "flex", gap: 3, background: "var(--wf-hover)", padding: 3, borderRadius: 12, marginBottom: 12, width: "fit-content" }}>
         {[["browse", "Buscar en la Biblia"], ["manual", "Escribir manualmente"]].map(([val, label]) => (
-          <button key={val} onClick={() => setMode(val)} style={{ fontSize: 11, fontWeight: 700, padding: "5px 10px", borderRadius: 10, border: "none", cursor: "pointer", background: mode === val ? "var(--wf-brand-accent)" : "transparent", color: mode === val ? "var(--wf-brand-primary)" : "var(--wf-text)" }}>{label}</button>
+          <button key={val} onClick={() => setMode(val)} style={{ fontSize: amplio ? 14 : 11, fontWeight: 700, padding: amplio ? "0 14px" : "5px 10px", minHeight: amplio ? 42 : undefined, borderRadius: 10, border: "none", cursor: "pointer", background: mode === val ? "var(--wf-brand-accent)" : "transparent", color: mode === val ? "var(--wf-brand-primary)" : "var(--wf-text)" }}>{label}</button>
         ))}
       </div>
 
@@ -326,9 +327,9 @@ export function BibleBrowserBody({ onAdd, submitLabel = "Agregar al servicio", s
           </div>
 
           {(selectedBook || selectedChapter) && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--wf-azul)", fontWeight: 700, marginBottom: 10 }}>
-              <span onClick={backToBooks} style={{ cursor: "pointer" }}>Libros</span>
-              {selectedBook && <><ChevronRight size={12} /><span onClick={backToChapters} style={{ cursor: "pointer" }}>{selectedBook.name}</span></>}
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: amplio ? 15 : 12, color: "var(--wf-azul)", fontWeight: 700, marginBottom: amplio ? 4 : 10 }}>
+              <span onClick={backToBooks} style={{ cursor: "pointer", padding: amplio ? "11px 4px" : 0 }}>Libros</span>
+              {selectedBook && <><ChevronRight size={12} /><span onClick={backToChapters} style={{ cursor: "pointer", padding: amplio ? "11px 4px" : 0 }}>{selectedBook.name}</span></>}
               {selectedChapter && <><ChevronRight size={12} /><span>Cap. {selectedChapter}</span></>}
             </div>
           )}
@@ -338,45 +339,45 @@ export function BibleBrowserBody({ onAdd, submitLabel = "Agregar al servicio", s
 
           {!loading && !loadError && !selectedBook && books && (
             <>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "7px 10px", marginBottom: 10 }}>
-                <Search size={13} color="var(--wf-faint)" />
-                <input value={bookFilter} onChange={(e) => setBookFilter(e.target.value)} placeholder="Buscar libro (ej. Juan, Salmos)…" style={{ background: "transparent", border: "none", outline: "none", color: "var(--wf-text)", fontSize: 12, width: "100%" }} />
+              <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: amplio ? "11px 12px" : "7px 10px", marginBottom: 10 }}>
+                <Search size={amplio ? 17 : 13} color="var(--wf-faint)" />
+                <input value={bookFilter} onChange={(e) => setBookFilter(e.target.value)} placeholder="Buscar libro (ej. Juan, Salmos)…" style={{ background: "transparent", border: "none", outline: "none", color: "var(--wf-text)", fontSize: amplio ? 16 : 12, width: "100%" }} />
                 <BorrarBusqueda valor={bookFilter} onBorrar={() => setBookFilter("")} />
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, maxHeight: 320, overflowY: "auto" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: amplio ? 8 : 6, ...(amplio ? {} : { maxHeight: 320, overflowY: "auto" }) }}>
                 {filteredBooks.map((b) => (
-                  <button key={b.bookid} onClick={() => setSelectedBook(b)} className="hoverable" style={{ ...addBtnStyle, textAlign: "left" }}>{b.name}</button>
+                  <button key={b.bookid} onClick={() => setSelectedBook(b)} className="hoverable" style={{ ...addBtnStyle, textAlign: "left", ...(amplio ? { minHeight: 48, fontSize: 15, marginBottom: 0 } : {}) }}>{b.name}</button>
                 ))}
               </div>
             </>
           )}
 
           {!loading && !loadError && selectedBook && !selectedChapter && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 6, maxHeight: 320, overflowY: "auto" }}>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${amplio ? 5 : 6}, 1fr)`, gap: amplio ? 8 : 6, ...(amplio ? {} : { maxHeight: 320, overflowY: "auto" }) }}>
               {Array.from({ length: selectedBook.chapters }, (_, i) => i + 1).map((c) => (
-                <button key={c} onClick={() => openChapter(selectedBook, c)} style={{ padding: "8px 0", borderRadius: 12, border: "1px solid var(--wf-border)", background: "var(--wf-card)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{c}</button>
+                <button key={c} onClick={() => openChapter(selectedBook, c)} style={{ padding: amplio ? "13px 0" : "8px 0", borderRadius: 12, border: "1px solid var(--wf-border)", background: "var(--wf-card)", color: "var(--wf-text)", fontSize: amplio ? 16 : 12, fontWeight: 700, cursor: "pointer" }}>{c}</button>
               ))}
             </div>
           )}
 
           {!loading && !loadError && selectedBook && selectedChapter && verses && (
             <>
-              <div style={{ fontSize: 11, color: "var(--wf-muted)", marginBottom: 8 }}>
+              <div style={{ fontSize: amplio ? 14 : 11, color: "var(--wf-muted)", marginBottom: 8 }}>
                 Toca un versículo para empezar, y otro para armar un rango.
                 {splitVersesIndividually && " Cada versículo del rango se agrega como su propia diapositiva."}
               </div>
-              <div style={{ maxHeight: 300, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ ...(amplio ? {} : { maxHeight: 300, overflowY: "auto" }), display: "flex", flexDirection: "column", gap: 4 }}>
                 {verses.map((v) => {
                   const inRange = range && v.verse >= range.start && v.verse <= range.end;
                   return (
-                    <button key={v.verse} onClick={() => pickVerse(v.verse)} style={{ textAlign: "left", padding: "6px 8px", borderRadius: 12, border: inRange ? "1px solid var(--wf-azul)" : "1px solid transparent", background: inRange ? "var(--wf-azul-bg)" : "transparent", cursor: "pointer", fontSize: 12.5, color: "var(--wf-text)", lineHeight: 1.45 }}>
+                    <button key={v.verse} onClick={() => pickVerse(v.verse)} style={{ textAlign: "left", padding: amplio ? "11px 12px" : "6px 8px", borderRadius: 12, border: inRange ? "1px solid var(--wf-azul)" : "1px solid transparent", background: inRange ? "var(--wf-azul-bg)" : "transparent", cursor: "pointer", fontSize: amplio ? 16 : 12.5, color: "var(--wf-text)", lineHeight: 1.45 }}>
                       <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> {stripBibleSearchMarkup(v.text)}
                     </button>
                   );
                 })}
               </div>
               {range && (
-                <button onClick={confirmRange} style={{ ...primaryBtn, marginTop: 12 }}>
+                <button onClick={confirmRange} style={{ ...primaryBtn, marginTop: 12, ...(amplio ? { position: "sticky", bottom: 0, width: "100%", minHeight: 54, fontSize: 16.5, borderRadius: 17, boxShadow: "0 0 0 8px var(--wf-bg), 0 24px 0 8px var(--wf-bg)" } : {}) }}>
                   {submitLabel} · {selectedBook.name} {selectedChapter}:{range.start === range.end ? range.start : `${range.start}-${range.end}`}
                   {splitVersesIndividually && range.end > range.start ? ` (${range.end - range.start + 1} diapositivas)` : ""}
                 </button>

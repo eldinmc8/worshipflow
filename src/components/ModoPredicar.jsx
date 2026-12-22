@@ -40,7 +40,8 @@ function tituloPaso(paso, b) {
 }
 
 // control (2026-11-13): { bloqueId } si quien predica puede pasar SUS diapositivas desde aquí (control
-// remoto, ver lib/controlRemoto.js); { bloqueId: null } para Multimedia; null = sin control.
+// remoto, ver lib/controlRemoto.js); { bloqueId: null } para Multimedia; null = sin control. Con `ejecutar` (2026-12-22)
+// este mismo equipo lleva el culto y los botones hacen el cambio aquí mismo.
 export default function ModoPredicar({ bosquejo, serviceOrder = [], bloqueId, enVivo = false, slideAlAire = null, control = null, sinControl = null, onClose }) {
   useCerrarConAtras(true, onClose); // atrás del teléfono cierra esta ventana (ver lib/atras.js)
   const b = bosquejo || {};
@@ -52,7 +53,13 @@ export default function ModoPredicar({ bosquejo, serviceOrder = [], bloqueId, en
   const [mandando, setMandando] = useState(null);
   const [errorControl, setErrorControl] = useState(null);
   const mandarPantalla = async (accion) => {
-    setMandando(accion); setErrorControl(null); setSiguiendo(true);
+    setErrorControl(null); setSiguiendo(true);
+    if (control?.ejecutar) { // este mismo equipo lleva el culto: el cambio se hace aquí, sin mandar ninguna orden
+      if (control.ejecutar({ accion, item_id: null, bloque_id: control.bloqueId || null, datos: null }) === false) setErrorControl("Eso no se pudo hacer ahora.");
+      else if (navigator.vibrate) navigator.vibrate(15);
+      return;
+    }
+    setMandando(accion);
     try {
       await mandarComando({ accion, bloqueId: control?.bloqueId || null });
       if (navigator.vibrate) navigator.vibrate(15);

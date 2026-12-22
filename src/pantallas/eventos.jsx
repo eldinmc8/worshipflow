@@ -1,7 +1,6 @@
 // Eventos: calendario y lista, detalle del evento y su Setlist (bloques, encargados, equipo de alabanza, bosquejo). Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
-import AbrirEnComputadora from "../components/AbrirEnComputadora.jsx";
 import ConPlan from "../components/ConPlan.jsx";
-import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, Monitor, History } from "lucide-react";
+import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, History } from "lucide-react";
 import OrdenCancionEvento from "../components/OrdenCancionEvento.jsx";
 import CopiarDeOtroCulto from "../components/CopiarDeOtroCulto.jsx";
 import { arreglosAnteriores, arreglosPorCancion, fechaCorta } from "../lib/copiarCantos.js";
@@ -481,7 +480,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
           <div style={{ width: 34, height: 34, borderRadius: 14, background: liveLibre ? "var(--wf-brand-accent)" : "var(--wf-hover)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Radio size={16} color={liveLibre ? "#fff" : "#C23B32"} /></div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 700 }}>{liveLibre ? "Transmisión libre en vivo" : "Transmitir sin evento"}</div>
-            <div style={{ fontSize: 11, color: "var(--wf-faint)" }}>{liveLibre ? 'Toca "En vivo" abajo para controlarla' : "Para anuncios, oración u otro contenido suelto sin un evento planificado"}</div>
+            <div style={{ fontSize: 11, color: "var(--wf-faint)" }}>{liveLibre ? "Toca para ir al control" : "Para anuncios, oración u otro contenido suelto sin un evento planificado"}</div>
           </div>
         </button>
       )}
@@ -624,7 +623,7 @@ function EnsayoAlabanzaCard({ event, userId, isAdminViewer, onGuardar }) {
 
 // ---------------- DETALLE DE EVENTO ----------------
 export function EventDetail({
-  onInvitarEquipo = null, onTransmitirDemo = null,
+  onInvitarEquipo = null, onTransmitirDemo = null, guiaEnInicio = false,
   myIglesiaId, onAbrirEditor, onDisenarNueva,
   event, library, ministries, isCompact, isLive, canStartLive, isAdminViewer, puedeEditarSetlist, userId, usuariosReales, onBack, onStart, onPracticar, onGoLive, onDelete,
   isDraftFromTemplate, onPublish, onDuplicar = null,
@@ -926,7 +925,7 @@ export function EventDetail({
         </div>
       )}
       <SetlistPane
-        onInvitarEquipo={onInvitarEquipo}
+        onInvitarEquipo={onInvitarEquipo} guiaEnInicio={guiaEnInicio}
         transmitir={!event.esPlantilla && canStartLive ? { enVivo: isLive, iniciar: isLive ? onGoLive : (onTransmitirDemo || onStart) } : (isLive ? { enVivo: true, iniciar: null } : null)}
         onAbrirEditor={onAbrirEditor}
         onDisenarNueva={onDisenarNueva}
@@ -1167,7 +1166,9 @@ function CrearCancionEnSetlist({ titulo, onCerrar, onGuardar, iglesiaId = null }
   );
 }
 
-function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCopiar = null, onCopiarCantos = null, repertorios = null, repertoriosBloqueados = false, onAgregarRepertorio = null, event, library, ministries, isCompact, isAdminViewer, userId, usuariosReales, onAddSong, onCrearCancion = null, onAddSeccion, onAddBibleClick, onAddSlideClick, onAddItems, onAddCuenta = null, destinoAgregar = null, onDestinoAgregar, onEditarItem, onRemove, onRestaurar, onDuplicate, onReorder, onLinkMinistry, onUpdateSeccionText, onViewMinistry, onOpenSong, onSetSongKey, canAddBibleReading, canAddSermonPoints, bosquejoInfo = null, verDiapositivas = true, onAddEncargado, onSetEncargadoStatus, onSetEncargadoLead, onRemoveEncargado, onAddWorshipRole, onRemoveWorshipRole, onAddWorshipRoleMember, onSetWorshipRoleMemberStatus, onSetWorshipRoleMemberLead, onRemoveWorshipRoleMember, showBibleForm, setShowBibleForm, addBible, showSlideForm, setShowSlideForm, slideDraft, setSlideDraft, addSlide, showSermonForm, setShowSermonForm, sermonPointText, setSermonPointText, addSermonPoint }) {
+// guiaEnInicio (2026-12-22): en el teléfono, a una iglesia nueva la guía Inicio (PrimerCulto.jsx). El Culto de ejemplo no
+// repite sus 5 pasos: solo dice cómo cambiar las canciones por las propias.
+function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir = null, onAbrirEditor, onDisenarNueva, myIglesiaId, eventosParaCopiar = null, onCopiarCantos = null, repertorios = null, repertoriosBloqueados = false, onAgregarRepertorio = null, event, library, ministries, isCompact, isAdminViewer, userId, usuariosReales, onAddSong, onCrearCancion = null, onAddSeccion, onAddBibleClick, onAddSlideClick, onAddItems, onAddCuenta = null, destinoAgregar = null, onDestinoAgregar, onEditarItem, onRemove, onRestaurar, onDuplicate, onReorder, onLinkMinistry, onUpdateSeccionText, onViewMinistry, onOpenSong, onSetSongKey, canAddBibleReading, canAddSermonPoints, bosquejoInfo = null, verDiapositivas = true, onAddEncargado, onSetEncargadoStatus, onSetEncargadoLead, onRemoveEncargado, onAddWorshipRole, onRemoveWorshipRole, onAddWorshipRoleMember, onSetWorshipRoleMemberStatus, onSetWorshipRoleMemberLead, onRemoveWorshipRoleMember, showBibleForm, setShowBibleForm, addBible, showSlideForm, setShowSlideForm, slideDraft, setSlideDraft, addSlide, showSermonForm, setShowSermonForm, sermonPointText, setSermonPointText, addSermonPoint }) {
   const [showImportar, setShowImportar] = useState(false); // Importar presentación (ver ImportarPresentacion)
   // Editar el Setlist (estructura, encargados, equipo de alabanza) es solo de administradores — la
   // única excepción a "solo admin" en todo el Setlist es agregar un versículo, que puede hacerlo además
@@ -1226,7 +1227,6 @@ function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor,
   // Guía del "Culto de ejemplo" (ver más abajo, accionesGuia). Aquí arriba por las reglas de los hooks.
   const [guiaDemo, setGuiaDemo] = useState(() => leerGuia(event.id));
   useEffect(() => { setGuiaDemo(leerGuia(event.id)); }, [event.id]);
-  const [paraComputadora, setParaComputadora] = useState(false);
   // "Empieza aquí" se puede ocultar por evento (por si esta iglesia no usa el equipo de alabanza, etc.).
   const claveOcultarPasos = `worshipflow_pasos_ocultos_${event.id}`;
   const [pasosOcultos, setPasosOcultos] = useState(() => { try { return localStorage.getItem(claveOcultarPasos) === "1"; } catch { return false; } });
@@ -1350,7 +1350,8 @@ function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor,
   // Guía del "Culto de ejemplo" (2026-12-09, lib/guiaCultoDemo.js): reemplaza a "Empieza aquí" en ese culto.
   const marcarGuia = (paso) => setGuiaDemo(marcarPasoGuia(event.id, paso));
   const irAItem = (it) => setTimeout(() => document.querySelector(`[data-item-id="${it.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-  const verGuiaDemo = isAdminViewer && esCultoDemo(event) && !guiaDemo.oculta;
+  const guiaCorta = guiaEnInicio && esCultoDemo(event);
+  const verGuiaDemo = isAdminViewer && esCultoDemo(event) && !guiaDemo.oculta && !guiaCorta;
   const personasAsignadas = personasAlabanza + event.serviceOrder.reduce((acc, i) => acc + (i.encargados || []).length, 0);
   const accionesGuia = {
     orden: () => { marcarGuia("orden"); if (event.serviceOrder[0]) irAItem(event.serviceOrder[0]); },
@@ -1364,14 +1365,13 @@ function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor,
       else irAItem(pred);
     },
     transmitir: () => {
-      if (isCompact) { marcarGuia("transmitir"); setParaComputadora(true); return; }
       if (transmitir?.iniciar) { marcarGuia("transmitir"); transmitir.iniciar(); }
     },
   };
   const pasosDemo = verGuiaDemo ? pasosGuiaDemo({ hechos: guiaDemo.hechos, personasAsignadas, enVivo: !!transmitir?.enVivo, esCelular: isCompact })
-    .filter((p) => p.clave !== "transmitir" || isCompact || transmitir?.iniciar)
+    .filter((p) => p.clave !== "transmitir" || transmitir?.iniciar)
     .map((p) => ({ ...p, accion: accionesGuia[p.clave] })) : null;
-  const pasosInicio = !verGuiaDemo && isAdminViewer && !event.esPlantilla && !pasosOcultos && (cancionesEvento === 0 || (bloqueAlabanza && personasAlabanza === 0)) ? [
+  const pasosInicio = !verGuiaDemo && !guiaCorta && isAdminViewer && !event.esPlantilla && !pasosOcultos && (cancionesEvento === 0 || (bloqueAlabanza && personasAlabanza === 0)) ? [
     { clave: "canciones", titulo: "Agrega las canciones", detalle: cancionesEvento ? `${cancionesEvento} ${cancionesEvento === 1 ? "canción" : "canciones"}` : "Búscalas en la biblioteca", hecho: cancionesEvento > 0, accion: () => setPickerCancion(true) },
     ...(bloqueAlabanza ? [{
       clave: "equipo", titulo: "Asigna quién toca y canta", detalle: personasAlabanza ? `${personasAlabanza} personas` : "Piano, voz, batería…", hecho: personasAlabanza > 0,
@@ -1491,13 +1491,22 @@ function SetlistPane({ onInvitarEquipo = null, transmitir = null, onAbrirEditor,
                     <span style={{ display: "block", fontSize: 14, fontWeight: 600, color: p.hecho ? "var(--wf-muted)" : "var(--wf-text)" }}>{p.titulo}</span>
                     <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>{p.detalle}</span>
                   </span>
-                  {p.clave === "transmitir" && !p.hecho ? (isCompact ? <Monitor size={16} color="var(--wf-brand-accent)" /> : <Play size={16} color="var(--wf-brand-accent)" />) : <ChevronRight size={16} color="var(--wf-faint)" />}
+                  {p.clave === "transmitir" && !p.hecho ? <Play size={16} color="var(--wf-brand-accent)" /> : <ChevronRight size={16} color="var(--wf-faint)" />}
                 </button>
               );
             })}
           </div>
         )}
-        {paraComputadora && <AbrirEnComputadora onClose={() => setParaComputadora(false)} correo={usuariosReales?.find?.((u) => u.id === userId)?.email || ""} queAbrir="este Culto de ejemplo en Eventos" />}
+        {guiaCorta && isAdminViewer && !guiaDemo.oculta && (
+          <div style={{ background: "var(--wf-card)", borderRadius: 20, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "14px 16px 16px", marginBottom: 14 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
+              <div style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 800, color: "var(--wf-heading)", letterSpacing: "-0.01em", lineHeight: 1.25 }}>Cambia las de ejemplo por las tuyas</div>
+              <button onClick={() => setGuiaDemo(ocultarGuia(event.id))} aria-label="No mostrar más este consejo" title="No mostrar más" style={{ ...iconGhost, width: 44, height: 44, margin: "-11px -10px -11px 0" }}><X size={17} /></button>
+            </div>
+            <div style={{ fontSize: 14.5, color: "var(--wf-muted)", lineHeight: 1.45, marginTop: 5 }}>Agrega las canciones de tu iglesia. Para quitar una de ejemplo, toca los tres puntos a su derecha.</div>
+            <button type="button" className="wf-toque" onClick={() => setPickerCancion(true)} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minHeight: 48, marginTop: 12, border: "none", borderRadius: 15, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontSize: 15.5, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}><Plus size={19} /> Agregar mis canciones</button>
+          </div>
+        )}
         {pasosInicio && (
           <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", marginBottom: 14, overflow: "hidden" }}>
             <div style={{ padding: "12px 14px 6px", display: "flex", alignItems: "flex-start", gap: 8 }}>

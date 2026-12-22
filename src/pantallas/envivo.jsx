@@ -13,7 +13,7 @@ import { showToast } from "../lib/toast.js";
 import { usePlan, tiene, abrirPlanes } from "../lib/planes.js";
 import { letraATexto } from "../lib/textoCancion.js";
 import { letraEfectiva } from "../lib/letraEnVivo.js";
-import { pasosDeDiapositiva } from "../lib/animaciones.js";
+import { queSigue } from "../lib/avanzarDiapositiva.js";
 import { useArrastreLista } from "../lib/arrastreLista.js";
 import { anclaDeBloque, bloquesDelCulto, finDeBloque } from "../lib/ordenCulto.js";
 import { fondoParaRecordar, colorLetraValido } from "../lib/fondoDiapositiva.js";
@@ -131,7 +131,7 @@ function AdHocSongModal({ library, onClose, onPick, Icono = null, color = "#5661
 // Controles del video al aire (2026-11-08): se maneja desde la consola, sin tocar la pantalla de
 // proyección (Smart TV, otra computadora). El avance viene de lo que reporta la pantalla; si todavía no
 // reporta nada, se calcula con las órdenes que se mandaron.
-export function ControlesVideo({ control, estado, onAccion, url = "" }) {
+export function ControlesVideo({ control, estado, onAccion, url = "", grande = false }) { // grande: en el control del teléfono
   const [, tic] = useState(0);
   const salidaAudio = useSalidaAudioActual(); // Ajustes → Salida de audio de los videos (esta computadora)
   const tipo = tipoDeVideo(url).tipo;
@@ -143,18 +143,18 @@ export function ControlesVideo({ control, estado, onAccion, url = "" }) {
   const pos = reciente ? (estado.pos || 0) + (estado.reproduciendo ? (ahora - estado.recibido) / 1000 : 0) : posicionActual(control, ahora);
   const duracion = estado?.duracion || null;
   const enPlay = control.estado === "play";
-  const boton = { flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", height: 36, borderRadius: 10, border: "1px solid var(--wf-border)", background: "var(--wf-card)", color: "var(--wf-text)", cursor: "pointer", padding: 0 };
+  const boton = { flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", height: grande ? 46 : 36, borderRadius: grande ? 14 : 10, border: "1px solid var(--wf-border)", background: "var(--wf-card)", color: "var(--wf-text)", cursor: "pointer", padding: 0 };
   const irA = (e) => {
     if (!duracion) return;
     const r = e.currentTarget.getBoundingClientRect();
     onAccion({ ir: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * duracion });
   };
   return (
-    <div aria-label="Controles del video" style={{ marginTop: 6, background: "var(--wf-hover)", borderRadius: 12, padding: 8 }}>
-      <div onClick={irA} title={duracion ? "Toca para ir a ese punto" : undefined} style={{ height: 6, borderRadius: 3, background: "var(--wf-border)", overflow: "hidden", cursor: duracion ? "pointer" : "default" }}>
+    <div aria-label="Controles del video" style={{ marginTop: grande ? 0 : 6, background: "var(--wf-hover)", borderRadius: grande ? 18 : 12, padding: grande ? 12 : 8, flexShrink: 0 }}>
+      <div onClick={irA} title={duracion ? "Toca para ir a ese punto" : undefined} style={{ height: grande ? 12 : 6, borderRadius: grande ? 6 : 3, background: "var(--wf-border)", overflow: "hidden", cursor: duracion ? "pointer" : "default" }}>
         <div style={{ height: "100%", width: duracion ? `${Math.min(100, (pos / duracion) * 100)}%` : "0%", background: "#C23B32" }} />
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--wf-muted)", margin: "4px 2px 6px", fontVariantNumeric: "tabular-nums" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: grande ? 13 : 11, color: "var(--wf-muted)", margin: "4px 2px 6px", fontVariantNumeric: "tabular-nums" }}>
         <span>{control.estado === "stop" ? "Detenido" : textoTiempo(pos)}</span>
         <span>{duracion ? textoTiempo(duracion) : reciente ? "" : "Esperando a la pantalla…"}</span>
       </div>
@@ -185,7 +185,7 @@ export function ControlesVideo({ control, estado, onAccion, url = "" }) {
 
 // ---------------- CONTROL MULTIMEDIA (EN VIVO) ----------------
 
-export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession, library, slides, activeIdx, adHocIdx, goto, gotoPlanSlide, blanked, setBlanked, current, next, onEnd, canEnd, liveOwner, liveStyle: estiloCompleto, setLiveStyle: setEstiloCompleto, isCompact, adHoc, onExitAdHoc, onStartAdHocBible, onStartAdHocSong, onStartAdHocVideo, onStartAdHocCuenta = null, onReiniciarCuenta = null, eventoInfo = null, onOpenPublicScreen, onNavigateBibleVerse, onAddLiveSlide, onEditLiveSlide, onRemoveLiveSlide, onEditSongSlide, onAddSongSlide, onRearmarSeccion, onAgregarCancion, onReordenarOrden, onQuitarDelOrden, onInsertarItems, myIglesiaId , palabrasPorParte = 40, onAbrirEditor, onDisenarNueva, onMoverDiapositiva, onQuitarDiapositivaGrupo, onReordenarEnGrupo, enPractica = false, onAyuda, ocultos = null, onOcultar, onMostrarOcultos, fijada = null, onFijar, onSoltar, eventoId = null, iglesiaNombre = "", usuarioId = null, pasoDiseno = 0, setPasoDiseno = () => {}, onEditarLetraCompleta, mensajeEscenario = "", onMensajeEscenario = null, iglesiaSlug = null, temporizador = null, onTemporizador = null, autoTemporizador = null, onAutoTemporizador = null, controlVideo = null, estadoVideo = null, onControlVideo = null, avanceRemotoRef = null, onGuardarPista = null, sinMando = null }) {
+export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession, library, slides, activeIdx, adHocIdx, goto, gotoPlanSlide, blanked, setBlanked, current, next, onEnd, canEnd, liveOwner, liveStyle: estiloCompleto, setLiveStyle: setEstiloCompleto, isCompact, adHoc, onExitAdHoc, onStartAdHocBible, onStartAdHocSong, onStartAdHocVideo, onStartAdHocCuenta = null, onReiniciarCuenta = null, eventoInfo = null, onOpenPublicScreen, onNavigateBibleVerse, onAddLiveSlide, onEditLiveSlide, onRemoveLiveSlide, onEditSongSlide, onAddSongSlide, onRearmarSeccion, onAgregarCancion, onReordenarOrden, onQuitarDelOrden, onInsertarItems, myIglesiaId , palabrasPorParte = 40, onAbrirEditor, onDisenarNueva, onMoverDiapositiva, onQuitarDiapositivaGrupo, onReordenarEnGrupo, enPractica = false, onAyuda, ocultos = null, onOcultar, onMostrarOcultos, fijada = null, onFijar, onSoltar, eventoId = null, iglesiaNombre = "", usuarioId = null, pasoDiseno = 0, setPasoDiseno = () => {}, onEditarLetraCompleta, mensajeEscenario = "", onMensajeEscenario = null, iglesiaSlug = null, temporizador = null, onTemporizador = null, autoTemporizador = null, onAutoTemporizador = null, controlVideo = null, estadoVideo = null, onControlVideo = null, onGuardarPista = null, sinMando = null }) {
   // Riel de íconos a la izquierda (estilo Proyektor): qué panel se muestra en la columna principal.
   // "transmision" es el que ya existía (grid de diapositivas); "biblia" y "estilo" antes eran cajones
   // que tapaban la pantalla — ahora son pestañas fijas para no perder de vista la vista previa de al lado.
@@ -438,31 +438,15 @@ export function MultimediaControl({ eventTitle, serviceOrder = [], isFreeSession
   // Siguiente/Anterior — lo mismo con las flechas del teclado que con los botones de la cinta. Un
   // versículo de la Biblia partido en varias partes: primero recorre sus partes y, ya en la última (o la
   // primera), salta al versículo de al lado.
+  // La regla (pasos "al clic", partes de un versículo, diapositiva de al lado) vive en lib/avanzarDiapositiva.js: la
+  // usan también las órdenes del control remoto y el teléfono que lleva el culto sin computadora.
   const avanzar = (dir) => {
     if (sinMando) { sinMando.avisar(); return; }
-    // Diapositiva diseñada con elementos "al clic": primero se revelan (o se esconden al volver) sus pasos.
-    const pasosTotales = current?.diseno ? pasosDeDiapositiva(current.diseno) : 0;
-    if (dir > 0 && pasosTotales > 0 && pasoDiseno < pasosTotales) { setPasoDiseno(pasoDiseno + 1); return; }
-    if (dir < 0 && pasosTotales > 0 && pasoDiseno > 0) { setPasoDiseno(pasoDiseno - 1); return; }
-    const isNavigableBible = current?.type === "biblia" && current.bookId;
-    const sinMasAdelante = adHoc && navIdx >= adHoc.slides.length - 1;
-    const sinMasAtras = adHoc && navIdx <= 0;
-    if (dir > 0) { if (isNavigableBible && sinMasAdelante) onNavigateBibleVerse(1); else goto(navIdx + 1); }
-    else { if (isNavigableBible && sinMasAtras) onNavigateBibleVerse(-1); else goto(navIdx - 1); }
+    const r = queSigue({ dir, current, paso: pasoDiseno, navIdx, totalSuelto: adHoc ? adHoc.slides.length : null });
+    if (r.tipo === "paso") setPasoDiseno(r.paso);
+    else if (r.tipo === "versiculo") onNavigateBibleVerse(r.dir);
+    else if (r.tipo === "ir") goto(r.indice);
   };
-  // Control remoto (2026-11-13): las órdenes del celular usan este mismo "avanzar" (ver lib/controlRemoto.js).
-  // soloPasos: el predicador al final de su bosquejo solo puede revelar los pasos de esta diapositiva.
-  if (avanceRemotoRef) {
-    avanceRemotoRef.current = (dir, { soloPasos = false } = {}) => {
-      if (soloPasos) {
-        const pasos = current?.diseno ? pasosDeDiapositiva(current.diseno) : 0;
-        if (dir > 0 ? pasoDiseno < pasos : pasoDiseno > 0) avanzar(dir);
-        return;
-      }
-      avanzar(dir);
-    };
-  }
-  useEffect(() => () => { if (avanceRemotoRef) avanceRemotoRef.current = null; }, [avanceRemotoRef]);
   useEffect(() => {
     const onKeyDown = (e) => {
       const el = document.activeElement;

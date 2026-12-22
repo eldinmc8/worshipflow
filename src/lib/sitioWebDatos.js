@@ -4,8 +4,9 @@
 // (JSON-LD) y un resumen de la página. Muchos robots de IA no ejecutan JavaScript: sin esto veían una página vacía.
 //
 // Todo lo que se diga aquí tiene que ser cierto en la app (revisado 2026-11-24): la prueba es de 14 días del plan
-// Iglesia, sin tarjeta, solo para iglesias nuevas (2026-12-07); el celular CONTROLA pero proyecta una computadora o pantalla conectada; no hay app en
-// las tiendas (es app web); no se anuncian versiones de la Biblia con licencia en los titulares; nada de testimonios
+// Iglesia, sin tarjeta, solo para iglesias nuevas (2026-12-07); el celular controla y, desde 2026-12-22, también puede llevar el culto
+// sin computadora, pero la letra se ve en una pantalla con navegador (Smart TV, computadora) o duplicando el teléfono en la tele, no
+// "en cualquier tele con un botón"; no hay app en las tiendas (es app web); no se anuncian versiones de la Biblia con licencia en los titulares; nada de testimonios
 // inventados.
 import { PLANES } from "./planesDatos.js";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "./soporte.js";
@@ -51,7 +52,7 @@ export const fechaComentario = (f) => { const [a, m] = f.split("-").map(Number);
 
 export const PREGUNTAS = [
   ["¿Puedo usar WorshipFlow gratis y sin tarjeta?", "Sí. El plan Gratis es para siempre y no pide tarjeta: proyección en vivo de letras, la Biblia y diapositivas de texto, control desde el celular, eventos y setlist, con hasta 5 miembros y 20 canciones. Desde el plan Ministerio las canciones son ilimitadas."],
-  ["¿Necesito instalar algo o una computadora potente?", "No hay que instalar programas. WorshipFlow funciona en el navegador del celular, tablet o computadora, y se puede instalar como app desde el mismo navegador. Para proyectar basta una computadora sencilla o una pantalla con navegador conectada al proyector o la TV; desde el celular controlas las diapositivas."],
+  ["¿Necesito instalar algo o una computadora potente?", "No hay que instalar programas. WorshipFlow funciona en el navegador del celular, tablet o computadora, y se puede instalar como app desde el mismo navegador. Para proyectar basta una computadora sencilla conectada al proyector o la TV. Y si no tienes computadora, tu celular lleva el culto en una Smart TV con navegador de internet: la conectas con un número y pasas las diapositivas desde tu mano."],
   ["¿Sirve para una iglesia con muchos servidores y áreas?", "Sí. Cada área (alabanza, multimedia, ujieres, limpieza, niños…) es un grupo con su líder, sus roles y confirmaciones. El plan Crecimiento admite hasta 50 miembros con cuenta y 6 grupos; el plan Iglesia, miembros y grupos ilimitados."],
   ["¿Puedo poner las letras en mi transmisión de YouTube o Facebook con OBS?", "Sí, desde el plan Ministerio. En Pantallas y TV → Transmisión (OBS) copias un enlace aparte que muestra solo la letra con fondo transparente, y lo agregas en OBS como fuente de navegador. En Estilo → Transmisión (OBS) eliges el tamaño, si va abajo o arriba, y si lleva franja o solo letra. La pantalla del templo no cambia."],
   ["¿Qué pasa si el internet de la iglesia falla o es lento?", "Con internet preparas el culto y el celular controla la proyección. Antes del culto, la computadora que proyecta puede guardar todo con Ajustes → Usar sin conexión (canciones, próximos eventos, fondos de imagen y la Biblia). Si el proyector o la TV están conectados por cable HDMI a esa computadora, la proyección sigue aunque se caiga el internet. Los videos de fondo y las pantallas en otros equipos sí necesitan internet."],

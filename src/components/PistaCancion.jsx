@@ -132,7 +132,7 @@ export function TarjetaPista({ cancion, itemId, onGuardarPista = null, permitido
         <div style={{ flex: 1 }} />
         {activa && <input type="range" min={0} max={1} step={0.05} value={a.volumen} onChange={(e) => setVolumenAudio(e.target.value)} aria-label="Volumen de la pista" title="Volumen" style={{ width: 70, accentColor: VERDE }} />}
       </div>
-      {yt && <div style={{ fontSize: 10.5, color: "var(--wf-faint)", lineHeight: 1.35 }}>De YouTube solo se oye el sonido; la pantalla sigue con la letra. Sale por la salida de sonido normal de la computadora.</div>}
+      {yt && <div style={{ fontSize: 10.5, color: "var(--wf-faint)", lineHeight: 1.35 }}>De YouTube solo se oye el sonido; la pantalla sigue con la letra. Sale por la salida de sonido normal de este equipo.</div>}
     </div>
   );
 }
