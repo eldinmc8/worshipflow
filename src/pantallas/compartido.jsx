@@ -1,5 +1,5 @@
 // Piezas que usan varias pantallas (estilos de botones, ventana base, constantes de la proyección…). Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
-import { Music, BookOpen, Image as ImgIcon, ListMusic, X, Plus } from "lucide-react";
+import { ArrowLeft, Music, BookOpen, Image as ImgIcon, ListMusic, X, Plus } from "lucide-react";
 import { parseIsoDateLocal, todayLocal, MONTH_NAMES_FULL } from "../lib/dates.js";
 import { saveCache, loadCache } from "../lib/offlineCache.js";
 import { guardarCapituloOffline, obtenerCapituloOffline } from "../lib/bibleOfflineStore.js";
@@ -492,6 +492,11 @@ export function EncabezadoPestana({ titulo, subtitulo, acciones, style, antes = 
       {acciones && <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, paddingTop: 2 }}>{acciones}</div>}
     </div>
   );
+}
+
+// Flecha para salir de una sección (Plantillas, secciones de Ajustes…) en el encabezado del aspecto nuevo.
+export function VolverHero({ onClick, etiqueta = "Volver" }) {
+  return <button type="button" className="wf-redondo" onClick={onClick} aria-label={etiqueta} title={etiqueta} style={{ margin: "-6px 0 14px -8px" }}><ArrowLeft size={22} /></button>;
 }
 
 // Botón redondo naranja "+" abajo a la derecha, el mismo en cada pestaña donde se agregan cosas

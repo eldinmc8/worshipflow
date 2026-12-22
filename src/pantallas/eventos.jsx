@@ -10,7 +10,8 @@ import { ordenEventoDe, resumenOrden } from "../lib/ordenEvento.js";
 import { bosquejoTieneCambiosSinEnviar, esBloquePredicacion } from "../lib/bosquejos.js";
 import { esCultoDemo, leerGuia, marcarPasoGuia, ocultarGuia, pasosGuiaDemo, soloYoEnLaIglesia } from "../lib/guiaCultoDemo.js";
 import { useState, useMemo, useEffect, useRef } from "react";
-import { todayLocal, monthKey, monthLabelFromKey, parseIsoDateLocal, isUpcoming, compareByDay, MONTH_ABBR, formatFullDate, horaDeEvento } from "../lib/dates.js";
+import { todayLocal, monthKey, monthLabelFromKey, parseIsoDateLocal, isUpcoming, compareByDay, MONTH_ABBR, MONTH_NAMES_FULL, formatFullDate, fechaConDia, horaDeEvento } from "../lib/dates.js";
+import { cuandoEs } from "../lib/inicio.js";
 import { acordeEn, getNotacion, escalaPagina } from "../lib/preferencias.js";
 import { useArrastreLista } from "../lib/arrastreLista.js";
 import { buscarCanciones } from "../lib/busqueda.js";
@@ -28,7 +29,7 @@ import { SelectEstilo } from "../components/EditorAnimacionCancion.jsx";
 import { ANIMACIONES } from "../components/LetrasAnimadas.jsx";
 import RelojCuentaRegresiva, { estiloCuenta } from "../components/RelojCuentaRegresiva.jsx";
 import { esCuentaRegresiva, normalizarCuenta } from "../lib/cuentaRegresiva.js";
-import { NOTES, normalizarTitulo, lideraBloque, isWorshipBlock, primaryBtn, ghostToggleBtn, iconGhost, ModalShell, Field, inputStyle, DEFAULT_COVERS, misAsignacionesEnEvento, quienDirigeAlabanza, miniBtnStyle, addBtnStyle, textoEnsayo, clasificacionesActuales, TYPE_META, ElegirParteDelCulto, BorrarBusqueda, EncabezadoPestana, BotonAgregar } from "./compartido.jsx";
+import { NOTES, normalizarTitulo, lideraBloque, isWorshipBlock, primaryBtn, ghostToggleBtn, iconGhost, ModalShell, Field, inputStyle, DEFAULT_COVERS, misAsignacionesEnEvento, quienDirigeAlabanza, miniBtnStyle, addBtnStyle, textoEnsayo, clasificacionesActuales, TYPE_META, ElegirParteDelCulto, BorrarBusqueda, EncabezadoPestana, VolverHero, BotonAgregar } from "./compartido.jsx";
 import { BibleModal } from "./biblia.jsx";
 import { SlideModal, VideoModal, audioValido } from "./ventanas.jsx";
 import { nuevaDiapositivaAudio } from "../lib/audioCulto.js";
@@ -156,7 +157,21 @@ function EtiquetaBosquejoListo({ cambios = false }) {
 }
 
 function BotonBosquejo({ bosquejo, onAbrir, grande = false }) {
+  const nuevo = useAspectoNuevo();
   const tiene = !!(bosquejo && bosquejo.titulo);
+  if (nuevo) {
+    const enviado = tiene && !!bosquejo.enviadoAt;
+    return (
+      <button type="button" onClick={onAbrir} className="hoverable wf-fila" style={{ width: "100%", border: "none", textAlign: "left", fontFamily: "inherit", color: "var(--wf-text)", marginBottom: grande ? 16 : 0 }}>
+        <span aria-hidden="true" className="wf-icono" style={{ "--c": "var(--wf-brand-accent)" }}><Mic2 size={20} /></span>
+        <span className="wf-fila-textos">
+          <span className="wf-fila-titulo" style={{ display: "block" }}>{tiene ? bosquejo.titulo : "Agregar bosquejo"}</span>
+          <span className="wf-fila-sub" style={{ display: "block" }}>{!tiene ? "Escribe tu mensaje y sus puntos" : enviado ? <EtiquetaBosquejoListo cambios={bosquejoTieneCambiosSinEnviar(bosquejo)} /> : "Borrador · toca para seguir"}</span>
+        </span>
+        {tiene ? <ChevronRight size={20} color="var(--wf-faint)" style={{ flexShrink: 0, marginRight: 6 }} /> : <Plus size={21} color="var(--wf-brand-accent)" style={{ flexShrink: 0, marginRight: 8 }} />}
+      </button>
+    );
+  }
   if (!tiene) {
     return (
       <button onClick={onAbrir} className="hoverable" style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: grande ? "13px" : "10px", fontSize: grande ? 14 : 13, marginBottom: grande ? 16 : 0 }}>
@@ -284,6 +299,7 @@ function EtiquetasInvitados({ ev, ministries, claro = false }) {
 export function EventList({ events, plantillas, isAdminViewer, liveEventId, liveLibre, onSelect, onCreate, onPublicarVarias = null, canStartLive, onStartFree, library, myUserId, ministries = [], gruposQueLidero = new Set(), usuarios = [], isCompact = false }) {
   const [viewMode, setViewMode] = useSubpantalla("eventos", "eventos"); // "plantillas": atrás regresa a los eventos
   const [publicarDe, setPublicarDe] = useState(null); // plantilla abierta en "Publicar en varias fechas"
+  const nuevo = useAspectoNuevo();
   const [step, setStep] = useState(null); // null | "nuevo": asistente por pasos (Nueva plantilla / Nuevo evento)
   const [ministerioInicial, setMinisterioInicial] = useState(null);
   const [monthFilter, setMonthFilter] = useState("proximos"); // 'proximos' | mes (para revisar eventos pasados)
@@ -357,6 +373,19 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
         const isLive = ev.id === liveEventId;
         const d = parseIsoDateLocal(ev.date);
         const misCargos = misAsignacionesEnEvento(ev, myUserId, library);
+        if (nuevo) return (
+          <button key={ev.id} type="button" onClick={() => onSelect(ev.id)} className="wf-fila wf-evento" data-pieza={`evento-${ev.id}`} data-vivo={isLive ? "" : undefined} style={{ opacity: isPast ? 0.72 : 1 }}>
+            <span className="wf-dia" data-claro="" aria-hidden="true"><b>{d ? d.getDate() : "–"}</b><small>{d ? MONTH_NAMES_FULL[d.getMonth()].slice(0, 3) : ""}</small></span>
+            <span className="wf-fila-textos">
+              <span className="wf-fila-titulo">{ev.title}</span>
+              <span className="wf-fila-sub">{[d && fechaConDia(ev.date).split(" ")[0], horaDeEvento(ev), ev.location].filter(Boolean).join(" · ")}{totalMembers > 0 ? ` · ${totalMembers} ${totalMembers === 1 ? "persona" : "personas"}` : ""}</span>
+              {misCargos.length > 0 && <span className="wf-fila-sub" style={{ color: "var(--wf-active-text)", fontWeight: 700 }}>Te toca: {misCargos.join(", ")}</span>}
+              {(ministerioDe(ev) || invitadosDelEvento(ev, ministries).length > 0) && <span className="wf-evento-grupos"><EtiquetaMinisterio ministerio={ministerioDe(ev)} /><EtiquetasInvitados ev={ev} ministries={ministries} /></span>}
+            </span>
+            {isLive ? <span className="wf-chispa" data-vivo=""><span className="live-dot" /> En vivo</span> : isPast ? <span className="wf-chispa">Pasado</span> : null}
+            <ChevronRight size={20} color="var(--wf-faint)" style={{ flexShrink: 0 }} aria-hidden="true" />
+          </button>
+        );
         return (
           <button key={ev.id} onClick={() => onSelect(ev.id)} className="hoverable" style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", textAlign: "left", background: "var(--wf-card)", border: isLive ? "2px solid #C23B32" : "none", boxShadow: "var(--wf-sombra)", borderRadius: 20, padding: 14, marginBottom: 10, cursor: "pointer", opacity: isPast ? 0.7 : 1 }}>
             <div style={{ width: 48, height: 48, borderRadius: 18, background: "var(--wf-hover)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -385,9 +414,60 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
         );
   };
 
+  const ventanaVarias = publicarDe && (
+    <PublicarVariasFechas plantilla={publicarDe} eventos={events} onCerrar={() => setPublicarDe(null)}
+      onPublicar={(datos, onProgreso) => onPublicarVarias(publicarDe, datos, onProgreso)}
+      onVerEventos={() => { setPublicarDe(null); setViewMode("eventos"); }} />
+  );
+  const asistentePlantilla = step && (
+    <AsistenteEvento modo="plantilla" library={library} usuarios={usuarios} isCompact={isCompact}
+      onCrear={onCreate} onCerrar={() => setStep(null)}
+      onPublicarVarias={onPublicarVarias ? (pl) => { setStep(null); setPublicarDe(pl); } : null} />
+  );
+  // Anuncios u oración sin un evento planificado.
+  const filaLibre = canStartLive && (
+    <button type="button" data-tour="eventos-libre" className="wf-fila" data-vivo={liveLibre ? "" : undefined} onClick={onStartFree}>
+      <span className="wf-icono" style={{ "--c": "#C23B32" }}><Radio size={20} /></span>
+      <span className="wf-fila-textos">
+        <span className="wf-fila-titulo">{liveLibre ? "Transmisión libre en vivo" : "Transmitir sin evento"}</span>
+        <span className="wf-fila-sub">{liveLibre ? "Toca para ir al control" : "Anuncios, oración o algo suelto"}</span>
+      </span>
+      <ChevronRight size={20} color="var(--wf-faint)" style={{ flexShrink: 0 }} aria-hidden="true" />
+    </button>
+  );
+  if (isPlantillaMode && nuevo) {
+    return (
+      <div className="wf-pantalla" style={{ padding: "20px 20px 96px", maxWidth: 720, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+        <EncabezadoPestana titulo="Plantillas" subtitulo="Cultos ya armados: toca uno y crea el evento con todo puesto" antes={<VolverHero onClick={() => setViewMode("eventos")} etiqueta="Volver a los eventos" />} />
+        {plantillas.length === 0 && <div className="wf-tarjeta" style={{ textAlign: "center", color: "var(--wf-muted)", fontSize: 15, lineHeight: 1.5, padding: "30px 24px" }}>Todavía no hay plantillas. Crea la primera con el botón +.</div>}
+        {plantillas.map((pl) => (
+          <div key={pl.id} className="wf-tarjeta" data-pieza={`evento-${pl.id}`} style={{ padding: 10, marginBottom: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <button type="button" onClick={() => aplicarPlantilla(pl)} title="Crear un evento con esta base" className="wf-renglon" style={{ flex: 1, minWidth: 0, padding: "4px 4px" }}>
+                <span className="wf-icono" style={{ "--c": "#5661B3" }}><ListMusic size={20} /></span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span className="wf-fila-titulo" style={{ display: "block" }}>{pl.title}</span>
+                  <span className="wf-fila-sub" style={{ display: "block" }}>{pl.serviceOrder.length} elementos · toca para crear un evento</span>
+                </span>
+              </button>
+              <button type="button" onClick={() => onSelect(pl.id)} className="wf-redondo" aria-label={`Editar la plantilla ${pl.title}`} title="Editar el contenido de la plantilla"><Pencil size={18} /></button>
+            </div>
+            {onPublicarVarias && (
+              <button type="button" onClick={() => setPublicarDe(pl)} data-tour="plantilla-publicar-varias" className="wf-pastilla" style={{ width: "100%", height: 46, marginTop: 8 }}>
+                <CalendarRange size={18} color="var(--wf-brand-accent)" /> Publicar en varias fechas
+              </button>
+            )}
+          </div>
+        ))}
+        {ventanaVarias}
+        <BotonAgregar onClick={openCreate} etiqueta="Nueva plantilla" />
+        {asistentePlantilla}
+      </div>
+    );
+  }
   if (isPlantillaMode) {
     return (
-      <div className="screen-enter wf-pantalla" style={{ padding: 20, maxWidth: 720, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+      <div className="screen-enter" style={{ padding: 20, maxWidth: 720, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, gap: 12 }}>
           <h2 style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 22, margin: 0 }}>Plantillas</h2>
           <button onClick={() => setViewMode("eventos")} style={ghostToggleBtn}>← Ver eventos</button>
@@ -416,26 +496,18 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
           )}
           </div>
         ))}
-        {publicarDe && (
-          <PublicarVariasFechas plantilla={publicarDe} eventos={events} onCerrar={() => setPublicarDe(null)}
-            onPublicar={(datos, onProgreso) => onPublicarVarias(publicarDe, datos, onProgreso)}
-            onVerEventos={() => { setPublicarDe(null); setViewMode("eventos"); }} />
-        )}
+        {ventanaVarias}
         <button onClick={openCreate} style={{ position: "fixed", right: 20, bottom: 92, width: 54, height: 54, borderRadius: "50%", background: "#5661B3", border: "none", boxShadow: "0 8px 18px rgba(86,97,179,0.4)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 41 }}>
           <Plus size={24} color="#fff" />
         </button>
-        {step && (
-          <AsistenteEvento modo="plantilla" library={library} usuarios={usuarios} isCompact={isCompact}
-            onCrear={onCreate} onCerrar={() => setStep(null)}
-            onPublicarVarias={onPublicarVarias ? (pl) => { setStep(null); setPublicarDe(pl); } : null} />
-        )}
+        {asistentePlantilla}
       </div>
     );
   }
 
   return (
     <div className="screen-enter wf-pantalla" style={{ padding: 20, maxWidth: 720, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
-      <EncabezadoPestana titulo="Eventos" subtitulo="Cultos y actividades de la iglesia" acciones={<>
+      <EncabezadoPestana titulo="Eventos" subtitulo="Cultos y actividades de la iglesia" acciones={nuevo ? (isAdminViewer && <button type="button" data-tour="eventos-plantillas" className="wf-pastilla" onClick={() => setViewMode("plantillas")}>Plantillas</button>) : <>
           {isAdminViewer && <button data-tour="eventos-plantillas" onClick={() => setViewMode("plantillas")} style={ghostToggleBtn}>Plantillas</button>}
           {!esCalendario && <select
             data-tour="eventos-filtro"
@@ -450,7 +522,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
           </select>}
       </>} />
 
-      <div role="tablist" aria-label="Cómo ver los eventos" style={{ display: "flex", background: "var(--wf-hover)", borderRadius: 14, padding: 3, marginBottom: 14 }}>
+      <div role="tablist" aria-label="Cómo ver los eventos" className="wf-segmento" style={{ "--n": 2, "--i": esCalendario ? 1 : 0, display: "flex", background: "var(--wf-hover)", borderRadius: 14, padding: 3, marginBottom: 14 }}>
         {[["lista", "Lista"], ["calendario", "Calendario"]].map(([v, nombre]) => {
           const on = vista === v;
           return (
@@ -463,7 +535,26 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
         })}
       </div>
 
-      {ministeriosConEventos.length > 0 && (
+      {nuevo && (!esCalendario || ministeriosConEventos.length > 0) && (
+        <div className="wf-filtros">
+          {!esCalendario && (
+            <label className="wf-filtro" data-elegido={isProximos ? undefined : ""}>
+              <CalendarRange size={17} aria-hidden="true" />
+              <select data-tour="eventos-filtro" aria-label="Qué fechas ver" value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)}>
+                <option value="proximos">Próximos</option>
+                {monthOptions.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+              <ChevronDown size={16} aria-hidden="true" />
+            </label>
+          )}
+          {ministeriosConEventos.length > 0 && [["todos", "Todos", null], ["general", "Generales", null], ...ministeriosConEventos.map((m) => [m.id, m.name, m.color])].map(([id, nombre, color]) => (
+            <button key={id} type="button" className="wf-filtro" aria-pressed={ministerioFiltro === id} onClick={() => setMinisterioFiltro(id)}>
+              {color && <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: "50%", background: color }} />}{nombre}
+            </button>
+          ))}
+        </div>
+      )}
+      {!nuevo && ministeriosConEventos.length > 0 && (
         <div style={{ display: "flex", gap: 6, overflowX: "auto", margin: "-6px 0 14px", paddingBottom: 2 }}>
           {[["todos", "Todos", null], ["general", "Generales", null], ...ministeriosConEventos.map((m) => [m.id, m.name, m.color])].map(([id, nombre, color]) => {
             const on = ministerioFiltro === id;
@@ -477,7 +568,8 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
         </div>
       )}
 
-      {canStartLive && (
+      {nuevo && esCalendario && filaLibre}
+      {!nuevo && canStartLive && (
         <button data-tour="eventos-libre" onClick={onStartFree} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", background: liveLibre ? "var(--wf-active-bg)" : "var(--wf-card)", border: liveLibre ? "1px solid var(--wf-brand-accent)" : "none", boxShadow: "var(--wf-sombra)", borderRadius: 18, padding: "12px 14px", marginBottom: 16, cursor: "pointer", textAlign: "left" }}>
           <div style={{ width: 34, height: 34, borderRadius: 14, background: liveLibre ? "var(--wf-brand-accent)" : "var(--wf-hover)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Radio size={16} color={liveLibre ? "#fff" : "#C23B32"} /></div>
           <div style={{ minWidth: 0 }}>
@@ -490,7 +582,22 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
       {esCalendario ? (
         <CalendarioEventos events={eventosDelGrupo} ministries={ministries} renderEvento={(ev) => filaEvento(ev, !isUpcoming(ev))} />
       ) : (<>
-      {hero && (
+      {nuevo && hero && (
+        <button type="button" data-tour="eventos-primero" className="wf-proximo wf-luz" data-pieza={`evento-${hero.id}`} onClick={() => onSelect(hero.id)}>
+          <span className="wf-portada-cuando">
+            {[fechaConDia(hero.date) || "Sin fecha", horaDeEvento(hero)].filter(Boolean).join(" · ")}
+            {hero.id === liveEventId ? <span className="wf-chispa" data-vivo=""><span className="live-dot" /> En vivo</span> : cuandoEs(hero.date) && <span className="wf-chispa">{cuandoEs(hero.date)[0].toUpperCase() + cuandoEs(hero.date).slice(1)}</span>}
+          </span>
+          <span className="wf-proximo-titulo">{hero.title}</span>
+          <span className="wf-hero-sub wf-portada-donde">
+            {hero.location && <span><MapPin size={16} aria-hidden="true" /> {hero.location}</span>}
+            {ministerioDe(hero) && <span><Users size={16} aria-hidden="true" /> {[ministerioDe(hero), ...invitadosDelEvento(hero, ministries)].map((m) => m.name).join(", ")}</span>}
+          </span>
+          {misAsignacionesEnEvento(hero, myUserId, library).length > 0 && <span className="wf-proximo-toca">Te toca: <b>{misAsignacionesEnEvento(hero, myUserId, library).join(", ")}</b></span>}
+        </button>
+      )}
+      {nuevo && filaLibre}
+      {!nuevo && hero && (
         <div data-tour="eventos-primero" style={{ position: "relative", marginBottom: 26 }}>
           <div style={{ position: "absolute", inset: "12px -8px 0 8px", background: "var(--wf-card)", borderRadius: 22, transform: "rotate(-3deg)", boxShadow: "0 4px 10px rgba(22,50,79,0.05)" }} />
           <div style={{ position: "absolute", inset: "6px -4px 0 4px", background: "var(--wf-card)", borderRadius: 22, transform: "rotate(2deg)", boxShadow: "0 4px 10px rgba(22,50,79,0.07)" }} />
@@ -520,19 +627,22 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
         </div>
       )}
 
-      {rest.length > 0 && (
+      {nuevo && rest.length > 0 && (
+        <div className="wf-seccion"><h2>{isProximos ? "Más adelante" : monthOptions.find((m) => m.value === monthFilter)?.label}</h2>{!isProximos && <span style={{ fontSize: 14, color: "var(--wf-muted)" }}>{rest.length} {rest.length === 1 ? "evento" : "eventos"}</span>}</div>
+      )}
+      {!nuevo && rest.length > 0 && (
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 10 }}>
           {isProximos ? "MÁS ADELANTE" : `${monthOptions.find((m) => m.value === monthFilter)?.label.toUpperCase()} · ${rest.length} EVENTOS`}
         </div>
       )}
       {/* Con un solo evento próximo ya se ve arriba (PRÓXIMO EVENTO): no decir "No hay eventos próximos" debajo. */}
       {rest.length === 0 && !hero && (
-        <div style={{ textAlign: "center", color: "var(--wf-faint)", fontSize: 13, padding: "40px 0" }}>
+        <div style={{ textAlign: "center", color: nuevo ? "var(--wf-muted)" : "var(--wf-faint)", fontSize: nuevo ? 15 : 13, padding: "40px 0" }}>
           {isProximos ? "No hay eventos próximos." : "No hay eventos en este mes."}
         </div>
       )}
       {rest.length === 0 && hero && puedeCrear && (
-        <div style={{ textAlign: "center", color: "var(--wf-faint)", fontSize: 13, padding: "24px 0" }}>
+        <div style={{ textAlign: "center", color: nuevo ? "var(--wf-muted)" : "var(--wf-faint)", fontSize: nuevo ? 15 : 13, padding: "24px 0" }}>
           Es el único evento por ahora. Crea el siguiente con el botón +.
         </div>
       )}

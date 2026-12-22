@@ -72,6 +72,7 @@ import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras } from ".
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { conMovimiento } from "./lib/movimiento.js";
 import { useCabezaViva } from "./lib/marco.js";
+import CargosSinConfirmar from "./components/CargosSinConfirmar.jsx";
 import BurbujaNav from "./components/BurbujaNav.jsx";
 import { suscribirComandos, resolverComando, TEXTO_ACCION, itemDeDiapositiva } from "./lib/controlRemoto.js";
 import ControlRemoto from "./components/ControlRemoto.jsx";
@@ -3211,7 +3212,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       {/* A propósito SIN botón de cerrar/X ni click-fuera-para-cerrar — la única forma de que
           desaparezca es tocando "Ya vi mi participación" en cada evento listado. Ver
           pendingConfirmations más arriba. */}
-      {pendingConfirmations.length > 0 && (
+      {pendingConfirmations.length > 0 && nuevo && <CargosSinConfirmar pendientes={pendingConfirmations} onConfirmar={confirmarAsignacionVista} />}
+      {pendingConfirmations.length > 0 && !nuevo && (
         <div style={{ position: "absolute", inset: 0, background: "rgba(8,10,14,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 80, padding: 20 }}>
           <div style={{ background: "var(--wf-card)", borderRadius: 20, padding: 22, width: 380, maxWidth: "100%", maxHeight: "85%", overflowY: "auto", boxShadow: "0 20px 50px rgba(0,0,0,0.4)" }}>
             <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
@@ -3678,7 +3680,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             notasCtx={notasCtx}
             iglesiaId={myIglesiaId}
             onAdjuntosChange={marcarAdjuntos}
-            song={displaySong} isAdminViewer={puedeGestionarCanciones} mode="setlist" positionLabel={positionLabel}
+            song={displaySong} piezaId={currentItem?.id} isAdminViewer={puedeGestionarCanciones} mode="setlist" positionLabel={positionLabel}
             onAgregarCancion={puedeEditarSetlistEvento && currentItem ? () => setAgregandoRapido({ tipo: "evento", itemId: currentItem.id }) : null}
             onOrdenPartes={puedeEditarSetlistEvento && currentItem && baseSong ? () => setOrdenDesdeLector(currentItem.id) : null}
             structureOverride={currentItem?.structure}

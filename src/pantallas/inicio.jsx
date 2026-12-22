@@ -2,7 +2,7 @@
 import PrepararCulto, { useRecordadoPreparar } from "../components/PrepararCulto.jsx";
 import PrimerCulto from "../components/PrimerCulto.jsx";
 import { pasosPrepararCulto } from "../lib/prepararCulto.js";
-import { parseIsoDateLocal, isUpcoming, compareByDay, todayLocal, buildMonthWeeks, MONTH_NAMES_FULL, DOW_LABELS } from "../lib/dates.js";
+import { fechaConDia, parseIsoDateLocal, isUpcoming, compareByDay, todayLocal, buildMonthWeeks, MONTH_NAMES_FULL, DOW_LABELS } from "../lib/dates.js";
 import { useState, useMemo } from "react";
 import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, ChevronLeft, Heart, Radio, Smartphone } from "lucide-react";
 import { misProximosServicios, cancionesParaEnsayar, companeros, indicaciones, necesitaAtencion, estaSemana, cuandoEs } from "../lib/inicio.js";
@@ -10,6 +10,8 @@ import { acordeEn } from "../lib/preferencias.js";
 import { useAspectoNuevo } from "../lib/aspecto.js";
 import { AvisoPrueba, ProbarProyeccion } from "../components/PruebaPlan.jsx";
 import BurbujaOpinion from "../components/BurbujaOpinion.jsx";
+import CultoInicio, { EnVivoInicio } from "../components/CultoInicio.jsx";
+import { esApple } from "../lib/pantallaTelefono.js";
 import { EVENTO_LIBRE, textoEnsayo, quienDirigeAlabanza, iconGhost, ghostToggleBtn, DEFAULT_COVERS, ModalShell, EncabezadoPestana } from "./compartido.jsx";
 
 // ---------------- INICIO ----------------
@@ -64,11 +66,31 @@ function nextUpcomingEvent(events, liveEventId) {
 // un botón que ya no serviría de nada (volver a pedir permiso mientras está "denied" no hace nada).
 function AvisoActivarPush({ estado, onActivar, onCerrar }) {
   const [activando, setActivando] = useState(false);
+  const nuevo = useAspectoNuevo();
   const bloqueado = estado.permiso === "denied";
   const activar = async () => {
     setActivando(true);
     try { await onActivar(); } finally { setActivando(false); }
   };
+  if (nuevo) {
+    // Solo los pasos de este equipo: en un iPhone no hacen falta los de Android.
+    const pasos = esApple() ? <>En tu teléfono: <b>Ajustes → WorshipFlow → Notificaciones</b> y actívalas.</>
+      : window.innerWidth < 768 ? <>Toca el candado junto a la dirección → <b>Permisos → Notificaciones → Permitir</b>.</>
+      : <>Haz clic en el ícono junto a la dirección → <b>Notificaciones → Permitir</b>, y recarga la página.</>;
+    return (
+      <div className="wf-tarjeta wf-aviso-inicio">
+        <span aria-hidden="true" className="wf-icono" style={{ "--c": "var(--wf-brand-accent)" }}><Bell size={20} /></span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <b>{bloqueado ? "Tus notificaciones están bloqueadas" : "Entérate a tiempo"}</b>
+          <div>{bloqueado ? pasos : "Te avisamos cuando te asignen algo o se acerque un culto."}</div>
+          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+            {!bloqueado && <button type="button" className="wf-pastilla" onClick={activar} disabled={activando} style={{ background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", opacity: activando ? 0.6 : 1 }}>{activando ? "Activando…" : "Activar"}</button>}
+            <button type="button" className="wf-pastilla" onClick={onCerrar}>{bloqueado ? "Entendido" : "Ahora no"}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="screen-enter" style={{ display: "flex", gap: 12, alignItems: "flex-start", background: "var(--wf-active-bg)", border: "1px solid var(--wf-brand-accent)", borderRadius: 18, padding: "14px 16px", marginBottom: 16, flexShrink: 0 }}>
       <div style={{ width: 34, height: 34, borderRadius: 14, background: "var(--wf-card)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -109,6 +131,7 @@ function AvisoActivarPush({ estado, onActivar, onCerrar }) {
 // textos oscuros, nada que se deslice de lado y botones con palabras, no solo íconos.
 
 function TituloSeccion({ children, derecha }) {
+  if (useAspectoNuevo()) return <div className="wf-seccion"><h2>{children}</h2>{derecha}</div>;
   return (
     <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, margin: "16px 4px 6px" }}>
       <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--wf-heading)" }}>{children}</span>
@@ -118,15 +141,17 @@ function TituloSeccion({ children, derecha }) {
 }
 
 function BotonVerMas({ abierto, restantes, onClick }) {
+  const nuevo = useAspectoNuevo();
   return (
-    <button onClick={onClick} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4, width: "100%", padding: "8px 12px", border: "none", borderTop: "1px solid var(--wf-divider)", background: "transparent", fontSize: 13, fontWeight: 700, color: "#2F5FA8", cursor: "pointer" }}>
+    <button onClick={onClick} className={nuevo ? "wf-renglon-mas" : undefined} style={nuevo ? undefined : { display: "flex", alignItems: "center", justifyContent: "center", gap: 4, width: "100%", padding: "8px 12px", border: "none", borderTop: "1px solid var(--wf-divider)", background: "transparent", fontSize: 13, fontWeight: 700, color: "#2F5FA8", cursor: "pointer" }}>
       {abierto ? <>Ver menos <ChevronUp size={15} /></> : <>Ver {restantes} más <ChevronDown size={15} /></>}
     </button>
   );
 }
 
 function TarjetaInicio({ children, style }) {
-  return <div style={{ background: "var(--wf-card)", borderRadius: 18, boxShadow: "var(--wf-sombra)", overflow: "hidden", ...style }}>{children}</div>;
+  const nuevo = useAspectoNuevo();
+  return <div style={{ background: "var(--wf-card)", borderRadius: nuevo ? 22 : 18, boxShadow: "var(--wf-sombra)", overflow: "hidden", ...style }}>{children}</div>;
 }
 
 function Iniciales({ nombre, fondo = "var(--wf-hover)", color = "var(--wf-text)" }) {
@@ -189,6 +214,27 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
     else if (dia.eventos.length > 1) setDayEventsPicker(dia.eventos);
   };
 
+  const tarjetaEquipo = equipo.length > 0 && (
+    <TarjetaInicio style={{ padding: 16, marginTop: 12 }}>
+      <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.4, color: "var(--wf-muted)", marginBottom: 8 }}>{esAlabanza ? "TU EQUIPO" : "CON QUIÉN TE TOCA"}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ display: "flex", flexShrink: 0 }}>
+          {equipo.slice(0, 3).map((p, i) => (
+            <span key={`${p.nombre}-${i}`} style={{ marginLeft: i ? -8 : 0, borderRadius: 18, border: "2px solid var(--wf-card)", display: "flex" }}>
+              <Iniciales nombre={p.nombre} fondo={p.lead ? "var(--wf-brand-primary)" : "var(--wf-hover)"} color={p.lead ? "var(--wf-on-brand-primary)" : "var(--wf-text)"} />
+            </span>
+          ))}
+        </span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {equipo[0].nombre.split(" ")[0]}{equipo.length > 1 ? ` y ${equipo.length - 1} más` : ""}
+        </span>
+        <button onClick={() => setVerEquipo(true)} style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 6, background: "var(--wf-hover)", color: "var(--wf-text)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "8px 12px", fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+          <Users size={15} /> Ver equipo
+        </button>
+      </div>
+    </TarjetaInicio>
+  );
+
   const tarjetaServicio = ev ? (
     <>
     {/* Toda la tarjeta lleva al culto (pedido de Eldin, 2026-10-11); el equipo va en su propia
@@ -221,26 +267,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
       )}
     </TarjetaInicio>
     </div>
-      {equipo.length > 0 && (
-        <TarjetaInicio style={{ padding: 16, marginTop: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.4, color: "var(--wf-muted)", marginBottom: 8 }}>{esAlabanza ? "TU EQUIPO" : "CON QUIÉN TE TOCA"}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ display: "flex", flexShrink: 0 }}>
-              {equipo.slice(0, 3).map((p, i) => (
-                <span key={`${p.nombre}-${i}`} style={{ marginLeft: i ? -8 : 0, borderRadius: 18, border: "2px solid var(--wf-card)", display: "flex" }}>
-                  <Iniciales nombre={p.nombre} fondo={p.lead ? "var(--wf-brand-primary)" : "var(--wf-hover)"} color={p.lead ? "var(--wf-on-brand-primary)" : "var(--wf-text)"} />
-                </span>
-              ))}
-            </span>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {equipo[0].nombre.split(" ")[0]}{equipo.length > 1 ? ` y ${equipo.length - 1} más` : ""}
-            </span>
-            <button onClick={() => setVerEquipo(true)} style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 6, background: "var(--wf-hover)", color: "var(--wf-text)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "8px 12px", fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
-              <Users size={15} /> Ver equipo
-            </button>
-          </div>
-        </TarjetaInicio>
-      )}
+      {tarjetaEquipo}
     </>
   ) : preparando ? null : (
     <TarjetaInicio style={{ padding: 18 }}>
@@ -270,11 +297,11 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
       <TituloSeccion derecha={<span style={{ fontSize: 13, color: "var(--wf-muted)" }}>{canciones.length} {canciones.length === 1 ? "canción" : "canciones"}</span>}>{tituloCanciones}</TituloSeccion>
       <TarjetaInicio>
         {(verTodasCanciones ? canciones : canciones.slice(0, 3)).map((c, i) => (
-          <button key={c.itemId} onClick={() => onOpenSong(c.songId)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderTop: i ? "1px solid var(--wf-divider)" : "none", background: c.cambiado ? "var(--wf-active-bg)" : "transparent", cursor: "pointer" }}>
-            <span style={{ minWidth: 34, textAlign: "center", fontFamily: "'JetBrains Mono', monospace", fontSize: 15, fontWeight: 700, color: c.cambiado ? "#C2620F" : "#1F8A73" }}>{acordeEn(c.tono)}</span>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, color: "var(--wf-text)", lineHeight: 1.3 }}>{c.titulo}</span>
+          <button key={c.itemId} onClick={() => onOpenSong(c.songId)} data-pieza={nuevo ? `cancion-${c.songId}` : undefined} className={nuevo ? "wf-renglon" : undefined} style={nuevo ? { background: c.cambiado ? "var(--wf-active-bg)" : undefined } : { display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderTop: i ? "1px solid var(--wf-divider)" : "none", background: c.cambiado ? "var(--wf-active-bg)" : "transparent", cursor: "pointer" }}>
+            <span style={{ minWidth: nuevo ? 40 : 34, textAlign: "center", fontFamily: "'JetBrains Mono', monospace", fontSize: nuevo ? 17 : 15, fontWeight: 700, color: c.cambiado ? "#C2620F" : "#1F8A73" }}>{acordeEn(c.tono)}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: nuevo ? 16 : 15, fontWeight: 600, color: "var(--wf-text)", lineHeight: 1.3 }}>{c.titulo}</span>
             {c.cambiado && <span title="Tono cambiado para este servicio" style={{ fontSize: 11.5, fontWeight: 700, color: "var(--wf-active-text)", background: "var(--wf-card)", borderRadius: 8, padding: "2px 6px", flexShrink: 0 }}>antes {acordeEn(c.tonoOriginal)}</span>}
-            {c.tempo ? <span style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{c.tempo} bpm</span> : null}
+            {c.tempo ? <span style={{ fontSize: nuevo ? 14 : 12.5, color: "var(--wf-muted)" }}>{c.tempo} bpm</span> : null}
             <ChevronRight size={16} color="var(--wf-faint)" />
           </button>
         ))}
@@ -301,9 +328,9 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
       <TituloSeccion derecha={<span style={{ fontSize: 13, color: "var(--wf-muted)" }}>próximos 14 días</span>}>Necesita tu atención</TituloSeccion>
       <TarjetaInicio>
         {(verTodaAtencion ? atencion : atencion.slice(0, 3)).map((a, i) => (
-          <button key={i} onClick={() => onSelectEvent(a.eventId)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderTop: i ? "1px solid var(--wf-divider)" : "none", background: "transparent", cursor: "pointer" }}>
+          <button key={i} onClick={() => onSelectEvent(a.eventId)} className={nuevo ? "wf-renglon" : undefined} style={nuevo ? undefined : { display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderTop: i ? "1px solid var(--wf-divider)" : "none", background: "transparent", cursor: "pointer" }}>
             {a.tipo === "setlist" ? <Music size={18} color="#B15EA0" /> : a.tipo === "rechazo" ? <X size={18} color="#C23B32" /> : <Users size={18} color="#5661B3" />}
-            <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: "var(--wf-text)", lineHeight: 1.35 }}>{a.texto}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: nuevo ? 15.5 : 14, color: "var(--wf-text)", lineHeight: 1.35 }}>{a.texto}</span>
             <ChevronRight size={16} color="var(--wf-faint)" />
           </button>
         ))}
@@ -319,8 +346,8 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
       <TarjetaInicio>
         {(verTodasFechas ? otrasFechas : otrasFechas.slice(0, 3)).map(({ event: e, cargos: cs }, i) => {
           return (
-            <button key={e.id} onClick={() => onSelectEvent(e.id)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderTop: i ? "1px solid var(--wf-divider)" : "none", background: "transparent", cursor: "pointer" }}>
-              <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <button key={e.id} onClick={() => onSelectEvent(e.id)} className={nuevo ? "wf-renglon" : undefined} style={nuevo ? undefined : { display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderTop: i ? "1px solid var(--wf-divider)" : "none", background: "transparent", cursor: "pointer" }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: nuevo ? 15.5 : 14, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 <b>{fechaCorta(parseIsoDateLocal(e.date))}</b> · {cs.map((c) => c.nombre).join(", ")}
               </span>
               <ChevronRight size={16} color="var(--wf-faint)" />
@@ -390,8 +417,8 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
 
   const seccionSemana = (
     <>
-      <TituloSeccion derecha={<button onClick={() => setVerMes((v) => !v)} style={{ background: "none", border: "none", fontSize: 13.5, fontWeight: 700, color: "#2F5FA8", cursor: "pointer" }}>{verMes ? "Ocultar mes" : "Ver mes completo"}</button>}>Esta semana</TituloSeccion>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 6 }}>
+      <TituloSeccion derecha={<button onClick={() => setVerMes((v) => !v)} style={{ background: "none", border: "none", fontSize: nuevo ? 15 : 13.5, fontWeight: 700, color: "#2F5FA8", cursor: "pointer", ...(nuevo ? { fontFamily: "inherit", padding: "8px 2px" } : {}) }}>{verMes ? "Ocultar mes" : "Ver mes completo"}</button>}>Esta semana</TituloSeccion>
+      <div className={nuevo ? "wf-tarjeta" : undefined} style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: nuevo ? 2 : 6, ...(nuevo ? { padding: 8 } : {}) }}>
         {semana.map((d, i) => {
           const conEventos = d.eventos.length > 0;
           return (
@@ -399,11 +426,11 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
               key={d.iso} onClick={() => abrirDia(d)} disabled={!conEventos}
               aria-label={`${DIAS_CORTOS[i]} ${d.fecha.getDate()}${conEventos ? `, ${d.eventos.length} servicio${d.eventos.length > 1 ? "s" : ""}` : ""}${d.meToca ? ", te toca" : ""}`}
               style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1, padding: "5px 0", borderRadius: 12, cursor: conEventos ? "pointer" : "default",
-                background: d.esHoy ? "var(--wf-brand-primary)" : "var(--wf-card)", color: d.esHoy ? "var(--wf-on-brand-primary)" : "var(--wf-text)",
-                border: d.meToca && !d.esHoy ? "2px solid var(--wf-brand-accent)" : "2px solid transparent", boxShadow: "0 2px 8px rgba(22,50,79,0.06)" }}
+                background: d.esHoy ? "var(--wf-brand-primary)" : nuevo ? "transparent" : "var(--wf-card)", color: d.esHoy ? "var(--wf-on-brand-primary)" : "var(--wf-text)",
+                border: d.meToca && !d.esHoy ? "2px solid var(--wf-brand-accent)" : "2px solid transparent", boxShadow: nuevo ? "none" : "0 2px 8px rgba(22,50,79,0.06)", ...(nuevo ? { padding: "8px 0 7px", gap: 3, borderRadius: 16, fontFamily: "inherit" } : {}) }}
             >
-              <span style={{ fontSize: 10, fontWeight: 700, opacity: 0.75 }}>{DIAS_CORTOS[i]}</span>
-              <span style={{ fontSize: 15, fontWeight: 700 }}>{d.fecha.getDate()}</span>
+              <span style={{ fontSize: nuevo ? 12 : 10, fontWeight: nuevo ? 600 : 700, opacity: 0.75 }}>{nuevo ? DIAS_CORTOS[i][0] + DIAS_CORTOS[i].slice(1).toLowerCase() : DIAS_CORTOS[i]}</span>
+              <span style={{ fontSize: nuevo ? 17 : 15, fontWeight: 700 }}>{d.fecha.getDate()}</span>
               <span style={{ width: 6, height: 6, borderRadius: 3, background: d.meToca ? "var(--wf-brand-accent)" : conEventos ? "var(--wf-faint)" : "transparent" }} />
             </button>
           );
@@ -424,9 +451,140 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
     </div>
   );
 
+  const ventanas = (
+    <>
+      {showFavorites && (
+        <ModalShell title="Canciones favoritas" icon={Heart} color="#C23B32" onClose={() => setShowFavorites(false)}>
+          {favoriteSongs.length === 0 ? (
+            <div style={{ fontSize: 13, color: "var(--wf-faint)" }}>Todavía no has marcado ninguna canción como favorita — busca el corazón en Canciones.</div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "60vh", overflowY: "auto" }}>
+              {favoriteSongs.map((s) => (
+                <button key={s.id} onClick={() => { setShowFavorites(false); onOpenSong(s.id); }} className="hoverable" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", textAlign: "left", background: "var(--wf-hover)", border: "none", borderRadius: 12, padding: "10px 12px", cursor: "pointer" }}>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 700 }}>{s.title}</div>
+                    <div style={{ fontSize: 11, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(s.key)} · {s.tempo} bpm</div>
+                  </div>
+                  <ChevronRight size={14} color="var(--wf-faint)" />
+                </button>
+              ))}
+            </div>
+          )}
+        </ModalShell>
+      )}
+
+      {verEquipo && (
+        <ModalShell title={esAlabanza ? "Tu equipo" : "Con quién te toca"} icon={Users} color="#6E63C7" onClose={() => setVerEquipo(false)}>
+          <div style={{ display: "flex", flexDirection: "column", maxHeight: "60vh", overflowY: "auto" }}>
+            {equipo.map((p, i) => (
+              <div key={`${p.nombre}-${i}`} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 2px", borderTop: i ? "1px solid var(--wf-divider)" : "none" }}>
+                <Iniciales nombre={p.nombre} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 15, fontWeight: 600, color: "var(--wf-text)" }}>{p.nombre}</span>
+                  <span style={{ display: "block", fontSize: 13, color: "var(--wf-muted)" }}>{p.cargos.join(", ")}</span>
+                </span>
+                {p.lead && <span style={{ fontSize: 12, fontWeight: 700, background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "3px 9px", borderRadius: 10 }}>{esAlabanza ? "Dirige" : "A cargo"}</span>}
+              </div>
+            ))}
+          </div>
+        </ModalShell>
+      )}
+
+      {dayEventsPicker && (
+        <ModalShell title="Servicios de ese día" icon={Calendar} color="#2F5FA8" onClose={() => setDayEventsPicker(null)}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {dayEventsPicker.map((e) => (
+              <button key={e.id} onClick={() => { setDayEventsPicker(null); onSelectEvent(e.id); }} className="hoverable" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", textAlign: "left", background: "var(--wf-hover)", border: "none", borderRadius: 12, padding: "12px 14px", cursor: "pointer" }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>{e.title}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{e.hora ? `${e.hora.slice(0, 5)} · ` : ""}{e.location}</div>
+                </div>
+                <ChevronRight size={14} color="var(--wf-faint)" />
+              </button>
+            ))}
+          </div>
+        </ModalShell>
+      )}
+    </>
+  );
+
+  // ---------- Aspecto nuevo (2026-12-22): el próximo culto primero, y todo lo demás en su orden de siempre ----------
+  const culto = ev || nextEvent;
+  const puedeProyectarCulto = !!onProyectar && !liveEvent;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const slidesCulto = useMemo(() => (nuevo && puedeProyectarCulto && !preparando && culto && slidesDeCulto ? slidesDeCulto(culto) : []), [nuevo, puedeProyectarCulto, preparando, culto, library]);
+  if (nuevo) {
+    const vivo = liveEvent && (
+      <EnVivoInicio evento={liveLibre ? { title: liveEvent.title } : liveEvent} onVer={() => (liveLibre ? onGoLive() : onSelectEvent(liveEvent.id))} onControl={onControlRemoto} volver={llevoDesdeAqui} />
+    );
+    const guia = preparando && (isCompact ? (!liveEvent && (slidesPreparar.length > 0
+      ? <PrimerCulto key={eventoPreparar.id} evento={eventoPreparar} slides={slidesPreparar} liveStyle={liveStyle} pasos={datosPreparar.pasos} yaProyecto={recordadoPreparar.proyecto}
+          equipoInvitado={memberCount > 1} quieta={eligiendoDonde} iglesiaNombre={teamName} onProyectar={onProyectar} onAbrirEvento={onSelectEvent} onIrAEventos={preparar.onIrAEventos}
+          onBuscarInternet={preparar.onBuscarInternet} onImportar={preparar.onImportar} onNuevaCancion={preparar.onNuevaCancion} onInvitar={onGoToTeam} onOcultar={() => marcarPreparar("oculta")} />
+      : <PrepararCulto pasos={datosPreparar.pasos} evento={datosPreparar.evento} onMarcar={marcarPreparar} iglesiaNombre={teamName} miCorreo={preparar.miCorreo} esComputadora={false}
+          onBuscarInternet={preparar.onBuscarInternet} onImportar={preparar.onImportar} onNuevaCancion={preparar.onNuevaCancion} onAbrirEvento={onSelectEvent} onIrAEventos={preparar.onIrAEventos} onProbarProyeccion={onProbarProyeccion} onProyectar={onProyectar} />))
+      : <PrepararCulto pasos={datosPreparar.pasos} evento={datosPreparar.evento} onMarcar={marcarPreparar} iglesiaNombre={teamName} miCorreo={preparar.miCorreo} esComputadora
+          onBuscarInternet={preparar.onBuscarInternet} onImportar={preparar.onImportar} onNuevaCancion={preparar.onNuevaCancion} onAbrirEvento={onSelectEvent} onIrAEventos={preparar.onIrAEventos} onProbarProyeccion={onProbarProyeccion} onProyectar={onProyectar} />);
+    // Con un culto en vivo, ese mismo no se repite abajo como "el próximo".
+    const proximoCulto = culto && !(preparando && !ev) && culto.id !== liveEventId ? (
+      <CultoInicio key={culto.id} evento={culto} cargos={ev ? cargos : []} slides={slidesCulto} liveStyle={liveStyle} quieta={eligiendoDonde} onProyectar={puedeProyectarCulto && !preparando ? onProyectar : null} onAbrir={onSelectEvent} />
+    ) : !culto && !preparando ? (
+      <div className="wf-culto"><div className="wf-culto-cuerpo" style={{ cursor: "default" }}><span className="wf-dia" aria-hidden="true"><Calendar size={24} /></span><span className="wf-culto-textos"><span className="wf-culto-titulo">Todavía no hay cultos en el calendario</span><span className="wf-culto-toca">Cuando se programe uno, aquí lo vas a ver.</span></span></div></div>
+    ) : null;
+    const avisos = (
+      <>
+        {!liveEvent && <BurbujaOpinion miNombre={myName} miIglesia={teamName} />}
+        {avisoPush && (!preparar || (recordadoPreparar.proyecto && !liveEvent)) && <AvisoActivarPush estado={avisoPush} onActivar={onActivarPush} onCerrar={onOcultarPush} />}
+      </>
+    );
+    return (
+      <div>
+        <div className="wf-pantalla wf-inicio" style={{ maxWidth: isCompact ? "none" : 1080, margin: "0 auto", padding: isCompact ? "20px 20px 110px" : "24px 28px 40px" }}>
+          <EncabezadoPestana titulo={`${greetingWord()}${myName ? `, ${myName.split(" ")[0]}` : ""}`} subtitulo={isCompact ? teamName : `${fechaConDia(today.toISOString().slice(0, 10)) || ""} · ${teamName}`} />
+          {isCompact ? (
+            <>
+              {vivo}
+              <AvisoPrueba />
+              {guia}
+              {proximoCulto}
+              {tarjetaEquipo}
+              {seccionCanciones}
+              {seccionIndicaciones}
+              {avisos}
+              {seccionAtencion}
+              {seccionFechas}
+              {seccionSemana}
+            </>
+          ) : (
+            <div style={{ display: "flex", gap: 24, alignItems: "flex-start" }}>
+              <div style={{ flex: 1.2, minWidth: 0 }}>
+                {vivo}
+                <AvisoPrueba />
+                {!liveEvent && <ProbarProyeccion onProbar={onProbarProyeccion} />}
+                {guia}
+                {proximoCulto}
+                {tarjetaEquipo}
+                {seccionCanciones}
+                {seccionIndicaciones}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="wf-tarjeta wf-semana-pc" style={{ padding: "6px 18px 18px" }}>{seccionSemana}</div>
+                {avisos}
+                {seccionAtencion}
+                {seccionFechas}
+                {atajos}
+              </div>
+            </div>
+          )}
+        </div>
+        {ventanas}
+      </div>
+    );
+  }
+
   return (
-    <div className={nuevo ? undefined : "screen-enter"} style={nuevo ? undefined : { height: "100%", boxSizing: "border-box", overflowY: "auto", overflowX: "hidden" }}>
-      <div className="wf-pantalla" style={{ maxWidth: isCompact ? "none" : 1080, margin: "0 auto", padding: isCompact ? "20px 20px 110px" : "24px 28px 40px" }}>
+    <div className="screen-enter" style={{ height: "100%", boxSizing: "border-box", overflowY: "auto", overflowX: "hidden" }}>
+      <div style={{ maxWidth: isCompact ? "none" : 1080, margin: "0 auto", padding: isCompact ? "20px 20px 110px" : "24px 28px 40px" }}>
         <EncabezadoPestana titulo={`${greetingWord()}${myName ? `, ${myName.split(" ")[0]}` : ""}`} subtitulo={`${fechaLarga(today)}${isCompact ? "" : ` · ${teamName}`}`} />
 
         {/* Evento en vivo (pedido de Eldin, 2026-10-21: "antes… se resaltaba con una luz sombreada y
@@ -507,59 +665,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
           </div>
         )}
       </div>
-
-      {showFavorites && (
-        <ModalShell title="Canciones favoritas" icon={Heart} color="#C23B32" onClose={() => setShowFavorites(false)}>
-          {favoriteSongs.length === 0 ? (
-            <div style={{ fontSize: 13, color: "var(--wf-faint)" }}>Todavía no has marcado ninguna canción como favorita — busca el corazón en Canciones.</div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "60vh", overflowY: "auto" }}>
-              {favoriteSongs.map((s) => (
-                <button key={s.id} onClick={() => { setShowFavorites(false); onOpenSong(s.id); }} className="hoverable" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", textAlign: "left", background: "var(--wf-hover)", border: "none", borderRadius: 12, padding: "10px 12px", cursor: "pointer" }}>
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 700 }}>{s.title}</div>
-                    <div style={{ fontSize: 11, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(s.key)} · {s.tempo} bpm</div>
-                  </div>
-                  <ChevronRight size={14} color="var(--wf-faint)" />
-                </button>
-              ))}
-            </div>
-          )}
-        </ModalShell>
-      )}
-
-      {verEquipo && (
-        <ModalShell title={esAlabanza ? "Tu equipo" : "Con quién te toca"} icon={Users} color="#6E63C7" onClose={() => setVerEquipo(false)}>
-          <div style={{ display: "flex", flexDirection: "column", maxHeight: "60vh", overflowY: "auto" }}>
-            {equipo.map((p, i) => (
-              <div key={`${p.nombre}-${i}`} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 2px", borderTop: i ? "1px solid var(--wf-divider)" : "none" }}>
-                <Iniciales nombre={p.nombre} />
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", fontSize: 15, fontWeight: 600, color: "var(--wf-text)" }}>{p.nombre}</span>
-                  <span style={{ display: "block", fontSize: 13, color: "var(--wf-muted)" }}>{p.cargos.join(", ")}</span>
-                </span>
-                {p.lead && <span style={{ fontSize: 12, fontWeight: 700, background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "3px 9px", borderRadius: 10 }}>{esAlabanza ? "Dirige" : "A cargo"}</span>}
-              </div>
-            ))}
-          </div>
-        </ModalShell>
-      )}
-
-      {dayEventsPicker && (
-        <ModalShell title="Servicios de ese día" icon={Calendar} color="#2F5FA8" onClose={() => setDayEventsPicker(null)}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {dayEventsPicker.map((e) => (
-              <button key={e.id} onClick={() => { setDayEventsPicker(null); onSelectEvent(e.id); }} className="hoverable" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", textAlign: "left", background: "var(--wf-hover)", border: "none", borderRadius: 12, padding: "12px 14px", cursor: "pointer" }}>
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>{e.title}</div>
-                  <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>{e.hora ? `${e.hora.slice(0, 5)} · ` : ""}{e.location}</div>
-                </div>
-                <ChevronRight size={14} color="var(--wf-faint)" />
-              </button>
-            ))}
-          </div>
-        </ModalShell>
-      )}
+      {ventanas}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient.js";
+import { aspectoNuevo, nombreBotonIniciar } from "./aspecto.js";
 
 // Recorridos guiados (ver components/Tour.jsx). Cada paso apunta a un elemento marcado con
 // data-tour="..." en la pantalla real; si ese elemento no existe en este momento (no tiene el
@@ -122,11 +123,11 @@ export function pasosEvento({ puedeGestionarEventos }) {
     {
       target: "evento-ajustes",
       titulo: "Nombre, fecha y hora",
-      texto: "Toca Editar para cambiarlos y luego Guardar. Con \"Configurar alertas\" programas recordatorios para el equipo.",
+      texto: "Toca Editar para cambiarlos y luego Guardar. Con \"" + (aspectoNuevo() ? "Alertas" : "Configurar alertas") + "\" programas recordatorios para el equipo.",
     },
     {
       target: "evento-iniciar",
-      titulo: "Iniciar evento",
+      titulo: nombreBotonIniciar(),
       texto: "El día del culto, toca aquí para abrir el control en vivo y la pantalla de proyección.",
     },
     {

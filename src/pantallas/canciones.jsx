@@ -87,7 +87,7 @@ const nextSongId = () => crypto.randomUUID();
 
 // ---------------- CANCIONES: LISTA ----------------
 // Botones de arriba de la lista (Seleccionar, Internet, Importar). Las medidas en var() las agranda el aspecto nuevo.
-const BOTON_LISTA = { display: "flex", alignItems: "center", gap: 6, height: "var(--wf-lista-alto, 30px)", padding: "0 var(--wf-lista-lado, 12px)", borderRadius: "var(--wf-lista-radio, 10px)", background: "var(--wf-lista-fondo, var(--wf-hover))", border: "var(--wf-lista-borde, 1px solid var(--wf-border))", color: "var(--wf-text)", fontSize: "var(--wf-lista-letra, 12.5px)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" };
+const BOTON_LISTA = { display: "flex", alignItems: "center", gap: 6, height: "var(--wf-lista-alto, 30px)", padding: "0 var(--wf-lista-lado, 12px)", borderRadius: "var(--wf-lista-radio, 10px)", background: "var(--wf-lista-fondo, var(--wf-hover))", border: "var(--wf-lista-borde, 1px solid var(--wf-border))", boxShadow: "var(--wf-lista-sombra, none)", color: "var(--wf-text)", fontSize: "var(--wf-lista-letra, 12.5px)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" };
 
 export function CancionesList({ library, clasificaciones, puedeConfigurarClasificaciones, onGuardarClasificaciones, isAdminViewer, onToggleFavorite, onOpen, onNew, onImportarPdf, onBuscarWeb, onDelete, onDeleteMany, vista = "canciones", onVista = null, repertoriosPane = null, totalRepertorios = 0 }) {
   const nuevo = useAspectoNuevo();

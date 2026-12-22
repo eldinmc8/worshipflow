@@ -24,6 +24,9 @@ export function ponerAspectoNuevo(si) {
   oyentes.forEach((fn) => fn());
 }
 
+// El botón que empieza un culto se llama distinto en cada aspecto; los textos que lo nombran lo piden de aquí.
+export const nombreBotonIniciar = () => (aspectoNuevo() ? "Proyectar este culto" : "Iniciar evento");
+
 const suscribir = (fn) => { oyentes.add(fn); return () => oyentes.delete(fn); };
 export const useAspectoNuevo = () => useSyncExternalStore(suscribir, aspectoNuevo, () => false);
 

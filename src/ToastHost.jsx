@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, WifiOff, Info, X } from "lucide-react";
 import { subscribeToast } from "./lib/toast.js";
+import { useAspectoNuevo } from "./lib/aspecto.js";
+import { AVISO_SE_VA, useSalidaSuave } from "./lib/movimiento.js";
 
 // Se monta UNA sola vez en main.jsx (fuera de AuthGate) para que funcione sin importar en qué
 // pantalla esté la persona — Login, Usuarios, la app real, etc. — sin tener que pasar props por
@@ -15,6 +17,7 @@ const ESTILOS = {
 
 export default function ToastHost() {
   const [toasts, setToasts] = useState([]);
+  const nuevo = useAspectoNuevo();
 
   useEffect(() => subscribeToast((toast) => {
     setToasts((ts) => [...ts, toast]);
@@ -34,6 +37,7 @@ export default function ToastHost() {
     >
       {toasts.map((toast) => {
         const { accent, Icon } = ESTILOS[toast.type] || ESTILOS.error;
+        if (nuevo) return <AvisoNuevo key={toast.id} toast={toast} accent={accent} Icon={Icon} onCerrar={() => setToasts((ts) => ts.filter((t) => t.id !== toast.id))} />;
         return (
           <div
             key={toast.id}
@@ -64,6 +68,20 @@ export default function ToastHost() {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// El aviso en el aspecto nuevo: sube, y al terminar se despide.
+function AvisoNuevo({ toast, accent, Icon, onCerrar }) {
+  const ref = useRef(null);
+  useSalidaSuave(ref, AVISO_SE_VA);
+  return (
+    <div ref={ref} role="status" className="wf-aviso">
+      <span className="wf-icono" style={{ "--c": accent }}><Icon size={20} /></span>
+      <span style={{ flex: 1, minWidth: 0 }}>{toast.message}</span>
+      {toast.accion && <button type="button" className="wf-pastilla wf-pastilla-chica" style={{ background: "var(--wf-hover)", boxShadow: "none" }} onClick={() => { toast.accion.onClick(); onCerrar(); }}>{toast.accion.label}</button>}
+      <button type="button" aria-label="Cerrar" onClick={onCerrar} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 36, height: 40, border: "none", background: "none", color: "var(--wf-faint)", cursor: "pointer", flexShrink: 0, padding: 0 }}><X size={18} /></button>
     </div>
   );
 }
