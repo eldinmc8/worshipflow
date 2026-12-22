@@ -57,6 +57,9 @@ export default function ControlRemoto({
   const [avisoPantallaOculto, setAvisoPantallaOculto] = useState(false);
   const acostado = useConsulta(TELEFONO_ACOSTADO);
   const sinInternet = useSinInternet();
+  // "En grande" se abre un paso después del control, aunque se empiece ahí: así "atrás" cierra primero lo de encima.
+  const [listo, setListo] = useState(false);
+  useEffect(() => { setListo(true); }, []);
 
   // Atrás del teléfono: en el remoto y en la práctica cierra; llevando el culto NO se sale por accidente.
   useCerrarConAtras(!llevo, onCerrar);
@@ -134,23 +137,25 @@ export default function ControlRemoto({
     : aviso ? { texto: aviso, color: "#2F5FA8" }
     : sinInternet ? { texto: "Sin internet", color: ROJO }
     : hayPantalla === true ? { texto: "Se ve en la pantalla", color: VERDE }
-    : hayPantalla === false && !usoGrande ? { texto: "Sin pantalla conectada", color: "#B4620F" }
-    : { texto: "En vivo desde este teléfono", color: ROJO };
+    : hayPantalla === false && !usoGrande ? { texto: "Sin pantalla", color: "#B4620F" }
+    : { texto: "En vivo desde aquí", color: ROJO };
   const lados = "max(16px, env(safe-area-inset-right)) %s max(16px, env(safe-area-inset-left))";
   const encabezado = (
-    <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: `calc(${acostado ? 6 : 10}px + env(safe-area-inset-top)) ${lados.replace("%s", acostado ? "6px" : "10px")}`, borderBottom: "1px solid var(--wf-divider)", background: "var(--wf-card)" }}>
+    <div className="wf-control-franja" style={{ flexShrink: 0, padding: `calc(${acostado ? 6 : 10}px + env(safe-area-inset-top)) ${lados.replace("%s", acostado ? "6px" : "10px")}`, borderBottom: "1px solid var(--wf-divider)", background: "var(--wf-card)" }}>
+    <div className="wf-control-cabeza" style={{ display: "flex", alignItems: "center", gap: 10 }}>
       {llevo
         ? <button type="button" className="wf-toque" onClick={onCerrar} aria-label="Ocultar el control (el culto sigue al aire)" title="Ocultar (el culto sigue al aire)" style={redondo}><ChevronDown size={24} /></button>
         : <Smartphone size={20} color="var(--wf-brand-accent)" style={{ flexShrink: 0 }} />}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ ...cortado, letterSpacing: "-0.02em", fontSize: 17, fontWeight: 700, lineHeight: 1.25, color: "var(--wf-heading)" }}>{llevo ? evento?.title || "En vivo" : practica ? "Práctica" : "Control remoto"}</div>
+        <div className="wf-control-titulo" style={{ ...cortado, letterSpacing: "-0.02em", fontSize: 17, fontWeight: 700, lineHeight: 1.25, color: "var(--wf-heading)" }}>{llevo ? evento?.title || "En vivo" : practica ? "Práctica" : "Control remoto"}</div>
         {estado
           ? <div role="status" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: estado.color, marginTop: 1 }}><span className="live-dot" style={{ width: 8, height: 8, borderRadius: 4, background: estado.color, flexShrink: 0 }} /><span style={cortado}>{estado.texto}</span></div>
           : <div style={{ ...cortado, fontSize: 13, color: "var(--wf-muted)", marginTop: 1 }}>{evento?.title || "En vivo"}</div>}
       </div>
       {llevo && onPantallas && <button type="button" className="wf-toque" onClick={onPantallas} aria-label="Pantallas y TV" title="Pantallas y TV" style={redondo}><Tv size={20} /></button>}
-      {llevo && onTerminar && <button type="button" className="wf-toque" onClick={terminar} style={{ ...redondo, width: "auto", padding: "0 16px", background: `color-mix(in srgb, ${ROJO} 12%, var(--wf-card))`, color: ROJO, fontSize: 14.5, fontWeight: 800 }}>Terminar</button>}
+      {llevo && onTerminar && <button type="button" className="wf-toque wf-control-terminar" onClick={terminar} style={{ ...redondo, width: "auto", padding: "0 16px", background: `color-mix(in srgb, ${ROJO} 12%, var(--wf-card))`, color: ROJO, fontSize: 14.5, fontWeight: 800 }}>Terminar</button>}
       {!llevo && <button type="button" className="wf-toque" onClick={onCerrar} aria-label={practica ? "Salir de la práctica" : "Cerrar control remoto"} style={redondo}><X size={20} /></button>}
+    </div>
     </div>
   );
 
@@ -294,17 +299,19 @@ export default function ControlRemoto({
   const grande = { height: acostado ? 52 : 68, display: "flex", alignItems: "center", justifyContent: "center", gap: 4, border: "none", borderRadius: 20, padding: "0 8px", fontSize: 17, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", minWidth: 0 };
   const cargando = <Loader2 size={20} style={{ animation: "spin 1s linear infinite" }} />;
   const mando = (
-    <div style={{ flexShrink: 0, display: "flex", gap: 10, padding: `${acostado ? 8 : 12}px ${lados.replace("%s", `calc(${acostado ? 8 : 14}px + env(safe-area-inset-bottom))`)}`, background: "var(--wf-card)", borderRadius: "22px 22px 0 0", boxShadow: "0 -2px 14px rgba(22,50,79,0.10)" }}>
+    <div className="wf-control-franja" style={{ flexShrink: 0, padding: `${acostado ? 8 : 12}px ${lados.replace("%s", `calc(${acostado ? 8 : 14}px + env(safe-area-inset-bottom))`)}`, background: "var(--wf-card)", borderRadius: "22px 22px 0 0", boxShadow: "0 -2px 14px rgba(22,50,79,0.10)" }}>
+    <div className="wf-control-mando" style={{ display: "flex", gap: 10 }}>
       <button type="button" className="wf-toque" onClick={() => mandar("negro")} disabled={!!enviando} aria-pressed={negro} aria-label={negro ? "Volver a mostrar" : "Pantalla en negro"}
         style={{ ...grande, width: 78, flexShrink: 0, flexDirection: "column", gap: 3, fontSize: 12.5, fontWeight: 700, background: negro ? ROJO : "var(--wf-hover)", color: negro ? "#fff" : "var(--wf-text)" }}>
         {enviando === "negro" ? cargando : negro ? <Monitor size={20} /> : <MonitorOff size={20} />}{negro ? "Mostrar" : "Negro"}
       </button>
       <button type="button" className="wf-toque" onClick={() => pasar(-1)} disabled={!!enviando} aria-label="Diapositiva anterior" style={{ ...grande, flex: 1, background: "var(--wf-hover)", color: "var(--wf-text)", opacity: hayAntes ? 1 : 0.5 }}>
-        {enviando === "anterior" ? cargando : <ChevronLeft size={22} style={{ flexShrink: 0 }} />} Anterior
+        {enviando === "anterior" ? cargando : <ChevronLeft size={22} style={{ flexShrink: 0 }} />} <span className="wf-control-anterior">Anterior</span>
       </button>
       <button type="button" className="wf-toque" onClick={() => pasar(1)} disabled={!!enviando} aria-label="Diapositiva siguiente" style={{ ...grande, flex: 1.45, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", opacity: hayMas ? 1 : 0.5 }}>
         Siguiente {enviando === "siguiente" ? cargando : <ChevronRight size={22} style={{ flexShrink: 0 }} />}
       </button>
+    </div>
     </div>
   );
 
@@ -318,7 +325,7 @@ export default function ControlRemoto({
           {panel === "biblia" && (
             <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "6px 0 calc(16px + env(safe-area-inset-bottom))" }}>
               {alerta && <div style={{ marginBottom: 10 }}>{alerta}</div>}
-              <BibleBrowserBody onAdd={proyectarVersiculo} submitLabel={enviando ? "Enviando…" : practica ? "Mostrar" : "Proyectar"} />
+              <BibleBrowserBody onAdd={proyectarVersiculo} submitLabel={enviando ? "Enviando…" : practica ? "Mostrar" : "Proyectar"} amplio />
             </div>
           )}
           {panel === "canciones" && <ElegirCancion library={library} orden={orden} boton={practica ? "Mostrar" : "Proyectar"} onElegir={(c) => { if (onCancion(c) !== false) { vibrar(); setPanel(null); } }} />}
@@ -333,7 +340,7 @@ export default function ControlRemoto({
         <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: "14px 16px 20px", ...columna }}>{avisos}{vista}{detalleAlAire}{acciones}</div>
       ))}
       {!panel && mando}
-      {enGrande && slideAlAire && (
+      {listo && enGrande && slideAlAire && (
         <ProyeccionEnGrande slide={slideEnGrande || slideAlAire} negro={negro} liveStyle={estilo} onAvanzar={pasar} onEstadoVideo={onEstadoVideo} onCerrar={() => setEnGrande(false)} />
       )}
     </div>,
@@ -363,7 +370,7 @@ function ElegirCancion({ library, orden, boton, onElegir }) {
               <button key={c.id} type="button" onClick={() => onElegir(c)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 58, textAlign: "left", border: "none", borderTop: i ? "1px solid var(--wf-divider)" : "none", background: "transparent", padding: "8px 14px", cursor: "pointer", color: "var(--wf-text)", fontFamily: "inherit", touchAction: "manipulation" }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block", ...cortado, fontSize: 15.5, fontWeight: 700 }}>{c.title}</span>
-                  {(c.artist || enElCulto.has(c.id)) && <span style={{ display: "block", ...cortado, fontSize: 13, color: "var(--wf-muted)" }}>{[c.artist, enElCulto.has(c.id) ? "ya está en este culto" : ""].filter(Boolean).join(" · ")}</span>}
+                  {(c.artist || enElCulto.has(c.id)) && <span style={{ display: "block", ...cortado, fontSize: 13, color: "var(--wf-muted)" }}>{[c.artist, enElCulto.has(c.id) ? "en este culto" : ""].filter(Boolean).join(" · ")}</span>}
                 </span>
                 <span aria-hidden style={{ flexShrink: 0, fontSize: 13.5, fontWeight: 800, color: "var(--wf-on-brand-accent)", background: "var(--wf-brand-accent)", borderRadius: 12, padding: "8px 12px" }}>{boton}</span>
               </button>

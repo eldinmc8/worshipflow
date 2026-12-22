@@ -39,7 +39,7 @@ export default function ConfirmDialogHost() {
     >
       <div
         className="screen-enter"
-        style={{ width: 340, maxWidth: "100%", background: "var(--wf-card)", borderRadius: 20, boxShadow: "0 20px 50px rgba(0,0,0,0.35)", padding: 24, fontFamily: "'Poppins', sans-serif" }}
+        style={{ width: 340, maxWidth: "100%", background: "var(--wf-card)", borderRadius: 20, boxShadow: "0 20px 50px rgba(0,0,0,0.35)", padding: 24, fontFamily: "var(--wf-font-ui)" }}
         onClick={(e) => e.stopPropagation()}
       >
         {dialog.titulo && (
