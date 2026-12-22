@@ -1,5 +1,6 @@
 // Inicio: lo que le toca a cada quien esta semana, estadísticas y accesos rápidos. Separada de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import PrepararCulto, { useRecordadoPreparar } from "../components/PrepararCulto.jsx";
+import PrimerCulto from "../components/PrimerCulto.jsx";
 import { pasosPrepararCulto } from "../lib/prepararCulto.js";
 import { parseIsoDateLocal, isUpcoming, compareByDay, todayLocal, buildMonthWeeks, MONTH_NAMES_FULL, DOW_LABELS } from "../lib/dates.js";
 import { useState, useMemo } from "react";
@@ -132,14 +133,18 @@ function Iniciales({ nombre, fondo = "var(--wf-hover)", color = "var(--wf-text)"
   return <span style={{ width: 36, height: 36, borderRadius: 18, background: fondo, color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{ini}</span>;
 }
 
-export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, onProbarProyeccion = null, preparar = null }) {
+export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, llevoDesdeAqui = false, onProbarProyeccion = null, onProyectar = null, eligiendoDonde = false, slidesDeCulto = null, liveStyle = null, preparar = null }) {
   const liveEvent = liveLibre ? EVENTO_LIBRE : events.find((e) => e.id === liveEventId);
   // "Prepara tu próximo culto" (Eldin, 2026-12-20): solo para el administrador de una iglesia nueva (en prueba).
   // Mientras se ve, Inicio esconde lo que estorba al empezar: el aviso de notificaciones, "Necesita tu atención"
   // (los "falta" del culto de ejemplo) y "Esta semana no tienes servicio asignado".
   const [recordadoPreparar, marcarPreparar] = useRecordadoPreparar(preparar?.iglesiaId, !!liveEvent);
-  const datosPreparar = useMemo(() => (preparar ? pasosPrepararCulto({ library, events, esComputadora: !isCompact, recordado: recordadoPreparar, enVivo: !!liveEvent }) : null), [preparar, library, events, isCompact, recordadoPreparar, liveEvent]);
+  const datosPreparar = useMemo(() => (preparar ? pasosPrepararCulto({ library, events, esComputadora: !isCompact, telefonoProyecta: isCompact, recordado: recordadoPreparar, enVivo: !!liveEvent }) : null), [preparar, library, events, isCompact, recordadoPreparar, liveEvent]);
   const preparando = !!datosPreparar && !recordadoPreparar.oculta && datosPreparar.pasos.some((p) => !p.hecho);
+  // En el teléfono, lo primero es ver su culto en la pantalla (PrimerCulto.jsx). Sin nada que mostrar, la lista de pasos.
+  const eventoPreparar = preparando && isCompact ? datosPreparar.evento : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const slidesPreparar = useMemo(() => (eventoPreparar && slidesDeCulto ? slidesDeCulto(eventoPreparar) : []), [eventoPreparar, library]);
   const [showFavorites, setShowFavorites] = useState(false);
   const [verMes, setVerMes] = useState(false);
   const [verEquipo, setVerEquipo] = useState(false);
@@ -449,23 +454,29 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
         {/* Arriba de la guía del primer culto (2026-12-22): antes se escondía mientras la guía estuviera, o sea, justo
             en las iglesias nuevas, que son las que necesitan ver cómo se proyecta. */}
         {!liveEvent && !isCompact && <ProbarProyeccion onProbar={onProbarProyeccion} />}
-        {preparando && (
+        {preparando && isCompact && !liveEvent && slidesPreparar.length > 0 && (
+          <PrimerCulto key={eventoPreparar.id} evento={eventoPreparar} slides={slidesPreparar} liveStyle={liveStyle} pasos={datosPreparar.pasos} yaProyecto={recordadoPreparar.proyecto}
+            equipoInvitado={memberCount > 1} quieta={eligiendoDonde} iglesiaNombre={teamName} onProyectar={onProyectar} onAbrirEvento={onSelectEvent} onIrAEventos={preparar.onIrAEventos}
+            onBuscarInternet={preparar.onBuscarInternet} onImportar={preparar.onImportar} onNuevaCancion={preparar.onNuevaCancion} onInvitar={onGoToTeam} onOcultar={() => marcarPreparar("oculta")} />
+        )}
+        {preparando && (!isCompact || (!liveEvent && !slidesPreparar.length)) && (
           <PrepararCulto pasos={datosPreparar.pasos} evento={datosPreparar.evento} onMarcar={marcarPreparar} iglesiaNombre={teamName} miCorreo={preparar.miCorreo}
             esComputadora={!isCompact} onBuscarInternet={preparar.onBuscarInternet} onImportar={preparar.onImportar} onNuevaCancion={preparar.onNuevaCancion}
-            onAbrirEvento={onSelectEvent} onIrAEventos={preparar.onIrAEventos} onProbarProyeccion={onProbarProyeccion} />
+            onAbrirEvento={onSelectEvent} onIrAEventos={preparar.onIrAEventos} onProbarProyeccion={onProbarProyeccion} onProyectar={onProyectar} />
         )}
         {/* Control remoto (2026-11-13): quien controla el en vivo mueve las diapositivas desde su celular. */}
         {liveEvent && onControlRemoto && (
-          <button onClick={onControlRemoto} aria-label="Controlar las diapositivas desde este teléfono"
+          <button onClick={onControlRemoto} aria-label={llevoDesdeAqui ? "Volver al control del culto" : "Controlar las diapositivas desde este teléfono"}
             style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", border: "none", cursor: "pointer", borderRadius: 16, padding: "12px 14px", marginTop: -6, marginBottom: 16, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontSize: 14, fontWeight: 700, fontFamily: "inherit" }}>
-            <Smartphone size={17} /> Controlar diapositivas desde aquí
+            <Smartphone size={17} /> {llevoDesdeAqui ? "Volver al control" : "Controlar diapositivas desde aquí"}
           </button>
         )}
 
         {/* Califica WorshipFlow (Eldin, 2026-12-10): solo si ya lleva 7 días y su iglesia proyectó; nunca con un culto en vivo. */}
         {!liveEvent && <BurbujaOpinion miNombre={myName} miIglesia={teamName} />}
 
-        {avisoPush && !preparando && <AvisoActivarPush estado={avisoPush} onActivar={onActivarPush} onCerrar={onOcultarPush} />}
+        {/* A una iglesia nueva no se le piden las notificaciones hasta que ya vio su culto en la pantalla (2026-12-22). */}
+        {avisoPush && (!preparar || (recordadoPreparar.proyecto && !liveEvent)) && <AvisoActivarPush estado={avisoPush} onActivar={onActivarPush} onCerrar={onOcultarPush} />}
 
         {isCompact ? (
           <>

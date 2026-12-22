@@ -272,6 +272,20 @@ img, svg {
   [style*="wfLyricFadeIn"], [style*="wfLyricSlideIn"] { animation: none !important; opacity: 1 !important; transform: none !important; }
 }
 
+/* Toque suave en botones grandes del teléfono y hojas que suben desde abajo (2026-12-22). */
+.wf-toque { transition: transform .14s ease, filter .14s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.wf-toque:active { transform: scale(.97); filter: brightness(.95); }
+@keyframes wfHojaSube { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes wfFondoHoja { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wfControlSube { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+.wf-hoja { animation: wfHojaSube .32s cubic-bezier(.22,.8,.3,1); }
+.wf-fondo-hoja { animation: wfFondoHoja .22s ease-out; }
+.wf-control { animation: wfControlSube .28s cubic-bezier(.22,.8,.3,1); }
+@media (prefers-reduced-motion: reduce) {
+  .wf-toque, .wf-toque:active { transition: none; transform: none; }
+  .wf-hoja, .wf-fondo-hoja, .wf-control { animation: none; }
+}
+
 /* Ícono de "cargando" que gira (editor de diapositivas, importar). */
 @keyframes spin { to { transform: rotate(360deg); } }
 

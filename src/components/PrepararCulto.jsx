@@ -8,6 +8,11 @@ import AbrirEnComputadora from "./AbrirEnComputadora.jsx";
 // Se ve abierto solo el primer paso que falta, con sus botones; los demás quedan en una línea.
 const botonAccion = { display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "1px solid var(--wf-border)", background: "var(--wf-card)", borderRadius: 12, padding: "10px 12px", fontSize: 14, fontWeight: 700, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit", textDecoration: "none", boxSizing: "border-box" };
 
+export function enlaceListaDeCanciones(iglesiaNombre) {
+  const texto = `Hola, soy de ${iglesiaNombre || "mi iglesia"} y quiero ayuda para cargar nuestras canciones en WorshipFlow. Esta es nuestra lista:\n`;
+  return `https://wa.me/${WHATSAPP_SOPORTE}?text=${encodeURIComponent(texto)}`;
+}
+
 // Lo que este equipo recuerda (ya lo mandó a la computadora, ya proyectó, la ocultó). Lo usa Inicio para saber si la
 // tarjeta se ve y, mientras se ve, esconder los avisos que estorban al empezar.
 export function useRecordadoPreparar(iglesiaId, enVivo) {
@@ -18,11 +23,10 @@ export function useRecordadoPreparar(iglesiaId, enVivo) {
   return [recordado, (que) => setRecordado(marcarPreparar(iglesiaId, que))];
 }
 
-export default function PrepararCulto({ pasos, evento, onMarcar, iglesiaNombre, miCorreo = "", esComputadora, onBuscarInternet, onImportar, onNuevaCancion, onAbrirEvento, onIrAEventos, onProbarProyeccion }) {
+export default function PrepararCulto({ pasos, evento, onMarcar, iglesiaNombre, miCorreo = "", esComputadora, onBuscarInternet, onImportar, onNuevaCancion, onAbrirEvento, onIrAEventos, onProbarProyeccion, onProyectar = null }) {
   const [abrirEnPc, setAbrirEnPc] = useState(false);
   const hechos = pasos.filter((p) => p.hecho).length;
   const actual = pasos.find((p) => !p.hecho);
-  const textoLista = `Hola, soy de ${iglesiaNombre || "mi iglesia"} y quiero ayuda para cargar nuestras canciones en WorshipFlow. Esta es nuestra lista:\n`;
 
   const acciones = {
     canciones: (
@@ -30,7 +34,7 @@ export default function PrepararCulto({ pasos, evento, onMarcar, iglesiaNombre, 
         <button onClick={onBuscarInternet} style={botonAccion}><Globe size={17} color="#2F5FA8" /> Buscar en internet (letra y acordes)</button>
         <button onClick={onImportar} style={botonAccion}><FileUp size={17} color="#5661B3" /> Importar archivos (Holyrics, ProPresenter, PDF…)</button>
         <button onClick={onNuevaCancion} style={botonAccion}><ClipboardPaste size={17} color="#B15EA0" /> Escribir o pegar una canción</button>
-        <a href={`https://wa.me/${WHATSAPP_SOPORTE}?text=${encodeURIComponent(textoLista)}`} target="_blank" rel="noopener noreferrer" style={{ ...botonAccion, color: "#1F8A73", borderColor: "rgba(31,138,115,0.35)" }}>
+        <a href={enlaceListaDeCanciones(iglesiaNombre)} target="_blank" rel="noopener noreferrer" style={{ ...botonAccion, color: "#1F8A73", borderColor: "rgba(31,138,115,0.35)" }}>
           <MessageCircle size={17} color="#1F8A73" /> Mándanos tu lista por WhatsApp y te ayudamos
         </a>
       </>
@@ -48,7 +52,7 @@ export default function PrepararCulto({ pasos, evento, onMarcar, iglesiaNombre, 
       <>
         {evento && <button onClick={() => onAbrirEvento(evento.id)} style={botonAccion}><Play size={17} color="var(--wf-brand-accent)" /> Abrir mi culto e iniciarlo</button>}
         {esComputadora && onProbarProyeccion && <button onClick={onProbarProyeccion} style={botonAccion}><Monitor size={17} color="#5661B3" /> Probar cómo se ve en la pantalla</button>}
-        {!esComputadora && <button onClick={() => setAbrirEnPc(true)} style={botonAccion}><Monitor size={17} color="var(--wf-brand-accent)" /> Se proyecta desde la computadora</button>}
+        {!esComputadora && evento && onProyectar && <button onClick={() => onProyectar(evento.id)} style={botonAccion}><Monitor size={17} color="#5661B3" /> Elegir dónde verlo: la tele, la computadora…</button>}
       </>
     ),
   };

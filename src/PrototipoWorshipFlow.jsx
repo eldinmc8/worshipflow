@@ -3,6 +3,7 @@ import ConPlan, { AvisoPlan } from "./components/ConPlan.jsx";
 import { RepertoriosPane } from "./components/Repertorios.jsx";
 import { listarRepertorios, aplicarCambio, cancionesDeRepertorio, repertorioDeLaUrl, tonoEnRepertorio, itemDeRepertorio, ponerTono, guardarRepertorio, idsDe, extrasDe, armarCanciones, ponerOrden } from "./lib/repertorios.js";
 import { lazy, useState, useEffect, useRef, useMemo, Suspense } from "react";
+import { flushSync } from "react-dom";
 import { esGrupoDiapositivas, slidesDeGrupo, itemConDiapositivas, tituloBase, diapositivasDeItem, nuevaDiapositiva, moverDiapositiva, quitarDiapositiva as quitarDiapositivaDeGrupo, reordenarEnGrupo } from "./lib/diapositivas.js";
 import { usePreferencias } from "./lib/preferencias.js";
 import { delegarPantallaCompleta, esperarListaYDelegar } from "./lib/delegarPantallaCompleta.js";
@@ -65,19 +66,27 @@ import { CancionesList, SongView, SongEditor } from "./pantallas/canciones.jsx";
 import { EventList, EventDetail, puedeVerDiapositivasEvento } from "./pantallas/eventos.jsx";
 import { BibleBrowserBody } from "./pantallas/biblia.jsx";
 import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
-import { MultimediaControl } from "./pantallas/envivo.jsx";
+import { MultimediaControl, ControlesVideo } from "./pantallas/envivo.jsx";
 import { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras } from "./lib/atras.js";
-import { suscribirComandos, resolverComando, TEXTO_ACCION } from "./lib/controlRemoto.js";
+import { suscribirComandos, resolverComando, TEXTO_ACCION, itemDeDiapositiva } from "./lib/controlRemoto.js";
 import ControlRemoto from "./components/ControlRemoto.jsx";
+import DondeVerlo from "./components/DondeVerlo.jsx";
+import PantallaOtroEquipo from "./components/PantallaOtroEquipo.jsx";
+import AbrirEnComputadora from "./components/AbrirEnComputadora.jsx";
+import { TarjetaPista } from "./components/PistaCancion.jsx";
+import { ReproductorAudio } from "./components/BotonesRapidos.jsx";
+import { useHayPantalla } from "./lib/pantallaTelefono.js";
 import { estadoFinanzas } from "./lib/finanzas.js";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
-import { BarraPrueba } from "./components/PruebaPlan.jsx";
+import { BarraPrueba, PastillaPrueba } from "./components/PruebaPlan.jsx";
 import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio } from "./lib/suscribirse.js";
 import VentanaBeneficio from "./components/VentanaBeneficio.jsx";
 import { BarraReto, VentanaReto } from "./components/RetoDiciembre.jsx";
 import { hayPedidoReto, olvidarPedidoReto } from "./lib/retoDiciembre.js";
-import { idEquipo, esteEquipoLleva, soloMiraLaConsola, ubicarAlAire } from "./lib/equipo.js";
+import { idEquipo, esteEquipoLleva, soloMiraLaConsola, ubicarAlAire, equipoDeFila, estiloSinViaje, esTelefono } from "./lib/equipo.js";
+import { queSigue } from "./lib/avanzarDiapositiva.js";
+import { dondeSeguir, sueltoDesde } from "./lib/retomarAlAire.js";
 export { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 
 // El editor de diapositivas (solo escritorio) se descarga recién la primera vez que se abre.
@@ -314,12 +323,21 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     showToast("Clasificaciones guardadas.", "info");
   };
   const isCompact = useIsCompact(); // vista de celular: en pantallas angostas se activan los layouts compactos y se oculta Multimedia
+  // ¿Este equipo se usa como teléfono? (2026-12-22) Una ventana angosta, o un teléfono acostado: al acostarlo pasa de 768
+  // de ancho y la app cree que es una computadora. En un teléfono el culto se lleva desde su control (ControlRemoto.jsx),
+  // no desde la consola.
+  const [esUnTelefono] = useState(() => esTelefono());
+  const enTelefono = isCompact || esUnTelefono;
   const [tab, setTab] = useState("inicio"); // inicio | canciones | eventos | envivo | proyeccion
   // Multimedia y Pantalla son de escritorio (quien controla la proyección); si la pantalla se vuelve angosta
   // mientras estás ahí, regresa a Inicio en vez de dejarte en una pantalla que ya no debería ser alcanzable.
+  // Si este equipo estaba llevando el culto (o practicando) en la consola, sigue en el control del teléfono.
   useEffect(() => {
-    if (isCompact && (tab === "envivo" || tab === "proyeccion")) setTab("inicio");
-  }, [isCompact, tab]);
+    if (!enTelefono || (tab !== "envivo" && tab !== "proyeccion")) return;
+    setTab("inicio");
+    if (llevoRef.current || practica) setControlRemotoAbierto(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enTelefono, tab]);
   // Publica el alto REAL de la nav flotante inferior como variable CSS (--bottom-nav-height) — así una
   // pantalla distinta con un elemento position:fixed que necesite quedar arriba de la nav (ej. la barra
   // de acordes del editor de canciones) puede apoyarse en el alto medido de verdad en ESTE dispositivo,
@@ -522,16 +540,17 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [codigoPantalla, setCodigoPantalla] = useState(null);
   const [liveOwnerId, setLiveOwnerId] = useState(null); // usuario que inició la transmisión; solo esa persona puede finalizarla
   // Qué EQUIPO lleva la transmisión (ver lib/equipo.js): la misma persona puede tener la app abierta en
-  // la computadora que transmite y en su celular; solo la computadora transmite.
+  // la computadora que transmite y en su celular; solo uno de los dos lleva la transmisión (la computadora o, desde
+  // 2026-12-22, también el teléfono).
   const [equipoEnVivo, setEquipoEnVivo] = useState(null);
   const inicioPropioRef = useRef(0); // cuándo ESTE equipo inició/tomó la transmisión (ver ponerEquipoDeSesion)
   const ponerEquipoDeSesion = (fila) => {
-    const equipo = fila?.slide_actual?.equipo || null;
+    const equipo = equipoDeFila(fila);
     // Recién iniciada aquí: un eco atrasado de la sesión anterior no le quita la transmisión a este equipo.
     if (equipo !== idEquipo() && Date.now() - inicioPropioRef.current < 5000) return;
     setEquipoEnVivo(equipo);
   };
-  const esteEquipo = esteEquipoLleva({ userId, liveOwnerId, equipoEnVivo, isCompact });
+  const esteEquipo = esteEquipoLleva({ userId, liveOwnerId, equipoEnVivo, isCompact: enTelefono });
   // Estado de Modo Músico líder/seguidor de la sesión en vivo (ver columnas musico_* en sesiones_en_vivo
   // y el useEffect de subscribeLiveSession más abajo, que lo llena junto con liveEventId/liveOwnerId).
   const [musicoState, setMusicoState] = useState(null);
@@ -552,6 +571,18 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // orden quedan solo en esta copia. Para que alguien nuevo aprenda sin miedo antes del culto.
   const [practica, setPractica] = useState(null); // null | { eventId, title, serviceOrder }
   const enPractica = !!practica;
+  // El control del teléfono (ControlRemoto.jsx): para mover lo que transmite otro equipo, para llevar el culto desde
+  // este teléfono o para practicar. En la computadora ese lugar es la consola (pestaña En vivo).
+  const [controlRemotoAbierto, setControlRemotoAbierto] = useState(false);
+  const [dondeVerlo, setDondeVerlo] = useState(null); // { eventId } | { libre: true } — "¿Dónde lo quieres ver?" (teléfono)
+  const [controlEnGrande, setControlEnGrande] = useState(false); // empezó duplicando el teléfono en la tele
+  const [pantallasAbiertas, setPantallasAbiertas] = useState(false); // "Pantallas y TV" desde el control del teléfono
+  const [enComputadora, setEnComputadora] = useState(null); // título del culto que se va a abrir en la computadora
+  const irAlMando = () => {
+    if (!enTelefono) { setTab("envivo"); return; }
+    if (tab === "envivo" || tab === "proyeccion") setTab("inicio");
+    setControlRemotoAbierto(true);
+  };
   const liveEvent = practica ? { id: practica.eventId, title: practica.title, serviceOrder: practica.serviceOrder }
     : liveLibre ? { ...EVENTO_LIBRE, serviceOrder: libreServiceOrder } : events.find((e) => e.id === liveEventId);
   const navFlotante = tab === "envivo" && !!liveEvent && !isCompact; // ver la nav inferior
@@ -566,10 +597,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // para arrancar al instante, y la de la iglesia (sesiones_en_vivo.estilo_en_vivo, que ya no se borra
   // al finalizar — ver clearLiveSession) manda en cuanto llega, para que cualquier computadora que
   // transmita use el mismo estilo. Es uno solo para todas las canciones.
-  const [liveStyle, setLiveStyle] = useState(() => loadCache("estilo_en_vivo") || { theme: "stage", font: "elegante", fontScale: 1 });
+  const [liveStyle, setLiveStyle] = useState(() => estiloSinViaje(loadCache("estilo_en_vivo")) || { theme: "stage", font: "elegante", fontScale: 1 });
   useEffect(() => { saveCache("estilo_en_vivo", liveStyle); }, [liveStyle]);
-  const adoptarEstiloGuardado = (estilo) => {
-    if (!estilo || typeof estilo !== "object") return;
+  const adoptarEstiloGuardado = (deLaSesion) => {
+    if (!deLaSesion || typeof deLaSesion !== "object") return;
+    const estilo = estiloSinViaje(deLaSesion); // sin lo que solo viaja (escenario y equipo cuando no hay nada al aire)
     setLiveStyle((actual) => (JSON.stringify(actual) === JSON.stringify(estilo) ? actual : estilo));
   };
   // Versículos largos → 2 o 3 diapositivas (ver dividirTexto.js). Con la letra en vivo más grande,
@@ -614,8 +646,10 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // eslint-disable-next-line react-hooks/exhaustive-deps
     [slidesBase, horasFinalesCuenta, liveEvent?.date, liveEvent?.hora, myIglesia?.logoUrl]
   );
+  const armarSuelto = (lista) => expandirVersiculosLargos(reorganizarLetra(lista, formatoLetra), palabrasPorParte);
   const adHocSlides = useMemo(
-    () => (adHoc ? expandirVersiculosLargos(reorganizarLetra(adHoc.slides, formatoLetra), palabrasPorParte) : []),
+    () => (adHoc ? armarSuelto(adHoc.slides) : []),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
     [adHoc, palabrasPorParte, formatoLetra]
   );
   const adHocVista = useMemo(() => (adHoc ? { ...adHoc, slides: adHocSlides } : null), [adHoc, adHocSlides]);
@@ -677,15 +711,25 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // la lista de diapositivas, y al cambiar el orden esa misma diapositiva queda en otro índice — se
   // recuerda su slideId y, apenas se recalculan las diapositivas, se vuelve a apuntar a ella.
   const mantenerAlAireRef = useRef(null);
-  // Diapositiva a retomar tras recargar la consola en pleno culto (ver getLiveSession más abajo).
+  // Diapositiva a retomar tras recargar en pleno culto (ver getLiveSession más abajo y lib/retomarAlAire.js):
+  // { id, diapositiva, etiqueta, suelta }. Mientras esté puesta no se manda nada a la pantalla. Se decide cuando ya
+  // cargaron canciones y eventos: antes, con mal internet, se daba por perdida y la pantalla saltaba al principio.
   const retomarSlideRef = useRef(null);
+  const [vueltaRetomar, setVueltaRetomar] = useState(0);
   useEffect(() => {
-    const id = retomarSlideRef.current;
-    if (!id || !slides.length) return;
-    const i = slides.findIndex((s) => s.slideId === id);
-    if (i === -1) { retomarSlideRef.current = null; return; } // ya no está en el orden: sigue normal
-    setActiveIdx(i); // el envío a la proyección espera a que current sea esa (ver el efecto de envío)
-  }, [slides]);
+    const r = retomarSlideRef.current;
+    if (!r || r.suelta || !datosListos) return;
+    const recordado = loadCache("suelto_al_aire");
+    const destino = dondeSeguir(r, {
+      slides,
+      guardado: recordado?.iglesia === myIglesiaId ? recordado.suelto : null,
+      armar: armarSuelto,
+    });
+    if (destino.tipo === "orden") { setActiveIdx(destino.indice); return; } // el envío espera a que current sea esa
+    r.suelta = true;
+    setAdHoc(destino.suelto); setAdHocIdx(destino.indice);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slides, datosListos, vueltaRetomar]);
   const cambiarOrdenEnVivo = (fn) => {
     if (!adHoc && slides[activeIdx]) mantenerAlAireRef.current = slides[activeIdx].slideId;
     updateLiveOrder(fn);
@@ -694,7 +738,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     const id = mantenerAlAireRef.current;
     if (!id) return;
     mantenerAlAireRef.current = null;
-    const nuevo = slides.findIndex((s) => s.slideId === id);
+    let nuevo = slides.findIndex((s) => s.slideId === id);
+    if (nuevo === -1) nuevo = slides.findIndex((s) => perteneceA(s, id)); // un elemento completo: su primera diapositiva
     if (nuevo !== -1) setActiveIdx(nuevo);
   }, [slides]);
   // despuesDe: id del elemento tras el cual va (null = al final).
@@ -1219,34 +1264,52 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     const ev = events.find((e) => e.id === eventId);
     if (!ev) return;
     if (esteEquipo && (liveEventId || liveLibre)) {
-      showToast("Estás transmitiendo en vivo desde esta computadora. Finaliza el culto antes de practicar.");
+      showToast(`Estás transmitiendo en vivo desde ${enTelefono ? "este teléfono" : "esta computadora"}. Finaliza el culto antes de practicar.`);
       return;
     }
     setPractica({ eventId: ev.id, title: ev.title, serviceOrder: JSON.parse(JSON.stringify(ev.serviceOrder || [])) });
-    setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); setTab("envivo");
+    setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0);
+    irAlMando();
   };
   const salirPractica = () => {
     const eventId = practica?.eventId;
     setPractica(null); setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0);
+    if (enTelefono) { setControlRemotoAbierto(false); return; } // en el teléfono se queda donde estaba
     if (eventId) { setSelectedEventId(eventId); setTab("eventos"); } else setTab("eventos");
   };
   const avisoPractica = (que) => showToast(`En la práctica no se ${que}. Sal de la práctica para hacerlo de verdad.`);
+  // Devuelve true si de verdad empezó (la persona pudo decir que no a reemplazar lo que ya estaba en vivo).
   const startEvent = async (eventId) => {
-    if (!(await confirmReplaceLive(eventId))) return;
+    if (!(await confirmReplaceLive(eventId))) return false;
     setPractica(null);
-    inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo());
-    setLiveEventId(eventId); setLiveLibre(false); setLiveOwnerId(userId); setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); resetMusicoLive(); setTab("envivo");
-    startPresentation(); // abre/enfoca la pantalla de proyección de una vez, sin paso manual extra
+    inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo()); retomarSlideRef.current = null;
+    setLiveEventId(eventId); setLiveLibre(false); setLiveOwnerId(userId); setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); resetMusicoLive();
+    irAlMando();
+    if (!enTelefono) startPresentation(); // abre/enfoca la pantalla de proyección de una vez, sin paso manual extra
+    return true;
   };
   // Transmitir sin un evento del calendario detrás — para anuncios, oración u otro contenido suelto que
   // no amerita crear/usar un evento planificado. Todo el contenido sale de "Improvisar" (Biblia/canción/
   // video) o de diapositivas agregadas a mano (ver libreServiceOrder) — nunca de un setlist real.
   const startFreeEvent = async (inicial) => {
-    if (!(await confirmReplaceLive(null))) return;
+    if (!(await confirmReplaceLive(null))) return false;
     setPractica(null);
-    inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo());
-    setLiveEventId(null); setLiveLibre(true); setLiveOwnerId(userId); setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); setLibreServiceOrder(Array.isArray(inicial) ? inicial : []); resetMusicoLive(); setTab("envivo");
-    startPresentation();
+    inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo()); retomarSlideRef.current = null;
+    setLiveEventId(null); setLiveLibre(true); setLiveOwnerId(userId); setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); setLibreServiceOrder(Array.isArray(inicial) ? inicial : []); resetMusicoLive();
+    irAlMando();
+    if (!enTelefono) startPresentation();
+    return true;
+  };
+  // Desde el teléfono (2026-12-22): una canción del cancionero, ya. En una transmisión sin evento queda en su lista
+  // para volver a ella; en un culto sale suelta, sin tocar el setlist.
+  const proyectarCancionAqui = (song) => {
+    if (!songToSlides("prueba", song, song.defaultStructure).length) { showToast("Esa canción todavía no tiene letra para proyectar."); return false; }
+    setFijada(null);
+    if (!liveLibre || practica) { startAdHocSong(song); return true; }
+    const id = agregarCancionEnVivo(song.id, null);
+    setAdHoc(null); setAdHocIdx(0); setBlanked(false);
+    mantenerAlAireRef.current = id || null;
+    return true;
   };
   // "Prueba la proyección ahora" (Inicio, computadora; Eldin 2026-12-07): transmisión libre con una diapositiva de
   // bienvenida y una canción del cancionero, para ver en un minuto cómo sale en la pantalla.
@@ -1259,7 +1322,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   };
   const endEvent = () => {
     setEquipoEnVivo(null);
-    setLiveEventId(null); setLiveLibre(false); setLiveOwnerId(null); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); setLibreServiceOrder([]); setTab("eventos");
+    setLiveEventId(null); setLiveLibre(false); setLiveOwnerId(null); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); setLibreServiceOrder([]);
+    if (!enTelefono) setTab("eventos"); // en el teléfono solo se cierra el control y se queda donde estaba
     // También por el canal local: si no hay internet, la pantalla de esta computadora igual se apaga.
     filaAlAireRef.current = null;
     const filaFin = { evento_id: null, liderado_por: null, slide_actual: null, blanked: false, estilo_en_vivo: liveStyle, ad_hoc_label: null, libre: false };
@@ -1746,9 +1810,10 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // configurable con el permiso "iniciar_finalizar_vivo"/"controlar_estilo_vivo" también puede.
   const canControlLive = myRole === "Administrador" || myRole === "Multimedia" || tienePermiso("iniciar_finalizar_vivo") || tienePermiso("controlar_estilo_vivo");
   // Iniciar la transmisión es más delicado que solo controlarla ya en marcha: Multimedia y Administrador
-  // ven el botón "Iniciar evento", y únicamente desde un escritorio — nunca desde un teléfono, para que
-  // solo se inicie desde el equipo conectado de verdad. Mismo criterio para un rol configurable.
-  const canStartLive = (myRole === "Multimedia" || myRole === "Administrador" || tienePermiso("iniciar_finalizar_vivo")) && !isCompact;
+  // ven el botón "Iniciar evento". Mismo criterio para un rol configurable. Desde el 2026-12-22 (Eldin) también desde
+  // el teléfono, con los mismos permisos: ahí primero pregunta "¿Dónde lo quieres ver?" (DondeVerlo.jsx), así un toque
+  // por accidente no pone nada al aire.
+  const canStartLive = myRole === "Multimedia" || myRole === "Administrador" || tienePermiso("iniciar_finalizar_vivo");
   // Biblioteca de Canciones (pestaña + favoritas de Inicio): solo Administrador, Músico o un rol
   // configurable con "ver_canciones" — es lo que distingue a Músico de Miembro. OJO: no afecta el
   // Setlist de un evento — quien está asignado a Alabanza esa semana sigue viendo sus canciones y
@@ -1907,7 +1972,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [inicioVivo, setInicioVivo] = useState(null);
   const llevoLaTransmision = !practica && !!(liveEventId || liveLibre) && esteEquipo;
   // Otra computadora lleva el culto y esta consola solo mira (2026-12-22, ver "Otro equipo transmite" más abajo).
-  const soloMirando = !isCompact && soloMiraLaConsola({ practica, hayEnVivo: !!(liveEventId || liveLibre), esteEquipo });
+  const otroEquipoLleva = soloMiraLaConsola({ practica, hayEnVivo: !!(liveEventId || liveLibre), esteEquipo });
+  const soloMirando = !isCompact && otroEquipoLleva;
   // Temporizador del mensaje (2026-11-02): lo maneja Multimedia desde el panel Escenario; se ve grande en
   // la pantalla de escenario. Puede arrancar solo al empezar la predicación (autoTemporizador).
   const [temporizador, setTemporizador] = useState(null);
@@ -1988,8 +2054,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (slides[activeIdx]?.slideId === slideId && activeIdx < slides.length - 1) goto(activeIdx + 1);
   };
   useEffect(() => {
-    // Si otra computadora tomó el control, la música de esta se baja poco a poco (no de golpe).
-    if (!sueneAudioAqui) { if (soloMirando) bajarAudio(); else detenerAudio(); return; }
+    // Si otro equipo tomó el control, la música de este se baja poco a poco (no de golpe).
+    if (!sueneAudioAqui) { if (otroEquipoLleva) bajarAudio(); else detenerAudio(); return; }
     if (alAireAudio) {
       const { url, nombre, repetir, seguir, alTerminar } = alAireAudio.audio;
       const id = alAireAudio.slideId;
@@ -2024,8 +2090,16 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [controlVideo, setControlVideo] = useState(null);
   const [estadoVideoPantalla, setEstadoVideoPantalla] = useState(null);
   const idVideoAlAire = alAireVideo ? `${alAireVideo.slideId}|${alAireVideo.videoUrl}` : null;
-  // Cada video que sale al aire arranca solo, desde el inicio y con sonido.
-  useEffect(() => { setControlVideo(idVideoAlAire ? controlInicial() : null); setEstadoVideoPantalla(null); }, [idVideoAlAire]);
+  // Cada video que sale al aire arranca solo, desde el inicio y con sonido. Si la app se recargó con ese video al
+  // aire, sigue por donde iba (videoRetomadoRef, ver getLiveSession más abajo).
+  const videoRetomadoRef = useRef(null); // { slideId, control }
+  useEffect(() => {
+    const r = videoRetomadoRef.current;
+    const sigue = r && alAireVideo?.slideId === r.slideId ? r.control : null;
+    if (sigue) videoRetomadoRef.current = null;
+    setControlVideo(idVideoAlAire ? sigue || controlInicial() : null); setEstadoVideoPantalla(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idVideoAlAire]);
   const controlarVideo = (accion) => setControlVideo((c) => aplicarAccion(c, accion, { duracion: estadoVideoPantalla?.duracion || null }));
   useEffect(() => {
     if (!myIglesiaId || !idVideoAlAire || practica) return undefined;
@@ -2034,20 +2108,33 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myIglesiaId, codigoPantalla, idVideoAlAire, practica]);
 
+  // Lo suelto que está al aire y el orden de una transmisión sin evento se guardan en este equipo: si la app se recarga
+  // a mitad del culto, vuelven completos (ver lib/retomarAlAire.js).
   useEffect(() => {
-    if (practica || (!liveEventId && !liveLibre) || !esteEquipo) return;
-    // Recién recargada: no manda nada hasta estar de vuelta en la diapositiva que estaba al aire (así la
-    // proyección no muestra la primera ni un instante).
-    if (retomarSlideRef.current) {
-      if (!slides.length || (current?.slideId ?? null) !== retomarSlideRef.current) return;
+    if (!llevoLaTransmision || retomarSlideRef.current) return;
+    saveCache("suelto_al_aire", adHoc ? { iglesia: myIglesiaId, suelto: { label: adHoc.label, slides: adHoc.slides } } : null);
+  }, [llevoLaTransmision, adHoc, myIglesiaId]);
+  useEffect(() => {
+    if (llevoLaTransmision && liveLibre) saveCache("libre_orden", { iglesia: myIglesiaId, orden: libreServiceOrder });
+  }, [llevoLaTransmision, liveLibre, libreServiceOrder, myIglesiaId]);
+  const enviosEnCursoRef = useRef(0); // cambios que van en camino a la base
+  const [poniendoseAlDia, setPoniendoseAlDia] = useState(false); // teléfono recién despertado (ver más abajo)
+  useEffect(() => {
+    if (practica || (!liveEventId && !liveLibre) || !esteEquipo || poniendoseAlDia) return;
+    // Recién recargada: no manda nada hasta tener los datos y estar de vuelta en la diapositiva que estaba al aire (así
+    // la proyección no muestra la primera, ni se queda vacía, ni un instante).
+    if (!datosListos) return;
+    const retomando = retomarSlideRef.current;
+    if (retomando) {
+      if (retomando.suelta ? !adHoc : (current?.slideId ?? null) !== retomando.id) return;
       retomarSlideRef.current = null;
     }
     const alAireBase = (fijada || current) || null;
     const alAire = alAireBase && controlVideo && esVideoSolo(alAireBase) ? { ...alAireBase, video: controlVideo } : alAireBase;
     // Sin nada al aire (ej. el predicador hablando sin diapositiva), el resumen del escenario —mensaje,
     // temporizador, reloj del culto— viaja en estilo_en_vivo.escenarioSinDiapositiva; antes se perdía y
-    // el mensaje de Multimedia no llegaba a la pantalla de escenario (2026-11-22).
-    const estiloFila = !alAire && escenario ? { ...liveStyle, escenarioSinDiapositiva: escenario } : liveStyle;
+    // el mensaje de Multimedia no llegaba a la pantalla de escenario (2026-11-22). Igual el equipo que transmite.
+    const estiloFila = alAire ? liveStyle : { ...liveStyle, ...(escenario ? { escenarioSinDiapositiva: escenario } : {}), equipoSinDiapositiva: idEquipo() };
     const fila = { evento_id: liveEventId, liderado_por: userId, slide_actual: alAire ? { ...alAire, ...(escenario ? { escenario } : {}), equipo: idEquipo() } : null, blanked, estilo_en_vivo: estiloFila, ad_hoc_label: adHoc?.label || null, libre: liveLibre };
     // Se manda por las dos vías a la vez: BroadcastChannel llega al instante si la pantalla de
     // proyección está en la MISMA computadora (caso típico: TV por HDMI como segunda pantalla) — así el
@@ -2061,11 +2148,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     // Sin internet (2026-10-17): la pantalla en ESTA computadora ya recibió el cambio por el canal local,
     // así que la falla de internet no se avisa en cada diapositiva (asustaba sin razón). Se anota como
     // pendiente y se manda solo apenas vuelve la señal (ver el efecto de "online" justo abajo).
+    enviosEnCursoRef.current++;
     updateLiveSession(myIglesiaId, fila)
       .then(() => { sincroPendienteRef.current = false; })
-      .catch((e) => { if (esFalloDeConexion(e) || e?.sinSesion) sincroPendienteRef.current = true; else notifyError("No se pudo actualizar la proyección", e); });
+      .catch((e) => { if (esFalloDeConexion(e) || e?.sinSesion) sincroPendienteRef.current = true; else notifyError("No se pudo actualizar la proyección", e); })
+      .finally(() => { enviosEnCursoRef.current--; });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, blanked, liveStyle, liveEventId, liveLibre, liveOwnerId, adHoc, userId, myIglesiaId, practica, fijada, escenarioClave, codigoPantalla, controlVideo, esteEquipo]);
+  }, [current, blanked, liveStyle, liveEventId, liveLibre, liveOwnerId, adHoc, userId, myIglesiaId, practica, fijada, escenarioClave, codigoPantalla, controlVideo, esteEquipo, datosListos, poniendoseAlDia]);
   // Quien ya no transmite no le contesta a una pantalla recién abierta con lo suyo, que quedó viejo.
   useEffect(() => { if (!llevoLaTransmision) filaAlAireRef.current = null; }, [llevoLaTransmision]);
   // Código vigente de las pantallas: al abrir la app y cada vez que empieza una transmisión (al terminar
@@ -2103,6 +2192,20 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // se enciende para músicos/miembros apenas Multimedia inicia la transmisión, sin que cada quien tenga
   // que haberlo iniciado desde su propio teléfono. Antes esto era solo estado local: cada dispositivo
   // solo se enteraba de un evento en vivo si ÉL MISMO lo había iniciado.
+  const aplicarSesionRef = useRef(null);
+  aplicarSesionRef.current = (fila) => {
+    setLiveEventId(fila.evento_id || null);
+    setLiveOwnerId(fila.liderado_por || null);
+    setLiveLibre(!!fila.libre);
+    setSlideAlAireRemoto(fila.slide_actual || null);
+    setNegroRemoto(!!fila.blanked);
+    setEtiquetaRemota(fila.ad_hoc_label || null);
+    ponerEquipoDeSesion(fila);
+    // Solo si lo cambió OTRO dispositivo: quien transmite ya tiene su estilo, y adoptar su propio eco
+    // volvería a disparar el envío de la sesión. (Otro dispositivo puede ser de la misma persona.)
+    const equipoFila = equipoDeFila(fila);
+    if (fila.liderado_por !== userIdRef.current || (equipoFila && equipoFila !== idEquipo())) adoptarEstiloGuardado(fila.estilo_en_vivo);
+  };
   useEffect(() => {
     if (!myIglesiaId) return;
     getLiveSession(myIglesiaId)
@@ -2119,14 +2222,29 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           setLiveEventId(null); setLiveOwnerId(null); setLiveLibre(false);
           return;
         }
-        // Si la consola se recargó en pleno culto (F5, el navegador se cerró…) y la transmisión era de
-        // esta persona, vuelve a la diapositiva que estaba al aire en vez de a la primera (2026-11-09).
-        // Solo en el equipo que transmitía (no en el celular de la misma persona).
-        if (fila?.liderado_por && fila.liderado_por === userIdRef.current && fila.evento_id && fila.slide_actual?.slideId && (!fila.slide_actual.equipo || fila.slide_actual.equipo === idEquipo())) {
-          const id = fila.slide_actual.slideId;
-          retomarSlideRef.current = id;
-          // Por si el evento no termina de cargar (sin internet, borrado): no frena la consola para siempre.
-          setTimeout(() => { if (retomarSlideRef.current === id) retomarSlideRef.current = null; }, 15000);
+        // Si la app se recargó en pleno culto (F5, el navegador se cerró, el teléfono la descargó de la memoria…) y la
+        // transmisión la llevaba ESTE equipo, vuelve a lo que estaba al aire en vez de a la primera diapositiva
+        // (2026-11-09; 2026-12-22 también lo suelto, las transmisiones sin evento, la pantalla en negro, los pasos ya
+        // mostrados, el video por donde iba y el mensaje del escenario).
+        const equipoFila = equipoDeFila(fila);
+        const laLlevoYo = !!(fila?.evento_id || fila?.libre) && !!fila.liderado_por && fila.liderado_por === userIdRef.current
+          && (equipoFila ? equipoFila === idEquipo() : !enTelefono);
+        if (laLlevoYo) {
+          const alAire = fila.slide_actual;
+          if (fila.libre) {
+            const guardado = loadCache("libre_orden");
+            if (guardado?.iglesia === myIglesiaId && Array.isArray(guardado.orden)) setLibreServiceOrder(guardado.orden);
+          }
+          if (alAire?.slideId) {
+            retomarSlideRef.current = { id: alAire.slideId, diapositiva: ubicarAlAire([], alAire).diapositiva, etiqueta: fila.ad_hoc_label || null };
+            if (alAire.diseno) setPasoGuardado({ id: alAire.slideId, paso: alAire.paso || 0 });
+            if (alAire.video) { videoRetomadoRef.current = { slideId: alAire.slideId, control: alAire.video }; setControlVideo(alAire.video); }
+            setVueltaRetomar((n) => n + 1);
+          }
+          setBlanked(!!fila.blanked);
+          const mensaje = alAire?.escenario?.mensaje || fila.estilo_en_vivo?.escenarioSinDiapositiva?.mensaje;
+          if (mensaje) setMensajeEscenario(mensaje);
+          if (enTelefono) setControlRemotoAbierto(true);
         }
         setLiveEventId(fila?.evento_id || null); setLiveOwnerId(fila?.liderado_por || null); setLiveLibre(!!fila?.libre);
         setSlideAlAireRemoto(fila?.slide_actual || null);
@@ -2136,20 +2254,41 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         adoptarEstiloGuardado(fila?.estilo_en_vivo);
       })
       .catch(() => {});
-    const unsubscribe = subscribeLiveSession(myIglesiaId, (fila) => {
-      setLiveEventId(fila.evento_id || null);
-      setLiveOwnerId(fila.liderado_por || null);
-      setLiveLibre(!!fila.libre);
-      setSlideAlAireRemoto(fila.slide_actual || null);
-      setNegroRemoto(!!fila.blanked);
-      setEtiquetaRemota(fila.ad_hoc_label || null);
-      ponerEquipoDeSesion(fila);
-      // Solo si lo cambió OTRO dispositivo: quien transmite ya tiene su estilo, y adoptar su propio eco
-      // volvería a disparar el envío de la sesión. (Otro dispositivo puede ser de la misma persona.)
-      const equipoFila = fila.slide_actual?.equipo;
-      if (fila.liderado_por !== userIdRef.current || (equipoFila && equipoFila !== idEquipo())) adoptarEstiloGuardado(fila.estilo_en_vivo);
-    });
+    const unsubscribe = subscribeLiveSession(myIglesiaId, (fila) => aplicarSesionRef.current(fila));
     return unsubscribe;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myIglesiaId]);
+  // Al volver a la app (2026-12-22): los avisos en tiempo real que llegaron mientras el teléfono dormía se pierden, así
+  // que se pregunta cómo va el culto. En el teléfono que lo lleva, además, nada sale a la pantalla hasta saber que nadie
+  // más tomó el control mientras tanto. Una computadora que transmite no pregunta: nunca dejó de mandar.
+  const llevoRef = useRef(false);
+  llevoRef.current = llevoLaTransmision;
+  useEffect(() => {
+    if (!myIglesiaId) return undefined;
+    let vivo = true; let ocultaDesde = null; let turno = 0;
+    const preguntar = () => {
+      if (llevoRef.current && !enTelefono) return;
+      if (enviosEnCursoRef.current > 0 || sincroPendienteRef.current || Date.now() - inicioPropioRef.current < 5000) return;
+      const este = ++turno;
+      const listo = () => { if (vivo && este === turno) setPoniendoseAlDia(false); };
+      if (llevoRef.current) setPoniendoseAlDia(true);
+      const tope = setTimeout(listo, 2500); // sin señal: sigue como iba
+      getLiveSession(myIglesiaId)
+        .then((fila) => { if (vivo && este === turno) aplicarSesionRef.current(fila); })
+        .catch(() => { /* sin señal: llega con el siguiente cambio */ })
+        .finally(() => { clearTimeout(tope); listo(); });
+    };
+    const alCambiar = () => {
+      if (document.visibilityState !== "visible") { ocultaDesde = Date.now(); return; }
+      const dormida = ocultaDesde ? Date.now() - ocultaDesde : 0;
+      ocultaDesde = null;
+      if (dormida > 3000) preguntar();
+    };
+    const alVolverSenal = () => { if (!llevoRef.current) preguntar(); };
+    document.addEventListener("visibilitychange", alCambiar);
+    window.addEventListener("online", alVolverSenal);
+    return () => { vivo = false; document.removeEventListener("visibilitychange", alCambiar); window.removeEventListener("online", alVolverSenal); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myIglesiaId]);
 
   // ---- Cierre por inactividad (pedido de Eldin, 2026-11-07): si una iglesia no finaliza su en vivo,
@@ -2174,7 +2313,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // Abrir la consola en una segunda computadora (o en otro navegador de la misma) la mostraba como si mandara:
   // decía "AL AIRE" con su propia diapositiva y nada de lo que se tocaba salía en la pantalla. Ahora esa consola
   // sigue a la que transmite (diapositiva, negro, pasos), lo dice arriba y ofrece "Tomar el control aquí".
-  const siguiendoOtroEquipo = soloMirando && (tab === "envivo" || tab === "proyeccion");
+  // (2026-12-22) El teléfono con el control abierto también lo sigue: así sabe qué parte va y qué sigue, y si toma el
+  // control la pantalla se queda en la misma diapositiva.
+  const siguiendoOtroEquipo = otroEquipoLleva && (controlRemotoAbierto || (soloMirando && (tab === "envivo" || tab === "proyeccion")));
   const indiceAlAireRemoto = siguiendoOtroEquipo ? ubicarAlAire(slides, slideAlAireRemoto).indice : -1;
   useEffect(() => {
     if (!siguiendoOtroEquipo) return;
@@ -2198,17 +2339,20 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     }
     // Algo que no está en el orden (un versículo suelto, una transmisión libre): se ve tal cual.
     if (adHoc?.de !== slideAlAireRemoto) {
-      setAdHoc({ label: etiquetaRemota || "Al aire ahora", slides: [ubicarAlAire([], slideAlAireRemoto).diapositiva], de: slideAlAireRemoto });
-      setAdHocIdx(0);
+      const { suelto, indice } = sueltoDesde(ubicarAlAire([], slideAlAireRemoto).diapositiva, etiquetaRemota, armarSuelto);
+      setAdHoc({ ...suelto, de: slideAlAireRemoto });
+      setAdHocIdx(indice);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siguiendoOtroEquipo, slideAlAireRemoto, etiquetaRemota, indiceAlAireRemoto, activeIdx, adHoc]);
   const quienTransmite = liveOwnerId && liveOwnerId !== userId ? usuariosReales.find((u) => u.id === liveOwnerId)?.nombre || null : null;
   const avisarSinMando = () => showToast(`${quienTransmite ? `${quienTransmite} está transmitiendo desde otro equipo` : "Otro equipo está transmitiendo"}. Para manejar la pantalla desde aquí, toca «Tomar el control aquí».`, "info");
   const siMando = (fn) => (soloMirando ? avisarSinMando : fn);
   const alAireRemotoRef = useRef(null); // lo último que mandó el otro equipo (pudo avanzar mientras se confirmaba)
   alAireRemotoRef.current = slideAlAireRemoto;
+  const esteLugar = enTelefono ? "este teléfono" : "esta computadora";
   const tomarControl = async () => {
-    const ok = await confirmDialog("La pantalla de la iglesia sigue igual, en la misma diapositiva. El otro equipo deja de manejarla y, si tenía música, se apaga.", { titulo: "¿Manejar la pantalla desde esta computadora?", textoConfirmar: "Sí, tomar el control" });
+    const ok = await confirmDialog("La pantalla de la iglesia sigue igual, en la misma diapositiva. El otro equipo deja de manejarla y, si tenía música, se apaga.", { titulo: `¿Manejar la pantalla desde ${esteLugar}?`, textoConfirmar: "Sí, tomar el control" });
     if (!ok) return;
     // Lo que no se ve en la diapositiva también pasa a esta computadora: el video por donde va, el reloj del
     // culto, el temporizador y el mensaje del escenario.
@@ -2217,34 +2361,48 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (esc?.inicio) saveCache("escenario_inicio", { clave, inicio: esc.inicio });
     if (esc) { saveCache("escenario_temporizador", { clave, t: esc.temporizador || null }); setMensajeEscenario(esc.mensaje || ""); }
     if (video) setControlVideo(video);
-    inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo()); setLiveOwnerId(userId);
-    showToast("Listo. Ahora la pantalla se maneja desde esta computadora.", "info");
+    inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo()); setLiveOwnerId(userId); retomarSlideRef.current = null;
+    showToast(`Listo. Ahora la pantalla se maneja desde ${esteLugar}.`, "info");
   };
 
   // ---- Control remoto (pedido de Eldin, 2026-11-13; ver lib/controlRemoto.js) ----
-  // La computadora que lleva la transmisión escucha las órdenes del celular (Multimedia o el predicador)
-  // y las ejecuta igual que su teclado: avanzar usa el mismo "avanzar" de la consola (pasos al clic,
-  // partes de versículos) a través de avanceRemotoRef. Nunca inicia ni termina la transmisión.
-  const avanceRemotoRef = useRef(null);
-  const ctxRemotoRef = useRef(null);
-  ctxRemotoRef.current = { slides, activeIdx, adHoc, fijada, serviceOrder: liveEvent?.serviceOrder || [], goto, gotoPlanSlide, startAdHocBible, navIdx: adHoc ? adHocIdx : activeIdx, usuarios: usuariosReales };
+  // El equipo que lleva la transmisión escucha las órdenes del celular (Multimedia o el predicador) y las ejecuta igual
+  // que su teclado: la regla de Siguiente/Anterior es la misma de la consola (lib/avanzarDiapositiva.js: pasos al clic,
+  // partes de versículos). Con una orden nunca se inicia ni se termina la transmisión.
+  // (2026-12-22) El teléfono que lleva el culto sin computadora usa esta misma función para sus propios botones.
+  const avanzarAqui = (dir, { soloPasos = false } = {}) => {
+    const r = queSigue({ dir, current, paso: pasoDiseno, navIdx: adHoc ? adHocIdx : activeIdx, totalSuelto: adHoc ? adHocSlides.length : null, soloPasos });
+    if (r.tipo === "paso") setPasoDiseno(r.paso);
+    else if (r.tipo === "versiculo") navigateBibleVerse(r.dir);
+    else if (r.tipo === "ir") goto(r.indice);
+  };
+  // cmd como los de la tabla comandos_en_vivo: { accion, item_id?, bloque_id?, datos? }. Devuelve false si no se pudo hacer.
+  const ejecutarOrden = (cmd) => {
+    const r = resolverComando(cmd, { slides, activeIdx, adHoc, fijada, serviceOrder: liveEvent?.serviceOrder || [] });
+    if (r.tipo === "ignorar") return false;
+    if (r.tipo === "negro") setBlanked((b) => !b);
+    else if (r.tipo === "ir") { setFijada(null); gotoPlanSlide(r.indice); }
+    else if (r.tipo === "biblia") { setFijada(null); startAdHocBible(r.versiculo); }
+    else {
+      if (r.soltar) setFijada(null);
+      avanzarAqui(r.dir, { soloPasos: !!r.soloPasos });
+    }
+    return true;
+  };
+  const ejecutarOrdenRef = useRef(null);
+  ejecutarOrdenRef.current = ejecutarOrden;
+  const usuariosRef = useRef([]);
+  usuariosRef.current = usuariosReales;
   const [avisoRemoto, setAvisoRemoto] = useState(null); // { nombre, accion, predicador, at }
   useEffect(() => {
     if (!llevoLaTransmision || !myIglesiaId) return undefined;
     return suscribirComandos(myIglesiaId, (cmd) => {
-      const c = ctxRemotoRef.current;
-      const r = resolverComando(cmd, c);
-      if (r.tipo === "ignorar") return;
-      if (r.tipo === "negro") setBlanked((b) => !b);
-      else if (r.tipo === "ir") { setFijada(null); c.gotoPlanSlide(r.indice); }
-      else if (r.tipo === "biblia") { setFijada(null); c.startAdHocBible(r.versiculo); }
-      else {
-        if (r.soltar) setFijada(null);
-        if (avanceRemotoRef.current) avanceRemotoRef.current(r.dir, { soloPasos: !!r.soloPasos });
-        else if (!r.soloPasos) c.goto(c.navIdx + r.dir);
-      }
-      setAvisoRemoto({ nombre: c.usuarios.find((u) => u.id === cmd.usuario_id)?.nombre || "Alguien", accion: cmd.accion, predicador: !!cmd.bloque_id, at: Date.now() });
-    });
+      let hecha = false;
+      // flushSync: si llegan dos órdenes juntas, la segunda ya parte de donde dejó la primera (antes contaban como una).
+      flushSync(() => { hecha = ejecutarOrdenRef.current(cmd); });
+      if (!hecha) return;
+      setAvisoRemoto({ nombre: usuariosRef.current.find((u) => u.id === cmd.usuario_id)?.nombre || "Alguien", accion: cmd.accion, predicador: !!cmd.bloque_id, at: Date.now() });
+    }, { siDurmio: enTelefono ? "saltar" : "hacer" });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [llevoLaTransmision, myIglesiaId]);
   useEffect(() => {
@@ -2252,14 +2410,63 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     const t = setTimeout(() => setAvisoRemoto(null), 5000);
     return () => clearTimeout(t);
   }, [avisoRemoto]);
-  // ¿Quién puede usar el control remoto desde su celular? Multimedia/Administrador (o un rol con permiso de
-  // en vivo), cuando hay algo en vivo que lleva OTRO dispositivo.
-  const [controlRemotoAbierto, setControlRemotoAbierto] = useState(false);
   // Finanzas (Eldin, 2026-12-16): la base dice si esta persona la ve (fundador o designado, y la iglesia con Finanzas prendido).
   const [finanzasEstado, setFinanzasEstado] = useState(null);
   useEffect(() => { if (userId) estadoFinanzas().then(setFinanzasEstado); }, [userId]);
-  const puedeControlRemoto = canControlLive && !!(liveEventId || liveLibre) && !llevoLaTransmision && !practica;
+  // ¿Quién puede abrir el control? Multimedia/Administrador (o un rol con permiso de en vivo) cuando hay algo en vivo que
+  // lleva otro equipo o que lleva ESTE teléfono; y, practicando, el teléfono que practica (en la computadora es la consola).
+  const puedeControlRemoto = practica ? enTelefono : canControlLive && !!(liveEventId || liveLibre) && (!llevoLaTransmision || enTelefono);
   useEffect(() => { if (!puedeControlRemoto) setControlRemotoAbierto(false); }, [puedeControlRemoto]);
+  // Los botones "EN VIVO" de la app: quien controla va a su mando (consola o control); los demás, al culto que está en vivo.
+  const verEnVivo = () => {
+    if (!enTelefono || puedeControlRemoto) irAlMando();
+    else if (liveEventId) goToEvent(liveEventId);
+  };
+  // En el teléfono, iniciar primero pregunta "¿Dónde lo quieres ver?" (DondeVerlo.jsx); en la computadora empieza de una vez.
+  const iniciarCulto = (eventId) => { if (enTelefono) setDondeVerlo({ eventId }); else startEvent(eventId); };
+  const iniciarLibre = () => { if (liveLibre) verEnVivo(); else if (enTelefono) setDondeVerlo({ libre: true }); else startFreeEvent(); };
+  // ¿Ya hay una pantalla abierta? Solo lo pregunta el teléfono (en la computadora lo pregunta la consola, con el mismo canal).
+  const hayPantalla = useHayPantalla(myIglesiaId, enTelefono && !practica && (!!dondeVerlo || llevoLaTransmision));
+  // El control del teléfono, según si lleva el culto, si practica o si mueve lo que transmite otro equipo.
+  const controlDelTelefono = () => {
+    const remoto = !llevoLaTransmision && !practica;
+    const alAire = remoto ? slideAlAireRemoto : (fijada || current) || null;
+    const hay = (dir) => {
+      const r = queSigue({ dir, current, paso: pasoDiseno, navIdx: adHoc ? adHocIdx : activeIdx, totalSuelto: adHoc ? adHocSlides.length : null });
+      return r.tipo === "ir" ? !!(adHoc ? adHocSlides : slides)[r.indice] : r.tipo !== "nada";
+    };
+    // El video en el teléfono suena solo si no hay otra pantalla que ya lo esté sonando.
+    const videoAqui = remoto ? alAire?.video : controlVideo;
+    const enGrande = alAire && videoAqui && esVideoSolo(alAire) ? { ...alAire, video: { ...videoAqui, sonido: !remoto && hayPantalla !== true && videoAqui.sonido } } : null;
+    const itemAlAire = remoto ? null : itemDeDiapositiva(liveEvent?.serviceOrder, alAire);
+    const cancion = itemAlAire?.type === "cancion" ? library.find((c) => c.id === itemAlAire.songId) : null;
+    return (
+      <ControlRemoto
+        modo={practica ? "practica" : remoto ? "remoto" : "llevo"} evento={liveEvent} slideAlAire={alAire} negro={remoto ? negroRemoto : blanked}
+        siguiente={next || null} hayMas={hay(1)} hayAntes={hay(-1)} slides={slides} library={library} liveStyle={liveStyle}
+        suelto={adHoc?.label || null} hayPantalla={hayPantalla} aviso={avisoRemoto ? `${avisoRemoto.nombre} · ${TEXTO_ACCION[avisoRemoto.accion]}` : null}
+        enGrande={controlEnGrande} onEnGrande={setControlEnGrande} slideEnGrande={enGrande}
+        onEstadoVideo={remoto ? null : (e) => setEstadoVideoPantalla({ ...e, recibido: Date.now() })}
+        video={!remoto && controlVideo ? <ControlesVideo grande control={controlVideo} estado={estadoVideoPantalla} onAccion={controlarVideo} url={alAire?.videoUrl || ""} /> : null}
+        sonido={remoto ? null : <>
+          {cancion && pistaDeCancion(cancion) && tiene(planIglesia, "audio_culto") && <TarjetaPista key={itemAlAire.id} cancion={cancion} itemId={itemAlAire.id} onGuardarPista={guardarPistaCancion} />}
+          <ReproductorAudio />
+        </>}
+        onOrden={remoto ? null : ejecutarOrden} onCancion={remoto ? null : proyectarCancionAqui} onVolverAlOrden={remoto ? null : exitAdHoc}
+        onTomarControl={remoto ? tomarControl : null}
+        onPantallas={llevoLaTransmision ? () => setDondeVerlo({ yaEmpezo: true }) : null}
+        onTerminar={llevoLaTransmision ? () => { endEvent(); showToast("Listo: el culto terminó y la pantalla se apagó.", "info"); } : null}
+        onProyectarDeVerdad={practica && canStartLive ? () => { const eventId = practica.eventId; salirPractica(); setDondeVerlo({ eventId }); } : null}
+        onCerrar={() => {
+          setControlEnGrande(false);
+          if (practica) { salirPractica(); return; }
+          setControlRemotoAbierto(false);
+          if (llevoLaTransmision) showToast("El culto sigue al aire. Para volver al control, toca EN VIVO arriba.", "info");
+        }} />
+    );
+  };
+  // Las diapositivas de un culto que todavía no está al aire (la vista previa del primer Inicio, ver PrimerCulto.jsx).
+  const slidesDeCulto = (ev) => (ev ? armarSuelto(buildSlides(ev.serviceOrder || [], library)) : []);
   const hayEnVivo = !!liveEventId || liveLibre;
   useEffect(() => {
     if (!transmitiendoAqui) return undefined;
@@ -2612,7 +2819,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
 
   // Pestañas de la barra de abajo (una sola lista: la usan la barra y el deslizar de lado).
   const pestanasNav = [["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["finanzas", "Finanzas", Wallet], ["asistente", "Asistente", MessageCircle], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
-    .filter(([val]) => !isCompact || (val !== "envivo" && val !== "proyeccion")) // Control en vivo/Proyección son de escritorio: en celular no aparecen
+    .filter(([val]) => !enTelefono || (val !== "envivo" && val !== "proyeccion")) // Control en vivo/Proyección son de escritorio: en el teléfono (de pie o acostado) no aparecen
     .filter(([val]) => val !== "finanzas" || (nameOverride && !roleOverride && !!finanzasEstado?.veo) || (!nameOverride && !roleOverride && (!!finanzasEstado?.veo || !!finanzasEstado?.parcial))) // En "Ver como" sale solo una nota de qué vería esa persona (FinanzasVerComo). Finanzas: el fundador y quienes él designe (nunca en "Ver como": los datos serían los del admin real); el líder de un grupo con caja y el encargado de una venta ven solo lo suyo (lib/finanzas.js)
     .filter(([val]) => val !== "ministerios" || canSeeGrupos) // Grupos: solo admins o quien lidera al menos uno
     .filter(([val]) => val !== "canciones" || canSeeCanciones) // Canciones: solo admins, músicos o rol con "ver_canciones"
@@ -2771,7 +2978,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (tab === "envivo" && liveEvent && !isCompact) return C.envivo;
     return null;
   })();
-  const tourPendiente = claveTourParaPantalla && !tutorialesVistos.has(claveTourParaPantalla) ? claveTourParaPantalla : null;
+  // Una sola guía en el teléfono (Eldin, 2026-12-22): a quien acaba de crear su iglesia ya lo lleva de la mano la tarjeta
+  // de su primer culto (PrimerCulto.jsx), así que los recorridos no se le abren encima. Ajustes → ver el tutorial sí los abre.
+  const [tutorialPedido, setTutorialPedido] = useState(false);
+  const iglesiaNueva = !planIglesia || !!planIglesia.en_prueba || !!planIglesia.prueba_terminada; // mientras no se sabe el plan, se espera
+  const sinRecorridos = enTelefono && realIsAdmin && iglesiaNueva && !tutorialPedido;
+  const tourPendiente = claveTourParaPantalla && !sinRecorridos && !tutorialesVistos.has(claveTourParaPantalla) ? claveTourParaPantalla : null;
   // Espera a que la pantalla termine de entrar (animación screen-enter), y a que no esté encima el
   // aviso obligatorio de "cargos sin confirmar", ni la simulación de identidad de Ajustes.
   useEffect(() => {
@@ -2808,7 +3020,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   };
   const verTutorialDeNuevo = () => {
     setTutorialesVistos(new Set());
-    setTourActivo(null);
+    setTourActivo(null); setTutorialPedido(true);
     setTab("inicio"); setSelectedEventId(null); setOpenSong(null); setSelectedMinistryId(null);
     reiniciarTutoriales().catch((err) => notifyError("No se pudo reiniciar el tutorial", err));
   };
@@ -2922,8 +3134,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         </div>
       )}
 
-      {/* Prueba gratis de 14 días: barra arriba con los días que quedan (solo administradores). */}
-      {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && <BarraPrueba />}
+      {/* Prueba gratis de 14 días: barra arriba con los días que quedan (solo administradores). En el teléfono los días van
+          en el encabezado (PastillaPrueba): la barra se comía espacio en todas las pantallas (Eldin, 2026-12-22). */}
+      {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && !isCompact && <BarraPrueba />}
       {/* Reto de diciembre (Eldin, 2026-12-16): barra con lo que van logrando; abre el paso a paso. */}
       {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && <BarraReto onAbrir={() => setRetoAbierto(true)} />}
       {retoAbierto && (
@@ -2933,7 +3146,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             invitar: realIsAdmin && onGoToUsuarios ? onGoToUsuarios : null,
             grupos: () => setTab("ministerios"),
             eventos: () => setTab("eventos"),
-            transmitir: canStartLive ? () => setTab("envivo") : null,
+            transmitir: canStartLive ? () => (hayEnVivo ? verEnVivo() : setTab("eventos")) : null,
           }} />
       )}
 
@@ -2957,7 +3170,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           {usingCachedData
             ? "Sin conexión — mostrando la última versión guardada en este dispositivo. Los cambios no se guardarán hasta que vuelva el internet."
             : (liveEventId || liveLibre) && esteEquipo
-              ? "Sin internet — la proyección en esta computadora sigue funcionando. Se sincroniza sola cuando vuelva la señal."
+              ? (enTelefono ? "Sin internet — la pantalla sigue con lo último que recibió y se pone al día sola cuando vuelva la señal." : "Sin internet — la proyección en esta computadora sigue funcionando. Se sincroniza sola cuando vuelva la señal.")
               : "Sin conexión a internet — sigue usando la app con normalidad, se sincronizará sola apenas vuelva la señal."}
         </div>
       )}
@@ -3005,9 +3218,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           index.css) — así el navy del header llega hasta el borde físico de la pantalla, detrás del
           notch/la muesca, en vez de dejar una franja sin pintar ahí (que en modo oscuro de iOS se veía
           negra en vez de fundirse con la app). */}
-      <div style={{ background: "var(--wf-brand-primary)", padding: "calc(16px + env(safe-area-inset-top)) 20px 26px", borderRadius: "0 0 28px 28px", position: "relative", overflow: "hidden", display: editandoCancion ? "none" : undefined }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", position: "relative", zIndex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+      <div style={{ background: "var(--wf-brand-primary)", padding: isCompact ? "calc(11px + env(safe-area-inset-top)) 16px 15px" : "calc(16px + env(safe-area-inset-top)) 20px 26px", borderRadius: isCompact ? "0 0 24px 24px" : "0 0 28px 28px", position: "relative", overflow: "hidden", display: editandoCancion ? "none" : undefined }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, position: "relative", zIndex: 1 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
             {/* Fondo blanco detrás del logo (el ícono ya trae su propio fondo blanco, pero el círculo
                 asegura que se vea igual sobre el header azul marino) — sin zoom (contain, no cover) para
                 que se vea el logo COMPLETO (antes se recortaba la "J" de "Jesús" al hacerle zoom). El
@@ -3016,17 +3229,18 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--wf-card)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
               <AppLogo width={32} logoUrl={myIglesia.logoUrl} />
             </div>
-            <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 19, fontWeight: 600, color: "var(--wf-on-brand-primary)" }}>WorshipFlow</span>
+            <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 19, fontWeight: 600, color: "var(--wf-on-brand-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>WorshipFlow</span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             {liveEvent && (
-              <button onClick={() => setTab("envivo")} style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 20, padding: "4px 10px", cursor: "pointer" }}>
-                <span className="live-dot" style={{ width: 7, height: 7, borderRadius: "50%", background: "#F0704A" }} />
-                <span style={{ fontSize: 11, fontWeight: 700, color: "#FFD9C7" }}>EN VIVO</span>
+              <button onClick={verEnVivo} aria-label={enPractica ? "Volver a la práctica" : "Ir al culto en vivo"} style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 20, padding: isCompact ? "0 13px" : "4px 10px", height: isCompact ? 40 : undefined, cursor: "pointer", fontFamily: "inherit" }}>
+                <span className="live-dot" style={{ width: 7, height: 7, borderRadius: "50%", background: enPractica ? "#5CD6A9" : "#F0704A" }} />
+                <span style={{ fontSize: isCompact ? 12.5 : 11, fontWeight: 700, color: enPractica ? "#C9F2E4" : "#FFD9C7" }}>{enPractica ? "PRÁCTICA" : "EN VIVO"}</span>
               </button>
             )}
-            <button data-tour="campana" onClick={() => setShowNotifications(true)} title="Notificaciones" style={{ position: "relative", width: 32, height: 32, borderRadius: "50%", background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <Bell size={15} color="#fff" />
+            {isCompact && !liveEvent && !verBarraBeneficio && <PastillaPrueba />}
+            <button data-tour="campana" onClick={() => setShowNotifications(true)} title="Notificaciones" aria-label="Notificaciones" style={{ position: "relative", width: isCompact ? 40 : 32, height: isCompact ? 40 : 32, borderRadius: "50%", background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, padding: 0 }}>
+              <Bell size={isCompact ? 18 : 15} color="#fff" />
               {unreadCount > 0 && (
                 <span style={{ position: "absolute", top: -3, right: -3, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontSize: 9, fontWeight: 800, borderRadius: 12, minWidth: 14, height: 14, lineHeight: "14px", textAlign: "center", padding: "0 2px" }}>{unreadCount > 9 ? "9+" : unreadCount}</span>
               )}
@@ -3036,6 +3250,25 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       </div>
 
       {tourActivo && pasosTour && <Tour key={tourActivo} pasos={pasosTour} onTerminar={terminarTour} />}
+
+      {/* El control del teléfono vive fuera de las pestañas: no se cierra ni se arma de nuevo al cambiar de una a otra. */}
+      {controlRemotoAbierto && puedeControlRemoto && controlDelTelefono()}
+      {dondeVerlo && (
+        <DondeVerlo hayPantalla={hayPantalla} enVivo={!!dondeVerlo.yaEmpezo}
+          onEmpezar={({ enGrande = false } = {}) => { setControlEnGrande(enGrande); return dondeVerlo.libre ? startFreeEvent() : startEvent(dondeVerlo.eventId); }}
+          onEnGrande={() => setControlEnGrande(true)} onMasPantallas={() => setPantallasAbiertas(true)}
+          onPracticar={dondeVerlo.eventId && !dondeVerlo.yaEmpezo ? () => empezarPractica(dondeVerlo.eventId) : null}
+          onComputadora={() => setEnComputadora(events.find((e) => e.id === dondeVerlo.eventId)?.title || "")}
+          onCerrar={() => setDondeVerlo(null)} />
+      )}
+      {pantallasAbiertas && <PantallaOtroEquipo iglesiaId={myIglesiaId} slug={myIglesia?.slug || null} onCerrar={() => setPantallasAbiertas(false)} />}
+      {enComputadora !== null && <AbrirEnComputadora correo={perfil?.email || ""} queAbrir={enComputadora ? `“${enComputadora}” en Eventos` : ""} onClose={() => setEnComputadora(null)} />}
+      {/* En la computadora que transmite: quién movió las diapositivas desde su celular (en el teléfono lo dice el control). */}
+      {avisoRemoto && llevoLaTransmision && !enTelefono && (
+        <div role="status" style={{ position: "fixed", right: 16, bottom: 16, zIndex: 9500, background: "#16324F", color: "#fff", borderRadius: 14, padding: "10px 14px", fontSize: 13, fontWeight: 600, boxShadow: "0 8px 24px rgba(0,0,0,0.25)", display: "flex", alignItems: "center", gap: 8 }}>
+          <span aria-hidden>📱</span> {avisoRemoto.nombre}{avisoRemoto.predicador ? " (predicador)" : ""} · {TEXTO_ACCION[avisoRemoto.accion]}
+        </div>
+      )}
 
       {showNotifications && (
         <ModalShell title="Notificaciones" icon={Bell} color="var(--wf-brand-accent)" onClose={() => setShowNotifications(false)}>
@@ -3073,7 +3306,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       <div key={tab} className={entradaPestana ? `song-slide-in-${entradaPestana}` : undefined} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setEntradaPestana(null); }}
         style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "inicio" && (
-        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={() => setTab("envivo")} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? () => setControlRemotoAbierto(true) : null} onProbarProyeccion={canStartLive ? probarProyeccion : null}
+        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={verEnVivo} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? irAlMando : null} llevoDesdeAqui={enTelefono && llevoLaTransmision} onProbarProyeccion={canStartLive && !enTelefono ? probarProyeccion : null}
+          onProyectar={canStartLive ? iniciarCulto : null} eligiendoDonde={!!dondeVerlo} slidesDeCulto={slidesDeCulto} liveStyle={liveStyle}
           preparar={realIsAdmin && !nameOverride && !roleOverride && planIglesia?.en_prueba ? {
             iglesiaId: perfil?.iglesia_id, miCorreo: perfil?.email || "",
             onBuscarInternet: () => setBuscandoWeb(true), onImportar: () => setImportandoPdf(true),
@@ -3091,16 +3325,6 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       {tab === "finanzas" && nameOverride && !roleOverride && finanzasEstado?.veo && (
         <FinanzasVerComo key={myUserId} persona={myUserId} nombre={myName} fundadorId={finanzasEstado.fundador} grupos={ministries} />
       )}
-      {controlRemotoAbierto && puedeControlRemoto && (
-        <ControlRemoto evento={liveEvent} slideAlAire={slideAlAireRemoto} negro={negroRemoto} library={library} onCerrar={() => setControlRemotoAbierto(false)} />
-      )}
-      {/* En la computadora que transmite: quién movió las diapositivas desde su celular. */}
-      {avisoRemoto && llevoLaTransmision && (
-        <div role="status" style={{ position: "fixed", right: 16, bottom: 16, zIndex: 9500, background: "#16324F", color: "#fff", borderRadius: 14, padding: "10px 14px", fontSize: 13, fontWeight: 600, boxShadow: "0 8px 24px rgba(0,0,0,0.25)", display: "flex", alignItems: "center", gap: 8 }}>
-          <span aria-hidden>📱</span> {avisoRemoto.nombre}{avisoRemoto.predicador ? " (predicador)" : ""} · {TEXTO_ACCION[avisoRemoto.accion]}
-        </div>
-      )}
-
       {tab === "ajustes" && (
         <SettingsView
           realIsAdmin={realIsAdmin}
@@ -3298,7 +3522,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {tab === "eventos" && !selectedEvent && (
-        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={setSelectedEventId} onCreate={createEvent} onPublicarVarias={createEventsBatch} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={startFreeEvent} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} />
+        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={setSelectedEventId} onCreate={createEvent} onPublicarVarias={createEventsBatch} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={iniciarLibre} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} />
       )}
 
       {tab === "eventos" && selectedEvent && !openSong && (
@@ -3313,9 +3537,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           onBack={() => window.history.back()}
           isDraftFromTemplate={selectedEvent.id === draftFromTemplateId}
           onPublish={() => { setDraftFromTemplateId(null); window.history.back(); }}
-          onStart={() => startEvent(selectedEvent.id)} onPracticar={() => empezarPractica(selectedEvent.id)}
-          onTransmitirDemo={esCultoDemo(selectedEvent) ? () => { tourConsolaDemoRef.current = true; startEvent(selectedEvent.id); } : null}
-          onInvitarEquipo={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : null} onGoLive={() => setTab("envivo")} onDelete={deleteEvent} onDuplicar={duplicarEvento}
+          onStart={() => iniciarCulto(selectedEvent.id)} onPracticar={() => empezarPractica(selectedEvent.id)} guiaEnInicio={enTelefono && realIsAdmin && !!planIglesia?.en_prueba}
+          onTransmitirDemo={esCultoDemo(selectedEvent) && !enTelefono ? () => { tourConsolaDemoRef.current = true; startEvent(selectedEvent.id); } : null}
+          onInvitarEquipo={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : null} onGoLive={verEnVivo} onDelete={deleteEvent} onDuplicar={duplicarEvento}
           onAddSong={addSong} onCrearCancion={puedeGestionarCanciones ? crearCancionEnSetlist : null} onAddSeccion={addSeccion}
           eventosParaCopiar={realEvents} onCopiarCantos={(items) => items.forEach((it) => addSong(it.songId, null, it))}
           repertorios={repertorios} repertoriosBloqueados={!tiene(planIglesia, "repertorios")} onAgregarRepertorio={(ids, rep) => { ids.forEach((id) => { const it = itemDeRepertorio(rep, id); addSong(id, null, Object.keys(it).length ? it : null); }); }}
@@ -3354,16 +3578,15 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           bloqueado={bosquejoBloqueado} soloLectura={bosquejoSoloLectura}
           onEliminar={puedeEliminarBosquejo(bloqueBosquejo) ? borrarBosquejo : null}
           vivo={{
-            serviceOrder: selectedEvent.serviceOrder || [], bloqueId: bloqueBosquejo.id, enVivo: liveEventId === selectedEvent.id, slideAlAire: slideAlAireRemoto,
+            serviceOrder: selectedEvent.serviceOrder || [], bloqueId: bloqueBosquejo.id, enVivo: liveEventId === selectedEvent.id, slideAlAire: llevoLaTransmision && (fijada || current) ? { ...(fijada || current), escenario } : slideAlAireRemoto,
             // Control remoto desde el Modo Predicar: el predicador asignado manda con su bloque (la base solo
-            // le deja avanzar/retroceder); Multimedia, sin bloque. Quien lleva la transmisión no lo necesita.
-            control: liveEventId === selectedEvent.id && !llevoLaTransmision
-              ? ((bloqueBosquejo.encargados || []).some((m) => m.usuarioId === userId) ? { bloqueId: bloqueBosquejo.id } : canControlLive ? { bloqueId: null } : null)
-              : null,
+            // le deja avanzar/retroceder); Multimedia, sin bloque. Si este mismo equipo lleva el culto (2026-12-22: quien
+            // predica puede llevarlo desde su teléfono), los botones hacen el cambio aquí mismo.
+            control: liveEventId !== selectedEvent.id ? null
+              : llevoLaTransmision ? { bloqueId: null, ejecutar: ejecutarOrden }
+              : (bloqueBosquejo.encargados || []).some((m) => m.usuarioId === userId) ? { bloqueId: bloqueBosquejo.id } : canControlLive ? { bloqueId: null } : null,
             // Si no hay botones de Pantalla, se dice por qué (2026-11-13: no salían y no se sabía la razón).
-            sinControl: liveEventId !== selectedEvent.id ? null
-              : llevoLaTransmision ? "Este equipo es el que transmite: aquí se pasan las diapositivas desde la consola En vivo. Para usar el celular como control, la transmisión tiene que estar iniciada desde la computadora."
-              : "Para pasar tus diapositivas desde aquí, pide que te asignen como encargado del bloque de Predicación.",
+            sinControl: liveEventId === selectedEvent.id ? "Para pasar tus diapositivas desde aquí, pide que te asignen como encargado del bloque de Predicación." : null,
           }}
           onGuardar={guardarBorradorBosquejo} onEnviar={enviarBosquejo}
           onClose={() => setBosquejoAbierto(null)}
@@ -3497,7 +3720,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         <div style={{ width: "100%", flex: 1, minHeight: 0, display: "flex" }}>
           <MultimediaControl
             key={liveEvent.id || "libre"} eventoId={liveEvent.id || null}
-            myIglesiaId={myIglesiaId} palabrasPorParte={palabrasPorParte} iglesiaNombre={myIglesia.nombre} usuarioId={userId} avanceRemotoRef={avanceRemotoRef} onGuardarPista={guardarPistaCancion}
+            myIglesiaId={myIglesiaId} palabrasPorParte={palabrasPorParte} iglesiaNombre={myIglesia.nombre} usuarioId={userId} onGuardarPista={guardarPistaCancion}
             pasoDiseno={pasoDiseno} setPasoDiseno={setPasoDiseno}
             eventTitle={liveEvent.title} serviceOrder={liveEvent.serviceOrder || []} isFreeSession={liveLibre} library={library} slides={slides} activeIdx={activeIdx} adHocIdx={adHocIdx}
             goto={siMando(goto)} gotoPlanSlide={siMando(gotoPlanSlide)} blanked={blanked} setBlanked={siMando(setBlanked)} current={current} next={next}

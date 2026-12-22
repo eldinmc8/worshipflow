@@ -64,10 +64,10 @@ export function pasosBienvenida({ esAdmin, puedeGestionarEventos, puedeGestionar
       lista: [
         "Carga tus canciones.",
         "Arma tu culto (ya tienes un Culto de ejemplo para empezar).",
-        "Ábrelo en la computadora de la iglesia, la del proyector o el televisor.",
-        "Proyéctalo y pasa las diapositivas, también desde tu celular.",
+        "Proyéctalo en la computadora de la iglesia o, solo con tu teléfono, en una Smart TV.",
+        "Pasa las diapositivas desde tu celular.",
       ],
-      texto: "Lo tienes en Inicio, en \"Prepara tu próximo culto\". Puedes repetir este recorrido desde Ajustes.",
+      texto: "Lo tienes en Inicio. Puedes repetir este recorrido desde Ajustes.",
       boton: "¡Empezar!",
     });
   } else {

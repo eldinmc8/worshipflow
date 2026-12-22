@@ -357,7 +357,9 @@ export default function AuthGate() {
         session={session}
         abrirCrear={!!pedidoCrearIglesia}
         codigoInicial={pedidoCrearIglesia?.codigo || ""}
-        onCreada={() => { esperabaAprobacion.current = true; setReintento((n) => n + 1); }} // sigue en "Creando…" hasta que llega su perfil
+        // Sigue en "Creando…" hasta que llega su perfil. Entra directo a la app: el permiso de notificaciones ya no es lo
+        // primero que ve quien crea su iglesia, se le pide en Inicio cuando ya proyectó (Eldin, 2026-12-22).
+        onCreada={() => setReintento((n) => n + 1)}
         onSalir={() => {
           setSinIglesia(false);
           // Descarta la cuenta que Google acaba de crear en Auth (ver descartar-acceso-no-invitado) — si no, un

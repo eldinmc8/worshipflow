@@ -44,7 +44,9 @@ export function cultoAPreparar(events = [], propias = [], hoy = todayLocal()) {
 }
 
 // Los 4 pasos, en orden. esComputadora: este equipo es la computadora (ahí el paso 3 ya está hecho).
-export function pasosPrepararCulto({ library = [], events = [], esComputadora = false, recordado = {}, enVivo = false, hoy = todayLocal() }) {
+// telefonoProyecta (2026-12-22): el teléfono también puede llevar el culto, así que abrirlo en la computadora deja de
+// ser un paso obligado.
+export function pasosPrepararCulto({ library = [], events = [], esComputadora = false, telefonoProyecta = false, recordado = {}, enVivo = false, hoy = todayLocal() }) {
   const propias = cancionesPropias(library, events);
   const { evento, listo } = cultoAPreparar(events, propias, hoy);
   const n = propias.length;
@@ -58,7 +60,7 @@ export function pasosPrepararCulto({ library = [], events = [], esComputadora = 
       { clave: "computadora", titulo: "Ábrelo en la computadora de la iglesia", hecho: !!(esComputadora || recordado.computadora),
         detalle: esComputadora ? "Ya estás en una computadora" : "La que está conectada al proyector o al televisor" },
       { clave: "proyectar", titulo: "Proyéctalo en la pantalla", hecho: !!(enVivo || recordado.proyecto),
-        detalle: "Inicia el culto y pasa las diapositivas, también desde el celular" },
-    ],
+        detalle: telefonoProyecta ? "En una Smart TV o en la computadora de la iglesia" : "Inicia el culto y pasa las diapositivas, también desde el celular" },
+    ].filter((p) => !(telefonoProyecta && p.clave === "computadora")),
   };
 }

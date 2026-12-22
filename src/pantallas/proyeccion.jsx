@@ -40,7 +40,10 @@ export function colorLegibleAnimada(color) {
 // onEstadoVideo: solo la pantalla de proyección real — reporta a la consola cómo va el video (ver VideoProyectado).
 // transicion: si lo nuevo entra con la transición elegida (ver lib/transiciones.js). Por defecto solo en
 // la pantalla real; la consola la enciende también en su vista "Al aire" (no en las miniaturas).
-export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloCompleto, compactHeight, thumbnail, onEstadoVideo = null, transicion = !thumbnail, aviso = !thumbnail }) {
+export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloCompleto, compactHeight, thumbnail, onEstadoVideo = null, transicion = !thumbnail, aviso = !thumbnail, limpia = false }) {
+  // limpia (2026-12-22): la miniatura tal como se ve en la pantalla, sin los letreros de la consola (el control del
+  // teléfono y la primera pantalla de una iglesia nueva).
+  const letreros = thumbnail && !limpia;
   // Versículos con su propio estilo (sin letra animada); el resto con el de las canciones. Ver lib/estiloBiblia.js.
   const liveStyle = estiloParaDiapositiva(estiloCompleto, slide);
   const font = LIVE_FONTS[liveStyle?.font || "elegante"];
@@ -230,7 +233,7 @@ export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloComple
           previa del propio operador (thumbnail) -- útiles ahí para ubicarse entre los paneles del
           control, pero de la pantalla real que ve la congregación se quitan: solo debe verse el
           contenido en sí, sin nada de chrome encima (pedido de Eldin, 2026-10-04). */}
-      {thumbnail && <div style={{ position: "absolute", top: 18, left: 22, display: "flex", alignItems: "center", gap: 6, color: "#5B6472", fontSize: 11, fontWeight: 700, letterSpacing: 1, zIndex: 2 }}><Radio size={12} /> PANTALLA DE PROYECCIÓN</div>}
+      {letreros && <div style={{ position: "absolute", top: 18, left: 22, display: "flex", alignItems: "center", gap: 6, color: "#5B6472", fontSize: 11, fontWeight: 700, letterSpacing: 1, zIndex: 2 }}><Radio size={12} /> PANTALLA DE PROYECCIÓN</div>}
       {/* El fondo (video/imagen propios, o el de la slide) se renderiza SIEMPRE, incluso con "Pantalla
           en negro" -- antes vivía adentro del bloque de abajo (solo cuando NO estaba en negro), así que
           "pantalla en negro" con un video de fondo se veía como negro sólido de verdad (el <video> ni
@@ -263,7 +266,7 @@ export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloComple
           {!videoSrc && !fondoAnimado && !fondoMov && !colorPropio && <div className="spotlight-glow" style={{ position: "absolute", width: thumbnail ? 140 : 420, height: thumbnail ? 140 : 420, borderRadius: "50%", background: `radial-gradient(circle, ${TYPE_META[slide.type].color}22 0%, transparent 70%)` }} />}
           {slide.type === "cancion" && (
             <>
-              {thumbnail && <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: 1, color: "var(--wf-brand-accent)", marginBottom: 6, zIndex: 1 }}>{slide.blockLabel.toUpperCase()}</div>}
+              {letreros && <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: 1, color: "var(--wf-brand-accent)", marginBottom: 6, zIndex: 1 }}>{slide.blockLabel.toUpperCase()}</div>}
               {/* "Cita destacada": una comilla grande y translúcida detrás del texto -- a diferencia de
                   los demás diseños, este no cambia el estilo de ninguna línea (ver cancionLineStyles),
                   solo agrega este adorno detrás. */}
@@ -309,7 +312,7 @@ export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloComple
                   </div>
                 );
               })()}
-              {thumbnail && <div style={{ position: "absolute", bottom: 18, display: "flex", alignItems: "center", gap: 8, color: "#5B6472", fontSize: 12, zIndex: 1 }}><Music size={12} /> {slide.songTitle}</div>}
+              {letreros && <div style={{ position: "absolute", bottom: 18, display: "flex", alignItems: "center", gap: 8, color: "#5B6472", fontSize: 12, zIndex: 1 }}><Music size={12} /> {slide.songTitle}</div>}
             </>
           )}
           {slide.type === "biblia" && (
@@ -380,7 +383,7 @@ export function ProjectionPanel({ slide, blanked, split, liveStyle: estiloComple
               <AutoFitText
                 lines={[...arriba, ...abajo]}
                 lineStyles={abajo.length ? [...arriba.map(() => ({})), ...abajo.map((_, i) => estiloAbajo(i))] : undefined}
-                targetRatio={slideRatio * escalaArriba} minPx={thumbnail ? (abajo.length ? 5 : 8) : (abajo.length ? 12 : 16)} maxPx={Math.round((thumbnail ? 30 : 130) * escalaArriba)} maxWidth="90%" {...ubicacion}
+                targetRatio={slideRatio * escalaArriba} minPx={thumbnail ? (abajo.length ? 5 : 8) : (abajo.length ? 12 : 16)} maxPx={Math.round((letreros ? 30 : thumbnail ? 60 : 130) * escalaArriba)} maxWidth="90%" {...ubicacion}
                 style={{ fontFamily: font.family, fontWeight: Math.max(font.weight, 600), textTransform: font.transform, letterSpacing: espaciadoLetras, fontStyle: font.italic ? "italic" : "normal", textAlign: alineacion.text, lineHeight: liveStyle?.interlineado ?? undefined, textShadow: sombraTexto, color: textColor }}
               />
             </div>

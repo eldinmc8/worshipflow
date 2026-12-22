@@ -1,16 +1,17 @@
 import { supabase } from "./supabaseClient.js";
-import { perteneceA } from "./escenario.js";
+import { perteneceA, abreviarParte } from "./escenario.js";
 
 // Control remoto de las diapositivas desde el celular (pedido de Eldin, 2026-11-13).
 //
 // El celular manda ÓRDENES (tabla comandos_en_vivo, ver la migración 20261118000000_control_remoto.sql)
-// y la computadora que lleva la transmisión las recibe por Realtime y las ejecuta como si hubieran tocado
-// su teclado. Dos formas de usarlo:
+// y el equipo que lleva la transmisión (la computadora o, desde 2026-12-22, un teléfono) las recibe por Realtime y
+// las ejecuta como si hubieran tocado su teclado. El teléfono que LLEVA el culto no manda órdenes: ejecuta las suyas
+// ahí mismo, con este mismo resolverComando. Dos formas de usarlo:
 //  * Multimedia desde su celular: siguiente, anterior, pantalla en negro, ir a una parte del culto y
 //    proyectar un versículo de la Biblia buscado en el celular (orden "biblia", 2026-11-13).
 //  * El predicador desde el Modo Predicar: siguiente y anterior, solo dentro de SU bosquejo mientras
 //    está al aire (la base revisa que predique en ese bloque; la computadora, que esté al aire).
-// Nunca se inicia ni se termina la transmisión desde aquí.
+// Con una orden nunca se inicia ni se termina la transmisión.
 
 export const ACCIONES = ["siguiente", "anterior", "negro", "ir_item", "biblia"];
 
@@ -52,30 +53,51 @@ export async function mandarComando({ accion, itemId = null, bloqueId = null, da
 // la tabla cada REVISAR_MS por si Realtime no entrega (conexión que se cayó y volvió, pestaña en segundo
 // plano, aviso perdido). Cada orden se ejecuta una sola vez, por el camino que llegue primero. Las que
 // ya estaban en la tabla al empezar a escuchar no se ejecutan: una orden vieja no debe mover nada.
+//
+// siDurmio "saltar" (el teléfono que lleva el culto, 2026-12-22): un teléfono con la pantalla apagada deja de
+// revisar; al despertar no debe hacer de golpe los ocho "Siguiente" que alguien tocó mientras tanto desde otro
+// celular. Si este equipo estuvo más de DORMIDO_MS sin moverse, las órdenes de ese rato se dan por vistas sin
+// hacerlas; una recién tocada sí se hace.
 export const REVISAR_MS = 1500;
-export function suscribirComandos(iglesiaId, onComando) {
+export const DORMIDO_MS = 10000;
+const POR_REVISION = 20;
+export function suscribirComandos(iglesiaId, onComando, { siDurmio = "hacer", ahora = () => Date.now() } = {}) {
   const vistos = new Set();
   let desde = null; // creado_at de la última orden conocida
   let listo = false; let vivo = true; let revisando = false;
+  let ultimoLatido = ahora(); let durmio = false;
+  const latir = () => {
+    const t = ahora();
+    if (siDurmio === "saltar" && t - ultimoLatido > DORMIDO_MS) durmio = true;
+    ultimoLatido = t;
+  };
   const entregar = (cmd) => {
     if (!vivo || !cmd?.id || vistos.has(cmd.id)) return;
+    latir();
     vistos.add(cmd.id);
     if (!desde || cmd.creado_at > desde) desde = cmd.creado_at;
+    if (durmio && ahora() - Date.parse(cmd.creado_at) > DORMIDO_MS) return; // la tocaron mientras dormía
     onComando(cmd);
   };
   const revisar = async () => {
-    if (!vivo || revisando) return;
+    if (!vivo) return;
+    latir();
+    if (revisando) return;
     revisando = true;
+    const venia = durmio;
     try {
       if (!listo) {
         // Punto de partida: la orden más reciente que ya existía (no se ejecuta).
         const { data, error } = await supabase.from("comandos_en_vivo").select("id, creado_at").eq("iglesia_id", iglesiaId).order("creado_at", { ascending: false }).limit(1);
         if (!error) { listo = true; if (data?.[0]) { vistos.add(data[0].id); if (!desde || data[0].creado_at > desde) desde = data[0].creado_at; } }
       } else {
-        let q = supabase.from("comandos_en_vivo").select("*").eq("iglesia_id", iglesiaId).order("creado_at", { ascending: true }).limit(20);
+        let q = supabase.from("comandos_en_vivo").select("*").eq("iglesia_id", iglesiaId).order("creado_at", { ascending: true }).limit(POR_REVISION);
         if (desde) q = q.gte("creado_at", desde);
         const { data, error } = await q;
-        if (!error) (data || []).forEach(entregar);
+        if (!error) {
+          (data || []).forEach(entregar);
+          if (venia && (data || []).length < POR_REVISION) durmio = false; // ya está al día
+        }
       }
     } catch { /* sin internet: se vuelve a intentar en la siguiente revisión */ }
     revisando = false;
@@ -94,6 +116,25 @@ export function itemDeDiapositiva(serviceOrder, slide) {
   if (!slide) return null;
   return (serviceOrder || []).find((it) => it.type !== "seccion" && perteneceA(slide, it.id)) || null;
 }
+
+// Las partes de la canción que está al aire (Coro, Estrofa 2…), para saltar a una con un toque. `destino` sirve
+// como item_id de una orden "ir_item": las diapositivas de esa parte se llaman "<id del ítem>-<posición>-<n>".
+export function partesAlAire(serviceOrder, slides, slide) {
+  const item = itemDeDiapositiva(serviceOrder, slide);
+  if (item?.type !== "cancion") return [];
+  const partes = [];
+  (slides || []).forEach((s) => {
+    if (s.type !== "cancion" || !perteneceA(s, item.id)) return;
+    const pos = /^(\d+)-/.exec(String(s.slideId).slice(item.id.length + 1))?.[1];
+    if (pos === undefined) return;
+    const destino = `${item.id}-${pos}`;
+    if (partes.some((p) => p.destino === destino)) return;
+    const nombre = s.sectionLabel || s.blockKey || "";
+    partes.push({ destino, nombre, corto: abreviarParte(nombre), activa: perteneceA(slide, destino) });
+  });
+  return partes;
+}
+
 const delBosquejo = (serviceOrder, slide, bloqueId) => itemDeDiapositiva(serviceOrder, slide)?.bosquejoDe === bloqueId;
 
 // Qué hace la computadora con una orden. Devuelve:
