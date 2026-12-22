@@ -29,12 +29,27 @@ describe("interruptor del aspecto nuevo", () => {
     expect(aspectoNuevo()).toBe(true);
     expect(nombreBotonIniciar()).toBe("Proyectar este culto");
   });
+  it("en un teléfono viene prendido, se puede apagar y se recuerda; en la página web no", () => {
+    const pantalla = vi.spyOn(window, "screen", "get").mockReturnValue({ width: 390, height: 844 });
+    window.matchMedia = () => ({ matches: true });
+    try {
+      iniciarAspecto();
+      expect(aspectoNuevo()).toBe(true);
+      ponerAspectoNuevo(false);
+      iniciarAspecto();
+      expect(aspectoNuevo()).toBe(false);
+      localStorage.clear();
+      window.wfEsWeb = true;
+      iniciarAspecto();
+      expect(aspectoNuevo()).toBe(false);
+    } finally { pantalla.mockRestore(); delete window.matchMedia; delete window.wfEsWeb; }
+  });
   it("?nuevo=no lo quita", () => {
     ponerAspectoNuevo(true);
     abrirEn("/?nuevo=no");
     iniciarAspecto();
     expect(aspectoNuevo()).toBe(false);
-    expect(localStorage.getItem("worshipflow_aspecto")).toBe(null);
+    expect(localStorage.getItem("worshipflow_aspecto")).toBe("anterior");
   });
   it("lo que ya está en pantalla cambia al momento", () => {
     function Letrero() { return <p>{useAspectoNuevo() ? "nuevo" : "de siempre"}</p>; }
@@ -88,6 +103,19 @@ describe("entrada de la app", () => {
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(document.getElementById("wf-apertura")).toBeTruthy();
     rerender(<Carga si={false} />);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(document.getElementById("wf-apertura")).toBe(null);
+  });
+  it("la primera vez, el nombre de la iglesia sale en cuanto se sabe y se queda lo justo para leerlo", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "Date"] });
+    ponerAspectoNuevo(true);
+    const t = ponerTelon();
+    t.innerHTML = '<div><div class="wfa-nombre">WorshipFlow</div></div>';
+    aperturaMontada();
+    recordarApertura({ nombre: "Camino de Luz" });
+    expect(t.querySelector(".wfa-nombre").textContent).toBe("Camino de Luz");
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    expect(document.getElementById("wf-apertura")).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(1500));
     expect(document.getElementById("wf-apertura")).toBe(null);
   });

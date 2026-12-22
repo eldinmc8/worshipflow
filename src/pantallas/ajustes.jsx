@@ -19,6 +19,7 @@ import PrepararSinConexion from "../components/PrepararSinConexion.jsx";
 import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ChangeEmailModal, ZonaHorariaModal, MiWhatsappModal } from "./ventanas.jsx";
 import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { inputStyle, ModalShell, EncabezadoPestana, VolverHero } from "./compartido.jsx";
+import { esTelefono } from "../lib/equipo.js";
 import { nombreBotonIniciar, ponerAspectoNuevo, useAspectoNuevo } from "../lib/aspecto.js";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "../lib/soporte.js";
 import { usePlan, planPorId, diasRestantes, abrirPlanes, tiene, nombrePlanRequerido } from "../lib/planes.js";
@@ -367,13 +368,13 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
         )}
         {seccion === "apariencia" && (
           <>
-          {/* Aspecto nuevo (Eldin, 2026-12-22): escondido, solo le sale al super administrador mientras lo prueba. */}
-          {onGoToPlataforma && (
+          {/* Aspecto nuevo (Eldin, 2026-12-22): en el teléfono todos pueden volver al anterior; en computadora, solo el super admin. */}
+          {(onGoToPlataforma || esTelefono()) && (
             <div style={{ ...tarjeta, display: "flex", alignItems: "center", gap: 12 }}>
               <Sparkles size={nuevo ? 20 : 18} color="var(--wf-brand-accent)" style={{ flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: nuevo ? 16.5 : 14, fontWeight: 700, color: "var(--wf-text)" }}>Aspecto nuevo</div>
-                <div style={{ fontSize: nuevo ? 14 : 12, color: "var(--wf-muted)", marginTop: 1 }}>En prueba. Solo tú lo ves, en este equipo.</div>
+                <div style={{ fontSize: nuevo ? 14 : 12, color: "var(--wf-muted)", marginTop: 1 }}>{esTelefono() ? "Apágalo si prefieres el anterior. Solo cambia en este teléfono." : "En prueba. Solo tú lo ves, en este equipo."}</div>
               </div>
               <button type="button" role="switch" aria-checked={nuevo} aria-label="Aspecto nuevo" onClick={() => ponerAspectoNuevo(!nuevo)}
                 style={{ flexShrink: 0, width: 52, height: 32, borderRadius: 16, border: "none", position: "relative", cursor: "pointer", background: nuevo ? "var(--wf-brand-accent)" : "var(--wf-border)", transition: "background .2s" }}>

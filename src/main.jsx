@@ -73,7 +73,7 @@ if (isTransmision) {
   iniciarTema()
   // Tamaño de letra de este dispositivo (Ajustes → Apariencia). Nunca en la Proyección.
   iniciarPreferencias()
-  // Aspecto nuevo (2026-12-22): por ahora solo donde se prendió a propósito.
+  // Aspecto nuevo (2026-12-22): prendido en teléfonos; en computadora, solo donde se prendió a propósito.
   iniciarAspecto()
 }
 

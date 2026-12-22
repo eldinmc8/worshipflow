@@ -14,6 +14,19 @@ const telon = () => document.getElementById("wf-apertura");
 
 export function recordarApertura(datos) {
   try { if (datos?.nombre) localStorage.setItem(CLAVE, JSON.stringify(datos)); else localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento: abre con "WorshipFlow" */ }
+  if (datos?.nombre) nombrarTelon(datos.nombre);
+}
+
+// La primera vez en un equipo (o al iniciar sesión) el telón sale antes de saber de qué iglesia es: dice "WorshipFlow" y,
+// en cuanto llega el nombre, lo cambia ahí mismo y espera lo justo para que se lea.
+const PARA_LEERLO = 800;
+function nombrarTelon(nombre) {
+  const el = telon(), letrero = el?.querySelector(".wfa-nombre");
+  if (!letrero || el.wfSubiendo || letrero.textContent === nombre) return;
+  letrero.textContent = nombre;
+  el.wfHasta = Math.max(el.wfHasta || 0, Date.now() + PARA_LEERLO);
+  if (!quiereQuietud()) letrero.animate?.([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: CURVA });
+  revisar();
 }
 
 function revisar() {
