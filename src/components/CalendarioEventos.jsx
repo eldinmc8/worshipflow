@@ -59,7 +59,7 @@ export default function CalendarioEventos({ events, ministries = [], renderEvent
   return (
     <div data-tour="eventos-calendario">
       <div data-sin-deslizar-pestana onTouchStart={alTocar} onTouchEnd={alSoltar}
-        style={{ background: "var(--wf-card)", borderRadius: 20, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "14px 10px 10px", marginBottom: 16 }}>
+        style={{ background: "var(--wf-card)", borderRadius: 20, boxShadow: "var(--wf-sombra)", padding: "14px 10px 10px", marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 4px 10px" }}>
           <button onClick={() => mover(-1)} aria-label="Mes anterior" style={flecha}><ChevronLeft size={20} /></button>
           <div style={{ flex: 1, textAlign: "center", minWidth: 0 }}>

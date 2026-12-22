@@ -137,7 +137,7 @@ export default function OrdenCancionEvento({ song, item, library, onGuardar, onC
             const editandoEste = eligiendoTono && eligiendoTono.idx === idx;
             return (
               <div key={`${k}-${idx}`}>
-              <div {...arrastre.filaProps(idx)} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 12, padding: "4px 4px 4px 8px", marginBottom: 6, minHeight: TOQUE + 4, ...arrastre.estiloFila(idx) }}>
+              <div {...arrastre.filaProps(idx)} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 12, padding: "4px 4px 4px 8px", marginBottom: 6, minHeight: TOQUE + 4, ...arrastre.estiloFila(idx) }}>
                 <span style={{ width: 16, fontSize: 11.5, color: "var(--wf-faint)", fontWeight: 700, textAlign: "right", flexShrink: 0 }}>{idx + 1}</span>
                 <Distintivo b={b} />
                 <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 600, lineHeight: 1.25, overflowWrap: "anywhere" }}>

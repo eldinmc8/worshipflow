@@ -16,7 +16,7 @@ import { SUGERENCIAS_MOMENTOS, armarOrdenDelCulto, resumenOrden } from "../lib/a
 // En el celular, el contenido es solo canciones: cuenta regresiva, versículos y diapositivas se ponen
 // desde la computadora (regla del producto: las diapositivas no se editan en el celular).
 const campo = { ...inputStyle, fontSize: 16, minHeight: 44 };
-const tarjeta = { background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: 12 };
+const tarjeta = { background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: 12 };
 let semilla = 0;
 const idLocal = () => `m${Date.now().toString(36)}${(semilla++).toString(36)}`;
 

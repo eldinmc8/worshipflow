@@ -20,6 +20,9 @@ import { clearMusicoLive } from "../lib/musicoLive.js";
 import { liderFresco, liderAusente } from "../lib/liderMusicos.js";
 import { puntoDeLectura, desplazamientoPara, contenedorDeScroll } from "../lib/espejoMusicos.js";
 import EditorAnimacionCancion from "../components/EditorAnimacionCancion.jsx";
+import MenuPuntos from "../components/MenuPuntos.jsx";
+import { useAspectoNuevo } from "../lib/aspecto.js";
+import { escalaPagina } from "../lib/preferencias.js";
 import EditorTextoCancion from "../components/EditorTextoCancion.jsx";
 import { PasoEstructura, PasoLetra, PasoAcordes } from "../components/PasosCancion.jsx";
 import { tieneAcordes, normalizarOrden } from "../lib/pasosCancion.js";
@@ -83,7 +86,11 @@ const isMusicoLeaderFresh = (musicoState) => liderFresco(musicoState);
 const nextSongId = () => crypto.randomUUID();
 
 // ---------------- CANCIONES: LISTA ----------------
+// Botones de arriba de la lista (Seleccionar, Internet, Importar). Las medidas en var() las agranda el aspecto nuevo.
+const BOTON_LISTA = { display: "flex", alignItems: "center", gap: 6, height: "var(--wf-lista-alto, 30px)", padding: "0 var(--wf-lista-lado, 12px)", borderRadius: "var(--wf-lista-radio, 10px)", background: "var(--wf-lista-fondo, var(--wf-hover))", border: "var(--wf-lista-borde, 1px solid var(--wf-border))", color: "var(--wf-text)", fontSize: "var(--wf-lista-letra, 12.5px)", fontWeight: 700, cursor: "pointer", fontFamily: "inherit" };
+
 export function CancionesList({ library, clasificaciones, puedeConfigurarClasificaciones, onGuardarClasificaciones, isAdminViewer, onToggleFavorite, onOpen, onNew, onImportarPdf, onBuscarWeb, onDelete, onDeleteMany, vista = "canciones", onVista = null, repertoriosPane = null, totalRepertorios = 0 }) {
+  const nuevo = useAspectoNuevo();
   const [query, setQuery] = useState("");
   // Modo "Seleccionar" (2026-11-22): marcar varias canciones y borrarlas juntas (ej. las que se
   // agregaron por accidente). Atrás del teléfono sale del modo sin borrar nada.
@@ -139,7 +146,7 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
   }, [categoryFilter]);
   // Canciones | Repertorios (2026-11-26, components/Repertorios.jsx): listas fijas para ensayar sin evento.
   const selectorVista = onVista && repertoriosPane && (
-    <div role="tablist" aria-label="Canciones o repertorios" style={{ display: "flex", gap: 4, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 14, padding: 4, marginBottom: 14 }}>
+    <div role="tablist" aria-label="Canciones o repertorios" className="wf-segmento" style={{ "--n": 2, "--i": vista === "repertorios" ? 1 : 0, display: "flex", gap: 4, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 14, padding: 4, marginBottom: 14 }}>
       {[["canciones", `Canciones · ${library.length}`], ["repertorios", `Repertorios${totalRepertorios ? ` · ${totalRepertorios}` : ""}`]].map(([clave, texto]) => {
         const activa = vista === clave;
         return (
@@ -153,7 +160,7 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
   );
   if (selectorVista && vista === "repertorios") {
     return (
-      <div className="screen-enter" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+      <div className="screen-enter wf-pantalla" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
         <EncabezadoPestana titulo="Canciones" subtitulo="El cancionero de la iglesia y sus repertorios" />
         {selectorVista}
         {repertoriosPane}
@@ -161,7 +168,7 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
     );
   }
   return (
-    <div className="screen-enter" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+    <div className="screen-enter wf-pantalla" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
       <EncabezadoPestana titulo="Canciones" subtitulo={selectorVista ? "El cancionero de la iglesia y sus repertorios" : library.length === 1 ? "1 canción" : `${library.length} canciones`} />
       {selectorVista}
       {isAdminViewer && !seleccionando && <BotonAgregar dataTour="canciones-nueva" onClick={onNew} etiqueta="Nueva canción" />}
@@ -169,26 +176,26 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
         {isAdminViewer && !seleccionando && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {onDeleteMany && library.length > 0 && (
-              <button onClick={() => setSeleccionando(true)} title="Seleccionar varias canciones para borrarlas" style={{ display: "flex", alignItems: "center", gap: 6, height: 30, padding: "0 12px", borderRadius: 10, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", color: "var(--wf-text)", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+              <button onClick={() => setSeleccionando(true)} title="Seleccionar varias canciones para borrarlas" style={BOTON_LISTA}>
                 <CheckSquare size={14} /> Seleccionar
               </button>
             )}
             {onBuscarWeb && (
-              <button onClick={onBuscarWeb} title="Buscar una canción en internet (letra y acordes)" style={{ display: "flex", alignItems: "center", gap: 6, height: 30, padding: "0 12px", borderRadius: 10, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", color: "var(--wf-text)", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+              <button onClick={onBuscarWeb} title="Buscar una canción en internet (letra y acordes)" style={BOTON_LISTA}>
                 <Globe size={14} /> Internet
               </button>
             )}
             {onImportarPdf && (
-              <button onClick={onImportarPdf} title="Importar canciones (PDF, texto, Word, Holyrics, ProPresenter, OpenLP…)" style={{ display: "flex", alignItems: "center", gap: 6, height: 30, padding: "0 12px", borderRadius: 10, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", color: "var(--wf-text)", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+              <button onClick={onImportarPdf} title="Importar canciones (PDF, texto, Word, Holyrics, ProPresenter, OpenLP…)" style={BOTON_LISTA}>
                 <FileUp size={14} /> Importar
               </button>
             )}
           </div>
         )}
       </div>
-      <div data-tour="canciones-buscar" style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
-        <Search size={15} color="var(--wf-faint)" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por título o letra" style={{ background: "transparent", border: "none", outline: "none", color: "var(--wf-text)", fontSize: 13, width: "100%" }} />
+      <div data-tour="canciones-buscar" className={nuevo ? "wf-buscar" : undefined} style={nuevo ? undefined : { display: "flex", alignItems: "center", gap: 8, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 14, padding: "10px 14px", marginBottom: 12 }}>
+        <Search size={nuevo ? 19 : 15} color="var(--wf-faint)" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por título o letra" style={nuevo ? undefined : { background: "transparent", border: "none", outline: "none", color: "var(--wf-text)", fontSize: 13, width: "100%" }} />
         <BorrarBusqueda valor={query} onBorrar={() => setQuery("")} />
       </div>
       <div style={{ position: "relative", marginBottom: 12 }}>
@@ -198,7 +205,8 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
             return (
               <button
                 key={key} data-filtro={key} onClick={() => setCategoryFilter(key)} aria-pressed={activo}
-                style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, padding: "7px 12px", borderRadius: 20, cursor: "pointer",
+                className={nuevo ? "wf-filtro" : undefined}
+                style={nuevo ? undefined : { flexShrink: 0, display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, padding: "7px 12px", borderRadius: 20, cursor: "pointer",
                   border: activo ? "1px solid var(--wf-brand-accent)" : "1px solid var(--wf-border)",
                   background: activo ? "var(--wf-brand-accent)" : "var(--wf-card)", color: activo ? "var(--wf-brand-primary)" : "var(--wf-text)" }}
               >
@@ -246,8 +254,21 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
       )}
       {filtered.map((s) => {
         const marcada = seleccionando && elegidas.has(s.id);
+        // Aspecto nuevo: fila grande, con el tono y el tempo como texto. Eliminar vive en la canción ("⋯") y en Seleccionar.
+        if (nuevo) return (
+          <div key={s.id} data-pieza={`cancion-${s.id}`} onClick={() => (seleccionando ? alternar(s.id) : onOpen(s.id))} role={seleccionando ? "checkbox" : undefined} aria-checked={seleccionando ? marcada : undefined}
+            className="hoverable wf-fila" data-marcada={marcada ? "" : undefined}>
+            {seleccionando ? (marcada ? <CheckSquare size={24} color="#C23B32" style={{ flexShrink: 0, margin: "0 9px" }} /> : <Square size={24} color="var(--wf-faint)" style={{ flexShrink: 0, margin: "0 9px" }} />)
+              : <span aria-hidden="true" className="wf-icono" style={{ "--c": "var(--wf-brand-accent)" }}><Music size={20} /></span>}
+            <div className="wf-fila-textos">
+              <div className="wf-fila-titulo">{s.title}</div>
+              <div className="wf-fila-sub">{s.artist && s.artist !== "Unknown" ? `${s.artist} · ` : ""}<b style={{ color: "#1F8A73" }}>{acordeEn(s.key)}</b>{s.tempo ? ` · ${s.tempo} bpm` : ""}{s.hasAttachment && <Paperclip size={14} style={{ marginLeft: 6, verticalAlign: -2 }} aria-label="Tiene material" />}</div>
+            </div>
+            {!seleccionando && <button type="button" aria-label={s.favorite ? `Quitar ${s.title} de favoritas` : `Marcar ${s.title} como favorita`} aria-pressed={!!s.favorite} onClick={(e) => { e.stopPropagation(); onToggleFavorite(s.id); }} style={{ ...iconGhost, width: 44, height: 44 }}><Heart size={20} color={s.favorite ? "#C23B32" : "var(--wf-faint)"} fill={s.favorite ? "#C23B32" : "none"} /></button>}
+          </div>
+        );
         return (
-        <div key={s.id} onClick={() => (seleccionando ? alternar(s.id) : onOpen(s.id))} role={seleccionando ? "checkbox" : undefined} aria-checked={seleccionando ? marcada : undefined} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, background: marcada ? "rgba(194,59,50,0.07)" : "var(--wf-card)", border: "none", boxShadow: marcada ? "0 0 0 2px #C23B32" : "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "14px 16px", marginBottom: 8, cursor: "pointer" }}>
+        <div key={s.id} onClick={() => (seleccionando ? alternar(s.id) : onOpen(s.id))} role={seleccionando ? "checkbox" : undefined} aria-checked={seleccionando ? marcada : undefined} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, background: marcada ? "rgba(194,59,50,0.07)" : "var(--wf-card)", border: "none", boxShadow: marcada ? "0 0 0 2px #C23B32" : "var(--wf-sombra)", borderRadius: 14, padding: "14px 16px", marginBottom: 8, cursor: "pointer" }}>
           {seleccionando && (marcada ? <CheckSquare size={20} color="#C23B32" style={{ flexShrink: 0 }} /> : <Square size={20} color="var(--wf-faint)" style={{ flexShrink: 0 }} />)}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 700 }}>{s.title}</div>
@@ -261,7 +282,7 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
         </div>
         );
       })}
-      {filtered.length === 0 && <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>No hay canciones que coincidan con la búsqueda.</div>}
+      {filtered.length === 0 && <div style={{ color: nuevo ? "var(--wf-muted)" : "var(--wf-faint)", fontSize: nuevo ? 15 : 13 }}>No hay canciones que coincidan con la búsqueda.</div>}
     </div>
   );
 }
@@ -678,7 +699,8 @@ function AdjuntosModal({ song, iglesiaId, puedeEditar, onClose, onCambio }) {
   );
 }
 
-export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, isAdminViewer, mode = "biblioteca", keyOriginal, autoInicio = false, alTerminar, onBack, onEdit, onTranspose, onDelete, onPrev, onNext, prevTitle, nextTitle, positionLabel, positionDonde = "en el setlist", enterDirection, structureOverride, liveSync, iglesiaId, notasCtx, onAdjuntosChange }) {
+export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, isAdminViewer, mode = "biblioteca", keyOriginal, autoInicio = false, alTerminar, onBack, onEdit, onTranspose, onDelete, onPrev, onNext, prevTitle, nextTitle, positionLabel, positionDonde = "en el setlist", enterDirection, structureOverride, liveSync, iglesiaId, notasCtx, onAdjuntosChange, piezaId = null }) {
+  const nuevo = useAspectoNuevo(); // aspecto nuevo (2026-12-22): botones grandes y redondos, herramientas en una fila
   const modoMusicoPermitido = permite(usePlan(), "modo_musico");
   // Reto de diciembre: abrir una canción aquí (la vista del músico) cuenta como usar el Modo Músico.
   useEffect(() => { registrarModoMusico(); }, []);
@@ -1221,6 +1243,28 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
       <button onClick={terminarAnotar} style={{ ...primaryBtn, minHeight: 46, marginBottom: 10 }}>Listo</button>
     </div>
   );
+  const textoTono = `${inst.semitonos ? `${acordeEn(tonoQueLeo)} · ${inst.label}` : acordeEn(displayedKey)}${cejilla > 0 ? ` · cejilla ${cejilla}` : ""}`;
+  const telefono = window.innerWidth < 768;
+  const apretado = telefono && window.innerWidth / escalaPagina() < 360; // teléfono angosto o letra muy grande: Editar pasa a "⋯"
+  const puedeMaterial = song.hasAttachment || notasCtx?.puedeEquipo;
+  const ventanaTono = showTonalidadModal && (
+    <TonalidadModal
+      song={song}
+      displayedKey={displayedKey}
+      cejilla={cejilla}
+      setCejilla={setCejilla}
+      cejillaResultKey={cejillaResultKey}
+      keyOriginal={keyOriginal}
+      puedeCambiarPermanente={(mode === "biblioteca" || mode === "repertorio") && isAdminViewer}
+      puedeCambiarLocal={mode === "setlist" || mode === "repertorio"}
+      onClose={() => setShowTonalidadModal(false)}
+      onGuardarPermanente={(nuevaTonalidad) => { onTranspose(song.id, nuevaTonalidad); setTonalidadLocal(null); setShowTonalidadModal(false); }}
+      onGuardarLocal={(nuevaTonalidad) => { setTonalidadLocal(nuevaTonalidad === song.key ? null : nuevaTonalidad); setShowTonalidadModal(false); }}
+    />
+  );
+  const ventanaMaterial = showAdjuntos && (
+    <ConPlan funcion="material_cancion" onCerrar={() => setShowAdjuntos(false)}><AdjuntosModal song={song} iglesiaId={iglesiaId} puedeEditar={!!notasCtx?.puedeEquipo} onClose={() => setShowAdjuntos(false)} onCambio={(tiene) => onAdjuntosChange?.(song.id, tiene)} /></ConPlan>
+  );
   const enterClass = enterDirection === "next" ? "song-slide-in-right" : enterDirection === "prev" ? "song-slide-in-left" : "screen-enter";
 
   return (
@@ -1228,11 +1272,38 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
       ref={containerRef}
       className={enterClass}
       style={{
-        padding: 20, paddingBottom: (onPrev || onNext) ? 78 : 20, maxWidth: 820, width: "100%", minHeight: "70vh", margin: "0 auto", boxSizing: "border-box", position: "relative",
+        padding: 20, paddingBottom: (onPrev || onNext) ? (nuevo ? 104 : 78) : 20, maxWidth: 820, width: "100%", minHeight: "70vh", margin: "0 auto", boxSizing: "border-box", position: "relative",
         transform: dragX ? `translateX(${dragX}px)` : undefined,
         transition: phase === "dragging" ? "none" : "transform 0.22s ease",
       }}
     >
+      {nuevo ? (
+        <>
+          <div className="wf-cancion-fila">
+            <button type="button" onClick={onBack} className="wf-redondo" data-blanco aria-label="Volver" title="Volver"><ArrowLeft size={22} /></button>
+            <span style={{ flex: 1 }} />
+            <button type="button" onClick={() => setShowTonalidadModal(true)} className="wf-pastilla" data-blanco title="Cambiar tonalidad">{textoTono} <ChevronDown size={17} color="var(--wf-muted)" /></button>
+            {onAgregarCancion && !telefono && <button type="button" onClick={onAgregarCancion} className="wf-pastilla" data-blanco title="Agregar una canción sin salir de esta"><Plus size={18} /> Canción</button>}
+            {puedeMaterial && (song.hasAttachment || !telefono) && (
+              <button type="button" onClick={() => setShowAdjuntos(true)} className={telefono ? "wf-redondo" : "wf-pastilla"} data-blanco title="Material: videos, tutoriales y partituras" aria-label="Material" style={song.hasAttachment ? { color: "var(--wf-active-text)" } : undefined}><Paperclip size={19} />{telefono ? "" : " Material"}</button>
+            )}
+            {isAdminViewer && !apretado && <button type="button" onClick={onEdit} className={telefono ? "wf-redondo" : "wf-pastilla"} data-blanco aria-label="Editar" title="Editar la canción"><Pencil size={18} />{telefono ? "" : " Editar"}</button>}
+            <MenuPuntos blanco opciones={[
+              apretado && isAdminViewer && { texto: "Editar", Icon: Pencil, accion: onEdit },
+              telefono && onAgregarCancion && { texto: "Agregar otra canción", Icon: Plus, accion: onAgregarCancion },
+              telefono && puedeMaterial && !song.hasAttachment && { texto: "Agregar material", Icon: Paperclip, accion: () => setShowAdjuntos(true) },
+              isAdminViewer && { texto: "Eliminar canción", Icon: Trash2, accion: () => onDelete(song), peligro: true },
+            ]} />
+          </div>
+          <div data-pieza={`cancion-${piezaId ?? song.id}`} className="wf-cancion-titulo">
+            <h2>{song.title}</h2>
+            <div>{song.artist || "Unknown"} · {song.tempo} bpm{song.compas ? ` · ${song.compas}` : ""}{positionLabel && <b> · {positionLabel}{positionDonde ? ` ${positionDonde}` : ""}</b>}</div>
+          </div>
+          {ventanaTono}
+          {ventanaMaterial}
+        </>
+      ) : (
+        <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
         <button onClick={onBack} style={iconGhost}><ArrowLeft size={16} /></button>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1242,24 +1313,10 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
             className="hoverable"
             style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 10, padding: "5px 8px", color: "var(--wf-text-2)", cursor: "pointer" }}
           >
-            {inst.semitonos ? `${acordeEn(tonoQueLeo)} · ${inst.label}` : acordeEn(displayedKey)}{cejilla > 0 ? ` · cejilla ${cejilla}` : ""}
+            {textoTono}
             <ChevronDown size={12} />
           </button>
-          {showTonalidadModal && (
-            <TonalidadModal
-              song={song}
-              displayedKey={displayedKey}
-              cejilla={cejilla}
-              setCejilla={setCejilla}
-              cejillaResultKey={cejillaResultKey}
-              keyOriginal={keyOriginal}
-              puedeCambiarPermanente={(mode === "biblioteca" || mode === "repertorio") && isAdminViewer}
-              puedeCambiarLocal={mode === "setlist" || mode === "repertorio"}
-              onClose={() => setShowTonalidadModal(false)}
-              onGuardarPermanente={(nuevaTonalidad) => { onTranspose(song.id, nuevaTonalidad); setTonalidadLocal(null); setShowTonalidadModal(false); }}
-              onGuardarLocal={(nuevaTonalidad) => { setTonalidadLocal(nuevaTonalidad === song.key ? null : nuevaTonalidad); setShowTonalidadModal(false); }}
-            />
-          )}
+          {ventanaTono}
           {/* "+ Canción" (2026-12-10): agregar al setlist / repertorio sin salir de la canción. */}
           {onAgregarCancion && (
             <button onClick={onAgregarCancion} title="Agregar una canción sin salir de esta" className="hoverable"
@@ -1273,9 +1330,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
               <Paperclip size={15} /> Material
             </button>
           )}
-          {showAdjuntos && (
-            <ConPlan funcion="material_cancion" onCerrar={() => setShowAdjuntos(false)}><AdjuntosModal song={song} iglesiaId={iglesiaId} puedeEditar={!!notasCtx?.puedeEquipo} onClose={() => setShowAdjuntos(false)} onCambio={(tiene) => onAdjuntosChange?.(song.id, tiene)} /></ConPlan>
-          )}
+          {ventanaMaterial}
           {isAdminViewer && (
             <button onClick={onEdit} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "7px 12px", fontSize: 12, fontWeight: 700, color: "var(--wf-text)", cursor: "pointer" }}>
               <Pencil size={14} /> Editar
@@ -1294,13 +1349,15 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
         {song.artist || "Unknown"} · {song.tempo} bpm{song.compas ? ` · ${song.compas}` : ""}
         {positionLabel && <span style={{ marginLeft: 8, fontWeight: 700, color: "var(--wf-brand-accent)" }}>· {positionLabel}{positionDonde ? ` ${positionDonde}` : ""}</span>}
       </div>
+        </>
+      )}
       {inst.semitonos > 0 && (
         <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--wf-text-2)", background: "var(--wf-hover)", borderRadius: 12, padding: "7px 12px", margin: "-6px 0 14px" }}>
           Instrumento en {inst.label}: tú tocas en <b>{acordeEn(tonoQueLeo)}</b> · la banda suena en <b>{acordeEn(displayedKey)}</b>
         </div>
       )}
 
-      <div style={{ display: "flex", alignItems: "center", gap: 8, background: (autoMode || isLeaderMe) ? "var(--wf-active-bg)" : "var(--wf-bg)", border: `1px solid ${(autoMode || isLeaderMe) ? "var(--wf-brand-accent)" : "var(--wf-divider)"}`, borderRadius: 16, padding: "8px 10px", marginBottom: 16, flexWrap: "wrap" }}>
+      <div className={nuevo ? "wf-herramientas" : undefined} style={{ display: "flex", alignItems: "center", gap: 8, background: (autoMode || isLeaderMe) ? "var(--wf-active-bg)" : "var(--wf-bg)", border: `1px solid ${(autoMode || isLeaderMe) ? "var(--wf-brand-accent)" : "var(--wf-divider)"}`, borderRadius: 16, padding: "8px 10px", marginBottom: 16, flexWrap: "wrap" }}>
         {/* Modo Músico es voluntario: alguien dirige, y cada músico decide si se une o va a su propio
             ritmo. Igual en vivo y en un ensayo/repertorio/canción suelta (cada ensayo con su canal).
             Plan Gratis: sin Modo Músico (auto-avance, dirigir, ensayar juntos) — se ven los acordes y se
@@ -1390,7 +1447,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
       {/* Partes de la canción EN ORDEN (pedido de Eldin, 2026-10-14: con solo "V1"/"C" no se sabía qué
           parte era). Se lee el nombre completo, y la parte que suena queda resaltada; en celular la fila
           se desliza de lado y sigue sola a la parte actual. */}
-      <div ref={filaPartesRef} className="chordbar-scroll" style={{ display: "flex", gap: 6, marginBottom: 20, overflowX: "auto", paddingBottom: 2 }}>
+      <div ref={filaPartesRef} className={nuevo ? "chordbar-scroll wf-partes" : "chordbar-scroll"} style={{ display: "flex", gap: 6, marginBottom: 20, overflowX: "auto", paddingBottom: 2 }}>
         {/* Ocultar o reordenar partes solo en este culto / repertorio, sin salir de la canción (2026-12-22). */}
         {onOrdenPartes && (
           <button onClick={onOrdenPartes} title="Ocultar o cambiar de lugar las partes, solo en esta lista" className="hoverable"
@@ -1433,7 +1490,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
             role="button"
             tabIndex={0}
             className="hoverable"
-            style={{ marginBottom: 16, borderRadius: 14, outline: isActive ? "2px solid var(--wf-brand-accent)" : "none", outlineOffset: 3, cursor: "pointer" }}
+            style={{ marginBottom: nuevo ? 20 : 16, borderRadius: nuevo ? 20 : 14, outline: isActive ? "2px solid var(--wf-brand-accent)" : "none", outlineOffset: 3, cursor: "pointer" }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: `${color}22`, borderRadius: 20, padding: "5px 12px", marginRight: 2 }}>
@@ -1452,7 +1509,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
             {textoNota("mias", clavesNota[i].clave).trim() && <TiraNota tipo="mias" etiqueta="MI NOTA" texto={textoNota("mias", clavesNota[i].clave)} onAbrir={() => abrirAnotarEn("mias", clavesNota[i].clave)} onBorrar={() => borrarNota("mias", clavesNota[i].clave)} />}
             {/* Un "Sube de tono" sin acordes propios es solo el aviso de arriba. */}
             {(!semitonosCambio(b) || b.lines.some((l) => String(l).trim())) && (
-            <div style={{ background: isActive ? "var(--wf-active-bg)" : "var(--wf-hover)", borderRadius: 14, padding: 16 }}>
+            <div style={{ background: isActive ? "var(--wf-active-bg)" : nuevo ? "var(--wf-card)" : "var(--wf-hover)", borderRadius: nuevo ? 20 : 14, padding: 16, boxShadow: nuevo && !isActive ? "var(--wf-sombra)" : undefined }}>
               {/* Sin renglones vacíos dentro de una parte: el músico ve la estrofa corrida (2026-11-20).
                   Después de un "Sube de tono" los acordes salen en el tono nuevo (cambios[i]). */}
               {b.lines.filter((l) => String(l).trim()).map((l, i2) => <ChordsAboveLyrics key={i2} raw={l} semitones={semitonesDesdeOriginal + (cambios[i] || 0)} />)}
@@ -1469,7 +1526,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
           pista solo aparecía como texto genérico ("Desliza para cambiar de canción") al final del
           todo del scroll, así que en la práctica había que llegar hasta ahí para verla. */}
       {(onPrev || onNext) && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: "var(--bottom-nav-height, 78px)", background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.1)", padding: "8px 6px", zIndex: 40, display: "flex", alignItems: "stretch", gap: 6 }}>
+        <div className={nuevo ? "wf-antes-despues" : undefined} style={{ position: "fixed", left: 0, right: 0, bottom: "var(--bottom-nav-height, 78px)", background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.1)", padding: "8px 6px", zIndex: 40, display: "flex", alignItems: "stretch", gap: 6 }}>
           <button
             onClick={onPrev} disabled={!onPrev} className={onPrev ? "hoverable" : undefined}
             style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", borderRadius: 12, padding: "6px 10px", cursor: onPrev ? "pointer" : "default", opacity: onPrev ? 1 : 0.35, textAlign: "left" }}

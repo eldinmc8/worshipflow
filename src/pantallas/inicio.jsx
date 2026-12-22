@@ -7,6 +7,7 @@ import { useState, useMemo } from "react";
 import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, ChevronLeft, Heart, Radio, Smartphone } from "lucide-react";
 import { misProximosServicios, cancionesParaEnsayar, companeros, indicaciones, necesitaAtencion, estaSemana, cuandoEs } from "../lib/inicio.js";
 import { acordeEn } from "../lib/preferencias.js";
+import { useAspectoNuevo } from "../lib/aspecto.js";
 import { AvisoPrueba, ProbarProyeccion } from "../components/PruebaPlan.jsx";
 import BurbujaOpinion from "../components/BurbujaOpinion.jsx";
 import { EVENTO_LIBRE, textoEnsayo, quienDirigeAlabanza, iconGhost, ghostToggleBtn, DEFAULT_COVERS, ModalShell, EncabezadoPestana } from "./compartido.jsx";
@@ -22,7 +23,7 @@ function greetingWord() {
 function StatCard({ icon: Icon, label, value, onClick }) {
   const Tag = onClick ? "button" : "div";
   return (
-    <Tag onClick={onClick} className={onClick ? "hoverable" : undefined} style={{ flex: 1, background: "var(--wf-card)", border: "none", borderRadius: 20, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "14px 16px", display: "flex", alignItems: "center", gap: 10, minWidth: 0, textAlign: "left", cursor: onClick ? "pointer" : "default" }}>
+    <Tag onClick={onClick} className={onClick ? "hoverable" : undefined} style={{ flex: 1, background: "var(--wf-card)", border: "none", borderRadius: 20, boxShadow: "var(--wf-sombra)", padding: "14px 16px", display: "flex", alignItems: "center", gap: 10, minWidth: 0, textAlign: "left", cursor: onClick ? "pointer" : "default" }}>
       <div style={{ width: 34, height: 34, borderRadius: 14, background: "var(--wf-hover)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         <Icon size={16} color="#2F5FA8" />
       </div>
@@ -125,7 +126,7 @@ function BotonVerMas({ abierto, restantes, onClick }) {
 }
 
 function TarjetaInicio({ children, style }) {
-  return <div style={{ background: "var(--wf-card)", borderRadius: 18, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", overflow: "hidden", ...style }}>{children}</div>;
+  return <div style={{ background: "var(--wf-card)", borderRadius: 18, boxShadow: "var(--wf-sombra)", overflow: "hidden", ...style }}>{children}</div>;
 }
 
 function Iniciales({ nombre, fondo = "var(--wf-hover)", color = "var(--wf-text)" }) {
@@ -134,6 +135,7 @@ function Iniciales({ nombre, fondo = "var(--wf-hover)", color = "var(--wf-text)"
 }
 
 export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, llevoDesdeAqui = false, onProbarProyeccion = null, onProyectar = null, eligiendoDonde = false, slidesDeCulto = null, liveStyle = null, preparar = null }) {
+  const nuevo = useAspectoNuevo();
   const liveEvent = liveLibre ? EVENTO_LIBRE : events.find((e) => e.id === liveEventId);
   // "Prepara tu próximo culto" (Eldin, 2026-12-20): solo para el administrador de una iglesia nueva (en prueba).
   // Mientras se ve, Inicio esconde lo que estorba al empezar: el aviso de notificaciones, "Necesita tu atención"
@@ -423,8 +425,8 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
   );
 
   return (
-    <div className="screen-enter" style={{ height: "100%", boxSizing: "border-box", overflowY: "auto", overflowX: "hidden" }}>
-      <div style={{ maxWidth: isCompact ? "none" : 1080, margin: "0 auto", padding: isCompact ? "20px 20px 110px" : "24px 28px 40px" }}>
+    <div className={nuevo ? undefined : "screen-enter"} style={nuevo ? undefined : { height: "100%", boxSizing: "border-box", overflowY: "auto", overflowX: "hidden" }}>
+      <div className="wf-pantalla" style={{ maxWidth: isCompact ? "none" : 1080, margin: "0 auto", padding: isCompact ? "20px 20px 110px" : "24px 28px 40px" }}>
         <EncabezadoPestana titulo={`${greetingWord()}${myName ? `, ${myName.split(" ")[0]}` : ""}`} subtitulo={`${fechaLarga(today)}${isCompact ? "" : ` · ${teamName}`}`} />
 
         {/* Evento en vivo (pedido de Eldin, 2026-10-21: "antes… se resaltaba con una luz sombreada y

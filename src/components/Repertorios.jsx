@@ -21,7 +21,7 @@ import { cancionesDeRepertorio, idsDe, tonosDe, extrasDe, itemDeRepertorio, pone
 const VERDE = "#1F8A73";
 const chip = { fontSize: 11, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 20, padding: "3px 10px", color: "var(--wf-text-2)", flexShrink: 0 };
 const botonSuave = { display: "flex", alignItems: "center", gap: 6, height: 32, padding: "0 12px", borderRadius: 10, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", color: "var(--wf-text)", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" };
-const tarjeta = { display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "14px 16px", marginBottom: 8, cursor: "pointer", color: "var(--wf-text)", fontFamily: "inherit" };
+const tarjeta = { display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "14px 16px", marginBottom: 8, cursor: "pointer", color: "var(--wf-text)", fontFamily: "inherit" };
 
 // Las 12 notas, en menor si la canción es menor (igual que el setlist: nunca cambia de mayor a menor).
 function opcionesTono(original, actual) {
@@ -137,7 +137,7 @@ function DetalleRepertorio({ rep, library, puedeEditar, onCerrar, onAbrirCancion
         const ordenPropio = itemDeRepertorio(rep, s.id).ordenEvento;
         return (
           <div key={s.id} style={{ marginBottom: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)" }}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span onClick={ordenando ? undefined : () => onAbrirCancion(rep, s.id)} title="Abrir para tocar" style={{ display: "block", fontSize: 14, fontWeight: 600, lineHeight: 1.3, cursor: ordenando ? "default" : "pointer", overflowWrap: "anywhere" }}>{s.title}</span>
                 <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 4 }}>

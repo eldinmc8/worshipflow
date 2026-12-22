@@ -29,7 +29,7 @@ function NavRow({ icon: Icon, label, onClick, right, danger }) {
   // usamos un <div> en vez de <button> — un <button> no puede contener otro <button> (HTML inválido).
   const Tag = onClick ? "button" : "div";
   return (
-    <Tag onClick={onClick} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "14px 16px", marginBottom: 8, cursor: onClick ? "pointer" : "default", boxSizing: "border-box" }}>
+    <Tag onClick={onClick} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "14px 16px", marginBottom: 8, cursor: onClick ? "pointer" : "default", boxSizing: "border-box" }}>
       <Icon size={18} color={danger ? "#C23B32" : "var(--wf-text-2)"} />
       <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: danger ? "#C23B32" : "var(--wf-text)" }}>{label}</span>
       {right}
@@ -48,7 +48,7 @@ function GrupoAjustes({ titulo, nota, children }) {
         <span style={{ fontSize: 13, fontWeight: 600, color: "var(--wf-muted)" }}>{titulo}</span>
         {nota && <span style={{ fontSize: 11, color: "var(--wf-faint)" }}>{nota}</span>}
       </div>
-      <div style={{ background: "var(--wf-card)", borderRadius: 18, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", overflow: "hidden" }}>{children}</div>
+      <div style={{ background: "var(--wf-card)", borderRadius: 18, boxShadow: "var(--wf-sombra)", overflow: "hidden" }}>{children}</div>
     </div>
   );
 }
@@ -183,7 +183,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   const plan = usePlan();
   const [seccion, setSeccion] = useSubpantalla("ajustes", null); // null = portada · "cuenta" · "apariencia" · … (atrás regresa a la portada)
   const chevron = <ChevronRight size={16} color="var(--wf-faint)" />;
-  const tarjeta = { background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "12px 16px", marginBottom: 8 };
+  const tarjeta = { background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "12px 16px", marginBottom: 8 };
   const opcion = (activa) => ({ flex: 1, fontSize: 12.5, fontWeight: 700, padding: "9px 6px", borderRadius: 12, border: "none", cursor: "pointer", background: activa ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: activa ? "var(--wf-brand-primary)" : "var(--wf-text)" });
   const subtitulo = (icono, texto) => (
     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
@@ -249,7 +249,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
 
   if (seccion) {
     return (
-      <div className="screen-enter" style={{ padding: 20, maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+      <div className="screen-enter wf-pantalla" style={{ padding: 20, maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
         <button onClick={() => setSeccion(null)} style={{ display: "inline-flex", alignItems: "center", gap: 2, background: "none", border: "none", padding: "10px 0", minHeight: 44, cursor: "pointer", fontSize: 15, fontWeight: 600, color: "#2F5FA8", fontFamily: "inherit" }}>
           <ChevronLeft size={20} /> Volver a Ajustes
         </button>
@@ -432,7 +432,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
           </>
         )}
         {seccion === "sinconexion" && (tiene(plan, "sin_conexion") ? <PrepararSinConexion /> : (
-          <div style={{ background: "var(--wf-card)", borderRadius: 16, padding: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", textAlign: "center" }}>
+          <div style={{ background: "var(--wf-card)", borderRadius: 16, padding: 16, boxShadow: "var(--wf-sombra)", textAlign: "center" }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: "var(--wf-heading)", marginBottom: 6 }}>Usar sin conexión es del plan {nombrePlanRequerido("sin_conexion")}</div>
             <p style={{ fontSize: 12.5, color: "var(--wf-text-2)", lineHeight: 1.5, margin: "0 0 12px" }}>Guarda canciones, cultos, fondos y la Biblia en esta computadora para proyectar aunque se vaya el internet.</p>
             <button onClick={abrirPlanes} style={{ border: "none", borderRadius: 12, padding: "10px 16px", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Ver planes</button>
@@ -471,7 +471,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
               {onGoToPlataforma && <NavRow icon={Shield} label="Consola general" onClick={onGoToPlataforma} right={chevron} />}
               <SectionLabel>VER LA APP COMO OTRA PERSONA</SectionLabel>
               {(
-            <div style={{ background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: 14, marginBottom: 8 }}>
+            <div style={{ background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: 14, marginBottom: 8 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-text-2)", marginBottom: 6 }}>Elige a quién</div>
               <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginBottom: 8 }}>Para revisar que cada quien vea solo lo que le corresponde.</div>
               <select value={nameOverride || ""} onChange={(e) => setNameOverride(e.target.value || null)} style={{ ...inputStyle, marginBottom: 14 }}>
@@ -496,11 +496,11 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   }
 
   return (
-    <div className="screen-enter" style={{ padding: 20, maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+    <div className="screen-enter wf-pantalla" style={{ padding: 20, maxWidth: 640, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
       <EncabezadoPestana titulo="Ajustes" subtitulo="Tu cuenta, este dispositivo y tu iglesia" />
 
       {/* Perfil: abre "Mi cuenta" (contraseña y Google). */}
-      <button onClick={() => setSeccion("cuenta")} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 18, padding: 16, cursor: "pointer", marginBottom: 12, color: "var(--wf-text)", fontFamily: "inherit" }}>
+      <button onClick={() => setSeccion("cuenta")} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 18, padding: 16, cursor: "pointer", marginBottom: 12, color: "var(--wf-text)", fontFamily: "inherit" }}>
         {perfil?.foto_url ? (
           <img src={perfil.foto_url} alt="" style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
         ) : (

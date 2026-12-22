@@ -102,7 +102,7 @@ export default function PrimerCulto({
       </div>
 
       <div style={{ fontSize: 17, fontWeight: 800, color: "var(--wf-heading)", margin: "0 4px 9px", letterSpacing: "-0.01em" }}>Hazlo tuyo</div>
-      <div style={{ background: "var(--wf-card)", borderRadius: 20, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "4px 0", marginBottom: 20 }}>
+      <div style={{ background: "var(--wf-card)", borderRadius: 20, boxShadow: "var(--wf-sombra)", padding: "4px 0", marginBottom: 20 }}>
         <Fila Icono={Music} color="#B15EA0" titulo="Pon tus canciones" detalle={canciones?.hecho ? canciones.detalle : "Búscalas, pégalas o mándanos tu lista"} hecho={canciones?.hecho} onClick={() => setComoCanciones(true)} />
         <Fila Icono={ListMusic} color="#5661B3" titulo="Arma tu próximo culto" detalle={culto?.hecho ? culto.detalle : deEjemplo ? "Cambia las canciones de ejemplo por las tuyas" : "Ponle tus canciones"} hecho={culto?.hecho} linea onClick={() => (evento ? onAbrirEvento(evento.id) : onIrAEventos?.())} />
         <Fila Icono={UserPlus} color="#1F8A73" titulo="Invita a tu equipo" detalle={equipoInvitado ? "Ya no estás solo en tu iglesia" : "Músicos, predicador y multimedia"} hecho={equipoInvitado} linea onClick={onInvitar} />

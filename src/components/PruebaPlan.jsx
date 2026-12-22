@@ -24,7 +24,7 @@ export function AvisoPrueba() {
   // Los días que quedan de la prueba ya no van aquí: van en la barra de arriba (BarraPrueba), en toda la app.
   if (plan.prueba_terminada && !cerrado && claveFin) {
     return (
-      <div role="status" style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: "12px 14px", marginBottom: 16 }}>
+      <div role="status" style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: "12px 14px", marginBottom: 16 }}>
         <Crown size={20} color="var(--wf-brand-accent)" style={{ flexShrink: 0 }} />
         <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4, color: "var(--wf-text)" }}>
           <b>Terminó tu prueba del plan Iglesia.</b> Ahora estás en el plan Gratis y todo lo que hiciste sigue guardado.
@@ -78,7 +78,7 @@ export function ProbarProyeccion({ onProbar }) {
   const [oculto, setOculto] = useState(() => !!leer(CLAVE_PROBAR));
   if (!onProbar || oculto) return null;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 14, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 18, padding: "14px 16px", marginBottom: 16 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 14, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 18, padding: "14px 16px", marginBottom: 16 }}>
       <span style={{ width: 44, height: 44, borderRadius: 14, background: "#16324F", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         <MonitorPlay size={22} color="#F0B86E" />
       </span>

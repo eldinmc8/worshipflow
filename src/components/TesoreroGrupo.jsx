@@ -59,7 +59,7 @@ export function CajaDelGrupo({ ministerioId, nombreGrupo, liderId, miId, puedoEl
   // Quien ve todas las finanzas puede crear la caja del grupo desde aquí.
   if (caja === null && puedoElegir) return (
     <button onClick={async () => { setCreando(true); try { setCaja(await crearCaja({ nombre: nombreGrupo || "Caja del grupo", ministerioId })); } catch { setCreando(false); } }} disabled={creando} className="hoverable"
-      style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", background: "var(--wf-card)", border: "none", borderRadius: 14, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "11px 13px", marginBottom: 18, cursor: "pointer", textAlign: "left", color: "var(--wf-text)", fontFamily: "inherit" }}>
+      style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", background: "var(--wf-card)", border: "none", borderRadius: 14, boxShadow: "var(--wf-sombra)", padding: "11px 13px", marginBottom: 18, cursor: "pointer", textAlign: "left", color: "var(--wf-text)", fontFamily: "inherit" }}>
       <Wallet size={17} color={VERDE} style={{ flexShrink: 0 }} />
       <span style={{ flex: 1, fontSize: 13 }}><b>Caja del grupo</b><span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>Para el dinero de sus ventas, separado de la Caja general.</span></span>
       <span style={{ fontSize: 12, fontWeight: 700, color: VERDE }}>{creando ? "Creando…" : "Crear"}</span>
@@ -69,7 +69,7 @@ export function CajaDelGrupo({ ministerioId, nombreGrupo, liderId, miId, puedoEl
   const tesorero = miembros.find((m) => m.id === caja.tesorero_id)?.nombre;
   const puedo = puedoElegir || liderId === miId;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", borderRadius: 14, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: "11px 13px", marginBottom: 18 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", borderRadius: 14, boxShadow: "var(--wf-sombra)", padding: "11px 13px", marginBottom: 18 }}>
       <Wallet size={17} color={VERDE} style={{ flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13.5, fontWeight: 700 }}>Caja del grupo</div>
@@ -104,7 +104,7 @@ export function FinanzasVerComo({ persona, nombre, fundadorId, grupos = [] }) {
   }).sort((a, b) => a.localeCompare(b, "es"));
   return (
     <div style={{ maxWidth: 720, margin: "0 auto", padding: "20px 14px" }}>
-      <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 16 }}>
+      <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 15 }}><Wallet size={18} color={VERDE} /> Finanzas de {nombre}</div>
         <p style={{ fontSize: 13.5, lineHeight: 1.6, margin: "10px 0 0" }}>
           {todo ? `${nombre} ve todas las finanzas de la iglesia.`

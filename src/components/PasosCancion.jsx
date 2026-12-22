@@ -18,7 +18,7 @@ import { ElegirCambioTono, COLOR_CAMBIO } from "./CambioTono.jsx";
 // deslizar de lado salvo la barra de acordes.
 
 const TOQUE = 44; // alto mínimo cómodo para un dedo
-const tarjeta = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 14, marginBottom: 12 };
+const tarjeta = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 14, marginBottom: 12 };
 const tituloPaso = { fontFamily: "var(--wf-font-titulo)", fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--wf-text)", margin: "4px 0 4px" };
 const ayuda = { fontSize: 13.5, color: "var(--wf-muted)", lineHeight: 1.45, margin: "0 0 14px" };
 const etiquetaSeccion = { fontSize: 11.5, fontWeight: 800, color: "var(--wf-muted)", letterSpacing: 0.5, margin: "18px 0 8px", display: "flex", alignItems: "center", gap: 6 };
@@ -127,7 +127,7 @@ export function PasoEstructura({ cancion, setCancion, colorDe }) {
             const editandoEste = eligiendoTono && !eligiendoTono.nuevo && eligiendoTono.idx === idx;
             return (
               <div key={`${k}-${idx}`}>
-              <div data-parte={dist(b)} {...arrastre.filaProps(idx)} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "6px 6px 6px 10px", marginBottom: 8, minHeight: TOQUE + 8, ...arrastre.estiloFila(idx) }}>
+              <div data-parte={dist(b)} {...arrastre.filaProps(idx)} style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "6px 6px 6px 10px", marginBottom: 8, minHeight: TOQUE + 8, ...arrastre.estiloFila(idx) }}>
                 <span style={{ width: 18, fontSize: 12, color: "var(--wf-faint)", fontWeight: 700, textAlign: "right", flexShrink: 0 }}>{idx + 1}</span>
                 <Distintivo b={b} color={colorDe(dist(b))} />
                 <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

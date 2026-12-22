@@ -69,6 +69,10 @@ import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
 import { MultimediaControl, ControlesVideo } from "./pantallas/envivo.jsx";
 import { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras } from "./lib/atras.js";
+import { useAspectoNuevo } from "./lib/aspecto.js";
+import { conMovimiento } from "./lib/movimiento.js";
+import { useCabezaViva } from "./lib/marco.js";
+import BurbujaNav from "./components/BurbujaNav.jsx";
 import { suscribirComandos, resolverComando, TEXTO_ACCION, itemDeDiapositiva } from "./lib/controlRemoto.js";
 import ControlRemoto from "./components/ControlRemoto.jsx";
 import DondeVerlo from "./components/DondeVerlo.jsx";
@@ -2689,6 +2693,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // cambie el largo del área.
   const areaScrollRef = useRef(null);
   const scrollYRef = useRef(0);
+  // Aspecto nuevo (2026-12-22, lib/aspecto.js): abrir algo con movimiento. La tarjeta que se tocó (data-pieza) crece hasta
+  // volverse la pantalla y, al volver, regresa a su lugar. Sin el aspecto nuevo, el cambio es el de siempre.
+  const nuevo = useAspectoNuevo();
+  const piezaDe = (s) => (s?.openSong ? `cancion-${s.openSong.itemId ?? s.openSong.id}` : s?.selectedEventId ? `evento-${s.selectedEventId}` : s?.selectedMinistryId ? `grupo-${s.selectedMinistryId}` : null);
+  const abrirCon = (destino, cambio) => conMovimiento(cambio, { entrada: "sube", pieza: piezaDe(destino) });
+  const abrirCancion = (cancion, antes) => abrirCon({ openSong: cancion }, () => { antes?.(); setOpenSong(cancion); });
+  const cabezaRef = useRef(null);
   useEffect(() => {
     try { history.scrollRestoration = "manual"; } catch { /* navegador viejo */ }
     const area = areaScrollRef.current;
@@ -2699,17 +2710,22 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   }, [datosListos]); // el área existe hasta que terminan de cargar los datos
   const apilarPantalla = (next) => {
     const y = scrollYRef.current;
+    empezarArriba();
     cuandoListo(() => {
       history.replaceState({ ...(history.state || {}), scrollY: y }, "");
       history.pushState(next, "");
     });
   };
+  // Lo que se abre empieza arriba (2026-12-22): el área es la misma para todas las pantallas, así que viniendo de una lista
+  // bajada, un evento abría a media página, con el título ya escondido.
+  const empezarArriba = () => { if (areaScrollRef.current) areaScrollRef.current.scrollTop = 0; };
   useEffect(() => {
     const onPopState = (e) => {
       if (esPopPropio()) return; // lo resolvió una ventana abierta (ver lib/atras.js)
       if (!e.state || e.state.screen !== "app-nav") return;
       const yGuardada = Number(e.state.scrollY) || 0;
-      requestAnimationFrame(() => requestAnimationFrame(() => { if (areaScrollRef.current) areaScrollRef.current.scrollTop = yGuardada; }));
+      const regresarDonde = () => { if (areaScrollRef.current) areaScrollRef.current.scrollTop = yGuardada; };
+      requestAnimationFrame(() => requestAnimationFrame(regresarDonde));
       const editingSongNow = tabRef.current === "canciones" && openSongRef.current?.mode === "edit";
       if (recienGuardadaRef.current) { recienGuardadaRef.current = false; songEditDirtyRef.current = false; }
       if (editingSongNow && songEditDirtyRef.current) {
@@ -2730,14 +2746,17 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         }
         songEditDirtyRef.current = false;
       }
-      isPoppingNavRef.current = true;
       const s = { tab: e.state.tab ?? "inicio", selectedEventId: e.state.selectedEventId ?? null, openSong: e.state.openSong ?? null, selectedMinistryId: e.state.selectedMinistryId ?? null };
-      isAtHomeRootRef.current = s.tab === "inicio" && isRootState(s);
-      prevNavRef.current = s;
-      setTab(s.tab);
-      setSelectedEventId(s.selectedEventId);
-      setOpenSong(s.openSong);
-      setSelectedMinistryId(s.selectedMinistryId);
+      const deDonde = { tab: tabRef.current, selectedEventId: selectedEventIdRef.current, openSong: openSongRef.current, selectedMinistryId: selectedMinistryIdRef.current };
+      conMovimiento(() => {
+        isPoppingNavRef.current = true;
+        isAtHomeRootRef.current = s.tab === "inicio" && isRootState(s);
+        prevNavRef.current = s;
+        setTab(s.tab);
+        setSelectedEventId(s.selectedEventId);
+        setOpenSong(s.openSong);
+        setSelectedMinistryId(s.selectedMinistryId);
+      }, { entrada: "no", pieza: piezaDe(deDonde), despues: regresarDonde });
     };
     window.addEventListener("popstate", onPopState);
     if (!history.state || history.state.screen !== "app-nav") {
@@ -2815,7 +2834,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const handleKeepEditingSong = () => { pendingNavigateRef.current = null; setSongExitPrompt(false); };
   // Saltar a un evento específico desde Inicio/Ajustes: limpia openSong/selectedMinistryId por la misma
   // razón que el nav inferior — si no, podía quedar "pegada" una canción o ministerio de otra pestaña.
-  const goToEvent = (id) => requestLeaveSongEditor(() => { setSelectedEventId(id); setOpenSong(null); setSelectedMinistryId(null); setTab("eventos"); });
+  const goToEvent = (id) => requestLeaveSongEditor(() => abrirCon({ selectedEventId: id }, () => { setSelectedEventId(id); setOpenSong(null); setSelectedMinistryId(null); setTab("eventos"); }));
 
   // Pestañas de la barra de abajo (una sola lista: la usan la barra y el deslizar de lado).
   const pestanasNav = [["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["finanzas", "Finanzas", Wallet], ["asistente", "Asistente", MessageCircle], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
@@ -2828,10 +2847,16 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     // `val !== "asistente" || realIsAdmin`.
   const pestanaDeshabilitada = (val) => ((val === "envivo" || val === "proyeccion") && (!liveEvent || !canControlLive));
   const irAPestana = (val) => requestLeaveSongEditor(() => {
+    const lista = pestanasNav.map(([v]) => v);
+    const enSuPortada = tab === val && isRootState({ selectedEventId, openSong, selectedMinistryId });
+    // Aspecto nuevo: tocar la pestaña donde ya se está sube al principio, como en las demás apps del teléfono.
+    if (nuevo && enSuPortada) { areaScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" }); setNavAbierta(false); return; }
     // Cambiar de pestaña siempre lleva a la RAÍZ de esa pestaña — si no se limpian estos
     // tres, quedaban "pegados" (ej. abrir una canción desde un evento y luego, sin volver
     // antes, tocar otra pestaña dejaba esa canción/evento fantasma abierto por debajo).
-    setTab(val); setSelectedEventId(null); setOpenSong(null); setSelectedMinistryId(null); setNavAbierta(false);
+    conMovimiento(() => {
+      setTab(val); setSelectedEventId(null); setOpenSong(null); setSelectedMinistryId(null); setNavAbierta(false);
+    }, { entrada: tab === val ? "no" : lista.indexOf(val) > lista.indexOf(tab) ? "der" : "izq" });
   });
 
   // Deslizar el dedo de lado para pasar a la pestaña de al lado (Eldin, 2026-12-16). Solo en la
@@ -2848,7 +2873,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     return (dir) => {
       const destino = lista[i + dir];
       if (!destino) return;
-      setEntradaPestana(dir > 0 ? "right" : "left");
+      if (!nuevo) setEntradaPestana(dir > 0 ? "right" : "left");
       irAPestana(destino);
     };
   };
@@ -3075,12 +3100,20 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     }
   };
 
+  // Aspecto nuevo: el encabezado y el título grande de la pestaña son una sola pieza de luz (lib/marco.js). En la consola y
+  // en Pantalla, y con una canción abierta (sin encabezado), no aplica.
+  const conCabeza = nuevo && !editandoCancion && tab !== "envivo" && tab !== "proyeccion";
+  const nombrePantalla = tab === "eventos" && selectedEvent ? selectedEvent.title
+    : tab === "ministerios" && selectedMinistryId ? ministries.find((m) => m.id === selectedMinistryId)?.name || "Grupos"
+    : pestanasNav.find(([val]) => val === tab)?.[1] || "";
+  useCabezaViva(areaScrollRef, cabezaRef, { activo: datosListos && conCabeza, clave: `${tab}|${selectedEventId || ""}|${selectedMinistryId || ""}` });
+
   if (!datosListos) {
     return <div className="app-shell-height" style={{ display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", color: "var(--wf-faint)", fontFamily: "'Poppins', sans-serif", fontSize: 14 }}>Cargando…</div>;
   }
 
   return (
-    <div className="app-shell-height" style={{ fontFamily: "var(--wf-font-ui)", background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column", position: "relative", overflowX: "hidden" }}>
+    <div className="app-shell-height wf-app" data-cabeza={conCabeza ? "" : undefined} style={{ fontFamily: "var(--wf-font-ui)", background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column", position: "relative", overflowX: "hidden" }}>
       <style>{`
         /* El @import de Google Fonts que vivía acá se movió a index.css -- esta pantalla nunca
            llegaba a la pantalla real de Proyección (PublicScreen.jsx es una entrada HTML aparte),
@@ -3218,7 +3251,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           index.css) — así el navy del header llega hasta el borde físico de la pantalla, detrás del
           notch/la muesca, en vez de dejar una franja sin pintar ahí (que en modo oscuro de iOS se veía
           negra en vez de fundirse con la app). */}
-      <div style={{ background: "var(--wf-brand-primary)", padding: isCompact ? "calc(11px + env(safe-area-inset-top)) 16px 15px" : "calc(16px + env(safe-area-inset-top)) 20px 26px", borderRadius: isCompact ? "0 0 24px 24px" : "0 0 28px 28px", position: "relative", overflow: "hidden", display: editandoCancion ? "none" : undefined }}>
+      <div ref={cabezaRef} className="wf-cabeza" style={{ background: "var(--wf-brand-primary)", padding: isCompact ? "calc(11px + env(safe-area-inset-top)) 16px 15px" : "calc(16px + env(safe-area-inset-top)) 20px 26px", borderRadius: isCompact ? "0 0 24px 24px" : "0 0 28px 28px", position: "relative", overflow: "hidden", display: editandoCancion ? "none" : undefined }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, position: "relative", zIndex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
             {/* Fondo blanco detrás del logo (el ícono ya trae su propio fondo blanco, pero el círculo
@@ -3229,7 +3262,15 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--wf-card)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
               <AppLogo width={32} logoUrl={myIglesia.logoUrl} />
             </div>
+            {conCabeza ? (
+              // Aspecto nuevo: al bajar, el nombre de la pantalla toma el lugar de "WorshipFlow".
+              <span className="wf-cabeza-nombre" style={{ letterSpacing: "-0.02em", fontSize: 19, color: "var(--wf-on-brand-primary)" }}>
+                <span className="wf-cabeza-marca" style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>WorshipFlow</span>
+                <span className="wf-cabeza-titulo" aria-hidden="true" style={{ fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nombrePantalla}</span>
+              </span>
+            ) : (
             <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 19, fontWeight: 600, color: "var(--wf-on-brand-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>WorshipFlow</span>
+            )}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             {liveEvent && (
@@ -3301,12 +3342,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           corte, el navegador cuenta ese ancho "de más" como parte de la página y el celular (sobre
           todo iPhone) dejaba que todo se corriera/rebotara de lado, incluyendo cosas fijas como el
           badge "EN VIVO" del header, que terminaba saliéndose del borde visible. */}
-      <div ref={areaScrollRef} style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column", alignItems: "stretch" }}>
+      <div ref={areaScrollRef} className="wf-area" style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column", alignItems: "stretch" }}>
       {!["envivo", "proyeccion"].includes(tab) && (
       <div key={tab} className={entradaPestana ? `song-slide-in-${entradaPestana}` : undefined} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setEntradaPestana(null); }}
-        style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
+        style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" && !nuevo ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "inicio" && (
-        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={verEnVivo} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => { setTab("canciones"); setOpenSong({ id, mode: "view" }); }} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? irAlMando : null} llevoDesdeAqui={enTelefono && llevoLaTransmision} onProbarProyeccion={canStartLive && !enTelefono ? probarProyeccion : null}
+        <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={verEnVivo} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => abrirCancion({ id, mode: "view" }, () => setTab("canciones"))} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? irAlMando : null} llevoDesdeAqui={enTelefono && llevoLaTransmision} onProbarProyeccion={canStartLive && !enTelefono ? probarProyeccion : null}
           onProyectar={canStartLive ? iniciarCulto : null} eligiendoDonde={!!dondeVerlo} slidesDeCulto={slidesDeCulto} liveStyle={liveStyle}
           preparar={realIsAdmin && !nameOverride && !roleOverride && planIglesia?.en_prueba ? {
             iglesiaId: perfil?.iglesia_id, miCorreo: perfil?.email || "",
@@ -3350,7 +3391,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {tab === "ministerios" && !selectedMinistryId && (
-        <MinistriesList ministries={visibleMinistries} usuariosReales={usuariosReales} isAdminViewer={puedeGestionarMinisterios} onSelect={setSelectedMinistryId} onCreate={createMinistry} eventos={events.filter((e) => !e.esPlantilla)} esDelGrupo={eventoEsDelGrupo} myUserId={myUserId} />
+        <MinistriesList ministries={visibleMinistries} usuariosReales={usuariosReales} isAdminViewer={puedeGestionarMinisterios} onSelect={(id) => abrirCon({ selectedMinistryId: id }, () => setSelectedMinistryId(id))} onCreate={createMinistry} eventos={events.filter((e) => !e.esPlantilla)} esDelGrupo={eventoEsDelGrupo} myUserId={myUserId} />
       )}
       {tab === "ministerios" && selectedMinistryId && (
         <MinistryDetail
@@ -3372,7 +3413,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           eventos={events.filter((e) => !e.esPlantilla && eventoEsDelGrupo(e, selectedMinistryId))}
           puedeCrearEventos={puedeGestionarEventos || gruposQueLideroYo.has(selectedMinistryId)}
           onCrearEvento={(datos) => { createEvent(datos); setTab("eventos"); }}
-          onAbrirEvento={(id) => { setTab("eventos"); setSelectedEventId(id); }}
+          onAbrirEvento={(id) => abrirCon({ selectedEventId: id }, () => { setTab("eventos"); setSelectedEventId(id); })}
           finanzas={!nameOverride && !roleOverride && finanzasEstado?.activo ? finanzasEstado : null}
           myUserId={userId}
         />
@@ -3391,14 +3432,14 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {tab === "canciones" && openSong === null && (
-        <CancionesList library={library} clasificaciones={clasificaciones} puedeConfigurarClasificaciones={realIsAdmin && isAdminViewer} onGuardarClasificaciones={guardarClasificaciones} isAdminViewer={puedeGestionarCanciones} onToggleFavorite={toggleFavorite} onOpen={(id) => setOpenSong({ id, mode: "view" })} onNew={() => setOpenSong({ id: null, mode: "edit" })} onImportarPdf={() => setImportandoPdf(true)} onBuscarWeb={() => setBuscandoWeb(true)} onDelete={deleteSong} onDeleteMany={deleteSongs}
+        <CancionesList library={library} clasificaciones={clasificaciones} puedeConfigurarClasificaciones={realIsAdmin && isAdminViewer} onGuardarClasificaciones={guardarClasificaciones} isAdminViewer={puedeGestionarCanciones} onToggleFavorite={toggleFavorite} onOpen={(id) => abrirCancion({ id, mode: "view" })} onNew={() => conMovimiento(() => setOpenSong({ id: null, mode: "edit" }))} onImportarPdf={() => setImportandoPdf(true)} onBuscarWeb={() => setBuscandoWeb(true)} onDelete={deleteSong} onDeleteMany={deleteSongs}
           vista={vistaCanciones} onVista={setVistaCanciones}
           totalRepertorios={repertorios.length}
           repertoriosPane={(
             <RepertoriosPane repertorios={repertorios} library={library} puedeEditar={puedeGestionarCanciones}
               bloqueado={!tiene(planIglesia, "repertorios")} onBloqueado={() => setAvisoRepertorios(true)}
               abiertoId={repertorioAbiertoId} onAbrir={setRepertorioAbiertoId} onCerrar={() => setRepertorioAbiertoId(null)}
-              onAbrirCancion={(rep, songId, op) => setOpenSong({ id: songId, mode: "view", repertorioId: rep.id, modoMusico: !!op?.modoMusico })}
+              onAbrirCancion={(rep, songId, op) => abrirCancion({ id: songId, mode: "view", repertorioId: rep.id, modoMusico: !!op?.modoMusico })}
               onCambio={cambioRepertorio} />
           )} />
       )}
@@ -3439,7 +3480,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           <SongView key={openSong.id} song={songWithKeyOverride(cancionParaElEvento(base, itemRep, library), tonoRep)} keyOriginal={base?.key} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="repertorio"
             onAgregarCancion={puedeGestionarCanciones && rep ? () => setAgregandoRapido({ tipo: "repertorio", repId: rep.id, songId: openSong.id }) : null}
             onOrdenPartes={puedeGestionarCanciones && rep && base ? () => setOrdenRepLector({ repId: rep.id, songId: openSong.id }) : null}
-            onBack={() => window.history.back()} onEdit={() => setOpenSong({ id: openSong.id, mode: "edit", desdeSetlist: true })} onTranspose={guardarTonoRep} onDelete={deleteSong}
+            onBack={() => window.history.back()} onEdit={() => conMovimiento(() => setOpenSong({ id: openSong.id, mode: "edit", desdeSetlist: true }))} onTranspose={guardarTonoRep} onDelete={deleteSong}
             enterDirection={openSong.enterDir}
             autoInicio={!!openSong.modoMusico} alTerminar={openSong.modoMusico && next ? () => ir(next, "next", true) : undefined}
             positionLabel={pos >= 0 && lista.length > 1 ? `${pos + 1} de ${lista.length}` : null} positionDonde={rep ? `en ${rep.nombre}` : ""}
@@ -3449,7 +3490,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         );
       })()}
       {tab === "canciones" && openSong && openSong.mode === "view" && !openSong.repertorioId && (
-        <SongView song={library.find((s) => s.id === openSong.id)} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="biblioteca" onBack={() => window.history.back()} onEdit={() => setOpenSong({ id: openSong.id, mode: "edit" })} onTranspose={transposeSong} onDelete={deleteSong}
+        <SongView song={library.find((s) => s.id === openSong.id)} notasCtx={notasCtx} iglesiaId={myIglesiaId} onAdjuntosChange={marcarAdjuntos} isAdminViewer={puedeGestionarCanciones} mode="biblioteca" onBack={() => window.history.back()} onEdit={() => conMovimiento(() => setOpenSong({ id: openSong.id, mode: "edit" }))} onTranspose={transposeSong} onDelete={deleteSong}
           liveSync={syncEnsayo(openSong.id, () => {})} />
       )}
       {tab === "canciones" && openSong && openSong.mode === "edit" && (
@@ -3522,7 +3563,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {tab === "eventos" && !selectedEvent && (
-        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={setSelectedEventId} onCreate={createEvent} onPublicarVarias={createEventsBatch} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={iniciarLibre} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} />
+        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={(id) => abrirCon({ selectedEventId: id }, () => setSelectedEventId(id))} onCreate={createEvent} onPublicarVarias={createEventsBatch} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={iniciarLibre} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} />
       )}
 
       {tab === "eventos" && selectedEvent && !openSong && (
@@ -3554,8 +3595,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           canAddSermonPoints={canAddSermonPoints()}
           onAddEncargado={addEncargado} onSetEncargadoStatus={setEncargadoStatus} onSetEncargadoLead={setEncargadoLead} onRemoveEncargado={removeEncargado}
           onAddWorshipRole={addWorshipRole} onRemoveWorshipRole={removeWorshipRole} onAddWorshipRoleMember={addWorshipRoleMember} onSetWorshipRoleMemberStatus={setWorshipRoleMemberStatus} onSetWorshipRoleMemberLead={setWorshipRoleMemberLead} onRemoveWorshipRoleMember={removeWorshipRoleMember}
-          onViewMinistry={(id) => { setTab("ministerios"); setSelectedMinistryId(id); }}
-          onOpenSong={(songId, itemId) => setOpenSong({ id: songId, mode: "view", itemId })}
+          onViewMinistry={(id) => abrirCon({ selectedMinistryId: id }, () => { setTab("ministerios"); setSelectedMinistryId(id); })}
+          onOpenSong={(songId, itemId) => abrirCancion({ id: songId, mode: "view", itemId })}
           onAddReminder={(cantidad, unidad) => addReminder(selectedEvent.id, cantidad, unidad)}
           onRemoveReminder={(reminderId) => removeReminder(selectedEvent.id, reminderId)}
           onSetHora={(hora) => setEventHora(selectedEvent.id, hora)}
@@ -3647,7 +3688,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
               // Canción mezclada (partes de otra canción en "Orden para este culto"): se pregunta cuál editar.
               const otras = cancionesPrestadas(currentItem).filter((id) => library.some((s) => String(s.id) === id));
               if (currentItem && otras.length) { setElegirEdicion({ itemId: currentItem.id, songId: openSong.id, otras }); return; }
-              setTab("canciones"); setOpenSong({ id: openSong.id, mode: "edit", desdeSetlist: true });
+              conMovimiento(() => { setTab("canciones"); setOpenSong({ id: openSong.id, mode: "edit", desdeSetlist: true }); });
             }}
             onTranspose={transposeSong} onDelete={deleteSong}
             onPrev={prevItem ? () => goToItem(prevItem, "prev") : null}
@@ -3775,14 +3816,16 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         ? { position: "absolute", right: 14, bottom: 0, display: "flex", padding: "0 0 calc(12px + env(safe-area-inset-bottom))", zIndex: 40, pointerEvents: "none" }
         : navFlotante
         ? { position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", justifyContent: "center", alignItems: "center", gap: 8, padding: "0 0 calc(12px + env(safe-area-inset-bottom))", zIndex: 40, pointerEvents: "none" }
-        : { flexShrink: 0, display: "flex", justifyContent: "center", padding: "10px 0 calc(14px + env(safe-area-inset-bottom))", zIndex: 40 }}>
+        : { flexShrink: 0, display: "flex", justifyContent: "center", padding: "10px 0 calc(14px + env(safe-area-inset-bottom))", zIndex: 40 }}
+        data-base={navEncogida || navFlotante ? undefined : ""}>
         {navEncogida ? (
           <button data-tour="nav-menu" onClick={() => setNavAbierta(true)} aria-label="Abrir el menú (Inicio, Canciones, Eventos…)" title="Menú: Inicio, Canciones, Eventos…"
             style={{ pointerEvents: "auto", width: 46, height: 46, borderRadius: 23, border: "none", cursor: "pointer", background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", boxShadow: "0 6px 18px rgba(22,50,79,0.35)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <LayoutGrid size={20} />
           </button>
         ) : (<>
-        <div data-tour="nav" style={{ pointerEvents: "auto", display: "flex", alignItems: "center", gap: 2, background: "var(--wf-brand-primary)", borderRadius: 24, padding: 6, boxShadow: "0 10px 30px rgba(22,50,79,0.28)", maxWidth: "94vw", overflowX: "auto" }}>
+        <div data-tour="nav" className="wf-isla" style={{ pointerEvents: "auto", display: "flex", alignItems: "center", gap: 2, background: "var(--wf-brand-primary)", borderRadius: 24, padding: 6, boxShadow: "0 10px 30px rgba(22,50,79,0.28)", maxWidth: "94vw", overflowX: "auto" }}>
+          {nuevo && <BurbujaNav activa={tab} />}
           {pestanasNav
             .map(([val, label, Icon]) => {
             const needsLive = val === "envivo" || val === "proyeccion";
@@ -3795,6 +3838,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
                 data-tour={`nav-${val}`}
                 onClick={() => { setEntradaPestana(null); irAPestana(val); }}
                 disabled={isDisabled}
+                aria-current={active ? "page" : undefined}
                 className="navitem"
                 style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, background: active ? "var(--wf-brand-accent)" : "transparent", border: "none", borderRadius: 18, padding: isCompact ? "8px 6px" : "8px 12px", cursor: isDisabled ? "not-allowed" : "pointer", opacity: isDisabled ? 0.35 : 1, flexShrink: 0 }}
               >

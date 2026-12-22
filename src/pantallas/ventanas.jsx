@@ -651,7 +651,7 @@ export function SlideModal({ draft, setDraft, onClose, onAdd, title = "Diapositi
   const seccionPrevia = (
     <>
       {vistaPrevia && (
-        <div data-testid="vista-previa-diapositiva" style={{ width: "100%", aspectRatio: "16/9", borderRadius: 12, overflow: "hidden", marginBottom: 12, boxShadow: "0 1px 3px rgba(22,50,79,0.08)" }}>
+        <div data-testid="vista-previa-diapositiva" style={{ width: "100%", aspectRatio: "16/9", borderRadius: 12, overflow: "hidden", marginBottom: 12, boxShadow: "var(--wf-sombra)" }}>
           {vistaPrevia(draft)}
         </div>
       )}

@@ -17,7 +17,7 @@ const porNombre = (a, b) => (a.name || "").localeCompare(b.name || "", "es", { s
 
 function TarjetaGrupo({ m, proximo, planesMes, nombreMes, onSelect }) {
   return (
-    <button onClick={() => onSelect(m.id)} className="hoverable" style={{ textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 16, padding: 14, cursor: "pointer", display: "flex", flexDirection: "column", gap: 10, color: "var(--wf-text)" }}>
+    <button onClick={() => onSelect(m.id)} className="hoverable" style={{ textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: 14, cursor: "pointer", display: "flex", flexDirection: "column", gap: 10, color: "var(--wf-text)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ width: 38, height: 38, borderRadius: 12, background: `${m.color}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           <Users size={18} color={m.color} />
@@ -70,12 +70,12 @@ export function MinistriesList({ ministries, usuariosReales, isAdminViewer, onSe
   const subtitulo = (t) => <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginBottom: 8 }}>{t}</div>;
 
   return (
-    <div className="screen-enter" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+    <div className="screen-enter wf-pantalla" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
       <EncabezadoPestana titulo="Grupos" subtitulo="Alabanza, niños, jóvenes… cada uno planifica su mes" />
       {isAdminViewer && ministries.length > 0 && <BotonAgregar onClick={() => abrirNuevo()} etiqueta="Nuevo grupo" />}
 
       {ministries.length === 0 && (
-        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 18, marginBottom: 18 }}>
+        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 18, marginBottom: 18 }}>
           <div style={{ width: 44, height: 44, borderRadius: 14, background: "rgba(232,130,30,0.14)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 10 }}><Users size={22} color="var(--wf-brand-accent)" /></div>
           <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Todavía no hay grupos</div>
           {isAdminViewer ? (<>
@@ -340,7 +340,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
   const resourcesForMonth = ministry.resources.filter((r) => r.month === selectedMonth);
 
   return (
-    <div className="screen-enter" style={{ padding: 20, maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
+    <div className="screen-enter wf-pantalla" style={{ padding: 20, maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
         <button onClick={onBack} style={iconGhost} aria-label="Volver a Grupos"><ArrowLeft size={16} /></button>
         {isAdminViewer && (
@@ -359,7 +359,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
           </div>
         </div>
         {proximoEvento && (
-          <button onClick={() => onAbrirEvento?.(proximoEvento.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 14, background: "var(--wf-card)", border: "none", borderRadius: 12, padding: "10px 12px", cursor: "pointer", textAlign: "left", color: "var(--wf-text)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)" }}>
+          <button onClick={() => onAbrirEvento?.(proximoEvento.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 14, background: "var(--wf-card)", border: "none", borderRadius: 12, padding: "10px 12px", cursor: "pointer", textAlign: "left", color: "var(--wf-text)", boxShadow: "var(--wf-sombra)" }}>
             <CalendarDays size={16} color={ministry.color} style={{ flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4 }}>PRÓXIMO EVENTO</div>
@@ -375,7 +375,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
 
       {/* Mini guía cuando el grupo todavía no tiene nada. */}
       {canEdit && grupoVacio && (
-        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 16, marginBottom: 18 }}>
+        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 16, marginBottom: 18 }}>
           <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 2 }}>Así se usa un grupo</div>
           <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 10 }}>Todo lo que pongas aquí lo ve el equipo del grupo.</div>
           {[
@@ -426,7 +426,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
         const delMes = eventos.filter((e) => (e.date || "").slice(0, 7) === selectedMonth).sort((a, b) => a.date.localeCompare(b.date));
         if (!delMes.length && !puedeCrearEventos) return null;
         return (
-          <div style={{ background: "var(--wf-card)", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: 14, marginBottom: 16 }}>
+          <div style={{ background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: 14, marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, marginBottom: delMes.length ? 10 : 6 }}><CalendarDays size={15} color={ministry.color} /> Eventos de {monthLabelFromKey(selectedMonth)}</div>
             {delMes.map((e) => (
               <button key={e.id} onClick={() => onAbrirEvento?.(e.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", background: `${ministry.color}12`, border: "none", borderRadius: 12, padding: "9px 10px", marginBottom: 6, cursor: "pointer", textAlign: "left", color: "var(--wf-text)" }}>
@@ -449,7 +449,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
           const isExpanded = !!expandedPlanIds[p.id];
           if (!isExpanded) return (
             // Cerrada se lee como una tarjeta ("Dom 20 dic · Tema"); al tocarla se abre para editar o leer el detalle.
-            <button key={p.id} onClick={() => togglePlanExpanded(p.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: "10px 12px", cursor: "pointer", color: "var(--wf-text)" }}>
+            <button key={p.id} onClick={() => togglePlanExpanded(p.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "10px 12px", cursor: "pointer", color: "var(--wf-text)" }}>
               <div style={{ width: 46, flexShrink: 0, textAlign: "center", background: `${ministry.color}14`, borderRadius: 10, padding: "5px 0" }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: ministry.color, textTransform: "uppercase" }}>{diaSemana(p.date)}</div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: ministry.color, lineHeight: 1.1 }}>{Number(String(p.date || "").slice(8, 10)) || "?"}</div>
@@ -503,7 +503,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {resourcesForMonth.map((r) => (
-          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 12, padding: "10px 12px" }}>
+          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 12, padding: "10px 12px" }}>
             <FolderOpen size={14} color="var(--wf-faint)" />
             <span style={{ fontSize: 13, flex: 1 }}>{r.title}</span>
             {r.link && <a href={r.link} target="_blank" rel="noreferrer" style={{ color: "#2F5FA8" }}><ExternalLink size={14} /></a>}
@@ -516,7 +516,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
 
       {/* Resumen del mes: nota de cierre general, aparte de la planificación semana a semana de abajo —
           a diferencia de esta, no se carga junto con el resto del ministerio (ver getResumenMensual). */}
-      <div style={{ background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 14, padding: 14, marginTop: 22, marginBottom: 16 }}>
+      <div style={{ background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: 14, marginTop: 22, marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
           <StickyNote size={15} color={ministry.color} /> Resumen de {monthLabelFromKey(selectedMonth)}
         </div>

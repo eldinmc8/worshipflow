@@ -58,6 +58,8 @@
      fuentes de DISEÑO DE LAS LETRAS; solo dejan de ser la letra de la interfaz. */
   --wf-font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --wf-font-titulo: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Sombra de las tarjetas (2026-12-22): una sola para toda la app; el aspecto nuevo la cambia en aspecto.css. */
+  --wf-sombra: 0 1px 3px rgba(22, 50, 79, 0.08);
 }
 [data-theme="dark"] {
   --wf-bg: #10151C;

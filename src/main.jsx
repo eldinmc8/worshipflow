@@ -3,10 +3,12 @@ import './lib/resizeObserverRespaldo.js'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './aspecto.css'
 import './lib/pwaInstall.js'
 import { iniciarActualizacionAutomatica, aplicarActualizacion, pausarActualizacion } from './lib/swUpdate.js'
 import { iniciarTema } from './lib/theme.js'
 import { iniciarPreferencias } from './lib/preferencias.js'
+import { iniciarAspecto } from './lib/aspecto.js'
 import AuthGate from './AuthGate.jsx'
 import PublicScreen from './PublicScreen.jsx'
 import PantallaEscenario from './PantallaEscenario.jsx'
@@ -70,6 +72,8 @@ if (isTransmision) {
   iniciarTema()
   // Tamaño de letra de este dispositivo (Ajustes → Apariencia). Nunca en la Proyección.
   iniciarPreferencias()
+  // Aspecto nuevo (2026-12-22): por ahora solo donde se prendió a propósito.
+  iniciarAspecto()
 }
 
 // Aviso de actualización VISIBLE apenas se detecta una versión nueva — antes esto solo vivía como un

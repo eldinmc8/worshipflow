@@ -58,7 +58,7 @@ export default function PrepararCulto({ pasos, evento, onMarcar, iglesiaNombre, 
   };
 
   return (
-    <div style={{ background: "var(--wf-card)", borderRadius: 20, boxShadow: "0 1px 3px rgba(22,50,79,0.08)", padding: 16, marginBottom: 16, border: "1.5px solid color-mix(in srgb, var(--wf-brand-accent) 35%, transparent)" }}>
+    <div style={{ background: "var(--wf-card)", borderRadius: 20, boxShadow: "var(--wf-sombra)", padding: 16, marginBottom: 16, border: "1.5px solid color-mix(in srgb, var(--wf-brand-accent) 35%, transparent)" }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 17, fontWeight: 800, color: "var(--wf-text)", letterSpacing: "-0.01em" }}>Prepara tu próximo culto</div>

@@ -224,7 +224,7 @@ export function AsistenteChatScreen() {
         {loading && <div style={{ fontSize: 12, color: "var(--wf-faint)" }}>Pensando…</div>}
 
         {pendingPlan && (
-          <div style={{ background: "var(--wf-card)", border: "1px solid color-mix(in srgb, var(--wf-brand-accent) 33%, transparent)", borderRadius: 16, padding: 14, boxShadow: "0 1px 3px rgba(22,50,79,0.08)" }}>
+          <div style={{ background: "var(--wf-card)", border: "1px solid color-mix(in srgb, var(--wf-brand-accent) 33%, transparent)", borderRadius: 16, padding: 14, boxShadow: "var(--wf-sombra)" }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-brand-accent)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Plan propuesto — todavía no se guardó nada</div>
             <div style={{ fontSize: 13, marginBottom: 12, whiteSpace: "pre-wrap" }}>{pendingPlan.resumen}</div>
             <div style={{ display: "flex", gap: 8 }}>

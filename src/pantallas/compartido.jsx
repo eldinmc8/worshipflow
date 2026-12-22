@@ -7,6 +7,8 @@ import { bloquesDelCulto } from "../lib/ordenCulto.js";
 import { createPortal } from "react-dom";
 
 import { useCerrarConAtras } from "../lib/atras.js";
+import { useAspectoNuevo } from "../lib/aspecto.js";
+import VentanaNueva from "../components/VentanaNueva.jsx";
 // ---------- Acordes diatónicos de una tonalidad (triadas + con séptima) ----------
 export const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
@@ -390,6 +392,8 @@ export function ElegirParteDelCulto({ orden, valor, onCambiar, textoSinElegir })
 
 export function ModalShell({ title, icon: Icon, color, onClose, children, alto = false, ancho = false }) {
   useCerrarConAtras(true, onClose); // atrás del teléfono cierra esta ventana (ver lib/atras.js)
+  const nuevo = useAspectoNuevo();
+  if (nuevo) return <VentanaNueva title={title} icon={Icon} color={color} onClose={onClose} alto={alto} ancho={ancho}>{children}</VentanaNueva>;
   // Portal a document.body (no un <div> normal en el sitio donde se usa <ModalShell>) — "position:
   // fixed" por sí solo no basta: si algún ancestro tiene un transform activo (ej. SongView, que anima
   // transform al deslizar entre canciones del Setlist), ese ancestro se vuelve el "contenedor" del
@@ -429,15 +433,16 @@ export const CAPA_BARRAS = 40;
 
 export const iconGhost = { background: "transparent", border: "none", color: "var(--wf-muted)", cursor: "pointer", width: 24, height: 24, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 10 };
 
-export const miniBtnStyle = { display: "flex", alignItems: "center", gap: 4, background: "transparent", border: "1px solid var(--wf-border)", borderRadius: 10, padding: "4px 8px", fontSize: 10, color: "#2F5FA8", cursor: "pointer" };
+export const miniBtnStyle = { display: "flex", alignItems: "center", gap: 4, background: "transparent", border: "1px solid var(--wf-border)", borderRadius: 10, padding: "var(--wf-chico-relleno, 4px 8px)", fontSize: "var(--wf-chico-letra, 10px)", color: "#2F5FA8", cursor: "pointer" };
 
-export const ghostToggleBtn = { fontSize: 12, fontWeight: 700, padding: "8px 12px", borderRadius: 12, border: "1px solid var(--wf-border)", background: "var(--wf-hover)", color: "var(--wf-heading)", cursor: "pointer" };
+// Las medidas en var(--wf-…, X) las cambia el aspecto nuevo (aspecto.css); sin él vale X, la de siempre.
+export const ghostToggleBtn = { fontSize: "var(--wf-mini-letra, 12px)", fontWeight: 700, padding: "var(--wf-mini-relleno, 8px 12px)", borderRadius: "var(--wf-mini-radio, 12px)", border: "1px solid var(--wf-border)", background: "var(--wf-hover)", color: "var(--wf-heading)", cursor: "pointer" };
 
-export const addBtnStyle = { display: "flex", alignItems: "center", gap: 8, width: "100%", background: "var(--wf-card)", border: "none", boxShadow: "0 1px 3px rgba(22,50,79,0.08)", borderRadius: 12, padding: "9px 10px", fontSize: 12, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer" };
+export const addBtnStyle = { display: "flex", alignItems: "center", gap: 8, width: "100%", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: "var(--wf-campo-radio, 12px)", padding: "var(--wf-agregar-relleno, 9px 10px)", fontSize: "var(--wf-agregar-letra, 12px)", fontWeight: 600, color: "var(--wf-text)", cursor: "pointer" };
 
-export const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "9px 10px", fontSize: 13, color: "var(--wf-text)", outline: "none", boxSizing: "border-box" };
+export const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: "var(--wf-campo-radio, 12px)", padding: "var(--wf-campo-relleno, 9px 10px)", fontSize: "var(--wf-campo-letra, 13px)", color: "var(--wf-text)", outline: "none", boxSizing: "border-box" };
 
-export const primaryBtn = { width: "100%", background: "var(--wf-brand-accent)", border: "none", borderRadius: 12, padding: "10px", fontSize: 13, fontWeight: 700, color: "var(--wf-on-brand-accent)", cursor: "pointer" };
+export const primaryBtn = { width: "100%", background: "var(--wf-brand-accent)", border: "none", borderRadius: "var(--wf-boton-radio, 12px)", padding: "var(--wf-boton-relleno, 10px)", fontSize: "var(--wf-boton-letra, 13px)", fontWeight: 700, color: "var(--wf-on-brand-accent)", cursor: "pointer" };
 
 // X para borrar lo escrito en un buscador con un solo toque (pedido de Eldin, 2026-11-22). Solo se ve
 // cuando hay texto; deja el cursor en el buscador para escribir otra cosa de una vez.
@@ -464,7 +469,20 @@ export function BorrarBusqueda({ valor, onBorrar, style }) {
 // exactamente igual"): título grande en negrita, una línea gris corta debajo y, a la derecha, los botones
 // de esa pestaña. Lo propio de cada una (Lista/Calendario, Canciones/Repertorios…) va debajo.
 export const ESTILO_TITULO_PESTANA = { fontFamily: "var(--wf-font-titulo)", fontSize: 26, fontWeight: 800, letterSpacing: "-0.025em", lineHeight: 1.15, margin: 0, color: "var(--wf-heading)" };
-export function EncabezadoPestana({ titulo, subtitulo, acciones, style }) {
+// Aspecto nuevo (2026-12-22): el título va grande sobre la luz del encabezado (.wf-hero en aspecto.css). `antes` es lo que
+// va arriba del título (ej. la flecha de volver) y `pieza` lo une con la tarjeta que se tocó (lib/movimiento.js).
+export function EncabezadoPestana({ titulo, subtitulo, acciones, style, antes = null, pieza }) {
+  const nuevo = useAspectoNuevo();
+  if (nuevo) return (
+    <header className="wf-hero wf-luz" data-pieza={pieza}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {antes}
+        <h1>{titulo}</h1>
+        {subtitulo && <div className="wf-hero-sub">{subtitulo}</div>}
+      </div>
+      {acciones && <div className="wf-hero-acciones">{acciones}</div>}
+    </header>
+  );
   return (
     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16, ...style }}>
       <div style={{ minWidth: 0 }}>
@@ -480,7 +498,7 @@ export function EncabezadoPestana({ titulo, subtitulo, acciones, style }) {
 // (Eventos, Canciones, Repertorios, Grupos).
 export function BotonAgregar({ onClick, etiqueta, dataTour, icono: Icono = Plus }) {
   return (
-    <button data-tour={dataTour} onClick={onClick} aria-label={etiqueta} title={etiqueta}
+    <button data-tour={dataTour} onClick={onClick} aria-label={etiqueta} title={etiqueta} className="wf-mas"
       style={{ position: "fixed", right: 20, bottom: 92, width: 56, height: 56, borderRadius: "50%", background: "var(--wf-brand-accent)", border: "none", boxShadow: "0 8px 18px rgba(232,130,30,0.4)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 41 }}>
       <Icono size={24} color="var(--wf-brand-primary)" />
     </button>
