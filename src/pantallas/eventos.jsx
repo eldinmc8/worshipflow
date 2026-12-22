@@ -1421,7 +1421,7 @@ function CrearCancionEnSetlist({ titulo, onCerrar, onGuardar, iglesiaId = null }
   };
   useCerrarConAtras(true, pedirCerrar);
   return createPortal(
-    <div data-testid="crear-cancion-setlist" style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--wf-bg)", overflowY: "auto", overscrollBehavior: "contain", "--bottom-nav-height": "0px" }}>
+    <div data-testid="crear-cancion-setlist" className="wf-entera" style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--wf-bg)", overflowY: "auto", overscrollBehavior: "contain", "--bottom-nav-height": "0px" }}>
       <SongEditor song={null} tituloInicial={titulo} iglesiaId={iglesiaId} isAdminViewer onCancel={pedirCerrar} onSave={onGuardar} onDirtyChange={(d) => { sucioRef.current = d; }} />
     </div>,
     document.body

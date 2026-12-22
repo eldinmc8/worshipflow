@@ -17,21 +17,7 @@ export function useHayPantalla(iglesiaId, activo) {
   return hay;
 }
 
-// Una consulta de CSS como dato ("está acostado", "está de pie"…).
-export function useConsulta(consulta) {
-  const leer = () => { try { return !!window.matchMedia?.(consulta)?.matches; } catch { return false; } };
-  const [si, setSi] = useState(leer);
-  useEffect(() => {
-    let m = null;
-    try { m = window.matchMedia?.(consulta); } catch { m = null; }
-    if (!m) return undefined;
-    const alCambiar = () => setSi(!!m.matches);
-    alCambiar();
-    m.addEventListener?.("change", alCambiar);
-    return () => m.removeEventListener?.("change", alCambiar);
-  }, [consulta]);
-  return si;
-}
+export { useConsulta } from "./consulta.js";
 // Un teléfono acostado: la pantalla es ancha pero muy bajita.
 export const TELEFONO_ACOSTADO = "(orientation: landscape) and (max-height: 520px)";
 

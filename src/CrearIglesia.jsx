@@ -8,6 +8,8 @@ import MedidorPassword from "./MedidorPassword.jsx";
 import CodigoDelEnlace, { mensajeErrorCodigo } from "./components/CodigoDelEnlace.jsx";
 import { GoogleIcon } from "./Login.jsx";
 import ComentariosUsuarios from "./components/ComentariosUsuarios.jsx";
+import PuertaNueva from "./components/PuertaNueva.jsx";
+import { useAspectoNuevo } from "./lib/aspecto.js";
 import { guardarPedidoCrear, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
 import { armarTelefono, paisSugerido } from "./lib/telefonoWhatsapp.js";
@@ -48,6 +50,7 @@ export default function CrearIglesia() {
   // datos que escribió aquí (viajan en user_metadata, así funciona aunque abra el correo en otro aparato).
   const [revisaCorreo, setRevisaCorreo] = useState(""); // correo al que se mandó el enlace
   const [avisoReenvio, setAvisoReenvio] = useState("");
+  const nuevo = useAspectoNuevo();
 
   const submit = async (e) => {
     e.preventDefault();
@@ -106,21 +109,26 @@ export default function CrearIglesia() {
   };
 
   if (revisaCorreo) {
-    return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "var(--wf-font-ui)", padding: 20 }}>
-        <div className="screen-enter" style={{ width: 380, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28, textAlign: "center", display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--wf-text)" }}>Confirma tu correo</div>
+    const cuerpo = (<>
           <div style={{ fontSize: 13, color: "var(--wf-muted)", lineHeight: 1.5 }}>
             Te mandamos un mensaje a <b style={{ wordBreak: "break-all" }}>{revisaCorreo}</b>. Toca el botón del correo y tu iglesia queda lista. Si no lo ves, busca en spam.
           </div>
           {avisoReenvio && <div style={{ fontSize: 12.5, color: "var(--wf-text)" }}>{avisoReenvio}</div>}
           <button type="button" onClick={reenviar} style={primaryBtn}>Mandar el correo otra vez</button>
           <button type="button" onClick={() => { setRevisaCorreo(""); setAvisoReenvio(""); setAdminEmail(""); olvidarPedidoCrear(); }} style={{ background: "none", border: "none", color: "var(--wf-muted)", fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}>Me equivoqué de correo: escribirlo de nuevo</button>
+    </>);
+    if (nuevo) return <PuertaNueva titulo="Confirma tu correo" sub="Es el último paso."><div style={{ display: "flex", flexDirection: "column", gap: 14, textAlign: "center" }}>{cuerpo}</div></PuertaNueva>;
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "var(--wf-font-ui)", padding: 20 }}>
+        <div className="screen-enter" style={{ width: 380, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28, textAlign: "center", display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--wf-text)" }}>Confirma tu correo</div>
+          {cuerpo}
         </div>
       </div>
     );
   }
 
+  if (listo && nuevo) return <PuertaNueva titulo="¡Tu iglesia ya está lista!" sub="Entrando…"><div style={{ height: 40 }} /></PuertaNueva>;
   if (listo) {
     return (
       <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif", padding: 20 }}>
@@ -132,17 +140,7 @@ export default function CrearIglesia() {
     );
   }
 
-  return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif", padding: "40px 20px" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Poppins:wght@400;500;600;700&display=swap');`}</style>
-      <div style={{ width: 400, maxWidth: "92vw", display: "flex", flexDirection: "column", gap: 20 }}>
-      <div className="screen-enter" style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28 }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, marginBottom: 20 }}>
-          <MarkCircle size={80} />
-          <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 17, fontWeight: 600, color: "var(--wf-heading)", textAlign: "center" }}>Crear mi iglesia en WorshipFlow</span>
-          <span style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Quedas como administrador — luego invitas a tu equipo desde Ajustes.</span>
-        </div>
-
+  const formulario = (
         <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <CodigoDelEnlace codigo={codigoInvitacion} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigoInvitacion(""); setError(""); }} />
           <button type="button" onClick={crearConGoogle} disabled={loading} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 8, padding: "10px", fontSize: 14, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit" }}>
@@ -150,7 +148,7 @@ export default function CrearIglesia() {
           </button>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
-            <span style={{ fontSize: 11, color: "var(--wf-faint)", fontWeight: 600 }}>O CON CORREO Y CONTRASEÑA</span>
+            <span style={{ fontSize: 11, color: "var(--wf-faint)", fontWeight: 600 }}>{nuevo ? "o con tu correo" : "O CON CORREO Y CONTRASEÑA"}</span>
             <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
           </div>
           <div>
@@ -180,6 +178,20 @@ export default function CrearIglesia() {
           <button type="submit" disabled={loading} style={{ ...primaryBtn, opacity: loading ? 0.6 : 1, marginTop: 4 }}>{loading ? "Creando…" : "Crear mi iglesia"}</button>
           <a href={window.location.origin + "/"} style={{ fontSize: 13, color: "var(--wf-muted)", textAlign: "center" }}>Ya tengo cuenta: iniciar sesión</a>
         </form>
+  );
+  if (nuevo) return <PuertaNueva titulo="Crea tu iglesia" sub="Quedas como administrador. Después invitas a tu equipo." abajo={<ComentariosUsuarios compacto />}>{formulario}</PuertaNueva>;
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif", padding: "40px 20px" }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Poppins:wght@400;500;600;700&display=swap');`}</style>
+      <div style={{ width: 400, maxWidth: "92vw", display: "flex", flexDirection: "column", gap: 20 }}>
+      <div className="screen-enter" style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28 }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, marginBottom: 20 }}>
+          <MarkCircle size={80} />
+          <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 17, fontWeight: 600, color: "var(--wf-heading)", textAlign: "center" }}>Crear mi iglesia en WorshipFlow</span>
+          <span style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Quedas como administrador — luego invitas a tu equipo desde Ajustes.</span>
+        </div>
+
+        {formulario}
       </div>
       {/* Comentarios reales de usuarios (Eldin, 2026-12-08): quien se registra los ve aquí mismo. */}
       <ComentariosUsuarios compacto />

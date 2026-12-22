@@ -425,21 +425,30 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
 
       {/* Mini guía cuando el grupo todavía no tiene nada. */}
       {canEdit && grupoVacio && (
-        <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 16, marginBottom: 18 }}>
+        <div style={{ background: "var(--wf-card)", borderRadius: nuevo ? 22 : 16, boxShadow: "var(--wf-sombra)", padding: nuevo ? "18px 16px 8px" : 16, marginBottom: 18 }}>
           <div style={{ fontSize: nuevo ? 18 : 15, fontWeight: nuevo ? 800 : 700, letterSpacing: nuevo ? "-0.02em" : undefined, marginBottom: 2 }}>Así se usa un grupo</div>
           <div style={{ fontSize: nuevo ? 14.5 : 12.5, color: "var(--wf-muted)", marginBottom: 10 }}>Todo lo que pongas aquí lo ve el equipo del grupo.</div>
           {[
             { n: 1, t: "Planifica tus semanas", d: "Qué toca cada domingo o reunión.", b: "Agregar una fecha", f: () => { setVista("mes"); addDraftPlanItem(); } },
             { n: 2, t: "Comparte recursos", d: "Enlaces, PDF, audios para ensayar.", b: "Agregar recurso", f: startAddingResource },
             ...(puedeCrearEventos ? [{ n: 3, t: "Crea eventos del grupo", d: "Retiro, vigilia, reunión mensual…", b: "Nuevo evento", f: abrirNuevoEvento }] : []),
-          ].map((paso) => (
+          ].map((paso) => nuevo ? (
+            <button key={paso.n} type="button" className="wf-renglon wf-paso" onClick={paso.f} aria-label={`${paso.t}: ${paso.b}`}>
+              <span className="wf-paso-n" aria-hidden="true">{paso.n}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-0.012em" }}>{paso.t}</span>
+                <span className="wf-fila-sub" style={{ display: "block", whiteSpace: "normal" }}>{paso.d}</span>
+              </span>
+              <span className="wf-paso-mas" aria-hidden="true"><Plus size={19} /></span>
+            </button>
+          ) : (
             <div key={paso.n} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid var(--wf-divider)" }}>
               <div style={{ width: 28, height: 28, borderRadius: "50%", background: `${ministry.color}22`, color: ministry.color, fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{paso.n}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: nuevo ? 15.5 : 13.5, fontWeight: 700 }}>{paso.t}</div>
-                <div style={{ fontSize: nuevo ? 14 : 12, color: "var(--wf-muted)" }}>{paso.d}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{paso.t}</div>
+                <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>{paso.d}</div>
               </div>
-              <button onClick={paso.f} className="hoverable" style={{ flexShrink: 0, border: "none", borderRadius: nuevo ? 16 : 10, padding: nuevo ? "0 14px" : "7px 10px", minHeight: nuevo ? 42 : undefined, fontSize: nuevo ? 14 : 12, fontWeight: 700, cursor: "pointer", fontFamily: nuevo ? "inherit" : undefined, background: nuevo ? "color-mix(in srgb, var(--c) 13%, transparent)" : `${ministry.color}1f`, color: ministry.color }}>{paso.b}</button>
+              <button onClick={paso.f} className="hoverable" style={{ flexShrink: 0, border: "none", borderRadius: 10, padding: "7px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: `${ministry.color}1f`, color: ministry.color }}>{paso.b}</button>
             </div>
           ))}
         </div>

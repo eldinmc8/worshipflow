@@ -169,7 +169,7 @@ export function EditorBotonesRapidos({ botones: iniciales, onGuardar, onCerrar, 
   const guardar = () => onGuardar(normalizarBotones(botones) || []);
 
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, padding: 10, boxSizing: "border-box" }} onClick={onCerrar}>
+    <div className="wf-velo" style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, padding: 10, boxSizing: "border-box" }} onClick={onCerrar}>
       <div role="dialog" aria-label="Botones de un solo toque" onClick={(e) => e.stopPropagation()}
         style={{ background: "var(--wf-card)", borderRadius: 18, boxShadow: "0 18px 50px rgba(0,0,0,.35)", width: "min(600px, 100%)", maxHeight: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px 6px" }}>

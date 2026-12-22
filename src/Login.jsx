@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { supabase } from "./lib/supabaseClient.js";
 import GenericMark from "./GenericMark.jsx";
+import PuertaNueva from "./components/PuertaNueva.jsx";
+import { useAspectoNuevo } from "./lib/aspecto.js";
 
 const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 8, padding: "10px 12px", fontSize: 14, color: "var(--wf-text)", outline: "none", boxSizing: "border-box" };
 const primaryBtn = { width: "100%", background: "#E8821E", border: "none", borderRadius: 8, padding: "11px", fontSize: 14, fontWeight: 700, color: "#16324F", cursor: "pointer" };
@@ -13,6 +15,7 @@ export default function Login({ aviso = "" }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [recuperando, setRecuperando] = useState(false);
+  const nuevo = useAspectoNuevo();
 
   const submitLogin = async (e) => {
     e.preventDefault();
@@ -34,13 +37,7 @@ export default function Login({ aviso = "" }) {
 
   if (recuperando) return <TarjetaAcceso><RecuperarPassword correoInicial={email} onVolver={() => setRecuperando(false)} /></TarjetaAcceso>;
 
-  return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Poppins:wght@400;500;600;700&display=swap');`}</style>
-      <div className="screen-enter" style={{ width: 360, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28 }}>
-        <div style={{ marginBottom: 20 }}>
-          <GenericMark size={64} />
-        </div>
+  const formulario = (<>
         {aviso && <div style={{ background: "#FDF0E3", color: "#16324F", borderRadius: 10, padding: "10px 12px", fontSize: 13, fontWeight: 600, marginBottom: 14 }}>{aviso}</div>}
 
         <form onSubmit={submitLogin} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -53,7 +50,7 @@ export default function Login({ aviso = "" }) {
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "16px 0" }}>
           <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
-          <span style={{ fontSize: 11, color: "var(--wf-faint)", fontWeight: 600 }}>O</span>
+          <span style={{ fontSize: 11, color: "var(--wf-faint)", fontWeight: 600 }}>{nuevo ? "o" : "O"}</span>
           <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
         </div>
         <button
@@ -62,6 +59,21 @@ export default function Login({ aviso = "" }) {
         >
           <GoogleIcon /> Continuar con Google
         </button>
+  </>);
+  if (nuevo) return (
+    <PuertaNueva titulo="Hola de nuevo" sub="Entra para ver tu próximo culto.">
+      {formulario}
+      <a href="/?crear-iglesia" className="wf-puerta-crear"><b>¿Tu iglesia aún no usa WorshipFlow?</b><span>Crear mi iglesia gratis</span></a>
+    </PuertaNueva>
+  );
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif" }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Poppins:wght@400;500;600;700&display=swap');`}</style>
+      <div className="screen-enter" style={{ width: 360, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28 }}>
+        <div style={{ marginBottom: 20 }}>
+          <GenericMark size={64} />
+        </div>
+        {formulario}
         <div style={{ fontSize: 13, color: "var(--wf-muted)", textAlign: "center", marginTop: 16 }}>
             ¿Tu iglesia aún no usa WorshipFlow?{" "}
             <a href="/?crear-iglesia" style={{ color: "#E8821E", fontWeight: 700, textDecoration: "none" }}>Crear mi iglesia gratis</a>
@@ -75,6 +87,7 @@ const enlaceBtn = { background: "none", border: "none", color: "var(--wf-muted)"
 
 // Misma tarjeta centrada que el inicio de sesión, para pantallas sueltas de acceso.
 export function TarjetaAcceso({ children }) {
+  if (useAspectoNuevo()) return <PuertaNueva titulo="WorshipFlow">{children}</PuertaNueva>;
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "var(--wf-font-ui)", padding: "20px 0" }}>
       <div className="screen-enter" style={{ width: 360, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28 }}>

@@ -48,7 +48,7 @@ export default function EditorTextoCancion({ cancion, onAplicar, onCerrar }) {
   });
 
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, zIndex: 8000, background: "var(--wf-bg)", display: "flex", flexDirection: "column", fontFamily: "var(--wf-font-ui)", color: "var(--wf-text)" }}>
+    <div className="wf-entera" style={{ position: "fixed", inset: 0, zIndex: 8000, background: "var(--wf-bg)", display: "flex", flexDirection: "column", fontFamily: "var(--wf-font-ui)", color: "var(--wf-text)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderBottom: "1px solid var(--wf-divider)", background: "var(--wf-card)", flexShrink: 0 }}>
         <button onClick={onCerrar} aria-label="Cerrar" style={{ border: "none", background: "transparent", cursor: "pointer", color: "var(--wf-text)", display: "flex", padding: 4 }}><X size={20} /></button>
         <div style={{ flex: 1, minWidth: 0, fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 17, fontWeight: 600 }}>Pegar canción</div>

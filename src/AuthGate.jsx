@@ -24,6 +24,10 @@ import { identificarUsuario } from "./lib/monitoreo.js";
 import { desfaseDeReloj, relojMal, describirDesfase } from "./lib/relojDispositivo.js";
 
 import { esPopPropio, cuandoListo } from "./lib/atras.js";
+import Cargando from "./components/Cargando.jsx";
+import PuertaNueva from "./components/PuertaNueva.jsx";
+import { aspectoNuevo, useAspectoNuevo } from "./lib/aspecto.js";
+import { bienvenida, recordarApertura } from "./lib/apertura.js";
 // Puerta de acceso real: exige sesión de Supabase antes de mostrar la app. La app en sí ya es el
 // prototipo completo (Canciones, Eventos, En vivo, Ministerios...), pero ahora leyendo y guardando
 // en Supabase de verdad en vez de datos de ejemplo en memoria — ver src/lib/canciones.js y
@@ -121,6 +125,12 @@ export default function AuthGate() {
       root.removeProperty("--wf-on-brand-primary"); root.removeProperty("--wf-on-brand-accent");
     };
   }, [myIglesia.colorPrimario, myIglesia.colorAcento]);
+  // El nombre y los colores de la iglesia, para la entrada de la próxima vez (lib/apertura.js).
+  useEffect(() => {
+    if (!aspectoNuevo() || !perfil?.iglesias) return;
+    const i = perfil.iglesias;
+    recordarApertura({ nombre: i.nombre, primario: i.color_primario, acento: i.color_acento, sobre: colorLegibleSobre(i.color_primario || "#16324F") });
+  }, [perfil]);
 
   const [errorSesion, setErrorSesion] = useState("");
   const revisarSolicitud = useCallback(() => setReintento((n) => n + 1), []);
@@ -157,6 +167,7 @@ export default function AuthGate() {
         }
       }
       setSession(s);
+      if (!s) recordarApertura(null);
     });
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -275,7 +286,7 @@ export default function AuthGate() {
     return (
       <div style={{ height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif", padding: 20 }}>
         {!errorSesion ? (
-          <div style={{ fontSize: 13, color: "var(--wf-faint)" }}>Cargando…</div>
+          <Cargando style={{ fontSize: 13, color: "var(--wf-faint)" }} />
         ) : (
           <div className="screen-enter" style={{ width: 320, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28, textAlign: "center" }}>
             <div style={{ width: 48, height: 48, borderRadius: "50%", background: "var(--wf-active-bg)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px" }}>
@@ -359,7 +370,7 @@ export default function AuthGate() {
         codigoInicial={pedidoCrearIglesia?.codigo || ""}
         // Sigue en "Creando…" hasta que llega su perfil. Entra directo a la app: el permiso de notificaciones ya no es lo
         // primero que ve quien crea su iglesia, se le pide en Inicio cuando ya proyectó (Eldin, 2026-12-22).
-        onCreada={() => setReintento((n) => n + 1)}
+        onCreada={(nombre) => { bienvenida(nombre); setReintento((n) => n + 1); }}
         onSalir={() => {
           setSinIglesia(false);
           // Descarta la cuenta que Google acaba de crear en Auth (ver descartar-acceso-no-invitado) — si no, un
@@ -464,6 +475,7 @@ function SetPassword({ onDone, recuperar = false }) {
   // una cuenta nueva ni distinta. Google redirige fuera de la app y welcome vuelve con la sesión ya
   // vinculada — AuthGate detecta perfil_completo:false y muestra CompleteProfile con el nombre/foto de
   // Google ya sugeridos, sin que la persona tenga que inventar ni escribir una contraseña.
+  const nuevo = useAspectoNuevo();
   const [googleLoading, setGoogleLoading] = useState(false);
   const continuarConGoogle = async () => {
     setGoogleLoading(true); setError("");
@@ -471,16 +483,7 @@ function SetPassword({ onDone, recuperar = false }) {
     if (error) { setError(error.message); setGoogleLoading(false); }
   };
 
-  return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Poppins:wght@400;500;600;700&display=swap');`}</style>
-      <div className="screen-enter" style={{ width: 360, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28 }}>
-        <div style={{ marginBottom: 16 }}>
-          <GenericMark size={58} />
-        </div>
-        <div style={{ fontSize: 14, fontWeight: 700, color: "var(--wf-text)", marginBottom: 4 }}>{recuperar ? "Elige tu contraseña nueva" : "¡Bienvenido/a!"}</div>
-        <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 16 }}>{recuperar ? "La usarás de ahora en adelante para entrar." : "Elige cómo quieres entrar de ahora en adelante."}</div>
-
+  const cuerpo = (<>
         {!recuperar && <>
         <button
           type="button" onClick={continuarConGoogle} disabled={googleLoading || loading}
@@ -491,7 +494,7 @@ function SetPassword({ onDone, recuperar = false }) {
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
           <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
-          <span style={{ fontSize: 11, color: "var(--wf-faint)", fontWeight: 600 }}>O ELIGE UNA CONTRASEÑA</span>
+          <span style={{ fontSize: 11, color: "var(--wf-faint)", fontWeight: 600 }}>{nuevo ? "o elige una contraseña" : "O ELIGE UNA CONTRASEÑA"}</span>
           <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
         </div>
         </>}
@@ -503,6 +506,19 @@ function SetPassword({ onDone, recuperar = false }) {
           {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
           <button type="submit" disabled={loading || googleLoading} style={{ ...primaryBtn, opacity: loading ? 0.6 : 1, marginTop: 4 }}>{loading ? "Guardando…" : "Guardar y entrar"}</button>
         </form>
+  </>);
+  if (nuevo) return <PuertaNueva titulo={recuperar ? "Elige tu contraseña nueva" : "Te damos la bienvenida"} sub={recuperar ? "La usarás de ahora en adelante para entrar." : "Elige cómo quieres entrar de ahora en adelante."}>{cuerpo}</PuertaNueva>;
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif" }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Poppins:wght@400;500;600;700&display=swap');`}</style>
+      <div className="screen-enter" style={{ width: 360, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28 }}>
+        <div style={{ marginBottom: 16 }}>
+          <GenericMark size={58} />
+        </div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: "var(--wf-text)", marginBottom: 4 }}>{recuperar ? "Elige tu contraseña nueva" : "¡Bienvenido/a!"}</div>
+        <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 16 }}>{recuperar ? "La usarás de ahora en adelante para entrar." : "Elige cómo quieres entrar de ahora en adelante."}</div>
+
+        {cuerpo}
       </div>
     </div>
   );
@@ -514,6 +530,7 @@ function SetPassword({ onDone, recuperar = false }) {
 // Google (entró con "Continuar con Google" o los vinculó), se le sugiere su nombre y foto de ahí de
 // una — nada más tiene que confirmar. Si no, escribe su nombre a mano y se queda sin foto.
 function CompleteProfile({ session, onDone }) {
+  const nuevo = useAspectoNuevo();
   const meta = session.user.user_metadata || {};
   const fotoGoogle = meta.avatar_url || meta.picture || "";
   const [nombre, setNombre] = useState(meta.full_name || meta.name || "");
@@ -533,6 +550,14 @@ function CompleteProfile({ session, onDone }) {
     }
   };
 
+  const cuerpo = (
+        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <input required autoFocus placeholder="Tu nombre completo" value={nombre} onChange={(e) => setNombre(e.target.value)} style={inputStyle} />
+          {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
+          <button type="submit" disabled={loading} style={{ ...primaryBtn, opacity: loading ? 0.6 : 1, marginTop: 4 }}>{loading ? "Guardando…" : "Continuar"}</button>
+        </form>
+  );
+  if (nuevo) return <PuertaNueva titulo="¿Cómo te llamas?" sub={fotoGoogle ? "Tomamos tu nombre y tu foto de Google. Puedes ajustar el nombre si hace falta." : "Este es el nombre que verá el resto del equipo."}>{cuerpo}</PuertaNueva>;
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif" }}>
       <div className="screen-enter" style={{ width: 360, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28 }}>
@@ -547,11 +572,7 @@ function CompleteProfile({ session, onDone }) {
         <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 16 }}>
           {fotoGoogle ? "Tomamos tu foto de Google — puedes ajustar tu nombre si hace falta." : "Este va a ser el nombre que vea el resto del equipo."}
         </div>
-        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <input required autoFocus placeholder="Tu nombre completo" value={nombre} onChange={(e) => setNombre(e.target.value)} style={inputStyle} />
-          {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-          <button type="submit" disabled={loading} style={{ ...primaryBtn, opacity: loading ? 0.6 : 1, marginTop: 4 }}>{loading ? "Guardando…" : "Continuar"}</button>
-        </form>
+        {cuerpo}
       </div>
     </div>
   );
@@ -561,6 +582,7 @@ function CompleteProfile({ session, onDone }) {
 // de una vez activar el push, con un botón bien visible (para que sea casi automático con un solo
 // toque) y un "Ahora no" chico y discreto para quien de verdad no lo quiera en ese momento.
 function PushPrompt({ userId, onDone }) {
+  const nuevo = useAspectoNuevo();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -575,6 +597,13 @@ function PushPrompt({ userId, onDone }) {
     }
   };
 
+  if (nuevo) return (
+    <PuertaNueva titulo="Entérate a tiempo" sub="Te avisamos cuando te asignen un encargo y antes de cada culto donde participas.">
+      {error && <div style={{ fontSize: 12, color: "#C23B32", marginBottom: 10 }}>{error}</div>}
+      <button type="submit" onClick={activar} disabled={loading} style={{ ...primaryBtn, opacity: loading ? 0.6 : 1 }}>{loading ? "Activando…" : "Activar notificaciones"}</button>
+      <button type="button" onClick={onDone} disabled={loading} style={{ display: "block", margin: "8px auto 0", background: "none", border: "none", color: "var(--wf-muted)", fontSize: 13, cursor: "pointer" }}>Ahora no</button>
+    </PuertaNueva>
+  );
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif" }}>
       <div className="screen-enter" style={{ width: 360, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28, textAlign: "center" }}>

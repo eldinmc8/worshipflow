@@ -84,7 +84,7 @@ export default function PantallaOtroEquipo({ iglesiaId, slug: slugInicial, onCer
   const paso = { display: "flex", gap: 8, fontSize: 12.5, color: "var(--wf-text)", lineHeight: 1.5, marginBottom: 8 };
   const numPaso = { width: 20, height: 20, borderRadius: 10, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 };
   return createPortal(
-    <div onClick={onCerrar} style={{ position: "fixed", inset: 0, zIndex: 9000, background: "rgba(10,16,28,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+    <div className="wf-velo" onClick={onCerrar} style={{ position: "fixed", inset: 0, zIndex: 9000, background: "rgba(10,16,28,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div role="dialog" aria-label="Pantallas y TV" onClick={(e) => e.stopPropagation()} style={{ width: "min(480px, 100%)", maxHeight: "100%", overflowY: "auto", background: "var(--wf-bg, #F4F6FA)", borderRadius: 18, padding: 18, boxShadow: "0 24px 60px rgba(0,0,0,.35)", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
           <span style={{ width: 34, height: 34, borderRadius: 10, background: "var(--wf-brand-accent)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}><MonitorSmartphone size={18} /></span>

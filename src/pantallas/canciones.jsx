@@ -1533,7 +1533,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
           >
             <ChevronLeft size={16} color="var(--wf-faint)" style={{ flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--wf-faint)", letterSpacing: 0.5 }}>ANTERIOR</div>
+              <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--wf-faint)", letterSpacing: nuevo ? 0 : 0.5 }}>{nuevo ? "Anterior" : "ANTERIOR"}</div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{prevTitle || "—"}</div>
             </div>
           </button>
@@ -1543,7 +1543,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
             style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, background: "none", border: "none", borderRadius: 12, padding: "6px 10px", cursor: onNext ? "pointer" : "default", opacity: onNext ? 1 : 0.35, textAlign: "right" }}
           >
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--wf-faint)", letterSpacing: 0.5 }}>SIGUIENTE</div>
+              <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--wf-faint)", letterSpacing: nuevo ? 0 : 0.5 }}>{nuevo ? "Siguiente" : "SIGUIENTE"}</div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nextTitle || "—"}</div>
             </div>
             <ChevronRight size={16} color="var(--wf-faint)" style={{ flexShrink: 0 }} />

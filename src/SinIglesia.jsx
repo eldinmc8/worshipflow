@@ -4,6 +4,9 @@ import { zonaDelDispositivo } from "./lib/zonasHorarias.js";
 import { callUsersFunction } from "./lib/supabaseClient.js";
 import MarkCircle from "./MarkCircle.jsx";
 import CodigoDelEnlace, { mensajeErrorCodigo } from "./components/CodigoDelEnlace.jsx";
+import PuertaNueva from "./components/PuertaNueva.jsx";
+import { useAspectoNuevo } from "./lib/aspecto.js";
+import { useDetieneApertura } from "./lib/apertura.js";
 import { nombreSugerido, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
 import { armarTelefono, paisSugerido, separarTelefono } from "./lib/telefonoWhatsapp.js";
@@ -33,6 +36,9 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
   const [telefono, setTelefono] = useState(() => telGuardado.numero);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
+  const [creada, setCreada] = useState(false);
+  const nuevo = useAspectoNuevo();
+  useDetieneApertura(creada); // la bienvenida espera a que cargue la iglesia nueva
 
   const crear = async (e) => {
     e.preventDefault();
@@ -51,7 +57,8 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
         telefono: tel.telefono,
       });
       olvidarPedidoCrear();
-      onCreada();
+      setCreada(true);
+      onCreada(iglesiaNombre.trim());
     } catch (err) {
       setError(mensajeErrorCodigo(err.message));
       setCargando(false);
@@ -60,17 +67,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
 
   const salir = () => { olvidarPedidoCrear(); onSalir(); };
 
-  return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "var(--wf-font-ui)", padding: "32px 16px", boxSizing: "border-box" }}>
-      <div className="screen-enter" style={tarjeta}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, textAlign: "center" }}>
-          <MarkCircle size={64} />
-          <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 17, fontWeight: 600, color: "var(--wf-heading)" }}>
-            {modo === "crear" ? "Crear mi iglesia" : modo === "invitado" ? "Pide tu acceso" : "Bienvenido a WorshipFlow"}
-          </span>
-          {email && <span style={{ fontSize: 12.5, color: "var(--wf-muted)", wordBreak: "break-all" }}>{email}</span>}
-        </div>
-
+  const cuerpo = (<>
         {modo === "elegir" && (
           <>
             <div style={{ fontSize: 13, color: "var(--wf-muted)", lineHeight: 1.5, textAlign: "center" }}>
@@ -121,6 +118,24 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
             <button type="button" onClick={() => (abrirCrear ? salir() : setModo("elegir"))} style={enlaceBtn}>{abrirCrear ? "Cancelar" : "Volver"}</button>
           </form>
         )}
+  </>);
+  if (nuevo) return (
+    <PuertaNueva titulo={modo === "crear" ? "Crea tu iglesia" : modo === "invitado" ? "Pide tu acceso" : "Te damos la bienvenida"} sub={email || null}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>{cuerpo}</div>
+    </PuertaNueva>
+  );
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "var(--wf-font-ui)", padding: "32px 16px", boxSizing: "border-box" }}>
+      <div className="screen-enter" style={tarjeta}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, textAlign: "center" }}>
+          <MarkCircle size={64} />
+          <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 17, fontWeight: 600, color: "var(--wf-heading)" }}>
+            {modo === "crear" ? "Crear mi iglesia" : modo === "invitado" ? "Pide tu acceso" : "Bienvenido a WorshipFlow"}
+          </span>
+          {email && <span style={{ fontSize: 12.5, color: "var(--wf-muted)", wordBreak: "break-all" }}>{email}</span>}
+        </div>
+
+        {cuerpo}
       </div>
     </div>
   );

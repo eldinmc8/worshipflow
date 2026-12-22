@@ -101,7 +101,7 @@ export default function ImportarCancionesPdf({ library = [], clasificaciones = [
   const campo = { border: "1px solid var(--wf-border)", borderRadius: 10, background: "var(--wf-bg)", color: "var(--wf-text)", padding: "7px 10px", fontSize: 14, fontFamily: "inherit", minWidth: 0 };
 
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(8,10,14,0.55)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div className="wf-velo" style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(8,10,14,0.55)", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div style={{ background: "var(--wf-card)", color: "var(--wf-text)", width: "min(900px, 100%)", height: "92%", borderRadius: 18, display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 18px", borderBottom: `1px solid ${C.borde}` }}>
           <FileUp size={20} color="var(--wf-brand-accent)" />

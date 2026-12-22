@@ -9,6 +9,7 @@ import { iniciarActualizacionAutomatica, aplicarActualizacion, pausarActualizaci
 import { iniciarTema } from './lib/theme.js'
 import { iniciarPreferencias } from './lib/preferencias.js'
 import { iniciarAspecto } from './lib/aspecto.js'
+import { aperturaMontada } from './lib/apertura.js'
 import AuthGate from './AuthGate.jsx'
 import PublicScreen from './PublicScreen.jsx'
 import PantallaEscenario from './PantallaEscenario.jsx'
@@ -86,6 +87,7 @@ function App() {
   const [updateReady, setUpdateReady] = useState(false)
   useEffect(() => {
     iniciarActualizacionAutomatica(() => setUpdateReady(true))
+    aperturaMontada() // ya hay algo puesto: la entrada del aspecto nuevo puede subir
   }, [])
 
   return (

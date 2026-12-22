@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useBajarParaCerrar } from "../lib/bajarParaCerrar.js";
-import { useConsulta } from "../lib/pantallaTelefono.js";
+import { useConsulta } from "../lib/consulta.js";
 import { HOJA_SE_VA, VENTANA_SE_VA, useSalidaSuave } from "../lib/movimiento.js";
 
 // La ventana de toda la app en el aspecto nuevo (Eldin, 2026-12-22). La abre ModalShell (compartido.jsx), que sigue

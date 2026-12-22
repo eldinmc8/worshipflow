@@ -29,7 +29,7 @@ export default function AsistentePasos({ titulo, pasos, paso, onPaso, onCerrar, 
   const siguiente = () => (ultimo ? onFinal() : ir(paso + 1));
 
   return createPortal(
-    <div role="dialog" aria-label={titulo} style={{ position: "fixed", inset: 0, zIndex: 48, background: "var(--wf-bg)", display: "flex", flexDirection: "column", color: "var(--wf-text)" }}>
+    <div role="dialog" aria-label={titulo} className="wf-entera" style={{ position: "fixed", inset: 0, zIndex: 48, background: "var(--wf-bg)", display: "flex", flexDirection: "column", color: "var(--wf-text)" }}>
       <div style={{ padding: "calc(12px + env(safe-area-inset-top)) 16px 0", maxWidth: 720, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button onClick={onCerrar} disabled={ocupado} aria-label="Salir" style={{ background: "transparent", border: "none", color: "var(--wf-muted)", cursor: "pointer", width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 10 }}><ArrowLeft size={18} /></button>

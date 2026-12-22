@@ -72,6 +72,7 @@ import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras } from ".
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { conMovimiento } from "./lib/movimiento.js";
 import { useCabezaViva } from "./lib/marco.js";
+import Cargando from "./components/Cargando.jsx";
 import CargosSinConfirmar from "./components/CargosSinConfirmar.jsx";
 import BurbujaNav from "./components/BurbujaNav.jsx";
 import { suscribirComandos, resolverComando, TEXTO_ACCION, itemDeDiapositiva } from "./lib/controlRemoto.js";
@@ -3110,7 +3111,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   useCabezaViva(areaScrollRef, cabezaRef, { activo: datosListos && conCabeza, clave: `${tab}|${selectedEventId || ""}|${selectedMinistryId || ""}` });
 
   if (!datosListos) {
-    return <div className="app-shell-height" style={{ display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", color: "var(--wf-faint)", fontFamily: "'Poppins', sans-serif", fontSize: 14 }}>Cargando…</div>;
+    return <Cargando className="app-shell-height" style={{ display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", color: "var(--wf-faint)", fontFamily: "'Poppins', sans-serif", fontSize: 14 }} />;
   }
 
   return (

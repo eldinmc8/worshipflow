@@ -216,7 +216,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
 
   const tarjetaEquipo = equipo.length > 0 && (
     <TarjetaInicio style={{ padding: 16, marginTop: 12 }}>
-      <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.4, color: "var(--wf-muted)", marginBottom: 8 }}>{esAlabanza ? "TU EQUIPO" : "CON QUIÉN TE TOCA"}</div>
+      <div style={nuevo ? { fontSize: 15, fontWeight: 700, letterSpacing: "-0.01em", color: "var(--wf-heading)", marginBottom: 10 } : { fontSize: 12, fontWeight: 800, letterSpacing: 0.4, color: "var(--wf-muted)", marginBottom: 8 }}>{nuevo ? (esAlabanza ? "Tu equipo" : "Con quién te toca") : esAlabanza ? "TU EQUIPO" : "CON QUIÉN TE TOCA"}</div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ display: "flex", flexShrink: 0 }}>
           {equipo.slice(0, 3).map((p, i) => (
@@ -540,7 +540,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
     return (
       <div>
         <div className="wf-pantalla wf-inicio" style={{ maxWidth: isCompact ? "none" : 1080, margin: "0 auto", padding: isCompact ? "20px 20px 110px" : "24px 28px 40px" }}>
-          <EncabezadoPestana titulo={`${greetingWord()}${myName ? `, ${myName.split(" ")[0]}` : ""}`} subtitulo={isCompact ? teamName : `${fechaConDia(today.toISOString().slice(0, 10)) || ""} · ${teamName}`} />
+          <EncabezadoPestana titulo={`${greetingWord()}${myName ? `, ${myName.split(" ")[0]}` : ""}`} subtitulo={isCompact ? teamName : `${fechaLarga(today)} · ${teamName}`} />
           {isCompact ? (
             <>
               {vivo}

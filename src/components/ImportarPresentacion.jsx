@@ -116,7 +116,7 @@ export default function ImportarPresentacion({ iglesiaId, destino, onImportar, o
   const boton = (props, contenido) => <button type="button" {...props} style={{ display: "flex", alignItems: "center", gap: 6, border: "none", borderRadius: 12, padding: "9px 16px", fontSize: 13, fontWeight: 700, cursor: props.disabled ? "not-allowed" : "pointer", opacity: props.disabled ? 0.5 : 1, ...props.style }}>{contenido}</button>;
 
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, padding: 16 }}>
+    <div className="wf-velo" style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, padding: 16 }}>
       <div style={{ background: "var(--wf-card)", borderRadius: 18, width: "min(860px, 100%)", maxHeight: "90%", display: "flex", flexDirection: "column", boxShadow: "0 20px 50px rgba(0,0,0,0.4)", fontFamily: "'Poppins', sans-serif", color: "var(--wf-text)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 18px 10px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}><FileUp size={17} color="var(--wf-brand-accent)" /><span style={{ fontWeight: 700, fontSize: 15 }}>Importar presentación</span></div>

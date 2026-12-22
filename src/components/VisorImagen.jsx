@@ -98,7 +98,7 @@ export default function VisorImagen({ imagenes, inicial = 0, onClose }) {
 
   const boton = { width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(255,255,255,0.14)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" };
   return createPortal(
-    <div role="dialog" aria-label={actual?.titulo || "Imagen"} style={{ position: "fixed", inset: 0, zIndex: 400, background: "#0B1220", display: "flex", flexDirection: "column" }}>
+    <div role="dialog" aria-label={actual?.titulo || "Imagen"} className="wf-entera" style={{ position: "fixed", inset: 0, zIndex: 400, background: "#0B1220", display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "max(10px, env(safe-area-inset-top)) 12px 10px", color: "#fff" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{actual?.titulo}</div>

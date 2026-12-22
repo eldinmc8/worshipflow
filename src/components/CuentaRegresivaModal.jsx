@@ -42,7 +42,7 @@ export default function CuentaRegresivaModal({ inicial = null, evento = null, en
   const boton = enConsola ? "Proyectar ahora" : editando ? "Guardar cambios" : "Agregar al Setlist";
 
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, padding: 8, boxSizing: "border-box" }} onClick={onClose}>
+    <div className="wf-velo" style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, padding: 8, boxSizing: "border-box" }} onClick={onClose}>
       {/* El alto máximo es el 100% del fondo (que sí mide la ventana real), no 100dvh: en navegadores viejos
           dvh no existe y con letra "Grande" (zoom) mide de más, y el botón de abajo quedaba fuera de la pantalla. */}
       <div role="dialog" aria-label="Cuenta regresiva" onClick={(e) => e.stopPropagation()}

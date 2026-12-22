@@ -317,7 +317,7 @@ export default function ControlRemoto({
 
   const columna = { display: "flex", flexDirection: "column", gap: 12, minWidth: 0 };
   return createPortal(
-    <div className="wf-control" role="dialog" aria-label={llevo ? "Control del culto" : practica ? "Práctica del culto" : "Control remoto de las diapositivas"} style={{ position: "fixed", inset: 0, zIndex: 70, background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column" }}>
+    <div className="wf-control wf-entera" role="dialog" aria-label={llevo ? "Control del culto" : practica ? "Práctica del culto" : "Control remoto de las diapositivas"} style={{ position: "fixed", inset: 0, zIndex: 70, background: "var(--wf-bg)", color: "var(--wf-text)", display: "flex", flexDirection: "column" }}>
       {encabezado}
       {panel && (
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "8px 16px 0" }}>
