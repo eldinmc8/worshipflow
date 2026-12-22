@@ -91,6 +91,19 @@ describe("entrada de la app", () => {
     await act(() => vi.advanceTimersByTimeAsync(1500));
     expect(document.getElementById("wf-apertura")).toBe(null);
   });
+  it("la primera vez, el nombre de la iglesia sale en cuanto se sabe y se queda lo justo para leerlo", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "Date"] });
+    ponerAspectoNuevo(true);
+    const t = ponerTelon();
+    t.innerHTML = '<div><div class="wfa-nombre">WorshipFlow</div></div>';
+    aperturaMontada();
+    recordarApertura({ nombre: "Camino de Luz" });
+    expect(t.querySelector(".wfa-nombre").textContent).toBe("Camino de Luz");
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    expect(document.getElementById("wf-apertura")).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(document.getElementById("wf-apertura")).toBe(null);
+  });
   it("al crear la iglesia da la bienvenida con su nombre; con el aspecto de siempre no hace nada", () => {
     window.wfApertura = vi.fn();
     bienvenida("Nueva Esperanza");

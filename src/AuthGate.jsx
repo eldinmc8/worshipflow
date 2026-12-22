@@ -26,7 +26,7 @@ import { desfaseDeReloj, relojMal, describirDesfase } from "./lib/relojDispositi
 import { esPopPropio, cuandoListo } from "./lib/atras.js";
 import Cargando from "./components/Cargando.jsx";
 import PuertaNueva from "./components/PuertaNueva.jsx";
-import { aspectoNuevo, useAspectoNuevo } from "./lib/aspecto.js";
+import { useAspectoNuevo } from "./lib/aspecto.js";
 import { bienvenida, recordarApertura } from "./lib/apertura.js";
 // Puerta de acceso real: exige sesión de Supabase antes de mostrar la app. La app en sí ya es el
 // prototipo completo (Canciones, Eventos, En vivo, Ministerios...), pero ahora leyendo y guardando
@@ -127,7 +127,7 @@ export default function AuthGate() {
   }, [myIglesia.colorPrimario, myIglesia.colorAcento]);
   // El nombre y los colores de la iglesia, para la entrada de la próxima vez (lib/apertura.js).
   useEffect(() => {
-    if (!aspectoNuevo() || !perfil?.iglesias) return;
+    if (!perfil?.iglesias) return; // también con el aspecto de siempre: así el nombre ya está cuando se prende el nuevo
     const i = perfil.iglesias;
     recordarApertura({ nombre: i.nombre, primario: i.color_primario, acento: i.color_acento, sobre: colorLegibleSobre(i.color_primario || "#16324F") });
   }, [perfil]);
@@ -167,7 +167,7 @@ export default function AuthGate() {
         }
       }
       setSession(s);
-      if (!s) recordarApertura(null);
+      if (evento === "SIGNED_OUT") recordarApertura(null);
     });
     return () => sub.subscription.unsubscribe();
   }, []);
