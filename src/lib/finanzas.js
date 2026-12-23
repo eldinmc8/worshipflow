@@ -515,8 +515,24 @@ export async function cargarDiezmo() {
   return { modo: f?.modo || "no", pct: Number(f?.pct) || 10 };
 }
 
-export async function ponerDiezmo(modo, pct) {
-  err((await supabase.rpc("finanzas_poner_diezmo", { p_modo: modo, p_pct: Number(pct) })).error);
+// anteriores = false: al activarlo, las ventas que ya terminaron no quedan debiendo diezmo (solo las que siguen).
+export async function ponerDiezmo(modo, pct, { anteriores = true } = {}) {
+  err((await supabase.rpc("finanzas_poner_diezmo", { p_modo: modo, p_pct: Number(pct), ...(anteriores ? {} : { p_anteriores: false }) })).error);
+}
+
+// "Esta venta no da diezmo" (la iglesia sí da, pero esta no). Lo decide quien maneja la caja de la venta.
+export async function ventaSinDiezmo(ventaId, sin) {
+  const { data, error } = await supabase.from("finanzas_ventas").update({ sin_diezmo: !!sin }).eq("id", ventaId).select("id");
+  err(error);
+  if (!data?.length) throw new Error("Solo quien maneja la caja decide si esta venta da diezmo");
+}
+
+// Al activar el diezmo: ventas que ya terminaron, con dinero, y que nunca dieron diezmo (para preguntar si también cuentan).
+export function ventasTerminadasSinDiezmo(datos, cajas = []) {
+  const general = new Set((cajas || []).filter((c) => c.tipo === "general").map((c) => c.id));
+  return (datos?.ventas || []).filter((v) => v.estado === "cerrada" && !v.sin_diezmo && !general.has(v.caja_id)
+    && vivas(datos.entregas).some((e) => e.venta_id === v.id && (e.tipo === "hermano" || e.tipo === "mesa"))
+    && !vivas(datos.entregas).some((e) => e.venta_id === v.id && (e.tipo === "diezmo" || Number(e.diezmo) > 0)));
 }
 
 // Cuánto diezmo le toca a una venta y cuánto falta pasar. inv = resumenInversion(...) de esa venta.
@@ -527,7 +543,7 @@ export function diezmoDeVenta(venta, entregas, inv, config) {
   // Se pasa aparte (entrega "diezmo") o incluido en lo que se le entrega al tesorero (su columna diezmo).
   const pagos = vivas(entregas).filter((e) => e.venta_id === venta?.id && (e.tipo === "diezmo" || (e.tipo === "tesorero" && Number(e.diezmo) > 0)));
   const pagado = r2(pagos.reduce((s, e) => s + Number((e.tipo === "diezmo" ? e.monto : e.diezmo) || 0), 0));
-  if (modo === "no") return { aplica: pagado > 0, modo, pct, base: 0, toca: 0, pagado, falta: 0, pagos };
+  if (modo === "no" || venta?.sin_diezmo) return { aplica: pagado > 0, modo: "no", pct, base: 0, toca: 0, pagado, falta: 0, pagos };
   const base = r2(Math.max(0, modo === "vendido" ? inv.entro : inv.ganancia));
   const toca = r2(base * pct / 100);
   return { aplica: true, modo, pct, base, toca, pagado, falta: r2(Math.max(0, toca - pagado)), pagos };

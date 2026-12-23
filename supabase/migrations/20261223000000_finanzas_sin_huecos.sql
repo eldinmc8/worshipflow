@@ -9,6 +9,8 @@
 --  5) Pasar dinero de una caja a otra; devolverle a la caja que prestó para la venta; darle dinero a una persona con su
 --     firma; y anotar quién se lleva la ofrenda ya contada.
 --  6) La encargada también puede cerrar su venta y pasar el diezmo (solo el que toca).
+--  7) Una venta puede no dar diezmo ("Esta venta no da diezmo", lo decide quien maneja la caja), y al activar el diezmo
+--     se elige si cuentan las ventas que ya terminaron. Antes esas ventas se quedaban en "Falta entregar" para siempre.
 -- Los avisos van a la campanita (notificaciones), escritos aquí mismo: nadie los puede mandar a mano.
 -- La app pregunta finanzas_estado().version: mientras sea menor que 2, sigue funcionando como antes.
 -- Se puede correr más de una vez sin problema.
@@ -42,6 +44,9 @@ alter table public.finanzas_conteos add column if not exists firma3 text;
 alter table public.finanzas_conteos add column if not exists lleva_en timestamptz;
 alter table public.finanzas_conteos drop constraint if exists finanzas_conteos_lleva_check;
 alter table public.finanzas_conteos add constraint finanzas_conteos_lleva_check check (char_length(lo_lleva) <= 80 and char_length(firma3) <= 200000);
+
+-- Esta venta no da diezmo (la iglesia sí da, pero esta no; o ya había terminado cuando se activó).
+alter table public.finanzas_ventas add column if not exists sin_diezmo boolean not null default false;
 
 -- Los cierres de mesa viejos no decían cuál era su gasto de ingredientes (se anotó en el mismo instante): se une.
 update public.finanzas_entregas e set movimiento2_id = m.id
@@ -85,7 +90,7 @@ declare
 begin
   select * into v from public.finanzas_ventas where id = p_venta;
   select c.diezmo_ventas, c.diezmo_pct into v_modo, v_pct from public.finanzas_config c where c.iglesia_id = v.iglesia_id;
-  if coalesce(v_modo, 'no') = 'no' then return 0; end if;
+  if coalesce(v_modo, 'no') = 'no' or v.sin_diezmo then return 0; end if;
   select greatest(
       coalesce((select sum(e.monto) from public.finanzas_entregas e where e.venta_id = p_venta and e.anulada_en is null and e.tipo in ('hermano', 'mesa')), 0),
       coalesce((select sum(p.total) from public.finanzas_pedidos p where p.venta_id = p_venta and p.anulado_en is null and p.pagado_en is not null), 0))
@@ -163,6 +168,9 @@ begin
        where id = v_entrega and anulada_en is null;
     end if;
     new.cierre := null;
+  end if;
+  if new.sin_diezmo is distinct from old.sin_diezmo and not public.wf_lidero_caja(old.caja_id) then
+    raise exception 'Solo quien maneja la caja decide si esta venta da diezmo';
   end if;
   return new;
 end $$;
@@ -348,6 +356,26 @@ begin
   end if;
   select * into e from public.finanzas_entregas where id = p_id;
   return e;
+end $$;
+
+-- ---------- Activar el diezmo de las ventas ----------
+-- p_anteriores = false: las ventas que ya terminaron y no han dado diezmo se quedan así (sin nada pendiente).
+drop function if exists public.finanzas_poner_diezmo(text, numeric);
+create or replace function public.finanzas_poner_diezmo(p_modo text, p_pct numeric, p_anteriores boolean default true) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_antes text;
+begin
+  if not public.wf_veo_finanzas() then perform public.wf_sin_permiso('cambiar el diezmo de las ventas'); end if;
+  if p_modo not in ('no', 'ganancia', 'vendido') then raise exception 'Elige de qué se da el diezmo'; end if;
+  if coalesce(p_pct, 0) <= 0 or p_pct > 100 then raise exception 'El porcentaje debe ser entre 1 y 100'; end if;
+  select c.diezmo_ventas into v_antes from public.finanzas_config c where c.iglesia_id = public.mi_iglesia_id();
+  update public.finanzas_config set diezmo_ventas = p_modo, diezmo_pct = round(p_pct, 2) where iglesia_id = public.mi_iglesia_id();
+  if v_antes = 'no' and p_modo <> 'no' and not coalesce(p_anteriores, true) then
+    update public.finanzas_ventas v set sin_diezmo = true
+     where v.iglesia_id = public.mi_iglesia_id() and v.estado = 'cerrada' and not v.sin_diezmo
+       and not exists (select 1 from public.finanzas_entregas e where e.venta_id = v.id and e.anulada_en is null
+                        and (e.tipo = 'diezmo' or e.diezmo > 0));
+  end if;
 end $$;
 
 -- ---------- Diezmo aparte: ahora también lo pasa la encargada (solo el que toca) ----------
@@ -706,7 +734,7 @@ begin
 end $$;
 
 -- ---------- Permisos ----------
-revoke execute on function public.finanzas_estado(), public.finanzas_cerrar_venta(uuid, boolean),
+revoke execute on function public.finanzas_estado(), public.finanzas_cerrar_venta(uuid, boolean), public.finanzas_poner_diezmo(text, numeric, boolean),
   public.finanzas_recibir_de_hermano(uuid, uuid, numeric, text, text, text, text, text),
   public.finanzas_entregar_tesorero(uuid, uuid, numeric, text, text, text, text, text, numeric, text, text, uuid),
   public.finanzas_por_confirmar(), public.finanzas_confirmar_entrega(uuid, boolean, text, text),
@@ -716,7 +744,7 @@ revoke execute on function public.finanzas_estado(), public.finanzas_cerrar_vent
   public.finanzas_dar_dinero(uuid, numeric, text, text, text, text, text, date, text),
   public.finanzas_inversion_reembolsar(uuid, numeric, text, text, text, text, uuid),
   public.finanzas_conteo_entregar(uuid, text, text) from public, anon;
-grant execute on function public.finanzas_estado(), public.finanzas_cerrar_venta(uuid, boolean),
+grant execute on function public.finanzas_estado(), public.finanzas_cerrar_venta(uuid, boolean), public.finanzas_poner_diezmo(text, numeric, boolean),
   public.finanzas_recibir_de_hermano(uuid, uuid, numeric, text, text, text, text, text),
   public.finanzas_entregar_tesorero(uuid, uuid, numeric, text, text, text, text, text, numeric, text, text, uuid),
   public.finanzas_por_confirmar(), public.finanzas_confirmar_entrega(uuid, boolean, text, text),

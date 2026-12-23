@@ -194,6 +194,58 @@ describe("finanzas sin huecos (RLS real)", () => {
     });
   });
 
+  it("una venta que no da diezmo: lo decide quien maneja la caja y ya no queda nada pendiente", async () => {
+    const v = await mesaAbierta("Para la hermana enferma", 20);
+    await cerrarMesa(v, 200);
+    expect(await cuentas(v)).toMatchObject({ enManos: 200, falta: 20 });
+    // Marta (la encargada) no lo decide: ni siquiera llega a cambiar la venta.
+    await actuarComo(db, MARTA);
+    expect((await db.query("update public.finanzas_ventas set sin_diezmo = true where id = $1 returning id", [v])).rows).toEqual([]);
+    await actuarComo(db, LIDER);
+    await db.query("update public.finanzas_ventas set sin_diezmo = true where id = $1", [v]);
+    expect(await cuentas(v)).toMatchObject({ enManos: 200, falta: 0 });
+    await actuarComo(db, MARTA);
+    await expect(db.query("select public.finanzas_pagar_diezmo($1, 20, 'Tomás', $2, $2)", [v, FIRMA])).rejects.toThrow(/diezmo que falta/);
+    await actuarComo(db, LIDER);
+    await db.query("update public.finanzas_ventas set sin_diezmo = false where id = $1", [v]);
+    expect(await cuentas(v)).toMatchObject({ falta: 20 });
+  });
+
+  it("quien crea ventas sin manejar la caja tampoco decide el diezmo de la suya", async () => {
+    await actuarComo(db, LIDER);
+    await db.query("select public.finanzas_caja_vendedores($1, $2)", [caja, [OTRO]]);
+    const v = await como(OTRO, `insert into public.finanzas_ventas (caja_id, nombre, modo, encargado_id, creado_por, productos) values ($1, 'Rifa', 'mesa', $2, $2, '[{"id":"t","nombre":"Número","precio":5}]') returning id`, [caja, OTRO]);
+    await expect(db.query("update public.finanzas_ventas set sin_diezmo = true where id = $1", [v.id])).rejects.toThrow(/quien maneja la caja/);
+    await actuarComo(db, OTRO);
+    await db.query("update public.finanzas_ventas set nombre = 'Rifa de diciembre' where id = $1", [v.id]); // lo demás sí
+    await actuarComo(db, LIDER);
+    await db.query("select public.finanzas_caja_vendedores($1, $2)", [caja, []]);
+  });
+
+  it("al activar el diezmo se elige si cuentan las ventas que ya terminaron", async () => {
+    await actuarComo(db, PASTOR);
+    await db.query("select public.finanzas_poner_diezmo('no', 10)");
+    const vieja = await mesaAbierta("Antes del diezmo", 10); await cerrarMesa(vieja, 100);
+    const enCurso = await mesaAbierta("Mesa de hoy", 10);
+    await actuarComo(db, LIDER);
+    await expect(db.query("select public.finanzas_poner_diezmo('ganancia', 10, false)")).rejects.toThrow();
+    await actuarComo(db, PASTOR);
+    await db.query("select public.finanzas_poner_diezmo('ganancia', 10, false)");
+    expect((await cuentas(vieja)).falta).toBe(0);
+    await cerrarMesa(enCurso, 100);
+    expect((await cuentas(enCurso)).falta).toBe(10); // la que seguía abierta sí da
+    // Cambiar el porcentaje después no vuelve a tocar las ventas; y activarlo "con las anteriores" sí las cuenta.
+    await actuarComo(db, PASTOR);
+    await db.query("select public.finanzas_poner_diezmo('ganancia', 20, false)");
+    expect((await cuentas(enCurso)).falta).toBe(20);
+    await actuarComo(db, PASTOR);
+    await db.query("select public.finanzas_poner_diezmo('no', 10)");
+    const otra = await mesaAbierta("Otra de antes", 10); await cerrarMesa(otra, 100);
+    await actuarComo(db, PASTOR);
+    await db.query("select public.finanzas_poner_diezmo('ganancia', 10)");
+    expect((await cuentas(otra)).falta).toBe(10);
+  });
+
   it("por el banco: pide la boleta y no la firma de quien recibe; si lo anota el tesorero, dice quién entregó", async () => {
     const mesa = await mesaAbierta("Atol", 4);
     await cerrarMesa(mesa, 40);
