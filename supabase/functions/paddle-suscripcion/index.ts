@@ -58,10 +58,11 @@ Deno.serve(async (req: Request) => {
     .select("paddle_suscripcion_id, cliente_pago_id, pago_estado, plan_vence").eq("id", yo.iglesia_id).maybeSingle();
   const viva = ig?.paddle_suscripcion_id && ["active", "trialing", "past_due", "cancela_al_final"].includes(ig.pago_estado ?? "")
     && (!ig.plan_vence || new Date(ig.plan_vence) >= new Date());
-  if (!viva) return json({ error: "Tu iglesia no tiene una suscripción con tarjeta activa." }, 409);
-
   let cuerpo: { accion?: string; plan?: string; periodo?: string } = {};
   try { cuerpo = await req.json(); } catch { /* vacío */ }
+  // Con el pago atrasado, el portal se abre aunque el plan ya haya vencido (2026-12-22): ahí se arregla el pago.
+  const atrasada = !!ig?.paddle_suscripcion_id && ig.pago_estado === "past_due";
+  if (!viva && !(atrasada && cuerpo.accion === "portal")) return json({ error: "Tu iglesia no tiene una suscripción con tarjeta activa." }, 409);
 
   try {
     if (cuerpo.accion === "portal") {

@@ -7,8 +7,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 //   del destino de notificaciones (PADDLE_WEBHOOK_SECRET). Sin firma válida no se toca nada.
 // - La iglesia viaja en custom_data.iglesia_id (lo pone la página de pago). Si no viene, se busca por el
 //   id de la suscripción ya guardado.
-// - Plan pagado: plan_vence = fin del periodo pagado + 3 días de gracia. Si deja de pagar o cancela, la
-//   fecha ya no se mueve y al pasar la iglesia cuenta como Gratis (wf_plan_efectivo). Nada se borra.
+// - Plan pagado: plan_vence = fin del periodo pagado + 3 días de gracia. Si un cobro falla, 7 días desde ese cobro; si
+//   cancela, ese momento. Al pasar la fecha la iglesia cuenta como Gratis (wf_plan_efectivo). Nada se borra.
 
 import { firmaValida, cambiosPorSuscripcion, precios } from "./logica.ts";
 import { cambiosPorBeneficio } from "./beneficio.ts";

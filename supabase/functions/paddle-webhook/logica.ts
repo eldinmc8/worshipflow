@@ -2,6 +2,8 @@
 import { PRECIOS_BENEFICIO } from "./beneficio.ts";
 
 export const GRACIA_DIAS = 3;
+// Días que la iglesia conserva su plan cuando un cobro falla (Eldin, 2026-12-22).
+export const DIAS_PAGO_FALLIDO = 7;
 export const TOLERANCIA_SEG = 5 * 60;
 
 // Precios de Paddle → plan. Los del modo de prueba van aquí; los del modo real se agregan con el secreto
@@ -86,9 +88,13 @@ export function cambiosPorSuscripcion(sub: any, mapa: Record<string, { plan: str
       // "Prueba, te quedan X días". Al primer cobro llega "active" y se quita la marca de prueba.
       return { ...base, plan, plan_periodo: periodo, en_prueba: sub.status === "trialing", plan_vence: fin ? masDias(fin, GRACIA_DIAS) : null };
     }
-    case "past_due":
-      // Sigue con su plan hasta el fin del periodo pagado + gracia (ya guardado); solo se marca el estado.
-      return base;
+    case "past_due": {
+      // Conserva su plan 7 días desde el cobro que falló y luego pasa a Gratis. Hay que acortar la fecha: Paddle manda
+      // "active" con el periodo NUEVO justo antes de cobrar, y sin esto quedaba casi un mes sin pagar. Se cuenta desde
+      // el inicio del periodo para que los reintentos no la alarguen. Si un reintento pasa, llega "active" y vuelve.
+      const cobro = sub.current_billing_period?.starts_at;
+      return cobro ? { ...base, en_prueba: false, plan_vence: masDias(cobro, DIAS_PAGO_FALLIDO) } : base;
+    }
     case "canceled":
       return { ...base, plan_vence: sub.canceled_at ?? new Date().toISOString() };
     case "paused":
