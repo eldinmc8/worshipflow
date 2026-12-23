@@ -437,3 +437,17 @@
   [data-aspecto="nuevo"] *, [data-aspecto="nuevo"] *::before, [data-aspecto="nuevo"] *::after { animation-duration: .001s !important; animation-delay: 0s !important; transition-duration: .001s !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* ---------- Consola de la computadora ----------
+   Los botones chicos de cada fila y miniatura salen al pasar el mouse (o con el teclado), para que se lean los nombres y
+   la letra. En pantallas táctiles, donde no hay mouse, se quedan siempre a la vista. */
+@media (hover: hover) and (pointer: fine) {
+  [data-aspecto="nuevo"] .wf-consola .orden-fila:not(:hover):not(:focus-within) .orden-quitar { display: none !important; }
+  [data-aspecto="nuevo"] .wf-rejilla-consola .thumb button { opacity: 0; transition: opacity .16s ease; }
+  [data-aspecto="nuevo"] .wf-rejilla-consola .thumb:hover button, [data-aspecto="nuevo"] .wf-rejilla-consola .thumb:focus-within button { opacity: 1; }
+}
+[data-aspecto="nuevo"] .wf-rejilla-consola .thumb { transition: box-shadow .2s ease, outline-color .2s ease; }
+[data-aspecto="nuevo"] .wf-consola .orden-fila { transition: background-color .2s ease; }
+[data-aspecto="nuevo"] .wf-consola-acciones > * { min-height: 34px; font-size: 13px !important; padding: 0 13px !important; border-radius: 17px !important; font-family: inherit; }
+[data-aspecto="nuevo"] .wf-consola > section { animation: wf-aparece .26s ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { [data-aspecto="nuevo"] .wf-consola > section { animation: none; } }
