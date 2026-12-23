@@ -12,9 +12,43 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 import { firmaValida, cambiosPorSuscripcion, precios } from "./logica.ts";
 import { cambiosPorBeneficio } from "./beneficio.ts";
+import { armarCorreoPagoFallido, DIAS_SIN_REPETIR, tocaAvisarPagoFallido } from "../_shared/correoPagoFallido.js";
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+}
+
+// Correo al admin cuando un cobro falla (Eldin, 2026-12-22). Nunca lanza error: el plan ya quedó actualizado y
+// Paddle debe recibir su 200 aunque el correo falle.
+// deno-lint-ignore no-explicit-any
+async function avisarPagoFallido(admin: any, evento: any, iglesiaId: string) {
+  try {
+    const apiKey = Deno.env.get("RESEND_API_KEY");
+    if (!apiKey) throw new Error("Falta RESEND_API_KEY");
+    // Una sola vez por cobro: si la iglesia ya tuvo otro aviso de pago fallido hace poco, no se repite.
+    const desde = new Date(new Date(evento.occurred_at).getTime() - DIAS_SIN_REPETIR * 86400000).toISOString();
+    const { data: previos, error } = await admin.from("pagos_eventos").select("id").eq("iglesia_id", iglesiaId)
+      .eq("tipo", "subscription.past_due").neq("id", evento.event_id).gte("ocurrido", desde).limit(1);
+    if (error) throw new Error(error.message);
+    if (previos?.length) return;
+
+    const { data: ig } = await admin.from("iglesias").select("nombre, plan, plan_vence, activa").eq("id", iglesiaId).maybeSingle();
+    const { data: ad } = await admin.from("usuarios").select("email, nombre").eq("iglesia_id", iglesiaId)
+      .eq("rol", "admin").eq("estado", "activo").order("created_at", { ascending: true }).limit(1);
+    if (!ig?.activa || !ad?.[0]?.email) return;
+    const c = armarCorreoPagoFallido({
+      nombre: String(ad[0].nombre || "").trim().split(/\s+/)[0] || "", iglesia: ig.nombre || "tu iglesia", plan: ig.plan,
+      enGratis: ig.plan === "gratis" || (!!ig.plan_vence && new Date(ig.plan_vence) <= new Date()),
+    });
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `pago-fallido-${evento.event_id}` },
+      body: JSON.stringify({ from: "WorshipFlow <acceso@worshipflowapp.com>", to: [ad[0].email], reply_to: "worshipflowiglesia@gmail.com", subject: c.asunto, html: c.html, text: c.texto }),
+    });
+    if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
+  } catch (e) {
+    console.error("correo de pago fallido", iglesiaId, String(e));
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -100,5 +134,6 @@ Deno.serve(async (req: Request) => {
     .eq("id", iglesiaId)
     .or(`pago_evento_en.is.null,pago_evento_en.lte."${cuando}"`);
   if (error) return json({ error: error.message }, 500);
+  if (tocaAvisarPagoFallido(tipo, sub, cuando)) await avisarPagoFallido(admin, evento, iglesiaId);
   return json({ ok: true });
 });
