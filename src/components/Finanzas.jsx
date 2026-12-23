@@ -9,7 +9,7 @@ import {
   formatoMonto, leerMonto, rangoMes, nombreMes, resumenPeriodo, saldosPorCaja, ordenarCajas, categoriasPara, categoriasUsadas,
   lineasIniciales, totalConteo, faltaParaCerrar, cargarFinanzas, subirRecibo, urlRecibo, guardarMovimiento, anularMovimiento,
   guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda, crearCaja, cargarVentas, cargarDiezmo, textoModoDiezmo,
-  fechaCorta, porConfirmar, dineroPendiente, conteosSinEntregar, ventasTerminadasSinDiezmo, darDinero,
+  fechaCorta, meEntregaron, entregasDelMes, dineroPendiente, conteosSinEntregar, ventasTerminadasSinDiezmo, darDinero,
 } from "../lib/finanzas.js";
 import { VentanaElegirTesorero } from "./TesoreroGrupo.jsx";
 import { pdfInforme, pdfComprobante, fechaLarga } from "../lib/finanzasPdf.js";
@@ -17,7 +17,7 @@ import { BotonesPdf, ElegirPersona, faltaFirma, Firma, FirmasDeEntrega, SubirFot
 import { TarjetaVentas, VentanaNuevaVenta, VentanaVenta, VentanaVendedores } from "./FinanzasVentas.jsx";
 import { VentanaDiezmoVentas } from "./FinanzasDiezmo.jsx";
 import {
-  TarjetaConfirmar, TarjetaPorEntregar, VentanaConfirmar, VentanaEntregar, VentanaEntregarDinero, VentanaLlevaOfrenda, VentanaPasarCaja, VentanaReciboEntrega,
+  TarjetaConfirmar, TarjetaEntregas, TarjetaPorEntregar, VentanaConfirmar, VentanaEntregar, VentanaEntregarDinero, VentanaLlevaOfrenda, VentanaPasarCaja, VentanaReciboEntrega,
 } from "./FinanzasEntregas.jsx";
 
 // Finanzas de la iglesia (Eldin, 2026-12-16). Ver lib/finanzas.js. Pantalla completa que se abre desde la
@@ -50,9 +50,9 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const [diezmo, setDiezmo] = useState({ modo: "no", pct: 10 }); // cómo da diezmo la iglesia de sus ventas
   // v2: la base ya tiene el SQL "Finanzas sin huecos" (2026-12-23). Sin él, todo sigue como estaba.
   const v2 = (estado?.version || 1) >= 2;
-  const [confirmar, setConfirmar] = useState([]); // entregas que me toca confirmar
-  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] })), cargarDiezmo(), v2 ? porConfirmar() : []])
-    .then(([d, v, z, c]) => { setDatos(d); setVentas(v); setDiezmo(z); setConfirmar(c); }).catch((e) => setError(e.message));
+  const [recibidas, setRecibidas] = useState([]); // lo que me entregaron: por confirmar y ya recibido
+  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] })), cargarDiezmo(), v2 ? meEntregaron() : []])
+    .then(([d, v, z, c]) => { setDatos(d); setVentas(v); setDiezmo(z); setRecibidas(c); }).catch((e) => setError(e.message));
   const recargarRef = useRef(recargar);
   recargarRef.current = recargar;
   useEffect(() => { recargarRef.current(); }, [avisos, v2, completo]);
@@ -92,6 +92,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const lideroCaja = (c) => completo || (!!c && (c.tesorero_id === miId || (!!c.ministerio_id && liderDe(c) === miId)));
   const misCajas = cajas.filter(lideroCaja);
   const soloVentas = !completo && misCajas.length === 0; // encargado de una venta, sin caja propia
+  const llevoLaGeneral = !completo && misCajas.some((c) => c.tipo === "general"); // el tesorero de la iglesia
   // Encargadas de ventas: están en la lista "Pueden crear ventas" de una caja (no ven su dinero).
   const vendoEn = (c) => !!c && !c.archivada && (c.vendedores || []).includes(miId);
   const cajasCrear = cajas.filter((c) => c.tipo !== "ayuda" && !c.archivada && (lideroCaja(c) || vendoEn(c)));
@@ -111,6 +112,13 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const verVenta = (v) => setVentana({ tipo: "venta", id: v.id });
   const entregarVenta = (p) => setVentana({ tipo: "entregar", venta: p.venta, caja: p.caja, max: p.enManos, quien: p.quien, diezmoFalta: p.diezmoFalta });
   const conRecibo = (entrega) => { recargar(); setVentana({ tipo: "reciboEntrega", entrega }); };
+  // El nombre de la venta y de la caja de una entrega que me hicieron, aunque yo no las vea.
+  const recibida = (e) => recibidas.find((x) => x.id === e.id);
+  const ventaDe = (e) => ventas.ventas.find((v) => v.id === e.venta_id) || (e.venta_id && recibida(e) ? { nombre: recibida(e).concepto } : null);
+  const cajaAjena = (e) => (recibida(e) ? { nombre: recibida(e).caja } : null);
+  const detalleDe = (e) => e.tipo === "traspaso" ? [nombreCaja[e.caja_id], nombreCaja[e.origen_caja_id]].filter(Boolean).join(" → ")
+    : `${e.tipo === "diezmo" ? "Diezmo de " : ""}${ventaDe(e)?.nombre || nombreCaja[e.caja_id] || cajaAjena(e)?.nombre || ""}`;
+  const mesCorto = nombreMes(mes.anio, mes.mes).split(" ")[0].toLowerCase();
   const puedoAnular = (e) => lideroCaja(cajas.find((c) => c.id === e.caja_id)) || (e.por_confirmar && e.creado_por === miId);
 
   const pantalla = (
@@ -149,7 +157,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
           {error && <div style={{ ...card, color: C.rojo, fontSize: 13 }}>{error}</div>}
           {!datos && !error && <div style={{ display: "flex", justifyContent: "center", padding: 40 }}><Loader2 className="animate-spin" size={26} color="var(--wf-muted)" /></div>}
           {datos && (<>
-            <TarjetaConfirmar lista={confirmar} fin={fin} onConfirmar={(item, si) => setVentana({ tipo: "confirmar", item, si })} />
+            <TarjetaConfirmar lista={recibidas.filter((e) => e.por_confirmar)} fin={fin} onConfirmar={(item, si) => setVentana({ tipo: "confirmar", item, si })} />
 
             {!guiaVista && completo && (
               <div style={{ ...card, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
@@ -166,11 +174,13 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
 
             {!completo && !guiaVista && (misCajas.length > 0 || cajasCrear.length > 0 || ventas.ventas.length > 0) && (
               <div style={{ ...card, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
-                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{soloVentas ? (cajasCrear.length ? "Eres encargada de ventas" : "Eres encargado de una venta") : "La caja de tu grupo"}</div>
+                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{soloVentas ? (cajasCrear.length ? "Eres encargada de ventas" : "Eres encargado de una venta") : llevoLaGeneral ? "Llevas la Caja general" : "La caja de tu grupo"}</div>
                 <div style={{ fontSize: 13, lineHeight: 1.6, color: "var(--wf-text-2)" }}>{soloVentas && cajasCrear.length
                   ? `Puedes crear ventas para ${cajasCrear.map((c) => c.nombre).join(", ")} cuando haya (en el culto o fuera de él): toca "Nueva venta". El dinero entra a la caja con recibo.`
                   : soloVentas
                   ? "Toca la venta para anotar lo que se vende y lo que te entregan. El dinero que tengas en tus manos sale en \"Dinero por entregar\": de ahí se lo entregas al tesorero, con recibo."
+                  : llevoLaGeneral
+                  ? "Eres el tesorero de la iglesia. Anota lo que entra y lo que sale. Cuando alguien te entregue dinero de una venta, aquí te sale para que lo confirmes con tu firma."
                   : "Aquí ves solo el dinero de tu grupo. Crea una venta, asigna a cada hermano cuántos le tocan y cuando te entreguen, que firmen en tu teléfono."}</div>
                 <button onClick={() => { setGuiaVista(true); try { localStorage.setItem(GUIA_KEY, "1"); } catch { /* sin almacenamiento */ } }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 10 }}>Entendido</button>
               </div>
@@ -191,7 +201,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
               <div style={etiqueta}>{cajaVista ? `En ${cajaVista.nombre}` : "En caja"}</div>
               <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em" }}>{fm(totalCajas)}</div>
               <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>
-                <div><div style={etiqueta}>Entró en {nombreMes(mes.anio, mes.mes).split(" ")[0].toLowerCase()}</div><b style={{ color: C.verde, fontSize: 16 }}>+ {fm(resumen.entro)}</b></div>
+                <div><div style={etiqueta}>Entró en {mesCorto}</div><b style={{ color: C.verde, fontSize: 16 }}>+ {fm(resumen.entro)}</b></div>
                 <div style={{ textAlign: "right" }}><div style={etiqueta}>Salió</div><b style={{ color: C.rojo, fontSize: 16 }}>− {fm(resumen.salio)}</b></div>
               </div>
               {resumen.entreCajas > 0 && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 8 }}>Además, {fm(resumen.entreCajas)} pasaron de una caja a otra: no se cuentan como que entraron ni salieron.</div>}
@@ -224,11 +234,11 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
                 const elijoTesorero = completo || (!!c.ministerio_id && liderDe(c) === miId);
                 return [fila, ...(c.ministerio_id || v2 ? [(
                   <button key={`${c.id}-t`} disabled={!elijoTesorero} onClick={() => setVentana({ tipo: "tesoreroCaja", id: c.id })} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "0 0 4px 25px", fontSize: 12, color: "var(--wf-muted)", cursor: elijoTesorero ? "pointer" : "default", fontFamily: "inherit" }}>
-                    {c.ministerio_id && <>Líder: <b style={{ color: "var(--wf-text)" }}>{nombreDe(liderDe(c)) || "sin líder"}</b> · </>}{c.tipo === "general" ? "Tesorero de la iglesia" : "Tesorero"}: <b style={{ color: "var(--wf-text)" }}>{nombreDe(c.tesorero_id) || "no hay"}</b>{elijoTesorero && <> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>Elegir</span></>}
+                    {c.ministerio_id && <>Líder: <b style={{ color: "var(--wf-text)" }}>{nombreDe(liderDe(c)) || "sin líder"}</b> · </>}{c.tipo === "general" ? "Tesorero de la iglesia" : "Tesorero"}: <b style={{ color: "var(--wf-text)" }}>{nombreDe(c.tesorero_id) || "no hay"}</b>{elijoTesorero && <> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>{c.tesorero_id ? "Cambiar" : "Elegir"}</span></>}
                   </button>
                 )] : []), (
                   <button key={`${c.id}-v`} onClick={() => setVentana({ tipo: "vendedores", id: c.id })} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "0 0 10px 25px", fontSize: 12, color: "var(--wf-muted)", cursor: "pointer", fontFamily: "inherit" }}>
-                    Pueden crear ventas: <b style={{ color: "var(--wf-text)" }}>{nombresDe(c.vendedores) || (c.ministerio_id ? "solo el líder" : "nadie más")}</b> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>Elegir</span>
+                    Pueden crear ventas: <b style={{ color: "var(--wf-text)" }}>{nombresDe(c.vendedores) || (c.ministerio_id ? "solo el líder" : "nadie más")}</b> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>{c.vendedores?.length ? "Cambiar" : "Elegir"}</span>
                   </button>
                 )];
               })}
@@ -240,6 +250,8 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
               <TarjetaVentas datos={ventas} cajas={cajas} moneda={moneda} diezmo={diezmo} puedoCrear={cajasCrear.length > 0}
                 onAbrir={verVenta} onNueva={() => setVentana({ tipo: "nuevaVenta" })} onDiezmo={completo ? () => setVentana({ tipo: "diezmo" }) : null} />
             )}
+
+            <TarjetaEntregas entregas={entregasDelMes(ventas.entregas, { ...rango, cajaId: cajaVista?.id })} mes={mesCorto} detalleDe={detalleDe} fin={fin} onVer={(entrega) => setVentana({ tipo: "reciboEntrega", entrega })} />
 
             {!soloVentas && (<>
 
@@ -265,7 +277,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
             )}
 
             <div style={card}>
-              <div style={etiqueta}>Movimientos de {nombreMes(mes.anio, mes.mes).split(" ")[0].toLowerCase()}{cajaVista ? ` · ${cajaVista.nombre}` : ""}</div>
+              <div style={etiqueta}>Movimientos de {mesCorto}{cajaVista ? ` · ${cajaVista.nombre}` : ""}</div>
               {!resumen.movimientos.length && !datos.movimientos.some((m) => m.anulado_en && deLaCaja(m) && m.fecha >= rango.desde && m.fecha <= rango.hasta) && (
                 <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "12px 0" }}>Todavía no hay nada anotado este mes.</div>
               )}
@@ -323,9 +335,9 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       {ventana?.tipo === "entregar" && <VentanaEntregar venta={ventana.venta} caja={ventana.caja} max={ventana.max} quien={ventana.quien} diezmoFalta={ventana.diezmoFalta} fin={fin} onCerrar={cerrarVentana} onListo={conRecibo} />}
       {ventana?.tipo === "pasarCaja" && <VentanaPasarCaja de={ventana.caja} fin={fin} onCerrar={cerrarVentana} onListo={conRecibo} />}
       {ventana?.tipo === "reciboEntrega" && (
-        <VentanaReciboEntrega entrega={ventana.entrega} venta={ventas.ventas.find((v) => v.id === ventana.entrega.venta_id)} fin={fin} puedoAnular={puedoAnular(ventana.entrega)} onCerrar={cerrarVentana} onCambio={recargar} />
+        <VentanaReciboEntrega entrega={ventana.entrega} venta={ventaDe(ventana.entrega)} caja={cajaAjena(ventana.entrega)} fin={fin} puedoAnular={puedoAnular(ventana.entrega)} onCerrar={cerrarVentana} onCambio={recargar} />
       )}
-      {ventana?.tipo === "confirmar" && <VentanaConfirmar item={ventana.item} si={ventana.si} fin={fin} onCerrar={cerrarVentana} onListo={() => { cerrarVentana(); recargar(); }} />}
+      {ventana?.tipo === "confirmar" && <VentanaConfirmar item={ventana.item} si={ventana.si} fin={fin} onCerrar={cerrarVentana} onListo={(entrega) => { if (ventana.si && entrega) conRecibo(entrega); else { cerrarVentana(); recargar(); } }} />}
       {ventana?.tipo === "llevaOfrenda" && <VentanaLlevaOfrenda conteo={ventana.conteo} fin={fin} onCerrar={cerrarVentana} onListo={(conteo) => { recargar(); setVentana({ tipo: "conteoListo", conteo }); }} />}
       {ventana?.tipo === "diezmo" && (
         <VentanaDiezmoVentas diezmo={diezmo} terminadas={v2 ? ventasTerminadasSinDiezmo(ventas, cajas).length : 0} moneda={moneda} onCerrar={cerrarVentana} onListo={() => { cerrarVentana(); recargar(); }} />

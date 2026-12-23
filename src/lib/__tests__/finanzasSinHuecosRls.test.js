@@ -155,9 +155,9 @@ describe("finanzas sin huecos (RLS real)", () => {
       e = await uno(db, "select * from public.finanzas_entregar_tesorero(null, $1, 50, '', p_firma2 => $2, p_para_usuario => $3)", [mesa, FIRMA, OTRO]);
       expect(e).toMatchObject({ por_confirmar: true, firma: null, para_nombre: "Otro", para_usuario_id: OTRO });
       expect(await como(OTRO, "select * from public.finanzas_estado()")).toMatchObject({ parcial: true, veo: false });
-      const pend = await filas(db, "select * from public.finanzas_por_confirmar()");
+      const pend = await filas(db, "select * from public.finanzas_me_entregaron()");
       expect(pend).toHaveLength(1);
-      expect(pend[0]).toMatchObject({ de_nombre: "Marta", concepto: "Tamales", caja: "Jóvenes" });
+      expect(pend[0]).toMatchObject({ de_nombre: "Marta", concepto: "Tamales", caja: "Jóvenes", por_confirmar: true });
       expect(await filas(db, "select titulo, cuerpo from public.notificaciones")).toEqual([
         { titulo: "Confirma el dinero que recibiste", cuerpo: "Marta dice que te entregó Q 50.00 de Tamales. Ábrelo en Finanzas y confirma si lo recibiste." }]);
       // Ve solo esa entrega: ni la venta ni el dinero de la caja.
@@ -178,6 +178,7 @@ describe("finanzas sin huecos (RLS real)", () => {
       expect((await cuentas(mesa)).enManos).toBe(50);
       expect((await como(MARTA, "select titulo from public.notificaciones")).titulo).toBe("Dinero no recibido");
       expect(await como(OTRO, "select * from public.finanzas_estado()")).toMatchObject({ parcial: false });
+      expect(await filas(db, "select id from public.finanzas_me_entregaron()")).toHaveLength(0);
     });
 
     it("'sí, lo recibí' queda con su firma; antes de eso quien la anotó la puede anular", async () => {
@@ -188,6 +189,10 @@ describe("finanzas sin huecos (RLS real)", () => {
       const r = await como(TESORERO, "select * from public.finanzas_confirmar_entrega($1, true, $2)", [bien.id, FIRMA2]);
       expect(r).toMatchObject({ por_confirmar: false, firma: FIRMA2, firma2: FIRMA });
       await expect(db.query("select * from public.finanzas_confirmar_entrega($1, true, $2)", [bien.id, FIRMA2])).rejects.toThrow(/ya estaba confirmada/);
+      // Después la sigue encontrando, con el nombre de la venta; nadie más ve lo que él recibió.
+      expect((await filas(db, "select * from public.finanzas_me_entregaron()")).find((x) => x.id === bien.id)).toMatchObject({ por_confirmar: false, concepto: "Tamales" });
+      await actuarComo(db, OTRO);
+      expect(await filas(db, "select id from public.finanzas_me_entregaron()")).toHaveLength(0);
       await actuarComo(db, MARTA);
       await expect(db.query("select public.finanzas_anular_entrega($1, 'x')", [bien.id])).rejects.toThrow(/permiso/);
       expect((await cuentas(mesa)).enManos).toBe(0);

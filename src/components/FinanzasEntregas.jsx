@@ -3,7 +3,7 @@ import { ArrowLeftRight, Check, ChevronRight, CircleAlert, Clock, HandCoins, Han
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
 import {
   formatoMonto, leerMonto, diaDe, fechaCorta, quienesReciben, personaPorNombre, subirBoleta, urlRecibo, cajasNombres,
-  entregarTesorero, confirmarEntrega, pasarEntreCajas, entregarConteo, anularEntrega,
+  entregarTesorero, confirmarEntrega, pasarEntreCajas, entregarConteo, anularEntrega, sacadoAlCerrar,
 } from "../lib/finanzas.js";
 import { pdfReciboEntrega } from "../lib/finanzasPdf.js";
 import { BotonesPdf, C, chip, ElegirPersona, faltaFirma, Firma, FirmasDeEntrega, SubirFoto, achicarFoto, useFirmas } from "./FinanzasPiezas.jsx";
@@ -142,25 +142,31 @@ export function VentanaEntregar({ venta = null, caja, max, quien = "", diezmoFal
 
 // ---------- El recibo de una entrega ----------
 const TITULO_RECIBO = { hermano: "Dinero recibido", mesa: "Mesa cerrada", tesorero: "Entrega anotada", diezmo: "Diezmo de la venta", traspaso: "Paso entre cajas", salida: "Dinero entregado" };
-function FraseEntrega({ e, fm, cajaDe, cajaA }) {
+function FraseEntrega({ e, fm, cajaDe, cajaA, cierre }) {
   const de = <b>{e.de_nombre}</b>, cuanto = <b>{fm(e.monto)}</b>;
   if (e.tipo === "traspaso") return <>Pasaron {cuanto} de {cajaDe} a <b>{cajaA}</b>. Lo recibió {e.para_nombre}.</>;
-  if (e.tipo === "mesa") return <>Entraron {cuanto} a la caja {cajaDe}. {e.de_nombre === e.para_nombre ? `Lo guarda ${e.para_nombre}.` : `Lo recibió ${e.para_nombre}.`}</>;
+  if (e.tipo === "mesa") {
+    const sacado = sacadoAlCerrar(cierre), quien = `${e.de_nombre === e.para_nombre ? "guarda" : "recibió"}`;
+    return sacado > 0 ? <>Se vendieron {cuanto} y {fm(sacado)} se usaron en compras. {e.para_nombre} {quien} <b>{fm(cierre.hay)}</b>.</>
+      : <>Entraron {cuanto} a la caja {cajaDe}. Lo {quien} {e.para_nombre}.</>;
+  }
   if (e.tipo === "salida") return <>{de} le dio {cuanto} a <b>{e.para_nombre}</b>.</>;
   if (e.forma === "banco") return e.tipo === "hermano" ? <>{de} mandó {cuanto} por el banco.</> : <>{de} mandó {cuanto} por el banco a <b>{e.para_nombre}</b>.</>;
   if (e.de_nombre === e.para_nombre) return e.tipo === "hermano" ? <>{de} pasó {cuanto} a la caja.</> : <>{de} entrega y recibe {cuanto}.</>;
   return <>{de} entregó {cuanto} a <b>{e.para_nombre}</b>.</>;
 }
-export function VentanaReciboEntrega({ entrega: e, venta = null, fin, puedoAnular = false, onCerrar, onCambio }) {
+// caja = solo cuando quien mira no ve esa caja (el tesorero de la iglesia con la entrega de un grupo).
+export function VentanaReciboEntrega({ entrega: e, venta = null, caja: cajaAjena = null, fin, puedoAnular = false, onCerrar, onCambio }) {
   const fm = (v) => formatoMonto(v, fin.moneda);
-  const caja = (fin.cajas || []).find((c) => c.id === e.caja_id);
+  const caja = (fin.cajas || []).find((c) => c.id === e.caja_id) || cajaAjena;
+  const titulo = e.tipo === "tesorero" && e.para_usuario_id === fin.miId && !e.por_confirmar ? "Dinero recibido" : TITULO_RECIBO[e.tipo] || "Recibo";
   const cajaA = e.origen_caja_id ? nombreCaja(fin, e.origen_caja_id) || (e.tipo === "traspaso" ? "otra caja" : "Caja general") : "";
   const [foto, setFoto] = useState(null);
   useEffect(() => { if (e.comprobante_path) urlRecibo(e.comprobante_path).then(setFoto).catch(() => setFoto(null)); }, [e.comprobante_path]);
   return (
-    <ModalShell title={TITULO_RECIBO[e.tipo] || "Recibo"} icon={e.por_confirmar ? Clock : Check} color={e.por_confirmar ? C.naranja : C.verde} onClose={onCerrar}>
-      <p style={{ fontSize: 14, margin: "0 0 4px", lineHeight: 1.5 }}><FraseEntrega e={e} fm={fm} cajaDe={caja?.nombre || "la caja"} cajaA={cajaA} /></p>
-      <p style={{ ...ayuda, margin: "0 0 10px" }}>Recibo No. {e.numero} · {fechaCorta(diaDe(e.creado_en))}{e.tipo === "hermano" ? ` · ya está en la caja ${caja?.nombre || ""}` : ""}{e.anulada_en ? " · ANULADO" : ""}</p>
+    <ModalShell title={titulo} icon={e.por_confirmar ? Clock : Check} color={e.por_confirmar ? C.naranja : C.verde} onClose={onCerrar}>
+      <p style={{ fontSize: 14, margin: "0 0 4px", lineHeight: 1.5 }}><FraseEntrega e={e} fm={fm} cajaDe={caja?.nombre || "la caja"} cajaA={cajaA} cierre={venta?.cierre} /></p>
+      <p style={{ ...ayuda, margin: "0 0 10px" }}>Recibo No. {e.numero} · {fechaCorta(diaDe(e.creado_en))}{venta?.nombre && e.tipo === "tesorero" ? ` · ${venta.nombre}` : ""}{e.tipo === "hermano" ? ` · ya está en la caja ${caja?.nombre || ""}` : ""}{e.anulada_en ? " · ANULADO" : ""}</p>
       {e.anulada_en && <div style={{ ...nota, background: "#FCECEA", color: C.rojo }}>Anulado: {e.motivo_anulacion}</div>}
       {Number(e.diezmo) > 0 && <div style={nota}>Incluye <b>{fm(e.diezmo)}</b> de diezmo, que ya entró a la Caja general.</div>}
       {e.por_confirmar && !e.anulada_en && <div style={nota}><b>Falta que {e.para_nombre} lo confirme.</b> Ya le llegó el aviso a su campanita. Cuando confirme, su firma sale en este recibo.</div>}
@@ -178,6 +184,35 @@ function FotoDeBoleta({ foto, path }) {
     : <a href={foto} target="_blank" rel="noreferrer"><img src={foto} alt="Foto de la boleta" style={{ width: "100%", borderRadius: 12, marginTop: 12, maxHeight: 260, objectFit: "contain", background: "var(--wf-hover)" }} /></a>;
 }
 
+function FilaRecibo({ e, nombre, detalle = "", fin, onVer }) {
+  return (
+    <button onClick={() => onVer(e)} style={{ ...fila, opacity: e.anulada_en ? 0.5 : 1 }}>
+      <span style={{ minWidth: 0 }}>
+        <span style={{ textDecoration: e.anulada_en ? "line-through" : "none" }}>{nombre}</span>
+        <small style={sub}>No. {e.numero} · {fechaCorta(diaDe(e.creado_en))}{detalle ? ` · ${detalle}` : ""}{e.forma === "banco" ? " · por el banco" : ""}{Number(e.diezmo) > 0 ? " · con diezmo" : ""}{e.anulada_en ? ` · anulado: ${e.motivo_anulacion}` : e.por_confirmar ? <b style={{ color: "var(--wf-brand-accent)" }}> · falta que confirme</b> : ""}</small>
+      </span>
+      <span style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}><b>{formatoMonto(e.monto, fin.moneda)}</b><ChevronRight size={15} color="var(--wf-muted)" /></span>
+    </button>
+  );
+}
+
+// Las entregas del mes en la portada: el dinero que cambió de manos, para encontrar después su recibo. A quien recibe le dice
+// cuánto le han entregado (el tesorero de la iglesia no ve las cajas de los grupos, pero sí lo que recibió).
+const A_LA_VISTA = 4;
+export function TarjetaEntregas({ entregas, mes, detalleDe, fin, onVer }) {
+  const [todas, setTodas] = useState(false);
+  if (!entregas.length) return null;
+  const recibi = entregas.filter((e) => e.tipo === "tesorero" && e.para_usuario_id === fin.miId && !e.por_confirmar && !e.anulada_en).reduce((s, e) => s + Number(e.monto), 0);
+  return (
+    <div style={card}>
+      <div style={etiqueta}>Entregas de {mes}</div>
+      {recibi > 0 && <div style={{ ...ayuda, marginTop: 6 }}>En {mes} te entregaron <b style={{ color: "var(--wf-text)" }}>{formatoMonto(recibi, fin.moneda)}</b>.</div>}
+      {(todas ? entregas : entregas.slice(0, A_LA_VISTA)).map((e) => <FilaRecibo key={e.id} e={e} nombre={e.de_nombre === e.para_nombre ? e.de_nombre : `${e.de_nombre} → ${e.para_nombre}`} detalle={detalleDe(e)} fin={fin} onVer={onVer} />)}
+      {entregas.length > A_LA_VISTA && <button onClick={() => setTodas(!todas)} style={{ background: "none", border: "none", color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13.5, padding: "12px 0 2px", cursor: "pointer", fontFamily: "inherit" }}>{todas ? "Ver menos" : `Ver las ${entregas.length}`}</button>}
+    </div>
+  );
+}
+
 // Los recibos de una venta: lo recibido, el cierre y lo entregado al tesorero. Tocar uno lo abre (PDF, boleta y anular).
 export function ListaRecibos({ entregas, ventaId, fin, onVer }) {
   const lista = (entregas || []).filter((e) => e.venta_id === ventaId && ["hermano", "mesa", "tesorero"].includes(e.tipo)).sort((a, b) => (b.numero || 0) - (a.numero || 0));
@@ -185,15 +220,7 @@ export function ListaRecibos({ entregas, ventaId, fin, onVer }) {
   const nombre = (e) => e.tipo === "tesorero" ? `${e.de_nombre} → ${e.para_nombre}` : e.tipo === "mesa" ? `Cierre de la mesa → ${e.para_nombre}` : e.de_nombre;
   return (<>
     <div style={{ ...etiqueta, marginTop: 16 }}>Recibos</div>
-    {lista.map((e) => (
-      <button key={e.id} onClick={() => onVer(e)} style={{ ...fila, opacity: e.anulada_en ? 0.5 : 1 }}>
-        <span style={{ minWidth: 0 }}>
-          <span style={{ textDecoration: e.anulada_en ? "line-through" : "none" }}>{nombre(e)}</span>
-          <small style={sub}>No. {e.numero} · {fechaCorta(diaDe(e.creado_en))}{e.forma === "banco" ? " · por el banco" : ""}{Number(e.diezmo) > 0 ? " · con diezmo" : ""}{e.anulada_en ? ` · anulado: ${e.motivo_anulacion}` : e.por_confirmar ? <b style={{ color: "var(--wf-brand-accent)" }}> · falta que confirme</b> : ""}</small>
-        </span>
-        <span style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}><b>{formatoMonto(e.monto, fin.moneda)}</b><ChevronRight size={15} color="var(--wf-muted)" /></span>
-      </button>
-    ))}
+    {lista.map((e) => <FilaRecibo key={e.id} e={e} nombre={nombre(e)} fin={fin} onVer={onVer} />)}
   </>);
 }
 

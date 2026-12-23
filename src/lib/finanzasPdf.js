@@ -1,4 +1,4 @@
-import { formatoMonto as formatoMontoApp, diaDe, firmasDeEntrega } from "./finanzas.js";
+import { formatoMonto as formatoMontoApp, diaDe, firmasDeEntrega, sacadoAlCerrar } from "./finanzas.js";
 import { parseIsoDateLocal, MONTH_NAMES_FULL } from "./dates.js";
 
 // PDF de Finanzas (Eldin, 2026-12-16: "reportes en PDF súper claros instantáneamente"). Se arma en el
@@ -243,9 +243,10 @@ export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, vent
   const doc = await nuevoDoc();
   const mesa = entrega.tipo === "mesa";
   const fecha = diaDe(entrega.creado_en);
+  const sacado = mesa ? sacadoAlCerrar(venta?.cierre) : 0;
   let y = await encabezado(doc, { iglesia, logoUrl, titulo: TITULO_ENTREGA[entrega.tipo] || "Recibo", subtitulo: `No. ${entrega.numero ?? ""}` });
   y = tarjetasTotales(doc, y, mesa && venta?.cierre
-    ? [["Vendido", venta.cierre.vendido, AZUL], ["Dinero contado", venta.cierre.contado, VERDE], ...(Number(venta.cierre.gasto) ? [["Ingredientes", venta.cierre.gasto, ROJO]] : [])]
+    ? [["Vendido", venta.cierre.vendido, AZUL], ...(sacado > 0 ? [["En compras", sacado, ROJO]] : []), ["Dinero contado", venta.cierre.hay ?? venta.cierre.contado, VERDE], ...(sacado <= 0 && Number(venta.cierre.gasto) ? [["Ingredientes", venta.cierre.gasto, ROJO]] : [])]
     : [[entrega.tipo === "hermano" || entrega.tipo === "inversion" || mesa ? "Recibido" : "Entregado", entrega.monto, VERDE]], moneda);
   if (mesa) {
     const lineas = (venta?.productos || []).map((p) => [`${p.nombre} × ${Number(venta.vendido?.[p.id]) || 0}`, (Number(venta.vendido?.[p.id]) || 0) * Number(p.precio)]).filter((l) => l[1] > 0);

@@ -333,14 +333,15 @@ begin
   return e;
 end $$;
 
--- Lo que me toca confirmar (con el nombre de la venta o de la caja, aunque yo no las vea).
-create or replace function public.finanzas_por_confirmar()
-returns table (id uuid, numero int, monto numeric, diezmo numeric, de_nombre text, para_nombre text, concepto text, caja text, forma text, comprobante_path text, nota text, creado_en timestamptz)
+-- Lo que me entregaron: primero lo que me toca confirmar y después lo ya recibido, para volver a encontrar el recibo. Trae el
+-- nombre de la venta o de la caja, aunque yo no las vea (el tesorero de la iglesia no ve las cajas de los grupos).
+create or replace function public.finanzas_me_entregaron()
+returns table (id uuid, numero int, monto numeric, diezmo numeric, de_nombre text, para_nombre text, concepto text, caja text, forma text, comprobante_path text, nota text, creado_en timestamptz, por_confirmar boolean)
 language sql stable security definer set search_path = public as $$
-  select e.id, e.numero, e.monto, e.diezmo, e.de_nombre, e.para_nombre, coalesce(v.nombre, c.nombre), c.nombre, e.forma, e.comprobante_path, e.nota, e.creado_en
+  select e.id, e.numero, e.monto, e.diezmo, e.de_nombre, e.para_nombre, coalesce(v.nombre, c.nombre), c.nombre, e.forma, e.comprobante_path, e.nota, e.creado_en, e.por_confirmar
     from public.finanzas_entregas e join public.finanzas_cajas c on c.id = e.caja_id left join public.finanzas_ventas v on v.id = e.venta_id
-   where e.para_usuario_id = auth.uid() and e.iglesia_id = public.mi_iglesia_id() and e.por_confirmar and e.anulada_en is null
-   order by e.creado_en
+   where e.para_usuario_id = auth.uid() and e.iglesia_id = public.mi_iglesia_id() and e.anulada_en is null and public.wf_finanzas_activas()
+   order by e.por_confirmar desc, e.creado_en desc limit 300
 $$;
 
 -- "Sí, lo recibí" (con mi firma) o "No lo recibí" (se anula y vuelve a quedar en manos de quien lo tenía).
@@ -430,9 +431,11 @@ begin
 end $$;
 
 -- ---------- Cerrar la mesa: dice quién cobró (aunque lo anote el líder) y guarda su gasto de ingredientes ----------
+-- p_contado = lo que entró de la venta (es lo que entra a la caja). p_hay = lo que se contó de verdad en la mesa: si las compras
+-- se pagaron con ese mismo dinero, hay menos (se vendieron 300, se compraron 100: hay 200) y el recibo lo dice así.
 drop function if exists public.finanzas_cerrar_mesa(uuid, numeric, text, text, numeric, text, text);
 create or replace function public.finanzas_cerrar_mesa(p_venta uuid, p_contado numeric, p_recibe text, p_firma text,
-  p_gasto numeric default 0, p_nota text default '', p_firma2 text default null, p_entrega text default null)
+  p_gasto numeric default 0, p_nota text default '', p_firma2 text default null, p_entrega text default null, p_hay numeric default null)
 returns public.finanzas_entregas
 language plpgsql security definer set search_path = public as $$
 declare
@@ -449,6 +452,7 @@ begin
   if v.estado <> 'abierta' then raise exception 'Esta mesa ya se cerró'; end if;
   if coalesce(p_contado, 0) <= 0 then raise exception 'Escribe cuánto dinero hay'; end if;
   if coalesce(p_gasto, 0) < 0 then raise exception 'El gasto no puede ser negativo'; end if;
+  if p_hay < 0 or p_hay > p_contado then raise exception 'Revisa cuánto dinero contaste'; end if;
   if char_length(btrim(coalesce(p_recibe, ''))) = 0 then raise exception 'Escribe quién recibe el dinero'; end if;
   if coalesce(p_firma, '') = '' then raise exception 'Falta la firma de quien recibe'; end if;
   if coalesce(p_firma2, '') = '' then raise exception 'Falta la firma de quien entrega'; end if;
@@ -474,7 +478,7 @@ begin
 
   perform set_config('wf.mesa_rpc', '1', true);
   update public.finanzas_ventas set estado = 'cerrada',
-    cierre = jsonb_build_object('vendido', round(v_vendido, 2), 'contado', round(p_contado, 2), 'gasto', round(coalesce(p_gasto, 0), 2),
+    cierre = jsonb_build_object('vendido', round(v_vendido, 2), 'contado', round(p_contado, 2), 'hay', round(coalesce(p_hay, p_contado), 2), 'gasto', round(coalesce(p_gasto, 0), 2),
       'entrega_id', e.id, 'cerrado_en', now(), 'cerro', v_de)
    where id = p_venta;
   perform set_config('wf.mesa_rpc', '', true);
@@ -747,9 +751,9 @@ end $$;
 revoke execute on function public.finanzas_estado(), public.finanzas_cerrar_venta(uuid, boolean), public.finanzas_poner_diezmo(text, numeric, boolean),
   public.finanzas_recibir_de_hermano(uuid, uuid, numeric, text, text, text, text, text),
   public.finanzas_entregar_tesorero(uuid, uuid, numeric, text, text, text, text, text, numeric, text, text, uuid),
-  public.finanzas_por_confirmar(), public.finanzas_confirmar_entrega(uuid, boolean, text, text),
+  public.finanzas_me_entregaron(), public.finanzas_confirmar_entrega(uuid, boolean, text, text),
   public.finanzas_pagar_diezmo(uuid, numeric, text, text, text, text, text),
-  public.finanzas_cerrar_mesa(uuid, numeric, text, text, numeric, text, text, text),
+  public.finanzas_cerrar_mesa(uuid, numeric, text, text, numeric, text, text, text, numeric),
   public.finanzas_pasar_entre_cajas(uuid, uuid, numeric, text, text, text, text, text),
   public.finanzas_dar_dinero(uuid, numeric, text, text, text, text, text, date, text),
   public.finanzas_inversion_reembolsar(uuid, numeric, text, text, text, text, uuid),
@@ -757,9 +761,9 @@ revoke execute on function public.finanzas_estado(), public.finanzas_cerrar_vent
 grant execute on function public.finanzas_estado(), public.finanzas_cerrar_venta(uuid, boolean), public.finanzas_poner_diezmo(text, numeric, boolean),
   public.finanzas_recibir_de_hermano(uuid, uuid, numeric, text, text, text, text, text),
   public.finanzas_entregar_tesorero(uuid, uuid, numeric, text, text, text, text, text, numeric, text, text, uuid),
-  public.finanzas_por_confirmar(), public.finanzas_confirmar_entrega(uuid, boolean, text, text),
+  public.finanzas_me_entregaron(), public.finanzas_confirmar_entrega(uuid, boolean, text, text),
   public.finanzas_pagar_diezmo(uuid, numeric, text, text, text, text, text),
-  public.finanzas_cerrar_mesa(uuid, numeric, text, text, numeric, text, text, text),
+  public.finanzas_cerrar_mesa(uuid, numeric, text, text, numeric, text, text, text, numeric),
   public.finanzas_pasar_entre_cajas(uuid, uuid, numeric, text, text, text, text, text),
   public.finanzas_dar_dinero(uuid, numeric, text, text, text, text, text, date, text),
   public.finanzas_inversion_reembolsar(uuid, numeric, text, text, text, text, uuid),

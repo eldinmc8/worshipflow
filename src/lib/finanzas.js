@@ -361,10 +361,19 @@ export async function entregarTesorero({ cajaId = null, ventaId = null, monto, r
 }
 
 // ---------- Entregar dinero sin huecos (Eldin, 2026-12-23) ----------
-// Lo que me toca confirmar: alguien anotó que me entregó dinero y yo no estaba para firmar.
-export async function porConfirmar() {
-  const { data, error } = await supabase.rpc("finanzas_por_confirmar");
+// Lo que me entregaron: lo que me toca confirmar (por_confirmar: alguien lo anotó y yo no estaba para firmar) y lo ya recibido.
+export async function meEntregaron() {
+  const { data, error } = await supabase.rpc("finanzas_me_entregaron");
   return error ? [] : data || [];
+}
+// Las entregas de un mes para la portada: el dinero que cambió de manos (al tesorero, a otra caja, a una persona, el diezmo).
+// Lo de cada hermano y el cierre de la mesa se ven dentro de su venta.
+const CAMBIAN_DE_MANOS = ["tesorero", "traspaso", "salida", "diezmo"];
+export function entregasDelMes(entregas, { desde, hasta, cajaId = null }) {
+  return (entregas || []).filter((e) => {
+    const dia = CAMBIAN_DE_MANOS.includes(e.tipo) && diaDe(e.creado_en);
+    return dia && dia >= desde && dia <= hasta && (!cajaId || e.caja_id === cajaId || e.origen_caja_id === cajaId);
+  }).sort((a, b) => (b.numero || 0) - (a.numero || 0));
 }
 export async function confirmarEntrega(id, { recibido, firma = null, motivo = "" }) {
   const { data, error } = await supabase.rpc("finanzas_confirmar_entrega", { p_id: id, p_recibido: recibido, p_firma: firma, p_motivo: motivo });
@@ -422,6 +431,21 @@ export function totalMesa(venta, vendido = venta?.vendido) {
   return { lineas, total: Math.round(lineas.reduce((s, l) => s + l.total, 0) * 100) / 100, piezas: lineas.reduce((s, l) => s + l.cantidad, 0) };
 }
 
+// Cuánto debe haber en la mesa al cerrarla (2026-12-23). Si las compras se pagaron con ese mismo dinero, ya no está ahí: se
+// vendieron Q300, se sacaron Q100 para comprar, deben haber Q200. A la caja entra todo lo vendido (lo que hay + lo que se
+// sacó), porque las compras ya van anotadas aparte. Antes se comparaba con Q300 y poner Q200 dejaba las cuentas Q100 abajo.
+export function cuentaDeMesa({ total, compras = 0, extra = 0, conEsteDinero = true, hay = null }) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const pagado = r2(compras + extra);
+  const sacado = conEsteDinero ? Math.min(pagado, total) : 0;
+  const debe = r2(total - sacado);
+  const contado = hay == null ? debe : r2(hay);
+  return { pagado, sacado, debe, hay: contado, entro: r2(contado + sacado), diferencia: r2(contado - debe) };
+}
+
+// De una mesa ya cerrada: cuánto de lo vendido se había usado en compras (0 en las que se cerraron antes del 2026-12-23).
+export const sacadoAlCerrar = (cierre) => (cierre?.hay == null ? 0 : Math.round((Number(cierre.contado) - Number(cierre.hay)) * 100) / 100);
+
 // Los productos de la última mesa de esa caja, para no volver a escribirlos cada miércoles.
 export function ultimaMesa(ventas, cajaId, modo = "mesa") {
   return (ventas || []).filter((v) => v.modo === modo && v.caja_id === cajaId && v.productos?.length)
@@ -434,8 +458,10 @@ export async function mesaSumar(ventaId, productoId, cuanto = 1) {
   return data || {};
 }
 
-export async function cerrarMesa({ ventaId, contado, recibe, firma, firma2, gasto = 0, nota = "", entrega = null }) {
-  const { data, error } = await supabase.rpc("finanzas_cerrar_mesa", conExtras({ p_venta: ventaId, p_contado: leerMonto(contado), p_recibe: recibe, p_firma: firma, p_gasto: leerMonto(gasto) || 0, p_nota: nota, p_firma2: firma2 }, { p_entrega: entrega }));
+// contado = lo que entró de la venta; hay = lo que se contó de verdad (ver cuentaDeMesa).
+export async function cerrarMesa({ ventaId, contado, recibe, firma, firma2, gasto = 0, nota = "", entrega = null, hay = null }) {
+  const { data, error } = await supabase.rpc("finanzas_cerrar_mesa", { ...conExtras({ p_venta: ventaId, p_contado: leerMonto(contado), p_recibe: recibe, p_firma: firma, p_gasto: leerMonto(gasto) || 0, p_nota: nota, p_firma2: firma2 }, { p_entrega: entrega }),
+    ...(hay == null ? {} : { p_hay: hay }) }); // hay puede ser 0: todo se usó en compras
   err(error);
   return unaFila(data);
 }
