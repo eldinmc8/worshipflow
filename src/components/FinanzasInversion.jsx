@@ -30,7 +30,7 @@ export function TarjetaInversion({ venta, datos, cobrado = 0, caja, moneda, pdfB
   const nombreCaja = (id) => cajas.find((c) => c.id === id)?.nombre || (id === caja?.id ? caja?.nombre : "") || "Caja";
   useEffect(() => { cajasNombres().then(setCajas).catch(() => setCajas([])); }, []);
   const listo = (entrega) => { onCambio?.(); setVentana(entrega ? { tipo: "recibo", entrega } : null); };
-  const hayAlgo = r.invertido > 0 || r.gastado > 0;
+  const hayAlgo = r.invertido > 0 || r.gastado > 0 || r.ingredientes > 0;
   const devolubles = r.origenes.filter((o) => o.puedeVolver > 0);
   const verCompras = parte !== "cerrar", verCuentas = parte !== "comprar";
   const hayDevolver = r.enManos > 0 && devolubles.length > 0;
@@ -48,7 +48,7 @@ export function TarjetaInversion({ venta, datos, cobrado = 0, caja, moneda, pdfB
         <div style={{ fontSize: 13, color: "var(--wf-muted)", margin: "6px 0 2px", lineHeight: 1.5 }}>{parte === "cerrar" ? <>No se anotó ninguna compra. Entró de la venta: <b>{fm(r.entro)}</b>.</> : "Todavía no hay compras anotadas."}</div>
       ) : (<>
         <div style={{ display: "grid", gridTemplateColumns: r.invertido > 0 ? "1fr 1fr 1fr" : "1fr", gap: 6, marginTop: 8 }}>
-          {(r.invertido > 0 ? [["Recibido", fm(r.invertido), "var(--wf-heading)"], ["Gastado", fm(r.gastado), C.rojo], ["Sobra", fm(r.enManos), r.enManos > 0 ? C.verde : "var(--wf-muted)"]] : [["Gastado", fm(r.gastado), C.rojo]]).map(([k, v, col]) => (
+          {(r.invertido > 0 ? [["Recibido", fm(r.invertido), "var(--wf-heading)"], ["Gastado", fm(r.gastado + r.ingredientes), C.rojo], ["Sobra", fm(r.enManos), r.enManos > 0 ? C.verde : "var(--wf-muted)"]] : [["Gastado", fm(r.gastado + r.ingredientes), C.rojo]]).map(([k, v, col]) => (
             <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 10 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
           ))}
         </div>
@@ -58,7 +58,8 @@ export function TarjetaInversion({ venta, datos, cobrado = 0, caja, moneda, pdfB
               : `Lo puso ${o.persona}: ${fm(o.puso)}${o.devuelto + o.reembolsado ? ` · ya se le devolvieron ${fm(o.devuelto + o.reembolsado)}` : ""}${o.puedeVolver > 0 ? ` · se le debe ${fm(o.puedeVolver)}` : ""}`}
           </div>
         ))}
-        {r.gastos.length > 0 && <div style={{ ...etiqueta, marginTop: 12 }}>Gastos</div>}
+        {(r.gastos.length > 0 || r.ingredientes > 0) && <div style={{ ...etiqueta, marginTop: 12 }}>Gastos</div>}
+        {r.ingredientes > 0 && <div style={{ ...fila, cursor: "default" }}><span>Ingredientes<small style={sub}>Se anotó al cerrar la mesa</small></span><b style={{ color: C.rojo, whiteSpace: "nowrap" }}>− {fm(r.ingredientes)}</b></div>}
         {r.gastos.map((g) => (
           <button key={g.id} onClick={() => setVentana({ tipo: "gastoVer", gasto: g })} style={fila}>
             <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>{g.recibo_path && <Paperclip size={13} color="var(--wf-muted)" />}<span style={{ overflowWrap: "anywhere" }}>{g.descripcion}<small style={sub}>{g.de_la_venta ? "De lo que entró de la venta" : "Del dinero para invertir"}</small></span></span>

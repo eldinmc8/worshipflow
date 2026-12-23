@@ -77,6 +77,24 @@ describe("finanzas sin huecos (RLS real)", () => {
   });
   afterAll(async () => { await db.close(); });
 
+  // La base cuenta en hora de Londres; el día de un movimiento es el de la iglesia (de noche salía con el del día siguiente).
+  it("lo que anotan las funciones lleva la fecha de la iglesia, no la de Londres", async () => {
+    for (const zona of ["Pacific/Kiritimati", "Etc/GMT+12"]) { // una va un día adelante o la otra un día atrás, a cualquier hora
+      await comoDueno(db);
+      await db.query("update public.iglesias set zona_horaria = $2 where id = $1", [A, zona]);
+      const e = await como(PASTOR, "select movimiento_id from public.finanzas_dar_dinero($1, 1, 'Prueba', 'Ana', $2, $2)", [general, FIRMA]);
+      const m = await uno(db, "select fecha::text as fecha from public.finanzas_movimientos where id = $1", [e.movimiento_id]);
+      expect(m.fecha).toBe(new Intl.DateTimeFormat("en-CA", { timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
+      const suelto = await uno(db, "insert into public.finanzas_movimientos (caja_id, tipo, monto, categoria) values ($1, 'ingreso', 1, 'Prueba') returning fecha::text as fecha", [general]);
+      expect(suelto.fecha).toBe(m.fecha);
+    }
+    await comoDueno(db);
+    await db.query("delete from public.finanzas_movimientos where categoria = 'Prueba' and tipo = 'ingreso'");
+    await db.query("delete from public.finanzas_entregas where tipo = 'salida'");
+    await db.query("delete from public.finanzas_movimientos where categoria = 'Prueba'");
+    await db.query("update public.iglesias set zona_horaria = 'America/Guatemala' where id = $1", [A]);
+  });
+
   it("se puede correr dos veces sin romper nada", async () => {
     await comoDueno(db);
     await db.exec(leer("20261223000000_finanzas_sin_huecos.sql"));
@@ -112,7 +130,7 @@ describe("finanzas sin huecos (RLS real)", () => {
     it("no entrega más de lo que hay ni más diezmo del que toca", async () => {
       await actuarComo(db, MARTA);
       const entregar = (monto, diezmo) => db.query("select * from public.finanzas_entregar_tesorero(null, $1, $2, 'Tomás', $3, p_firma2 => $3, p_diezmo => $4)", [mesa, monto, FIRMA, diezmo]);
-      await expect(entregar(80.01, 0)).rejects.toThrow(/solo hay Q 80\.00 por entregar/);
+      await expect(entregar(100.01, 0)).rejects.toThrow(/solo hay Q 100\.00 por entregar/);
       await expect(entregar(80, 20)).rejects.toThrow(/diezmo que falta de esta venta es Q 8\.00/);
       await expect(entregar(5, 8)).rejects.toThrow(/no puede ser más que lo que entregas/);
       await expect(db.query("select * from public.finanzas_pagar_diezmo($1, 30, 'Tomás', $2, $2)", [mesa, FIRMA])).rejects.toThrow(/diezmo que falta/);
@@ -405,6 +423,70 @@ describe("finanzas sin huecos (RLS real)", () => {
     expect(await saldo(general)).toBe(antes);
     expect(await cuentas(mesa)).toMatchObject({ enManos: 50, falta: 5 });
     await expect(devolver(1)).rejects.toThrow(/solo se le debe/);
+  });
+
+  describe("las compras que se pagaron con otro dinero", () => {
+    const entregar = (venta, monto) => como(MARTA, "select * from public.finanzas_entregar_tesorero(null, $1, $2, 'Tomás', $3, p_firma2 => $3)", [venta, monto, FIRMA]);
+    const tarde = async (venta, monto) => {
+      const h = await como(MARTA, "insert into public.finanzas_venta_hermanos (venta_id, nombre) values ($1, 'Ana') returning id", [venta]);
+      await como(MARTA, "select * from public.finanzas_recibir_de_hermano($1, $2, $3, $4, p_firma2 => $4)", [venta, h.id, monto, FIRMA]);
+    };
+
+    it("se descuentan, pero puede entregar todo lo que tiene; el dinero que llegue después no se esconde", async () => {
+      const mesa = await mesaAbierta("Con compras", 10);
+      const g = await como(MARTA, "select * from public.finanzas_anotar_gasto_venta($1, 'Tortillas', 40, p_de_la_venta => true)", [mesa]);
+      await cerrarMesa(mesa, 100);
+      expect((await cuentas(mesa)).enManos).toBe(60);
+      await actuarComo(db, MARTA);
+      await expect(entregar(mesa, 100.5)).rejects.toThrow(/solo hay Q 100\.00/);
+      const e = await entregar(mesa, 100);
+      expect(Number(e.de_mas)).toBe(40);
+      expect((await cuentas(mesa)).enManos).toBe(0);
+      await tarde(mesa, 15);
+      expect((await cuentas(mesa)).enManos).toBe(15);
+      // Si la compra se anula después, no aparece dinero que nadie tiene.
+      await como(LIDER, "select public.finanzas_anular_gasto_venta($1, 'Era de otra venta')", [g.id]);
+      expect((await cuentas(mesa)).enManos).toBe(15);
+      // Y si se anula la entrega, vuelve a estar todo en su mano.
+      await como(LIDER, "select public.finanzas_anular_entrega($1, 'Se contó mal')", [e.id]);
+      expect((await cuentas(mesa)).enManos).toBe(115);
+    });
+
+    it("si salieron del dinero de la mesa, el recibo dice lo contado de verdad y no se entrega más que eso", async () => {
+      const mesa = await mesaAbierta("Con ingredientes", 10);
+      await actuarComo(db, MARTA);
+      const cerrar = (hay) => db.query("select * from public.finanzas_cerrar_mesa($1, 100, 'Marta', $2, 30, p_firma2 => $2, p_hay => $3)", [mesa, FIRMA, hay]);
+      await expect(cerrar(100.5)).rejects.toThrow(/Revisa cuánto dinero contaste/);
+      await expect(cerrar(-1)).rejects.toThrow(/Revisa cuánto dinero contaste/);
+      const antes = await saldo(caja);
+      await actuarComo(db, MARTA);
+      await cerrar(70);
+      expect((await cuentas(mesa)).cierre).toMatchObject({ vendido: 100, contado: 100, hay: 70, gasto: 30 });
+      expect((await cuentas(mesa)).enManos).toBe(70);
+      expect(await saldo(caja)).toBe(antes + 70);
+      await expect(entregar(mesa, 71)).rejects.toThrow(/solo hay Q 70\.00/);
+      expect(Number((await entregar(mesa, 70)).de_mas)).toBe(0);
+      expect((await cuentas(mesa)).enManos).toBe(0);
+    });
+
+    it("devolver la inversión cuando ya se entregó todo es solo de cuentas: no tapa lo que llegue después", async () => {
+      const mesa = await mesaAbierta("Con inversión", 10);
+      await como(PASTOR, "select * from public.finanzas_inversion_recibir($1, 30, $2, 'Tomás', $3, $3)", [mesa, general, FIRMA]);
+      await cerrarMesa(mesa, 100);
+      await entregar(mesa, 100);
+      const e = await como(PASTOR, "select * from public.finanzas_inversion_reembolsar($1, 20, 'Tomás', $2, $2, p_caja => $3)", [mesa, FIRMA, general]);
+      expect(e.forma).toBe("cuentas");
+      await tarde(mesa, 15);
+      expect((await cuentas(mesa)).enManos).toBe(15);
+      expect((await como(PASTOR, "select * from public.finanzas_inversion_reembolsar($1, 10, 'Tomás', $2, $2, p_caja => $3)", [mesa, FIRMA, general])).forma).toBe("mano");
+      expect((await cuentas(mesa)).enManos).toBe(5);
+    });
+
+    it("nadie marcó los botones: lo vendido es lo que se contó", async () => {
+      const mesa = await mesaAbierta("Sin botones", 0);
+      await cerrarMesa(mesa, 55);
+      expect((await cuentas(mesa)).cierre).toMatchObject({ vendido: 55, contado: 55, hay: 55 });
+    });
   });
 
   it("la ofrenda contada dice quién se la llevó, una sola vez", async () => {

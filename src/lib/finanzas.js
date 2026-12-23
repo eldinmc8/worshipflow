@@ -120,9 +120,11 @@ export function ordenarCajas(cajas) {
 
 export const categoriasPara = (tipo, caja) => (tipo === "gasto" ? CATEGORIAS_GASTO : caja?.tipo === "ayuda" ? CATEGORIAS_INGRESO_AYUDA : CATEGORIAS_INGRESO);
 
-// Las categorías propias que ya se usaron, para ofrecerlas de un toque (sin repetir las de fábrica).
-export function categoriasUsadas(movimientos, tipo) {
-  const base = new Set([...CATEGORIAS_INGRESO, ...CATEGORIAS_INGRESO_AYUDA, ...CATEGORIAS_GASTO]);
+// Las categorías propias que ya se usaron, para ofrecerlas de un toque (sin repetir las de fábrica). Las que la app pone sola
+// (el nombre de una venta, "Paso entre cajas"…) no se ofrecen: a mano solo saldría la mitad del movimiento.
+const CATEGORIAS_SOLAS = [...CATEGORIAS_ENTRE_CAJAS, "Gastos de la venta", "Ingredientes", "Inversión", "Sobró de la inversión"];
+export function categoriasUsadas(movimientos, tipo, ventas = []) {
+  const base = new Set([...CATEGORIAS_INGRESO, ...CATEGORIAS_INGRESO_AYUDA, ...CATEGORIAS_GASTO, ...CATEGORIAS_SOLAS, ...ventas.map((v) => (v.nombre || "").slice(0, 60))]);
   const vistas = new Set();
   (movimientos || []).forEach((m) => { if (m.tipo === tipo && m.categoria && !base.has(m.categoria)) vistas.add(m.categoria); });
   return [...vistas].sort((a, b) => a.localeCompare(b, "es"));
@@ -265,18 +267,22 @@ export function resumenVenta(venta, hermanos, entregas, gastos = []) {
   return { hermanos: filas, juntado, meta, alTesorero, enManos: porEntregarAlTesorero(venta, entregas, gastos), cantidad: filas.reduce((s, f) => s + (Number(f.cantidad) || 0), 0) };
 }
 
-// Lo que la encargada todavía tiene en la mano para entregar al tesorero: lo que entró de la venta
-// (hermanos y cierre de la mesa) menos lo ya entregado y lo que se pagó con ese dinero (gastos de la
-// venta, ingredientes de la mesa, devolverle al hermano lo que puso). Un diezmo "cuentas" no salió de su mano: ese dinero
-// ya lo tenía el tesorero y solo cambió de caja. Igual que wf_venta_en_manos en la base.
-export function porEntregarAlTesorero(venta, entregas, gastos) {
-  const r2 = (n) => Math.round(n * 100) / 100;
+// El dinero de la venta que hay en la mano (hermanos y mesa), sin descontar compras, salvo las que ya se sacaron de la mesa
+// antes de contarla: lo más que se puede entregar. Un diezmo o una devolución "cuentas" no salió de su mano: ese dinero ya lo
+// tenía el tesorero y solo cambió de caja. Igual que wf_venta_tope en la base.
+const sumaMontos = (arr) => arr.reduce((s, x) => s + Number(x.monto || 0), 0);
+export function topePorEntregar(venta, entregas) {
   const mias = vivas(entregas).filter((e) => e.venta_id === venta?.id);
-  const suma = (arr) => arr.reduce((s, x) => s + Number(x.monto || 0), 0);
-  const entro = suma(mias.filter((e) => e.tipo === "hermano" || e.tipo === "mesa"));
-  const pagado = suma((gastos || []).filter((g) => g.venta_id === venta?.id && !g.anulado_en && g.de_la_venta))
-    + suma(mias.filter((e) => e.tipo === "reembolso" || (e.tipo === "diezmo" && e.forma !== "cuentas"))) + (Number(venta?.cierre?.gasto) || 0);
-  return Math.max(0, r2(entro - pagado - suma(mias.filter((e) => e.tipo === "tesorero"))));
+  return Math.max(0, redondear(sumaMontos(mias.filter((e) => e.tipo === "hermano" || e.tipo === "mesa"))
+    - sumaMontos(mias.filter((e) => e.tipo === "tesorero" || ((e.tipo === "reembolso" || e.tipo === "diezmo") && e.forma !== "cuentas"))) - sacadoAlCerrar(venta?.cierre)));
+}
+// Lo que falta entregar al tesorero: eso menos las compras que todavía salen de ahí (gastos de la venta, ingredientes de la
+// mesa). Si se entregó de más ("de_mas"), esas compras se pagaron con otro dinero y ya no se descuentan. Igual que
+// wf_venta_en_manos en la base.
+export function porEntregarAlTesorero(venta, entregas, gastos) {
+  const compras = sumaMontos((gastos || []).filter((g) => g.venta_id === venta?.id && !g.anulado_en && g.de_la_venta)) + (Number(venta?.cierre?.gasto) || 0);
+  const deMas = vivas(entregas).filter((e) => e.venta_id === venta?.id && e.tipo === "tesorero").reduce((s, e) => s + Number(e.de_mas || 0), 0);
+  return Math.max(0, redondear(topePorEntregar(venta, entregas) - Math.max(0, compras - sacadoAlCerrar(venta?.cierre) - deMas)));
 }
 
 export async function cargarVentas() {
@@ -437,8 +443,9 @@ export function totalMesa(venta, vendido = venta?.vendido) {
 export function cuentaDeMesa({ total, compras = 0, extra = 0, conEsteDinero = true, hay = null }) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const pagado = r2(compras + extra);
-  const sacado = conEsteDinero ? Math.min(pagado, total) : 0;
-  const debe = r2(total - sacado);
+  // Sin nada marcado en los botones (total 0) no se sabe cuánto debía haber: se le cree a lo que se contó.
+  const sacado = conEsteDinero ? (total > 0 ? Math.min(pagado, total) : pagado) : 0;
+  const debe = r2(Math.max(0, total - sacado));
   const contado = hay == null ? debe : r2(hay);
   return { pagado, sacado, debe, hay: contado, entro: r2(contado + sacado), diferencia: r2(contado - debe) };
 }
@@ -751,9 +758,11 @@ export function estadoEtapas({ venta, datos, diezmo, caja, paso = null }) {
 // ---------- Dinero por entregar (Eldin, 2026-12-23) ----------
 // Todo el dinero de ventas que todavía no llega a tesorería y quién lo tiene, para la portada y "Entregar dinero".
 // Quién lo tiene: el último que lo recibió (de un hermano o al cerrar la mesa); si no se sabe, la encargada o el líder.
-export function quienTiene(venta, entregas) {
-  const ultima = vivas(entregas).filter((e) => e.venta_id === venta?.id && (e.tipo === "hermano" || e.tipo === "mesa"))
-    .sort((a, b) => (b.numero || 0) - (a.numero || 0))[0];
+// entregado = ya se le dio al tesorero (falta solo el diezmo): entonces lo tiene él, no quien vendió.
+export function quienTiene(venta, entregas, { entregado = false } = {}) {
+  const mias = vivas(entregas).filter((e) => e.venta_id === venta?.id).sort((a, b) => (b.numero || 0) - (a.numero || 0));
+  const ultima = (entregado && mias.find((e) => e.tipo === "tesorero" && (e.forma !== "banco" || e.para_usuario_id)))
+    || mias.find((e) => e.tipo === "hermano" || e.tipo === "mesa");
   return ultima?.para_nombre || "";
 }
 export function dineroPendiente({ datos, cajas = [], diezmo = null, miembros = [], liderDe = () => null }) {
@@ -762,8 +771,8 @@ export function dineroPendiente({ datos, cajas = [], diezmo = null, miembros = [
     const caja = cajas.find((c) => c.id === venta.caja_id);
     const est = estadoEtapas({ venta, datos, diezmo, caja });
     return {
-      venta, caja, enManos: est.alTesorero, diezmoFalta: est.diezmoFalta, abierta: est.abierta,
-      quien: quienTiene(venta, datos?.entregas) || nombre(venta.encargado_id) || nombre(liderDe(caja)) || "",
+      venta, caja, enManos: est.alTesorero, tope: topePorEntregar(venta, datos?.entregas), diezmoFalta: est.diezmoFalta, abierta: est.abierta,
+      quien: quienTiene(venta, datos?.entregas, { entregado: !(est.alTesorero > 0) }) || nombre(venta.encargado_id) || nombre(liderDe(caja)) || "",
       sinRecoger: est.porRecoger.map((h) => ({ id: h.id, nombre: h.nombre, monto: h.tiene })), // cobraron y no lo han pasado
     };
   }).filter((x) => x.enManos > 0 || x.sinRecoger.length || (!x.abierta && x.diezmoFalta > 0))

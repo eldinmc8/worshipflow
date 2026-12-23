@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Church } from "lucide-react";
 import { ModalShell, inputStyle, primaryBtn } from "../pantallas/compartido.jsx";
 import {
-  formatoMonto, leerMonto, resumenInversion, diezmoDeVenta, textoModoDiezmo, ponerDiezmo, pagarDiezmo, ventaSinDiezmo, quienTiene, quienesReciben, personaPorNombre,
+  formatoMonto, leerMonto, resumenInversion, diezmoDeVenta, textoModoDiezmo, ponerDiezmo, pagarDiezmo, ventaSinDiezmo, quienTiene, quienesReciben, personaPorNombre, porEntregarAlTesorero,
 } from "../lib/finanzas.js";
 import { C, chip, ElegirPersona, faltaFirma, FirmasDeEntrega, useFirmas } from "./FinanzasPiezas.jsx";
 import { CampoMonto, Detalles, useEnvio, Pie } from "./FinanzasInversion.jsx";
@@ -111,7 +111,7 @@ export function TarjetaDiezmo({ venta, datos, cobrado = 0, caja, diezmo, soyLide
       {puedoQuitar && d.pagado <= 0 && d.falta > 0 && <button onClick={() => cambiarSin(true)} style={{ ...enlace, color: "var(--wf-muted)", fontWeight: 600 }}>Esta venta no da diezmo</button>}
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 6 }}>{error}</div>}
 
-      {ventana?.tipo === "pagar" && <VentanaPagarDiezmo venta={venta} caja={caja} falta={d.falta} quien={quienTiene(venta, datos.entregas)} fin={fin} onCerrar={() => setVentana(null)} onListo={listo} />}
+      {ventana?.tipo === "pagar" && <VentanaPagarDiezmo venta={venta} caja={caja} falta={d.falta} quien={quienTiene(venta, datos.entregas, { entregado: porEntregarAlTesorero(venta, datos.entregas, datos.gastos) < d.falta })} fin={fin} onCerrar={() => setVentana(null)} onListo={listo} />}
       {ventana?.tipo === "recibo" && <VentanaReciboEntrega entrega={ventana.entrega} venta={venta} fin={fin} puedoAnular={soyLider} onCerrar={() => setVentana(null)} onCambio={onCambio} />}
     </div>
   );

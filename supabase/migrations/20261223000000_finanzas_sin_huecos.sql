@@ -33,6 +33,8 @@ alter table public.finanzas_entregas add constraint finanzas_entregas_comprobant
 alter table public.finanzas_entregas add column if not exists diezmo numeric(14,2) not null default 0;
 alter table public.finanzas_entregas drop constraint if exists finanzas_entregas_diezmo_check;
 alter table public.finanzas_entregas add constraint finanzas_entregas_diezmo_check check (diezmo >= 0 and diezmo <= monto);
+-- Cuánto se entregó de más sobre lo que faltaba: compras que se pagaron con otro dinero, no con el de la venta.
+alter table public.finanzas_entregas add column if not exists de_mas numeric(14,2) not null default 0;
 -- Quién recibe, si tiene la app; por_confirmar = todavía no dice "sí, lo recibí".
 alter table public.finanzas_entregas add column if not exists para_usuario_id uuid references public.usuarios(id) on delete set null;
 alter table public.finanzas_entregas add column if not exists por_confirmar boolean not null default false;
@@ -55,6 +57,8 @@ create or replace function public.wf_hoy_iglesia() returns date
 language sql stable security definer set search_path = public as $$
   select (now() at time zone coalesce((select i.zona_horaria from public.iglesias i where i.id = public.mi_iglesia_id()), 'Etc/GMT+6'))::date
 $$;
+revoke execute on function public.wf_hoy_iglesia() from public, anon;
+grant execute on function public.wf_hoy_iglesia() to authenticated, service_role;
 alter table public.finanzas_movimientos alter column fecha set default public.wf_hoy_iglesia();
 alter table public.finanzas_conteos alter column fecha set default public.wf_hoy_iglesia();
 
@@ -77,18 +81,34 @@ language sql stable security definer set search_path = public as $$
     from public.finanzas_movimientos m where m.caja_id = p_caja and m.anulado_en is null
 $$;
 
--- Lo que todavía está en manos de la venta: lo que entró menos lo entregado y lo que se pagó con ese dinero.
--- Igual que porEntregarAlTesorero en lib/finanzas.js.
+-- Lo que se sacó del dinero de la mesa para compras antes de contarlo (entraron 300, se contaron 200).
+create or replace function public.wf_mesa_sacado(p_venta uuid) returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce((v.cierre->>'contado')::numeric - (v.cierre->>'hay')::numeric, 0) from public.finanzas_ventas v where v.id = p_venta
+$$;
+
+-- El dinero de la venta que hay en la mano, sin descontar compras: lo más que se puede entregar.
+-- Un diezmo o una devolución "cuentas" no salió de su mano: ese dinero ya se había entregado. Igual que topePorEntregar.
+create or replace function public.wf_venta_tope(p_venta uuid) returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(case when e.tipo in ('hermano', 'mesa') then e.monto
+                           when e.tipo = 'tesorero' then -e.monto
+                           when e.tipo in ('diezmo', 'reembolso') and e.forma <> 'cuentas' then -e.monto
+                           else 0 end), 0) - coalesce(public.wf_mesa_sacado(p_venta), 0)
+    from public.finanzas_entregas e where e.venta_id = p_venta and e.anulada_en is null
+$$;
+
+-- Lo que falta entregar: eso mismo menos las compras que todavía salen de ahí. Si alguien entregó de más ("de_mas"),
+-- es que esas compras se pagaron con otro dinero y ya no se descuentan. Igual que porEntregarAlTesorero en lib/finanzas.js.
 create or replace function public.wf_venta_en_manos(p_venta uuid) returns numeric
 language sql stable security definer set search_path = public as $$
-  select coalesce((select sum(case when e.tipo in ('hermano', 'mesa') then e.monto
-                                   when e.tipo in ('tesorero', 'reembolso') then -e.monto
-                                   when e.tipo = 'diezmo' and e.forma <> 'cuentas' then -e.monto
-                                   else 0 end)
-                     from public.finanzas_entregas e where e.venta_id = p_venta and e.anulada_en is null), 0)
-       - coalesce((select sum(g.monto) from public.finanzas_venta_gastos g
+  select public.wf_venta_tope(p_venta) - greatest(0,
+         coalesce((select sum(g.monto) from public.finanzas_venta_gastos g
                     where g.venta_id = p_venta and g.anulado_en is null and g.de_la_venta), 0)
-       - coalesce((select (v.cierre->>'gasto')::numeric from public.finanzas_ventas v where v.id = p_venta), 0)
+       + coalesce((select (v.cierre->>'gasto')::numeric from public.finanzas_ventas v where v.id = p_venta), 0)
+       - coalesce(public.wf_mesa_sacado(p_venta), 0)
+       - coalesce((select sum(e.de_mas) from public.finanzas_entregas e
+                    where e.venta_id = p_venta and e.anulada_en is null and e.tipo = 'tesorero'), 0))
 $$;
 
 -- Diezmo que todavía falta pasar de una venta, según lo que eligió la iglesia. Igual que diezmoDeVenta.
@@ -157,7 +177,7 @@ begin
   end if;
 end $$;
 
-revoke execute on function public.wf_monto_texto(numeric), public.wf_saldo_caja(uuid), public.wf_venta_en_manos(uuid),
+revoke execute on function public.wf_monto_texto(numeric), public.wf_saldo_caja(uuid), public.wf_mesa_sacado(uuid), public.wf_venta_tope(uuid), public.wf_venta_en_manos(uuid),
   public.wf_diezmo_que_falta(uuid), public.wf_avisar_finanzas(uuid, text, text), public.wf_mover_diezmo(uuid, numeric, text, text),
   public.wf_anular_entrega_completa(uuid, text) from public, anon, authenticated;
 
@@ -265,7 +285,7 @@ declare
   v_diezmo numeric := round(coalesce(p_diezmo, 0), 2);
   v_forma text := coalesce(p_forma, 'mano');
   v_yo text; v_de text; v_para text := btrim(coalesce(p_recibe, ''));
-  v_hay numeric;
+  v_hay numeric; v_tope numeric; v_de_mas numeric := 0;
   v_confirmar boolean := false;
   d record;
   e public.finanzas_entregas;
@@ -298,11 +318,14 @@ begin
   -- Por el banco basta la firma de quien lo anota: quien hizo el depósito o el tesorero que lo vio en la cuenta.
   if coalesce(p_firma2, '') = '' and (v_forma <> 'banco' or coalesce(p_firma, '') = '') then raise exception 'Falta la firma de quien entrega'; end if;
 
+  -- Las compras ya van descontadas; pero si se pagaron con otro dinero, en la mano hay más y también se puede entregar.
   v_hay := case when p_venta is not null then public.wf_venta_en_manos(p_venta) else public.wf_saldo_caja(v_caja) end;
-  if v_monto > v_hay then
-    if p_venta is not null then raise exception 'De esta venta solo hay % por entregar', public.wf_monto_texto(greatest(v_hay, 0)); end if;
+  v_tope := case when p_venta is not null then public.wf_venta_tope(p_venta) else v_hay end;
+  if v_monto > v_tope then
+    if p_venta is not null then raise exception 'De esta venta solo hay % por entregar', public.wf_monto_texto(greatest(v_tope, 0)); end if;
     raise exception 'Esa caja solo tiene %. Si hay más dinero, anota primero lo que entró.', public.wf_monto_texto(greatest(v_hay, 0));
   end if;
+  if p_venta is not null then v_de_mas := greatest(0, v_monto - v_hay); end if;
   if v_diezmo < 0 or v_diezmo > v_monto then raise exception 'El diezmo no puede ser más que lo que entregas'; end if;
   if v_diezmo > 0 and p_venta is null then raise exception 'El diezmo sale de una venta'; end if;
   if v_diezmo > 0 and not public.wf_lidero_caja(v_caja) and v_diezmo > public.wf_diezmo_que_falta(p_venta) + 0.02 then
@@ -314,15 +337,15 @@ begin
   if v_diezmo > 0 then
     select * into d from public.wf_mover_diezmo(p_venta, v_diezmo, v_de, left(v_para, 80));
     insert into public.finanzas_entregas (iglesia_id, tipo, venta_id, caja_id, origen_caja_id, monto, diezmo, de_nombre, para_nombre, firmo, firma, firma2, nota,
-      movimiento_id, movimiento2_id, forma, comprobante_path, para_usuario_id, por_confirmar)
+      movimiento_id, movimiento2_id, forma, comprobante_path, para_usuario_id, por_confirmar, de_mas)
     values (v_iglesia, 'tesorero', p_venta, v_caja, d.o_general, v_monto, v_diezmo, v_de, left(v_para, 80), left(v_para, 80), nullif(p_firma, ''), p_firma2,
-      left(coalesce(p_nota, ''), 300), d.o_gasto, d.o_ingreso, v_forma, p_comprobante, p_para_usuario, v_confirmar)
+      left(coalesce(p_nota, ''), 300), d.o_gasto, d.o_ingreso, v_forma, p_comprobante, p_para_usuario, v_confirmar, v_de_mas)
     returning * into e;
   else
     insert into public.finanzas_entregas (iglesia_id, tipo, venta_id, caja_id, monto, de_nombre, para_nombre, firmo, firma, firma2, nota,
-      forma, comprobante_path, para_usuario_id, por_confirmar)
+      forma, comprobante_path, para_usuario_id, por_confirmar, de_mas)
     values (v_iglesia, 'tesorero', p_venta, v_caja, v_monto, v_de, left(v_para, 80), left(v_para, 80), nullif(p_firma, ''), p_firma2,
-      left(coalesce(p_nota, ''), 300), v_forma, p_comprobante, p_para_usuario, v_confirmar)
+      left(coalesce(p_nota, ''), 300), v_forma, p_comprobante, p_para_usuario, v_confirmar, v_de_mas)
     returning * into e;
   end if;
   if v_confirmar then
@@ -478,7 +501,8 @@ begin
 
   perform set_config('wf.mesa_rpc', '1', true);
   update public.finanzas_ventas set estado = 'cerrada',
-    cierre = jsonb_build_object('vendido', round(v_vendido, 2), 'contado', round(p_contado, 2), 'hay', round(coalesce(p_hay, p_contado), 2), 'gasto', round(coalesce(p_gasto, 0), 2),
+    -- Si no se tocaron los botones, lo vendido es lo que entró.
+    cierre = jsonb_build_object('vendido', round(case when v_vendido > 0 then v_vendido else p_contado end, 2), 'contado', round(p_contado, 2), 'hay', round(coalesce(p_hay, p_contado), 2), 'gasto', round(coalesce(p_gasto, 0), 2),
       'entrega_id', e.id, 'cerrado_en', now(), 'cerro', v_de)
    where id = p_venta;
   perform set_config('wf.mesa_rpc', '', true);
@@ -596,6 +620,7 @@ declare
   v public.finanzas_ventas;
   v_yo text;
   v_debe numeric;
+  v_en_manos numeric;
   v_mov uuid; v_mov2 uuid;
   e public.finanzas_entregas;
 begin
@@ -615,6 +640,7 @@ begin
     if round(p_monto, 2) > v_debe then raise exception 'A esa caja solo se le debe %', public.wf_monto_texto(v_debe); end if;
   end if;
   select nombre into v_yo from public.usuarios where id = auth.uid();
+  v_en_manos := public.wf_venta_en_manos(p_venta);
   insert into public.finanzas_movimientos (iglesia_id, caja_id, tipo, monto, categoria, nota, creado_por)
   values (v.iglesia_id, v.caja_id, 'gasto', round(p_monto, 2), 'Devolución de inversión',
     left('De ' || v.nombre || ' · a ' || btrim(p_para) || ' · entregó ' || coalesce(v_yo, ''), 300), auth.uid())
@@ -625,9 +651,9 @@ begin
       left('De ' || v.nombre || ' · entregó ' || coalesce(v_yo, '') || ' · recibió ' || btrim(p_para), 300), auth.uid())
     returning id into v_mov2;
   end if;
-  insert into public.finanzas_entregas (iglesia_id, tipo, venta_id, caja_id, origen_caja_id, monto, de_nombre, para_nombre, firmo, firma, firma2, nota, movimiento_id, movimiento2_id)
+  insert into public.finanzas_entregas (iglesia_id, tipo, venta_id, caja_id, origen_caja_id, monto, de_nombre, para_nombre, firmo, firma, firma2, nota, movimiento_id, movimiento2_id, forma)
   values (v.iglesia_id, 'reembolso', v.id, v.caja_id, p_caja, round(p_monto, 2), coalesce(v_yo, ''), left(btrim(p_para), 80),
-    coalesce(v_yo, ''), p_firma, p_firma2, left(coalesce(p_nota, ''), 300), v_mov, v_mov2)
+    coalesce(v_yo, ''), p_firma, p_firma2, left(coalesce(p_nota, ''), 300), v_mov, v_mov2, case when v_en_manos < round(p_monto, 2) then 'cuentas' else 'mano' end)
   returning * into e;
   return e;
 end $$;

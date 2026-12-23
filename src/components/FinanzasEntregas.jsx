@@ -47,14 +47,16 @@ export function CasillaDiezmo({ incluye, onCambiar, diezmo, falta, quedan, caja,
 
 // ---------- Entregarle el dinero al tesorero (de una venta o de una caja) ----------
 // max = lo que hay por entregar; quien = quién lo tiene; diezmoFalta = lo que la venta todavía debe a la Caja general.
-export function VentanaEntregar({ venta = null, caja, max, quien = "", diezmoFalta = 0, fin, onCerrar, onListo }) {
+// max = lo que falta entregar; tope (en una venta) = todo lo que entró, por si las compras se pagaron con otro dinero.
+export function VentanaEntregar({ venta = null, caja, max, tope = max, quien = "", diezmoFalta = 0, fin, onCerrar, onListo }) {
   const fm = (v) => formatoMonto(v, fin.moneda);
+  const compras = venta && fin.v2 ? Math.max(0, Math.round((tope - max) * 100) / 100) : 0; // ya descontadas de max
   const yo = yoSoy(fin);
   const tiene = quien || yo.nombre;
   const entregan = sinRepetir([{ ...persona(fin, tiene), papel: quien && quien !== yo.nombre ? "tiene el dinero" : undefined }, yo]);
   const reciben = quienesReciben({ caja, tesorero: fin.tesorero, liderId: fin.liderDe(caja), miembros: fin.miembros });
   const recibeSiempre = reciben.find((p) => p.nombre !== tiene) || { id: null, nombre: "" };
-  const [monto, setMonto] = useState(venta && max > 0 ? String(max) : "");
+  const [monto, setMonto] = useState(venta && (max || compras) > 0 ? String(max || compras) : "");
   const [forma, setForma] = useState("mano");
   const [entrega, setEntrega] = useState((fin.v2 && entregan[0]) || yo); // antes del SQL, siempre entrega quien lo anota
   const [recibe, setRecibe] = useState(recibeSiempre);
@@ -82,7 +84,7 @@ export function VentanaEntregar({ venta = null, caja, max, quien = "", diezmoFal
 
   const guardar = () => enviar(
     () => !(valor > 0) ? "Escribe cuánto entregas"
-      : valor > max + 0.001 ? (venta ? `De esta venta solo hay ${fm(max)} por entregar` : `En ${caja?.nombre} solo hay ${fm(max)}`)
+      : valor > max + compras + 0.001 ? (venta ? `De esta venta solo hay ${fm(max + compras)} por entregar` : `En ${caja?.nombre} solo hay ${fm(max)}`)
       : !entrega.nombre.trim() ? "Elige quién entrega"
       : !recibe.nombre.trim() ? "Elige quién recibe"
       : banco && !archivo && !boleta.trim() ? "Pon la foto o el número de la boleta"
@@ -101,6 +103,7 @@ export function VentanaEntregar({ venta = null, caja, max, quien = "", diezmoFal
         <div style={ayuda}>Hay <b style={{ color: "var(--wf-text)" }}>{fm(max)}</b>{venta ? " por entregar" : ` en ${caja?.nombre}`}. El dinero sigue siendo de {caja?.nombre}: queda anotado quién lo tiene.</div>
         <label style={lbl}>¿Cuánto entregas?</label>
         <CampoMonto moneda={fin.moneda} valor={monto} onCambiar={setMonto} />
+        {compras > 0 && <div style={{ ...ayuda, fontSize: 12.5, marginTop: 6 }}>Ya descontamos {fm(compras)} de compras. Si se pagaron con otro dinero, puedes entregar hasta {fm(max + compras)}.</div>}
 
         {fin.v2 && (<>
           <label style={lbl}>¿Cómo?</label>
@@ -146,8 +149,8 @@ function FraseEntrega({ e, fm, cajaDe, cajaA, cierre }) {
   const de = <b>{e.de_nombre}</b>, cuanto = <b>{fm(e.monto)}</b>;
   if (e.tipo === "traspaso") return <>Pasaron {cuanto} de {cajaDe} a <b>{cajaA}</b>. Lo recibió {e.para_nombre}.</>;
   if (e.tipo === "mesa") {
-    const sacado = sacadoAlCerrar(cierre), quien = `${e.de_nombre === e.para_nombre ? "guarda" : "recibió"}`;
-    return sacado > 0 ? <>Se vendieron {cuanto} y {fm(sacado)} se usaron en compras. {e.para_nombre} {quien} <b>{fm(cierre.hay)}</b>.</>
+    const sacado = sacadoAlCerrar(cierre), quien = e.de_nombre === e.para_nombre ? "guarda" : "recibió";
+    return sacado > 0 ? <>Entraron {cuanto} de la venta: {fm(sacado)} se usaron en compras y {e.para_nombre} {quien} <b>{fm(cierre.hay)}</b>.</>
       : <>Entraron {cuanto} a la caja {cajaDe}. Lo {quien} {e.para_nombre}.</>;
   }
   if (e.tipo === "salida") return <>{de} le dio {cuanto} a <b>{e.para_nombre}</b>.</>;

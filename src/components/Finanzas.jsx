@@ -110,7 +110,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const conteosPendientes = v2 && completo ? conteosSinEntregar(datos?.conteos, hoyIso()) : [];
   const cerrarVentana = () => setVentana(null);
   const verVenta = (v) => setVentana({ tipo: "venta", id: v.id });
-  const entregarVenta = (p) => setVentana({ tipo: "entregar", venta: p.venta, caja: p.caja, max: p.enManos, quien: p.quien, diezmoFalta: p.diezmoFalta });
+  const entregarVenta = (p) => setVentana({ tipo: "entregar", venta: p.venta, caja: p.caja, max: p.enManos, tope: p.tope, quien: p.quien, diezmoFalta: p.diezmoFalta });
   const conRecibo = (entrega) => { recargar(); setVentana({ tipo: "reciboEntrega", entrega }); };
   // El nombre de la venta y de la caja de una entrega que me hicieron, aunque yo no las vea.
   const recibida = (e) => recibidas.find((x) => x.id === e.id);
@@ -297,7 +297,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       </div>
 
       {ventana?.tipo === "movimiento" && datos && (
-        <VentanaMovimiento tipoInicial={ventana.mov} cajaInicial={ventana.cajaId || cajaVer} conFirma={ventana.conFirma} cajas={misCajas} movimientos={datos.movimientos} completo={completo} fin={fin}
+        <VentanaMovimiento tipoInicial={ventana.mov} cajaInicial={ventana.cajaId || cajaVer} conFirma={ventana.conFirma} cajas={misCajas} movimientos={datos.movimientos} ventas={datos.ventas} completo={completo} fin={fin}
           onCerrar={cerrarVentana} onGuardado={(entrega) => { if (entrega) conRecibo(entrega); else { cerrarVentana(); recargar(); } }} />
       )}
       {ventana?.tipo === "detalle" && (
@@ -332,7 +332,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
           onAlTesorero={(caja) => setVentana({ tipo: "entregar", caja, max: Math.max(0, saldos[caja.id] || 0) })} onOtraCaja={(caja) => setVentana({ tipo: "pasarCaja", caja })}
           onPersona={(caja) => setVentana({ tipo: "movimiento", mov: "gasto", cajaId: caja.id, conFirma: true })} />
       )}
-      {ventana?.tipo === "entregar" && <VentanaEntregar venta={ventana.venta} caja={ventana.caja} max={ventana.max} quien={ventana.quien} diezmoFalta={ventana.diezmoFalta} fin={fin} onCerrar={cerrarVentana} onListo={conRecibo} />}
+      {ventana?.tipo === "entregar" && <VentanaEntregar venta={ventana.venta} caja={ventana.caja} max={ventana.max} tope={ventana.tope} quien={ventana.quien} diezmoFalta={ventana.diezmoFalta} fin={fin} onCerrar={cerrarVentana} onListo={conRecibo} />}
       {ventana?.tipo === "pasarCaja" && <VentanaPasarCaja de={ventana.caja} fin={fin} onCerrar={cerrarVentana} onListo={conRecibo} />}
       {ventana?.tipo === "reciboEntrega" && (
         <VentanaReciboEntrega entrega={ventana.entrega} venta={ventaDe(ventana.entrega)} caja={cajaAjena(ventana.entrega)} fin={fin} puedoAnular={puedoAnular(ventana.entrega)} onCerrar={cerrarVentana} onCambio={recargar} />
@@ -374,7 +374,7 @@ const sub = { display: "block", color: "var(--wf-muted)", fontSize: 11.5, margin
 
 // ---------- Anotar ingreso o gasto ----------
 // conFirma: el dinero se le da a una persona y ella firma (queda también un recibo de entrega con las dos firmas).
-function VentanaMovimiento({ tipoInicial, cajaInicial = null, conFirma = false, cajas, movimientos, completo, fin, onCerrar, onGuardado }) {
+function VentanaMovimiento({ tipoInicial, cajaInicial = null, conFirma = false, cajas, movimientos, ventas = [], completo, fin, onCerrar, onGuardado }) {
   const { moneda, iglesiaId, miId, v2 } = fin;
   const [tipo, setTipo] = useState(tipoInicial || "ingreso");
   const [cajaId, setCajaId] = useState((cajas.find((c) => c.id === cajaInicial) || cajas.find((c) => c.tipo === "general") || cajas[0])?.id);
@@ -392,7 +392,7 @@ function VentanaMovimiento({ tipoInicial, cajaInicial = null, conFirma = false, 
   const yo = fin.miembros.find((m) => m.id === miId)?.nombre || "";
   const f = useFirmas(yo, para.nombre);
   const aPersona = tipo === "gasto" && v2 && pideFirma;
-  const opciones = [...categoriasPara(tipo, caja), ...categoriasUsadas(movimientos, tipo)];
+  const opciones = [...categoriasPara(tipo, caja), ...categoriasUsadas(movimientos, tipo, ventas)];
   const valor = leerMonto(monto);
   const hay = fin.saldos[cajaId] || 0;
   // El líder o tesorero de una caja sube la foto a la carpeta de su caja (la base lo permite desde el SQL del 2026-12-23).
