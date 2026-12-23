@@ -55,26 +55,35 @@ export function rangoMes(anio, mes) {
 }
 export const nombreMes = (anio, mes) => `${MONTH_NAMES_FULL[mes]} ${anio}`;
 
+// Dinero que solo cambia de caja (el diezmo de una venta, un paso entre cajas, devolverle a la caja que prestó): sale de
+// una y entra a otra. Viendo las dos juntas no es dinero nuevo ni gastado, así que no se suma en Entró ni en Salió
+// (Eldin, 2026-12-23: antes el diezmo de las ventas se contaba dos veces). Viendo una sola caja, sí sale o sí entra.
+export const CATEGORIAS_ENTRE_CAJAS = ["Diezmo de ventas", "Paso entre cajas", "Devolución de inversión"];
+
 // Resumen de un período: lo que entró y salió, por categoría y por caja, con saldo anterior y final.
-// cajaIds: limitar a esas cajas (null = todas).
+// cajaIds: limitar a esas cajas (null = todas). entreCajas = lo que solo cambió de caja (ya descontado).
 export function resumenPeriodo(movimientos, { desde, hasta, cajaIds = null } = {}) {
   const enCaja = (m) => !cajaIds || cajaIds.includes(m.caja_id);
   const lista = (movimientos || []).filter((m) => vivo(m) && enCaja(m));
   const antes = lista.filter((m) => desde && m.fecha < desde);
   const dentro = lista.filter((m) => (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta));
   const sumar = (arr) => redondear(arr.reduce((s, m) => s + firmado(m), 0));
+  const totalDe = (tipo, categoria) => redondear(dentro.filter((m) => m.tipo === tipo && (!categoria || m.categoria === categoria)).reduce((s, m) => s + Number(m.monto), 0));
+  const internos = Object.fromEntries(CATEGORIAS_ENTRE_CAJAS.map((c) => [c, Math.min(totalDe("ingreso", c), totalDe("gasto", c))]));
+  const entreCajas = redondear(Object.values(internos).reduce((s, n) => s + n, 0));
   const porCategoria = (tipo) => {
     const r = {};
     dentro.filter((m) => m.tipo === tipo).forEach((m) => { const k = m.categoria || "Otro"; r[k] = redondear((r[k] || 0) + Number(m.monto)); });
+    Object.entries(internos).forEach(([k, n]) => { if (n > 0) { r[k] = redondear(r[k] - n); if (!(r[k] > 0)) delete r[k]; } });
     return Object.entries(r).map(([categoria, total]) => ({ categoria, total })).sort((a, b) => b.total - a.total || a.categoria.localeCompare(b.categoria, "es"));
   };
   const porCaja = {};
   lista.filter((m) => !hasta || m.fecha <= hasta).forEach((m) => { porCaja[m.caja_id] = redondear((porCaja[m.caja_id] || 0) + firmado(m)); });
-  const entro = redondear(dentro.filter((m) => m.tipo === "ingreso").reduce((s, m) => s + Number(m.monto), 0));
-  const salio = redondear(dentro.filter((m) => m.tipo === "gasto").reduce((s, m) => s + Number(m.monto), 0));
+  const entro = redondear(totalDe("ingreso") - entreCajas);
+  const salio = redondear(totalDe("gasto") - entreCajas);
   const saldoAnterior = sumar(antes);
   return {
-    entro, salio, saldoAnterior, saldoFinal: redondear(saldoAnterior + entro - salio),
+    entro, salio, entreCajas, saldoAnterior, saldoFinal: redondear(saldoAnterior + entro - salio),
     ingresos: porCategoria("ingreso"), gastos: porCategoria("gasto"), porCaja,
     movimientos: dentro.slice().sort(ordenMovimientos),
   };
@@ -152,13 +161,21 @@ export async function cargarFinanzas({ completo = true } = {}) {
   return { cajas: cajas.data || [], movimientos: movs.data || [], conteos: conteos.data || [], acceso: (acceso.data || []).map((a) => a.usuario_id) };
 }
 
-export async function subirRecibo(iglesiaId, archivo) {
+// cajaId: para el líder o tesorero de una caja (sube a la carpeta de SU caja). Quien ve todo sube a la de la iglesia.
+export async function subirRecibo(iglesiaId, archivo, { cajaId = null } = {}) {
+  return subirFoto(cajaId ? `${iglesiaId}/cajas/${cajaId}` : iglesiaId, archivo);
+}
+async function subirFoto(carpeta, archivo) {
+  if (!archivo) return null;
   const ext = (archivo.name?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
-  const path = `${iglesiaId}/${crypto.randomUUID()}.${ext}`;
+  const path = `${carpeta}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from("finanzas-recibos").upload(path, archivo, { contentType: archivo.type || undefined });
   err(error);
   return path;
 }
+// Foto de la boleta de una entrega: en la carpeta de la venta o, si no viene de una venta, en la de la caja.
+export const subirBoleta = (iglesiaId, { ventaId = null, cajaId = null }, archivo) =>
+  subirFoto(ventaId ? `${iglesiaId}/ventas/${ventaId}` : `${iglesiaId}/cajas/${cajaId}`, archivo);
 
 export async function urlRecibo(path) {
   const { data, error } = await supabase.storage.from("finanzas-recibos").createSignedUrl(path, 600);
@@ -222,7 +239,7 @@ export function ordenarHermanos(hermanos) {
   return [...(hermanos || [])].sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" }));
 }
 
-export function resumenVenta(venta, hermanos, entregas) {
+export function resumenVenta(venta, hermanos, entregas, gastos = []) {
   const precio = Number(venta?.precio) || 0;
   const mias = vivas(entregas).filter((e) => e.venta_id === venta?.id);
   const deHermanos = mias.filter((e) => e.tipo === "hermano");
@@ -235,20 +252,20 @@ export function resumenVenta(venta, hermanos, entregas) {
   const juntado = Math.round(deHermanos.reduce((s, e) => s + Number(e.monto), 0) * 100) / 100;
   const alTesorero = Math.round(mias.filter((e) => e.tipo === "tesorero").reduce((s, e) => s + Number(e.monto), 0) * 100) / 100;
   const meta = Math.round(filas.reduce((s, f) => s + f.meta, 0) * 100) / 100;
-  const diezmo = mias.filter((e) => e.tipo === "diezmo").reduce((s, e) => s + Number(e.monto), 0); // ya pasado a la Caja general
-  return { hermanos: filas, juntado, meta, alTesorero, enManos: Math.max(0, Math.round((juntado - alTesorero - diezmo) * 100) / 100), cantidad: filas.reduce((s, f) => s + (Number(f.cantidad) || 0), 0) };
+  return { hermanos: filas, juntado, meta, alTesorero, enManos: porEntregarAlTesorero(venta, entregas, gastos), cantidad: filas.reduce((s, f) => s + (Number(f.cantidad) || 0), 0) };
 }
 
 // Lo que la encargada todavía tiene en la mano para entregar al tesorero: lo que entró de la venta
 // (hermanos y cierre de la mesa) menos lo ya entregado y lo que se pagó con ese dinero (gastos de la
-// venta, ingredientes de la mesa, devolverle al hermano lo que puso).
+// venta, ingredientes de la mesa, devolverle al hermano lo que puso). Un diezmo "cuentas" no salió de su mano: ese dinero
+// ya lo tenía el tesorero y solo cambió de caja. Igual que wf_venta_en_manos en la base.
 export function porEntregarAlTesorero(venta, entregas, gastos) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const mias = vivas(entregas).filter((e) => e.venta_id === venta?.id);
   const suma = (arr) => arr.reduce((s, x) => s + Number(x.monto || 0), 0);
   const entro = suma(mias.filter((e) => e.tipo === "hermano" || e.tipo === "mesa"));
   const pagado = suma((gastos || []).filter((g) => g.venta_id === venta?.id && !g.anulado_en && g.de_la_venta))
-    + suma(mias.filter((e) => e.tipo === "reembolso" || e.tipo === "diezmo")) + (Number(venta?.cierre?.gasto) || 0);
+    + suma(mias.filter((e) => e.tipo === "reembolso" || (e.tipo === "diezmo" && e.forma !== "cuentas"))) + (Number(venta?.cierre?.gasto) || 0);
   return Math.max(0, r2(entro - pagado - suma(mias.filter((e) => e.tipo === "tesorero"))));
 }
 
@@ -287,8 +304,17 @@ export async function cambiarCantidad(hermanoId, cantidad) {
   err((await supabase.from("finanzas_venta_hermanos").update({ cantidad: Math.max(0, Number(cantidad) || 0) }).eq("id", hermanoId)).error);
 }
 
-export async function cerrarVenta(ventaId, cerrada = true) {
+// nueva: con el SQL del 2026-12-23 también la cierra la encargada (antes dependía del líder).
+export async function cerrarVenta(ventaId, cerrada = true, { nueva = false } = {}) {
+  if (nueva) { err((await supabase.rpc("finanzas_cerrar_venta", { p_venta: ventaId, p_cerrar: cerrada })).error); return; }
   err((await supabase.from("finanzas_ventas").update({ estado: cerrada ? "cerrada" : "abierta" }).eq("id", ventaId)).error);
+}
+
+// Cambiar quién cobra o recibe el dinero de una venta ya creada (el líder o quien la creó).
+export async function cambiarEncargado(ventaId, usuarioId) {
+  const { data, error } = await supabase.from("finanzas_ventas").update({ encargado_id: usuarioId || null }).eq("id", ventaId).select("id");
+  err(error);
+  if (!data?.length) throw new Error("Solo el líder o quien creó la venta cambia la encargada");
 }
 
 // Quién entregó y quién recibió en una entrega, con su firma. En 'hermano' la firma principal es del hermano
@@ -303,17 +329,53 @@ export function firmasDeEntrega(e) {
 }
 
 const unaFila = (data) => (Array.isArray(data) ? data[0] : data);
+// Los datos nuevos del 2026-12-23 solo se mandan si se usan: así la app sigue sirviendo antes de correr ese SQL.
+const conExtras = (base, extras) => ({ ...base, ...Object.fromEntries(Object.entries(extras).filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== 0)) });
 
-export async function recibirDeHermano({ ventaId, hermanoId, monto, firma, firma2, nota = "" }) {
-  const { data, error } = await supabase.rpc("finanzas_recibir_de_hermano", { p_venta: ventaId, p_hermano: hermanoId, p_monto: leerMonto(monto), p_firma: firma, p_nota: nota, p_firma2: firma2 });
+// forma "banco": el hermano depositó o transfirió (sin su firma, con la foto o el número de la boleta).
+export async function recibirDeHermano({ ventaId, hermanoId, monto, firma, firma2, nota = "", forma = null, comprobante = null }) {
+  const { data, error } = await supabase.rpc("finanzas_recibir_de_hermano", conExtras(
+    { p_venta: ventaId, p_hermano: hermanoId, p_monto: leerMonto(monto), p_firma: firma, p_nota: nota, p_firma2: firma2 }, { p_forma: forma, p_comprobante: comprobante }));
   err(error);
   return unaFila(data);
 }
 
-export async function entregarTesorero({ cajaId = null, ventaId = null, monto, recibe, firma, firma2, nota = "" }) {
-  const { data, error } = await supabase.rpc("finanzas_entregar_tesorero", { p_caja: cajaId, p_venta: ventaId, p_monto: leerMonto(monto), p_recibe: recibe, p_firma: firma, p_nota: nota, p_firma2: firma2 });
+// entrega: quién lo entrega (vacío = yo). diezmo: cuánto de monto es el diezmo de la venta. forma: "banco" = depósito o
+// transferencia. paraUsuarioId: quién recibe si tiene la app (sin su firma le llega un aviso y confirma él).
+export async function entregarTesorero({ cajaId = null, ventaId = null, monto, recibe, firma = null, firma2, nota = "", entrega = null, diezmo = 0, forma = null, comprobante = null, paraUsuarioId = null }) {
+  const { data, error } = await supabase.rpc("finanzas_entregar_tesorero", conExtras(
+    { p_caja: cajaId, p_venta: ventaId, p_monto: leerMonto(monto), p_recibe: recibe, p_firma: firma, p_nota: nota, p_firma2: firma2 },
+    { p_entrega: entrega, p_diezmo: Number(diezmo) || 0, p_forma: forma, p_comprobante: comprobante, p_para_usuario: paraUsuarioId }));
   err(error);
   return unaFila(data);
+}
+
+// ---------- Entregar dinero sin huecos (Eldin, 2026-12-23) ----------
+// Lo que me toca confirmar: alguien anotó que me entregó dinero y yo no estaba para firmar.
+export async function porConfirmar() {
+  const { data, error } = await supabase.rpc("finanzas_por_confirmar");
+  return error ? [] : data || [];
+}
+export async function confirmarEntrega(id, { recibido, firma = null, motivo = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_confirmar_entrega", { p_id: id, p_recibido: recibido, p_firma: firma, p_motivo: motivo });
+  err(error);
+  return unaFila(data);
+}
+
+// firma = quien entrega; firma2 = quien recibe.
+export async function pasarEntreCajas({ deId, aId, monto, entrega, recibe, firma, firma2, nota = "" }) {
+  const { data, error } = await supabase.rpc("finanzas_pasar_entre_cajas", { p_de: deId, p_a: aId, p_monto: leerMonto(monto), p_entrega: entrega, p_recibe: recibe, p_firma: firma, p_firma2: firma2, p_nota: nota });
+  err(error);
+  return unaFila(data);
+}
+export async function darDinero({ cajaId, monto, categoria, para, firma, firma2, nota = "", fecha, reciboPath = null }) {
+  const { data, error } = await supabase.rpc("finanzas_dar_dinero", { p_caja: cajaId, p_monto: leerMonto(monto), p_categoria: categoria, p_para: para, p_firma: firma, p_firma2: firma2, p_nota: nota, p_fecha: fecha, p_recibo_path: reciboPath });
+  err(error);
+  return unaFila(data);
+}
+// Quién se lleva la ofrenda ya contada (una sola vez; queda con su firma en el PDF del conteo).
+export async function entregarConteo(id, { recibe, firma }) {
+  err((await supabase.rpc("finanzas_conteo_entregar", { p_id: id, p_recibe: recibe, p_firma: firma })).error);
 }
 
 export async function anularEntrega(id, motivo) {
@@ -362,8 +424,8 @@ export async function mesaSumar(ventaId, productoId, cuanto = 1) {
   return data || {};
 }
 
-export async function cerrarMesa({ ventaId, contado, recibe, firma, firma2, gasto = 0, nota = "" }) {
-  const { data, error } = await supabase.rpc("finanzas_cerrar_mesa", { p_venta: ventaId, p_contado: leerMonto(contado), p_recibe: recibe, p_firma: firma, p_gasto: leerMonto(gasto) || 0, p_nota: nota, p_firma2: firma2 });
+export async function cerrarMesa({ ventaId, contado, recibe, firma, firma2, gasto = 0, nota = "", entrega = null }) {
+  const { data, error } = await supabase.rpc("finanzas_cerrar_mesa", conExtras({ p_venta: ventaId, p_contado: leerMonto(contado), p_recibe: recibe, p_firma: firma, p_gasto: leerMonto(gasto) || 0, p_nota: nota, p_firma2: firma2 }, { p_entrega: entrega }));
   err(error);
   return unaFila(data);
 }
@@ -462,16 +524,19 @@ export function diezmoDeVenta(venta, entregas, inv, config) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const modo = config?.modo || "no";
   const pct = Number(config?.pct) || 10;
-  const pagos = vivas(entregas).filter((e) => e.venta_id === venta?.id && e.tipo === "diezmo");
-  const pagado = r2(pagos.reduce((s, e) => s + Number(e.monto || 0), 0));
+  // Se pasa aparte (entrega "diezmo") o incluido en lo que se le entrega al tesorero (su columna diezmo).
+  const pagos = vivas(entregas).filter((e) => e.venta_id === venta?.id && (e.tipo === "diezmo" || (e.tipo === "tesorero" && Number(e.diezmo) > 0)));
+  const pagado = r2(pagos.reduce((s, e) => s + Number((e.tipo === "diezmo" ? e.monto : e.diezmo) || 0), 0));
   if (modo === "no") return { aplica: pagado > 0, modo, pct, base: 0, toca: 0, pagado, falta: 0, pagos };
   const base = r2(Math.max(0, modo === "vendido" ? inv.entro : inv.ganancia));
   const toca = r2(base * pct / 100);
   return { aplica: true, modo, pct, base, toca, pagado, falta: r2(Math.max(0, toca - pagado)), pagos };
 }
 
-export async function pagarDiezmo({ ventaId, monto, recibe, firma, firma2, nota = "" }) {
-  const { data, error } = await supabase.rpc("finanzas_pagar_diezmo", { p_venta: ventaId, p_monto: leerMonto(monto), p_recibe: recibe, p_firma: firma, p_firma2: firma2, p_nota: nota });
+export const textoModoDiezmo = (d) => `${d.pct} % ${d.modo === "vendido" ? "de lo vendido" : "de la ganancia"}`;
+
+export async function pagarDiezmo({ ventaId, monto, recibe, firma, firma2, nota = "", entrega = null }) {
+  const { data, error } = await supabase.rpc("finanzas_pagar_diezmo", conExtras({ p_venta: ventaId, p_monto: leerMonto(monto), p_recibe: recibe, p_firma: firma, p_firma2: firma2, p_nota: nota }, { p_entrega: entrega }));
   err(error);
   return unaFila(data);
 }
@@ -508,7 +573,7 @@ export function resumenInversion(venta, entregas, gastos, cobrado = 0) {
   };
   inv.forEach((e) => { origen(e.origen_caja_id, e.de_nombre).puso += Number(e.monto); });
   dev.forEach((e) => { origen(e.origen_caja_id, e.para_nombre).devuelto += Number(e.monto); });
-  reem.forEach((e) => { origen(null, e.para_nombre).reembolsado += Number(e.monto); });
+  reem.forEach((e) => { origen(e.origen_caja_id, e.para_nombre).reembolsado += Number(e.monto); });
   origenes.forEach((o) => {
     o.puso = r2(o.puso); o.devuelto = r2(o.devuelto); o.reembolsado = r2(o.reembolsado);
     o.puedeVolver = r2(o.puso - o.devuelto - o.reembolsado); // lo que todavía se le puede devolver
@@ -522,6 +587,8 @@ export function resumenInversion(venta, entregas, gastos, cobrado = 0) {
     gastos: susGastos, movimientos: mias.filter(esDeInversion), origenes,
     entro, ganancia: r2(entro - gastado - ingredientes), ingredientes,
     seDebe: origenes.filter((o) => !o.cajaId && o.puedeVolver > 0),
+    // Otra caja puso dinero para comprar y ya se gastó: se le puede devolver de lo que entró (si la iglesia quiere).
+    pusieronCajas: origenes.filter((o) => o.cajaId && o.cajaId !== venta?.caja_id && o.puedeVolver > 0),
   };
 }
 
@@ -543,8 +610,8 @@ export async function devolverInversion({ ventaId, monto, cajaId = null, para, f
   return unaFila(data);
 }
 
-export async function reembolsarInversion({ ventaId, monto, para, firma, firma2, nota = "" }) {
-  const { data, error } = await supabase.rpc("finanzas_inversion_reembolsar", { p_venta: ventaId, p_monto: leerMonto(monto), p_para: para, p_firma: firma, p_firma2: firma2, p_nota: nota });
+export async function reembolsarInversion({ ventaId, monto, para, firma, firma2, nota = "", cajaId = null }) {
+  const { data, error } = await supabase.rpc("finanzas_inversion_reembolsar", conExtras({ p_venta: ventaId, p_monto: leerMonto(monto), p_para: para, p_firma: firma, p_firma2: firma2, p_nota: nota }, { p_caja: cajaId }));
   err(error);
   return unaFila(data);
 }
@@ -558,15 +625,6 @@ export function dividirGasto(monto, sobra) {
   return { deInversion, deVenta: r2(total - deInversion) };
 }
 
-async function subirFacturaVenta(iglesiaId, ventaId, archivo) {
-  if (!archivo) return null;
-  const ext = (archivo.name?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
-  const path = `${iglesiaId}/ventas/${ventaId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from("finanzas-recibos").upload(path, archivo, { contentType: archivo.type || undefined });
-  err(error);
-  return path;
-}
-
 async function rpcGastoVenta(ventaId, descripcion, monto, reciboPath, deLaVenta) {
   const { data, error } = await supabase.rpc("finanzas_anotar_gasto_venta", { p_venta: ventaId, p_descripcion: descripcion.trim().slice(0, 120), p_monto: monto, p_recibo_path: reciboPath, p_de_la_venta: deLaVenta });
   err(error);
@@ -577,7 +635,7 @@ async function rpcGastoVenta(ventaId, descripcion, monto, reciboPath, deLaVenta)
 // sobraParaDividir (número): parte y parte; lo que sobra del dinero para invertir primero, el resto de la venta.
 // Quedan dos gastos con la misma descripción y la misma foto.
 export async function anotarGastoVenta({ iglesiaId, ventaId, descripcion, monto, archivo = null, deLaVenta = false, sobraParaDividir = null }) {
-  const reciboPath = await subirFacturaVenta(iglesiaId, ventaId, archivo);
+  const reciboPath = await subirBoleta(iglesiaId, { ventaId }, archivo);
   const total = leerMonto(monto);
   if (sobraParaDividir == null) return rpcGastoVenta(ventaId, descripcion, total, reciboPath, deLaVenta);
   const { deInversion, deVenta } = dividirGasto(total, sobraParaDividir);
@@ -600,7 +658,7 @@ export async function anularGastoVenta(id, motivo) {
 export const NOMBRE_ETAPA = { planificar: "Planificar", comprar: "Comprar", vender: "Vender", cerrar: "Cerrar", entregar: "Entregar", terminada: "Terminada" };
 export const ESTADO_ETAPA = { comprar: "Comprando", vender: "Vendiendo", cerrar: "Por cuadrar", entregar: "Falta entregar", terminada: "Terminada" };
 
-// "Cada hermano vende" no compra nada antes ni tiene cuentas que cuadrar: solo Planificar, Vender y Entregar.
+// "Cada hermano vende" son solo Planificar, Vender y Entregar (sus compras, si hay, van en Planificar y sus cuentas en Entregar).
 export const etapasDe = (modo) => (modo === "mesa" || modo === "pedidos")
   ? ["planificar", "comprar", "vender", "cerrar", "entregar"]
   : ["planificar", "vender", "entregar"];
@@ -618,13 +676,12 @@ export function estadoEtapas({ venta, datos, diezmo, caja, paso = null }) {
   const inv = resumenInversion(venta, entregas, gastos, rp?.cobrado || 0);
   const d = diezmo && caja?.tipo !== "general" ? diezmoDeVenta(venta, entregas, inv, diezmo) : null;
   const abierta = venta?.estado === "abierta";
-  const alTesorero = modo === "hermanos" ? resumenVenta(venta, datos?.hermanos, entregas).enManos
-    : modo === "mesa" && abierta ? 0 : porEntregarAlTesorero(venta, entregas, gastos);
+  const alTesorero = modo === "mesa" && abierta ? 0 : porEntregarAlTesorero(venta, entregas, gastos);
   const porRecoger = rp ? rp.personas.filter((h) => h.tiene > 0) : [];
   const vendioAlgo = modo === "pedidos" ? rp.pedidos.length > 0
     : modo === "mesa" ? totalMesa(venta).total > 0
     : vivas(entregas).some((e) => e.venta_id === venta?.id && e.tipo === "hermano");
-  const devolver = inv.enManos > 0 && inv.origenes.some((o) => (o.cajaId ? o.puso - o.devuelto : o.puedeVolver) > 0);
+  const devolver = inv.enManos > 0 && inv.origenes.some((o) => o.puedeVolver > 0);
   const reembolsos = inv.enManos === 0 ? inv.seDebe : [];
   const pendientesCerrar = porRecoger.length + (devolver ? 1 : 0) + reembolsos.length;
   const diezmoFalta = d?.falta > 0 ? d.falta : 0;
@@ -634,7 +691,59 @@ export function estadoEtapas({ venta, datos, diezmo, caja, paso = null }) {
     else if (modo === "pedidos" && paso === "cerrar") actual = "cerrar";
     else actual = vendioAlgo || paso === "vender" || paso === "cerrar" ? "vender" : "comprar";
   } else if (modo !== "hermanos" && pendientesCerrar > 0) actual = "cerrar";
-  else if (diezmoFalta > 0 || alTesorero > 0) actual = "entregar";
+  else if (diezmoFalta > 0 || alTesorero > 0 || pendientesCerrar > 0) actual = "entregar";
   else actual = "terminada";
   return { modo, etapas: etapasDe(modo), actual, abierta, rp, inv, diezmo: d, diezmoFalta, alTesorero, porRecoger, devolver, reembolsos, pendientesCerrar, vendioAlgo };
 }
+
+// ---------- Dinero por entregar (Eldin, 2026-12-23) ----------
+// Todo el dinero de ventas que todavía no llega a tesorería y quién lo tiene, para la portada y "Entregar dinero".
+// Quién lo tiene: el último que lo recibió (de un hermano o al cerrar la mesa); si no se sabe, la encargada o el líder.
+export function quienTiene(venta, entregas) {
+  const ultima = vivas(entregas).filter((e) => e.venta_id === venta?.id && (e.tipo === "hermano" || e.tipo === "mesa"))
+    .sort((a, b) => (b.numero || 0) - (a.numero || 0))[0];
+  return ultima?.para_nombre || "";
+}
+export function dineroPendiente({ datos, cajas = [], diezmo = null, miembros = [], liderDe = () => null }) {
+  const nombre = (id) => (miembros || []).find((m) => m.id === id)?.nombre || "";
+  return (datos?.ventas || []).map((venta) => {
+    const caja = cajas.find((c) => c.id === venta.caja_id);
+    const est = estadoEtapas({ venta, datos, diezmo, caja });
+    return {
+      venta, caja, enManos: est.alTesorero, diezmoFalta: est.diezmoFalta, abierta: est.abierta,
+      quien: quienTiene(venta, datos?.entregas) || nombre(venta.encargado_id) || nombre(liderDe(caja)) || "",
+      sinRecoger: est.porRecoger.map((h) => ({ id: h.id, nombre: h.nombre, monto: h.tiene })), // cobraron y no lo han pasado
+    };
+  }).filter((x) => x.enManos > 0 || x.sinRecoger.length || (!x.abierta && x.diezmoFalta > 0))
+    .sort((a, b) => Number(a.abierta) - Number(b.abierta) || (a.venta.nombre || "").localeCompare(b.venta.nombre || "", "es", { sensitivity: "base" }));
+}
+
+// A quién se le suele entregar el dinero de una caja: el tesorero de la caja, el de la iglesia y el líder del grupo.
+export function quienesReciben({ caja = null, tesorero = null, liderId = null, miembros = [] }) {
+  const nombre = (id) => (miembros || []).find((m) => m.id === id)?.nombre;
+  const lista = [
+    caja?.tesorero_id && nombre(caja.tesorero_id) && { id: caja.tesorero_id, nombre: nombre(caja.tesorero_id), papel: caja.tipo === "general" ? "tesorero de la iglesia" : "tesorero del grupo" },
+    tesorero?.id && (nombre(tesorero.id) || tesorero.nombre) && { id: tesorero.id, nombre: nombre(tesorero.id) || tesorero.nombre, papel: "tesorero de la iglesia" },
+    liderId && nombre(liderId) && { id: liderId, nombre: nombre(liderId), papel: "líder del grupo" },
+  ].filter(Boolean);
+  return lista.filter((p, i) => lista.findIndex((x) => x.id === p.id) === i);
+}
+
+// De un nombre escrito a la persona de la app (para avisarle), solo si no hay dos con el mismo nombre.
+export function personaPorNombre(miembros, nombre) {
+  const n = (nombre || "").trim().toLocaleLowerCase("es");
+  const hay = n ? (miembros || []).filter((m) => (m.nombre || "").trim().toLocaleLowerCase("es") === n) : [];
+  return hay.length === 1 ? hay[0] : null;
+}
+
+// La ofrenda contada hace poco de la que nadie dijo quién se la llevó. Solo los últimos 8 días: los conteos de antes
+// de este cambio no lo preguntaban y no deben salir como pendientes.
+export function conteosSinEntregar(conteos, hoy) {
+  const limite = new Date(`${hoy}T12:00:00`); limite.setDate(limite.getDate() - 8);
+  const desde = `${limite.getFullYear()}-${String(limite.getMonth() + 1).padStart(2, "0")}-${String(limite.getDate()).padStart(2, "0")}`;
+  return (conteos || []).filter((c) => c.estado === "cerrado" && "lleva_en" in c && !c.lleva_en && c.fecha >= desde);
+}
+
+// Avisos de la campanita que se resuelven en la pestaña Finanzas (los escriben la base y notificar-asignacion).
+const AVISOS_FINANZAS = ["Confirma el dinero que recibiste", "Entrega confirmada", "Dinero no recibido", "Eres tesorero de", "Te toca cobrar en", "Te agregaron a la venta", "Ya puedes crear ventas"];
+export const esAvisoDeFinanzas = (titulo) => AVISOS_FINANZAS.some((t) => (titulo || "").startsWith(t));
