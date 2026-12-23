@@ -11,6 +11,7 @@
 --  6) La encargada también puede cerrar su venta y pasar el diezmo (solo el que toca).
 --  7) Una venta puede no dar diezmo ("Esta venta no da diezmo", lo decide quien maneja la caja), y al activar el diezmo
 --     se elige si cuentan las ventas que ya terminaron. Antes esas ventas se quedaban en "Falta entregar" para siempre.
+--  8) Lo que se recibe de noche queda con la fecha de ese día en la iglesia (salía con la del día siguiente).
 -- Los avisos van a la campanita (notificaciones), escritos aquí mismo: nadie los puede mandar a mano.
 -- La app pregunta finanzas_estado().version: mientras sea menor que 2, sigue funcionando como antes.
 -- Se puede correr más de una vez sin problema.
@@ -47,6 +48,15 @@ alter table public.finanzas_conteos add constraint finanzas_conteos_lleva_check 
 
 -- Esta venta no da diezmo (la iglesia sí da, pero esta no; o ya había terminado cuando se activó).
 alter table public.finanzas_ventas add column if not exists sin_diezmo boolean not null default false;
+
+-- La base cuenta los días en hora de Londres: el domingo a las 7 pm en Guatemala ya era lunes, y el último día del mes, el
+-- mes siguiente. Lo que anotan las funciones (sin fecha escrita) usa el día de la iglesia. Lo ya anotado no se toca.
+create or replace function public.wf_hoy_iglesia() returns date
+language sql stable security definer set search_path = public as $$
+  select (now() at time zone coalesce((select i.zona_horaria from public.iglesias i where i.id = public.mi_iglesia_id()), 'Etc/GMT+6'))::date
+$$;
+alter table public.finanzas_movimientos alter column fecha set default public.wf_hoy_iglesia();
+alter table public.finanzas_conteos alter column fecha set default public.wf_hoy_iglesia();
 
 -- Los cierres de mesa viejos no decían cuál era su gasto de ingredientes (se anotó en el mismo instante): se une.
 update public.finanzas_entregas e set movimiento2_id = m.id
@@ -544,7 +554,7 @@ end $$;
 
 -- ---------- Darle dinero a una persona, con su firma (ayuda, un pago, una compra) ----------
 create or replace function public.finanzas_dar_dinero(p_caja uuid, p_monto numeric, p_categoria text, p_para text,
-  p_firma text, p_firma2 text, p_nota text default '', p_fecha date default current_date, p_recibo_path text default null)
+  p_firma text, p_firma2 text, p_nota text default '', p_fecha date default null, p_recibo_path text default null)
 returns public.finanzas_entregas
 language plpgsql security definer set search_path = public as $$
 declare
@@ -563,7 +573,7 @@ begin
   if p_recibo_path is not null and p_recibo_path not like v_iglesia::text || '/%' then raise exception 'La foto no es de tu iglesia'; end if;
   select nombre into v_yo from public.usuarios where id = auth.uid();
   insert into public.finanzas_movimientos (iglesia_id, caja_id, tipo, monto, categoria, fecha, nota, creado_por, recibo_path)
-  values (v_iglesia, p_caja, 'gasto', round(p_monto, 2), left(coalesce(nullif(btrim(p_categoria), ''), 'Otro'), 60), coalesce(p_fecha, current_date),
+  values (v_iglesia, p_caja, 'gasto', round(p_monto, 2), left(coalesce(nullif(btrim(p_categoria), ''), 'Otro'), 60), coalesce(p_fecha, public.wf_hoy_iglesia()),
     left('A ' || v_para || case when v_nota <> '' then ' · ' || v_nota else '' end, 300), auth.uid(), p_recibo_path)
   returning id into v_mov;
   insert into public.finanzas_entregas (iglesia_id, tipo, caja_id, monto, de_nombre, para_nombre, firmo, firma, firma2, nota, movimiento_id)

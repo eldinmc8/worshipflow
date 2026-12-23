@@ -47,6 +47,16 @@ const vivo = (m) => !m.anulado_en;
 const firmado = (m) => (m.tipo === "ingreso" ? 1 : -1) * Number(m.monto || 0);
 const redondear = (n) => Math.round(n * 100) / 100;
 
+// El día (YYYY-MM-DD) de un momento guardado en la base, en la hora de este equipo. La base lo guarda en hora de Londres:
+// un recibo del domingo a las 7 pm en Guatemala salía con la fecha del lunes.
+export function diaDe(momento) {
+  const d = momento ? new Date(momento) : null;
+  if (!d || Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+export const fechaCorta = (iso) => { const [, m, d] = (iso || "").split("-").map(Number); return m ? `${d} ${MESES_CORTOS[m - 1]}` : iso; };
+
 // Primer y último día (YYYY-MM-DD) de un mes (mes 0-11).
 export function rangoMes(anio, mes) {
   const pad = (n) => String(n).padStart(2, "0");

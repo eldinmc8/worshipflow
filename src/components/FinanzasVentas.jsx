@@ -1,19 +1,20 @@
 import { useMemo, useState } from "react";
-import { Pencil, ShoppingBag, Check, HandCoins, Landmark, Plus, Minus, Ban, Lock, Unlock, ChevronRight, Store, RotateCcw, ClipboardList, Truck, Send, UserPlus } from "lucide-react";
+import { Pencil, ShoppingBag, Check, Church, HandCoins, Landmark, Plus, Minus, Ban, Lock, Unlock, ChevronRight, Store, RotateCcw, ClipboardList, Truck, Send, UserPlus, UserRound } from "lucide-react";
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle } from "../pantallas/compartido.jsx";
 import { confirmDialog } from "../lib/confirm.js";
 import { callUsersFunction } from "../lib/supabaseClient.js";
 import {
-  formatoMonto, leerMonto, resumenVenta, diezmoDeVenta, resumenInversion, porEntregarAlTesorero, crearVenta, agregarHermano, cerrarVenta, recibirDeHermano, entregarTesorero, anularEntrega,
+  formatoMonto, leerMonto, resumenVenta, diezmoDeVenta, textoModoDiezmo, resumenInversion, porEntregarAlTesorero, crearVenta, agregarHermano, cambiarCantidad, cambiarEncargado, cerrarVenta, recibirDeHermano,
+  entregarTesorero, subirBoleta, quienTiene, quienesReciben, personaPorNombre,
   totalMesa, ultimaMesa, mesaSumar, cerrarMesa, ponerVendedores, guardarProductos,
   resumenPedidos, textoPedido, textoWhatsAppPedidos, guardarPedido, marcarPedido, ponerAyudantes, personaDeVenta,
   estadoEtapas, pasoGuardado, guardarPaso, ESTADO_ETAPA,
 } from "../lib/finanzas.js";
 import { BarraEtapas, GuiaEtapa, PistaEtapa, VentaTerminada, useVistaEtapa } from "./FinanzasEtapas.jsx";
-import { pdfReciboEntrega } from "../lib/finanzasPdf.js";
-import { BotonesPdf, Firma, C } from "./FinanzasPiezas.jsx";
-import { TarjetaInversion } from "./FinanzasInversion.jsx";
+import { C, ElegirPersona, faltaFirma, Firma, FirmasDeEntrega, SubirFoto, achicarFoto, useFirmas } from "./FinanzasPiezas.jsx";
+import { Pie, TarjetaInversion, useEnvio } from "./FinanzasInversion.jsx";
 import { TarjetaDiezmo } from "./FinanzasDiezmo.jsx";
+import { ListaRecibos, VentanaEntregar, VentanaReciboEntrega, vaALaIglesia } from "./FinanzasEntregas.jsx";
 
 // Ventas de los grupos (Eldin, 2026-12-16). Ver "Ventas de grupos" en lib/finanzas.js.
 // El hermano NO necesita la app: firma con el dedo en el teléfono del encargado y se le manda el recibo por WhatsApp.
@@ -33,7 +34,7 @@ function Barra({ valor, total, color = C.verde }) {
 }
 
 // ---------- Tarjeta "Ventas" en la portada de Finanzas ----------
-export function TarjetaVentas({ datos, cajas, moneda, diezmo, puedoCrear, onAbrir, onNueva }) {
+export function TarjetaVentas({ datos, cajas, moneda, diezmo, puedoCrear, onAbrir, onNueva, onDiezmo = null }) {
   const [verCerradas, setVerCerradas] = useState(false);
   const fm = (v) => formatoMonto(v, moneda);
   const nombreCaja = (id) => cajas.find((c) => c.id === id)?.nombre || "";
@@ -72,7 +73,7 @@ export function TarjetaVentas({ datos, cajas, moneda, diezmo, puedoCrear, onAbri
         </button>
       );
     }
-    const r = resumenVenta(v, datos.hermanos, datos.entregas);
+    const r = resumenVenta(v, datos.hermanos, datos.entregas, datos.gastos);
     return (
       <button key={v.id} onClick={() => onAbrir(v)} style={{ ...fila, display: "block", opacity: etapa[v.id] !== "terminada" ? 1 : 0.6 }}>
         <span style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
@@ -91,6 +92,13 @@ export function TarjetaVentas({ datos, cajas, moneda, diezmo, puedoCrear, onAbri
       {cerradas.length > 0 && (verCerradas ? cerradas.map(filaVenta)
         : <button onClick={() => setVerCerradas(true)} style={{ ...linkBtn, color: "var(--wf-muted)", fontWeight: 600 }}>Ver ventas terminadas ({cerradas.length})</button>)}
       {puedoCrear && <div><button onClick={onNueva} style={linkBtn}>+ Nueva venta</button></div>}
+      {/* El diezmo de las ventas, a la vista (Eldin, 2026-12-23: "un mecanismo que se pueda activar"). Solo lo cambia quien ve todo. */}
+      {onDiezmo && (
+        <button onClick={onDiezmo} style={{ ...fila, borderBottom: "none", borderTop: "1px solid var(--wf-divider)", marginTop: 10, padding: "11px 0 0", fontSize: 13 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 7 }}><Church size={16} color={diezmo?.modo === "no" ? "var(--wf-muted)" : C.verde} />{diezmo?.modo === "no" ? "Diezmo de las ventas: desactivado" : `Diezmo: ${textoModoDiezmo(diezmo)}`}</span>
+          <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>{diezmo?.modo === "no" ? "Activar" : "Cambiar"}</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -190,44 +198,47 @@ export function VentanaVenta(props) {
   return <VentanaHermanos {...props} />;
 }
 
-function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, soyLider, puedoCerrar = soyLider, onCerrar, onCambio }) {
-  const [paso, setPaso] = useState(null); // { tipo: "recibir", hermano } | { tipo: "tesorero" } | { tipo: "recibo", entrega } | { tipo: "hermano" }
-  const [error, setError] = useState(null);
-  const [anulando, setAnulando] = useState(null); // id de la entrega
-  const [motivo, setMotivo] = useState("");
-  const fm = (v) => formatoMonto(v, moneda);
-  const r = resumenVenta(venta, datos.hermanos, datos.entregas);
-  const abierta = venta.estado === "abierta";
-  const entregas = datos.entregas.filter((e) => e.venta_id === venta.id && e.tipo !== "diezmo").sort((a, b) => (b.numero || 0) - (a.numero || 0));
-  const encargado = miembros.find((m) => m.id === venta.encargado_id)?.nombre;
-  const reciboPdf = (entrega) => pdfReciboEntrega({ ...pdfBase, entrega, venta, caja });
-  const nombreRecibo = (e) => `Recibo ${e.numero} - ${e.de_nombre}.pdf`;
+// Lo que comparten las tres formas de vender (Eldin, 2026-12-23): entregar al tesorero, ver un recibo, cambiar la encargada.
+// Devuelve la ventana abierta (o null). paso = { tipo: "tesorero" | "recibo" | "encargada", ... }.
+function ventanaComun({ paso, setPaso, venta, caja, datos, max, diezmoFalta, soyLider, fin, onCambio }) {
+  const cerrar = () => setPaso(null);
+  if (paso?.tipo === "tesorero") return <VentanaEntregar venta={venta} caja={caja} max={max} quien={quienTiene(venta, datos.entregas) || nombrePorId(fin.miembros, venta.encargado_id)} diezmoFalta={diezmoFalta} fin={fin} onCerrar={cerrar}
+    onListo={(entrega) => { onCambio(); setPaso({ tipo: "recibo", entrega }); }} />;
+  if (paso?.tipo === "recibo") return <VentanaReciboEntrega entrega={paso.entrega} venta={paso.venta || venta} fin={fin} puedoAnular={soyLider || (paso.entrega.por_confirmar && paso.entrega.creado_por === fin.miId)} onCerrar={cerrar} onCambio={onCambio} />;
+  if (paso?.tipo === "encargada") return <VentanaEncargada venta={venta} fin={fin} onCerrar={cerrar} onListo={() => { onCambio(); cerrar(); }} />;
+  return null;
+}
+const nombrePorId = (miembros, id) => miembros.find((m) => m.id === id)?.nombre || "";
+const cambiarBtn = { background: "none", border: "none", padding: "0 0 0 8px", color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" };
+// El botón de entregar y su pista. Con el SQL nuevo el diezmo va incluido; antes había que pasarlo primero.
+function pistaEntregar(est, v2) {
+  if (!(est.diezmoFalta > 0)) return "Al entregar todo, la venta queda Terminada.";
+  return !v2 ? "Primero pasa el diezmo; así lo que entregas al tesorero ya va sin él." : est.alTesorero > 0 ? "Ahí mismo puedes incluir el diezmo." : "Falta pasar el diezmo a la Caja general.";
+}
 
-  const listo = (entrega) => { onCambio(); setPaso({ tipo: "recibo", entrega }); };
+function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, iglesiaId, miId, soyLider, puedoCerrar = soyLider, fin, onCerrar, onCambio }) {
+  const [paso, setPaso] = useState(null); // { tipo: "recibir" | "hermano" | "cantidad" } o una de ventanaComun
+  const [error, setError] = useState(null);
+  const fm = (v) => formatoMonto(v, moneda);
+  const r = resumenVenta(venta, datos.hermanos, datos.entregas, datos.gastos);
+  const abierta = venta.estado === "abierta";
+  const encargado = nombrePorId(miembros, venta.encargado_id);
+  const cierro = puedoCerrar || (fin.v2 && venta.encargado_id === miId); // la encargada también cierra
+  const recibo = abierta || fin.v2; // dinero que llega tarde, con la venta ya cerrada
   const est = estadoEtapas({ venta, datos, diezmo, caja });
   const [vista, setVista] = useVistaEtapa(est.actual);
   const enLaActual = vista === est.actual || (vista === "entregar" && est.actual === "terminada");
+  const inversion = (parte) => <TarjetaInversion parte={parte} venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} iglesiaId={iglesiaId} soyLider={soyLider} miId={miId} miembros={miembros} fin={fin} onCambio={onCambio} />;
 
-  if (paso?.tipo === "recibir") return <VentanaRecibir venta={venta} hermano={paso.hermano} moneda={moneda} onCerrar={() => setPaso(null)} onListo={listo} />;
-  if (paso?.tipo === "tesorero") return <VentanaTesorero venta={venta} enManos={r.enManos} moneda={moneda} onCerrar={() => setPaso(null)} onListo={listo} />;
+  const comun = ventanaComun({ paso, setPaso, venta, caja, datos, max: r.enManos, diezmoFalta: est.diezmoFalta, soyLider, fin, onCambio });
+  if (comun) return comun;
+  if (paso?.tipo === "recibir") return <VentanaRecibir venta={venta} hermano={paso.hermano} fin={fin} onCerrar={() => setPaso(null)} onListo={(entrega) => { onCambio(); setPaso({ tipo: "recibo", entrega }); }} />;
   if (paso?.tipo === "hermano") return <VentanaHermano venta={venta} miembros={miembros} onCerrar={() => setPaso(null)} onListo={() => { onCambio(); setPaso(null); }} />;
-  if (paso?.tipo === "recibo") return (
-    <ModalShell title={paso.entrega.tipo === "tesorero" ? "Entrega anotada" : "Dinero recibido"} icon={Check} color={C.verde} onClose={() => setPaso(null)}>
-      <p style={{ fontSize: 14, margin: "0 0 4px" }}><b>{paso.entrega.de_nombre}</b> entregó <b>{fm(paso.entrega.monto)}</b> a {paso.entrega.para_nombre}.</p>
-      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 14px" }}>Recibo No. {paso.entrega.numero}{paso.entrega.tipo === "hermano" ? `. Ya está en la caja ${caja?.nombre || ""}.` : "."} Mándaselo por WhatsApp con "Compartir".</p>
-      {paso.entrega.nota && <p style={{ fontSize: 13, margin: "-8px 0 14px", fontStyle: "italic" }}>{paso.entrega.nota}</p>}
-      <BotonesPdf nombre={nombreRecibo(paso.entrega)} armar={() => reciboPdf(paso.entrega)} />
-      <button onClick={() => setPaso(null)} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}>Listo</button>
-    </ModalShell>
-  );
+  if (paso?.tipo === "cantidad") return <VentanaCantidad hermano={paso.hermano} onCerrar={() => setPaso(null)} onListo={() => { onCambio(); setPaso(null); }} />;
 
-  const anular = async (e) => {
-    if (!motivo.trim()) { setError("Escribe por qué se anula"); return; }
-    try { await anularEntrega(e.id, motivo.trim()); setAnulando(null); setMotivo(""); setError(null); onCambio(); } catch (x) { setError(x.message); }
-  };
   const cambiarEstado = async () => {
-    if (abierta && !(await confirmDialog("Ya no se podrá recibir dinero en esta venta. Se puede volver a abrir.", { titulo: "¿Cerrar la venta?", textoConfirmar: "Cerrar venta" }))) return;
-    try { await cerrarVenta(venta.id, abierta); onCambio(); } catch (x) { setError(x.message); }
+    if (abierta && !(await confirmDialog(fin.v2 ? "Si alguien entrega dinero más tarde, todavía lo puedes recibir." : "Ya no se podrá recibir dinero en esta venta. Se puede volver a abrir.", { titulo: "¿Cerrar la venta?", textoConfirmar: "Cerrar venta" }))) return;
+    try { await cerrarVenta(venta.id, abierta, { nueva: fin.v2 }); onCambio(); } catch (x) { setError(x.message); }
   };
 
   return (
@@ -238,12 +249,12 @@ function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase
 
         {vista === "planificar" && (<>
           <GuiaEtapa>Cada hermano se lleva su cantidad para vender y después entrega el dinero al encargado. Puedes agregar hermanos cuando quieras.</GuiaEtapa>
-          <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>Precio de cada uno: <b>{venta.precio ? fm(venta.precio) : "sin precio fijo"}</b><br />Encargado: <b>{encargado || "Nadie por ahora"}</b></div>
-          <div style={{ ...etiqueta, marginTop: 14 }}>Hermanos</div>
+          <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>Precio de cada uno: <b>{venta.precio ? fm(venta.precio) : "sin precio fijo"}</b><br />Encargado: <b>{encargado || "Nadie por ahora"}</b>{puedoCerrar && <button onClick={() => setPaso({ tipo: "encargada" })} style={cambiarBtn}>Cambiar</button>}</div>
+          <div style={{ ...etiqueta, marginTop: 14 }}>Hermanos {abierta && r.hermanos.length > 0 && <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>· toca uno para cambiar su cantidad</span>}</div>
           {!r.hermanos.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "10px 0" }}>Todavía no hay hermanos en esta venta.</div>}
-          {r.hermanos.map((h) => <div key={h.id} style={{ ...fila, cursor: "default" }}><span>{h.nombre}</span><span style={{ color: "var(--wf-muted)", fontSize: 13 }}>{Number(h.cantidad) ? `${Number(h.cantidad)} para vender` : "Sin cantidad"}</span></div>)}
+          {r.hermanos.map((h) => <button key={h.id} disabled={!abierta} onClick={() => setPaso({ tipo: "cantidad", hermano: h })} style={{ ...fila, cursor: abierta ? "pointer" : "default" }}><span>{h.nombre}</span><span style={{ color: "var(--wf-muted)", fontSize: 13 }}>{Number(h.cantidad) ? `${Number(h.cantidad)} para vender` : "Sin cantidad"}</span></button>)}
           {abierta && <button onClick={() => setPaso({ tipo: "hermano" })} style={linkBtn}>+ Agregar hermano</button>}
-          {!abierta && puedoCerrar && <button onClick={cambiarEstado} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 12 }}><Unlock size={14} /> Volver a abrir la venta</button>}
+          {!abierta && cierro && <button onClick={cambiarEstado} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 12 }}><Unlock size={14} /> Volver a abrir la venta</button>}
         </>)}
 
         {vista === "vender" && (<>
@@ -257,77 +268,62 @@ function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase
         </div>
         {r.alTesorero > 0 && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 4, textAlign: "right" }}>Ya entregado al tesorero: {fm(r.alTesorero)}</div>}
 
-        <div style={{ ...etiqueta, marginTop: 16 }}>Hermanos {abierta && <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>· toca uno cuando te entregue</span>}</div>
+        <div style={{ ...etiqueta, marginTop: 16 }}>Hermanos {recibo && <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>· toca uno cuando te entregue</span>}</div>
         {!r.hermanos.length && <div style={{ fontSize: 13, color: "var(--wf-muted)", padding: "10px 0" }}>Todavía no hay hermanos en esta venta.</div>}
         {r.hermanos.map((h) => (
-          <button key={h.id} disabled={!abierta} onClick={() => setPaso({ tipo: "recibir", hermano: h })} style={{ ...fila, cursor: abierta ? "pointer" : "default" }}>
+          <button key={h.id} disabled={!recibo} onClick={() => setPaso({ tipo: "recibir", hermano: h })} style={{ ...fila, cursor: recibo ? "pointer" : "default" }}>
             <span style={{ minWidth: 0 }}>{h.nombre}<small style={sub}>{Number(h.cantidad) ? `${Number(h.cantidad)} para vender` : "Sin cantidad"}{h.entrego > 0 ? ` · entregó ${fm(h.entrego)}` : ""}</small></span>
             <span style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", fontSize: 13, fontWeight: 700, color: h.completo ? C.verde : h.meta ? "var(--wf-brand-accent)" : "var(--wf-muted)" }}>
               {h.completo ? <><Check size={15} /> Completo</> : h.meta ? `Falta ${fm(h.falta)}` : h.entrego ? fm(h.entrego) : ""}
-              {abierta && <ChevronRight size={16} color="var(--wf-muted)" />}
+              {recibo && <ChevronRight size={16} color="var(--wf-muted)" />}
             </span>
           </button>
         ))}
         {abierta && <button onClick={() => setPaso({ tipo: "hermano" })} style={linkBtn}>+ Agregar hermano</button>}
-
+        {/* También aquí hay compras (los ingredientes de los tamales): antes no había dónde anotarlas (2026-12-23). */}
+        {abierta && inversion("comprar")}
         </>)}
 
         {vista === "entregar" && (<>
           {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.toca > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " (La venta sigue abierta: si ya tienes dinero puedes entregarlo.)" : ""}</GuiaEtapa>}
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, padding: "8px 10px", borderRadius: 10, background: "var(--wf-hover)" }}><span>En manos del encargado</span><b>{fm(r.enManos)}</b></div>
-          <TarjetaDiezmo venta={venta} datos={datos} caja={caja} moneda={moneda} pdfBase={pdfBase} diezmo={diezmo} soyLider={soyLider} onCambio={onCambio} />
-        {entregas.length > 0 && (<>
-          <div style={{ ...etiqueta, marginTop: 16 }}>Recibos</div>
-          {entregas.map((e) => (<div key={e.id}>
-            <div style={{ ...fila, cursor: "default", opacity: e.anulada_en ? 0.5 : 1 }}>
-              <span style={{ minWidth: 0 }}>
-                <span style={{ textDecoration: e.anulada_en ? "line-through" : "none" }}>{e.tipo === "tesorero" ? `Al tesorero (${e.para_nombre})` : e.de_nombre}</span>
-                <small style={sub}>No. {e.numero} · {(e.creado_en || "").slice(0, 10)}{e.anulada_en ? ` · anulado: ${e.motivo_anulacion}` : ""}</small>
-                {e.nota && <small style={{ ...sub, fontStyle: "italic" }}>{e.nota}</small>}
-              </span>
-              <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <b style={{ whiteSpace: "nowrap" }}>{fm(e.monto)}</b>
-                <button onClick={() => setPaso({ tipo: "recibo", entrega: e })} aria-label={`Recibo ${e.numero}`} style={{ ...pill(false), padding: "5px 9px" }}>PDF</button>
-                {soyLider && !e.anulada_en && <button onClick={() => { setAnulando(anulando === e.id ? null : e.id); setMotivo(""); }} aria-label={`Anular recibo ${e.numero}`} style={{ ...pill(false), padding: "5px 7px", color: C.rojo }}><Ban size={13} /></button>}
-              </span>
-            </div>
-            {anulando === e.id && (
-              <div style={{ padding: "8px 0" }}>
-                <input value={motivo} onChange={(x) => setMotivo(x.target.value.slice(0, 200))} placeholder="¿Por qué se anula? Ej.: contó mal" autoFocus style={inputStyle} />
-                <button onClick={() => anular(e)} style={{ ...primaryBtn, background: C.rojo, marginTop: 6, padding: 10 }}>Anular recibo No. {e.numero}</button>
-              </div>
-            )}
-          </div>))}
-        </>)}
+          <TarjetaDiezmo venta={venta} datos={datos} caja={caja} diezmo={diezmo} soyLider={soyLider} fin={fin} onCambio={onCambio} />
+          {(est.inv.invertido > 0 || est.inv.gastado > 0) && inversion("cerrar")}
+          <ListaRecibos entregas={datos.entregas} ventaId={venta.id} fin={fin} onVer={(entrega) => setPaso({ tipo: "recibo", entrega })} />
         </>)}
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
-      {enLaActual && vista === "vender" && abierta && (puedoCerrar
+      {enLaActual && vista === "vender" && abierta && (cierro
         ? <><button onClick={cambiarEstado} style={botonSiguiente}><Lock size={15} /> Siguiente: ya terminamos de vender →</button>
             <PistaEtapa texto={r.hermanos.some((h) => h.meta && !h.completo) ? "Hay hermanos que todavía no entregan todo. Recíbeles antes de cerrar." : "Después solo falta entregar a tesorería."} /></>
         : <PistaEtapa texto="Cuando todos entreguen, el líder cierra la venta." />)}
-      {vista === "entregar" && r.enManos > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={enLaActual && !(est.diezmoFalta > 0) ? botonSiguiente : { ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={15} /> Entregar al tesorero · {fm(r.enManos)}</button>}
-      {enLaActual && vista === "entregar" && est.actual !== "terminada" && <PistaEtapa texto={est.diezmoFalta > 0 ? "Primero pasa el diezmo; así lo que entregas al tesorero ya va sin él." : "Al entregar todo, la venta queda Terminada."} />}
+      {vista === "entregar" && r.enManos > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={enLaActual && (fin.v2 || !(est.diezmoFalta > 0)) ? botonSiguiente : { ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={15} /> Entregar al tesorero · {fm(r.enManos)}</button>}
+      {enLaActual && vista === "entregar" && est.actual !== "terminada" && <PistaEtapa texto={pistaEntregar(est, fin.v2)} />}
       {!enLaActual && <PistaEtapa volverA={est.actual} onVolver={() => setVista(est.actual)} />}
     </ModalShell>
   );
 }
 
-function VentanaRecibir({ venta, hermano, moneda, soyYo = false, onCerrar, onListo }) {
+function VentanaRecibir({ venta, hermano, fin, soyYo = false, onCerrar, onListo }) {
+  const { moneda } = fin;
   const [monto, setMonto] = useState(hermano.falta ? String(hermano.falta) : "");
   const [nota, setNota] = useState("");
+  const [banco, setBanco] = useState(false);
+  const [archivo, setArchivo] = useState(null);
+  const [boleta, setBoleta] = useState("");
   const [firma, setFirma] = useState(null);
   const [firma2, setFirma2] = useState(null);
-  const [trabajando, setTrabajando] = useState(false);
-  const [error, setError] = useState(null);
-  const guardar = async () => {
-    if (!(leerMonto(monto) > 0)) { setError("Escribe cuánto entregó"); return; }
-    if (!firma) { setError(soyYo ? "Falta tu firma" : `Falta la firma de ${hermano.nombre}`); return; }
-    if (!soyYo && !firma2) { setError("Falta tu firma (quien recibe)"); return; }
-    setTrabajando(true); setError(null);
-    // Si el dinero lo cobró la misma encargada, ella entrega y recibe: una sola firma vale por las dos.
-    try { onListo(await recibirDeHermano({ ventaId: venta.id, hermanoId: hermano.id, monto, firma, firma2: soyYo ? firma : firma2, nota: nota.trim() })); } catch (e) { setError(e.message); setTrabajando(false); }
-  };
+  const { trabajando, error, enviar } = useEnvio();
+  // Si el dinero lo cobró la misma encargada, ella entrega y recibe: una sola firma vale por las dos. Por el banco no hay
+  // firma del hermano: queda la boleta y la firma de quien lo vio llegar.
+  const guardar = () => enviar(
+    () => !(leerMonto(monto) > 0) ? "Escribe cuánto entregó"
+      : banco && !archivo && !boleta.trim() ? "Pon la foto o el número de la boleta"
+      : banco ? (firma2 ? null : "Falta tu firma (quien recibe)")
+      : !firma ? (soyYo ? "Falta tu firma" : `Falta la firma de ${hermano.nombre}`) : !soyYo && !firma2 ? "Falta tu firma (quien recibe)" : null,
+    async () => recibirDeHermano({ ventaId: venta.id, hermanoId: hermano.id, monto, firma: banco ? null : firma, firma2: soyYo && !banco ? firma : firma2,
+      nota: [banco && boleta.trim() && `Boleta ${boleta.trim()}`, nota.trim()].filter(Boolean).join(" · "), forma: banco ? "banco" : null,
+      comprobante: banco && archivo ? await subirBoleta(fin.iglesiaId, { ventaId: venta.id }, await achicarFoto(archivo)) : null }), onListo);
   return (
     <ModalShell title={`Recibir de ${hermano.nombre}`} icon={HandCoins} color={C.verde} onClose={onCerrar}>
       {hermano.meta > 0 && <div style={{ fontSize: 12.5, color: "var(--wf-muted)" }}>Le tocaban {Number(hermano.cantidad)} · {formatoMonto(hermano.meta, moneda)}{hermano.entrego ? ` · ya entregó ${formatoMonto(hermano.entrego, moneda)}` : ""}</div>}
@@ -336,57 +332,65 @@ function VentanaRecibir({ venta, hermano, moneda, soyYo = false, onCerrar, onLis
         <span style={{ fontWeight: 700, color: "var(--wf-muted)" }}>{moneda}</span>
         <input inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0.00" autoFocus style={{ ...inputStyle, fontSize: 22, fontWeight: 800 }} />
       </div>
+      {fin.v2 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+          <button type="button" aria-pressed={!banco} onClick={() => setBanco(false)} style={pill(!banco)}>En la mano</button>
+          <button type="button" aria-pressed={banco} onClick={() => setBanco(true)} style={pill(banco)}>Depósito o transferencia</button>
+        </div>
+      )}
+      {banco && (<>
+        <label style={lbl}>Foto de la boleta o de la transferencia</label>
+        <SubirFoto archivo={archivo} onCambiar={setArchivo} />
+        <input value={boleta} onChange={(e) => setBoleta(e.target.value.slice(0, 40))} placeholder="O escribe el número de la boleta" aria-label="Número de la boleta" style={{ ...inputStyle, marginTop: 6 }} />
+      </>)}
       <label style={lbl}>Detalles (opcional)</label>
       <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} placeholder="Ej.: Se llevó 10 tamales y solo vendió 5; devolvió los otros 5" style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
-      {soyYo ? (<>
+      {soyYo && !banco ? (<>
         <label style={lbl}>Tu firma (pasas a la caja lo que tú cobraste)</label>
         <Firma valor={firma} onCambiar={setFirma} etiquetaAria="Tu firma" />
       </>) : (<>
-        <label style={lbl}>Firma de quien entrega: {hermano.nombre}</label>
-        <Firma valor={firma} onCambiar={setFirma} etiquetaAria={`Firma de ${hermano.nombre}`} />
+        {!banco && (<>
+          <label style={lbl}>Firma de quien entrega: {hermano.nombre}</label>
+          <Firma valor={firma} onCambiar={setFirma} etiquetaAria={`Firma de ${hermano.nombre}`} />
+        </>)}
         <label style={lbl}>Firma de quien recibe (tú)</label>
         <Firma valor={firma2} onCambiar={setFirma2} etiquetaAria="Firma de quien recibe" />
       </>)}
-      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
-      <button onClick={guardar} disabled={trabajando} style={{ ...primaryBtn, marginTop: 14, padding: 12, background: C.verde, color: "#fff", opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Guardando…" : "Guardar y dar recibo"}</button>
+      <Pie error={error} trabajando={trabajando} texto="Guardar y dar recibo" onClick={guardar} />
     </ModalShell>
   );
 }
 
-function VentanaTesorero({ venta, enManos, moneda, onCerrar, onListo }) {
-  const [monto, setMonto] = useState(String(enManos || ""));
-  const [recibe, setRecibe] = useState("");
-  const [nota, setNota] = useState("");
-  const [firma, setFirma] = useState(null);
-  const [firma2, setFirma2] = useState(null);
-  const [trabajando, setTrabajando] = useState(false);
-  const [error, setError] = useState(null);
-  const guardar = async () => {
-    if (!(leerMonto(monto) > 0)) { setError("Escribe cuánto entregas"); return; }
-    if (!recibe.trim()) { setError("Escribe quién recibe"); return; }
-    if (!firma2) { setError("Falta la firma de quien entrega"); return; }
-    if (!firma) { setError("Falta la firma de quien recibe"); return; }
-    setTrabajando(true); setError(null);
-    try { onListo(await entregarTesorero({ ventaId: venta.id, monto, recibe: recibe.trim(), firma, firma2, nota: nota.trim() })); } catch (e) { setError(e.message); setTrabajando(false); }
-  };
+// Cambiar quién cobra o recibe el dinero (se enfermó, no llegó…). La nueva persona recibe el aviso.
+function VentanaEncargada({ venta, fin, onCerrar, onListo }) {
+  const [id, setId] = useState(venta.encargado_id || "");
+  const { trabajando, error, enviar } = useEnvio();
+  const gente = [...fin.miembros].filter((m) => m.nombre).sort(ordenNombre);
   return (
-    <ModalShell title="Entregar al tesorero" icon={Landmark} color={C.azul} onClose={onCerrar}>
-      <div style={{ fontSize: 12.5, color: "var(--wf-muted)", lineHeight: 1.5 }}>El dinero sigue siendo de {venta.nombre}: solo queda anotado que ya lo tiene el tesorero.</div>
-      <label style={lbl}>¿Cuánto entregas?</label>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ fontWeight: 700, color: "var(--wf-muted)" }}>{moneda}</span>
-        <input inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} style={{ ...inputStyle, fontSize: 22, fontWeight: 800 }} />
-      </div>
-      <label style={lbl}>¿Quién recibe?</label>
-      <input value={recibe} onChange={(e) => setRecibe(e.target.value.slice(0, 80))} placeholder="Nombre del tesorero" style={inputStyle} />
-      <label style={lbl}>Detalles (opcional)</label>
-      <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} rows={2} placeholder="Ej.: Se depositó en el banco; boleta No. 1234" style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
-      <label style={lbl}>Firma de quien entrega (tú)</label>
-      <Firma valor={firma2} onCambiar={setFirma2} etiquetaAria="Firma de quien entrega" />
-      <label style={lbl}>Firma de quien recibe{recibe.trim() ? `: ${recibe.trim()}` : ""}</label>
-      <Firma valor={firma} onCambiar={setFirma} etiquetaAria="Firma de quien recibe" />
-      {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
-      <button onClick={guardar} disabled={trabajando} style={{ ...primaryBtn, marginTop: 14, padding: 12, opacity: trabajando ? 0.6 : 1 }}>{trabajando ? "Guardando…" : "Guardar entrega"}</button>
+    <ModalShell title="Cambiar la encargada" icon={UserRound} color="var(--wf-brand-accent)" onClose={onCerrar}>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 10px", lineHeight: 1.5 }}>La persona que elijas ve esta venta en su teléfono y recibe el dinero. La de antes deja de verla. Los recibos ya hechos no cambian.</p>
+      <select value={id} onChange={(e) => setId(e.target.value)} aria-label="Encargada" style={inputStyle}>
+        <option value="">Nadie por ahora</option>
+        {gente.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.id === fin.miId ? " (yo)" : ""}</option>)}
+      </select>
+      <Pie error={error} trabajando={trabajando} texto="Guardar" onClick={() => enviar(() => null, async () => {
+        if (id === (venta.encargado_id || "")) return;
+        await cambiarEncargado(venta.id, id || null);
+        avisarVenta(id, fin.miId, venta, "encargada");
+      }, onListo)} />
+    </ModalShell>
+  );
+}
+
+function VentanaCantidad({ hermano, onCerrar, onListo }) {
+  const [cantidad, setCantidad] = useState(Number(hermano.cantidad) ? String(Number(hermano.cantidad)) : "");
+  const { trabajando, error, enviar } = useEnvio();
+  return (
+    <ModalShell title={hermano.nombre} icon={Pencil} color="var(--wf-brand-accent)" onClose={onCerrar}>
+      <label style={{ ...lbl, marginTop: 0 }}>¿Cuántos le tocan?</label>
+      <input inputMode="numeric" value={cantidad} onChange={(e) => setCantidad(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} placeholder="Ej.: 20" autoFocus style={{ ...inputStyle, fontSize: 20, fontWeight: 700 }} />
+      <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 6 }}>Si devolvió lo que no vendió, pon solo lo que se quedó.</div>
+      <Pie error={error} trabajando={trabajando} texto="Guardar" onClick={() => enviar(() => null, () => cambiarCantidad(hermano.id, cantidad), onListo)} />
     </ModalShell>
   );
 }
@@ -550,7 +554,7 @@ function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, ig
       </>)}
       {enLaActual && vista === "cerrar" && <PistaEtapa texto="Termina lo de arriba para pasar a Entregar." />}
       {enLaActual && vista === "entregar" && alTesorero > 0 && <button onClick={() => setPaso("tesorero")} style={est.diezmoFalta > 0 ? { ...addBtnStyle, justifyContent: "center", marginTop: 8 } : botonSiguiente}><Landmark size={15} /> Entregar al tesorero · {fm(alTesorero)}{est.diezmoFalta > 0 ? "" : " →"}</button>}
-      {enLaActual && vista === "entregar" && est.actual !== "terminada" && <PistaEtapa texto={est.diezmoFalta > 0 ? "Primero pasa el diezmo; así lo que entregas al tesorero ya va sin él." : "Al entregar todo, la venta queda Terminada."} />}
+      {enLaActual && vista === "entregar" && est.actual !== "terminada" && <PistaEtapa texto={pistaEntregar(est, fin.v2)} />}
       {!enLaActual && <>
         {vista === "entregar" && alTesorero > 0 && <button onClick={() => setPaso("tesorero")} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={14} /> Entregar al tesorero · {fm(alTesorero)}</button>}
         <PistaEtapa volverA={est.actual} onVolver={() => setVista(est.actual)} />
@@ -770,7 +774,7 @@ function VentanaPedidos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase,
             <PistaEtapa texto={porEntregar.length || est.devolver || est.reembolsos.length ? "Primero termina lo de arriba." : "Después solo falta entregar a tesorería."} /></>
         : <PistaEtapa texto="Cuando esté todo recogido, la líder cierra la venta." />)}
       {enLaActual && vista === "entregar" && alTesorero > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={est.diezmoFalta > 0 ? { ...addBtnStyle, justifyContent: "center", marginTop: 8 } : botonSiguiente}><Landmark size={15} /> Entregar al tesorero · {fm(alTesorero)}{est.diezmoFalta > 0 ? "" : " →"}</button>}
-      {enLaActual && vista === "entregar" && est.actual !== "terminada" && <PistaEtapa texto={est.diezmoFalta > 0 ? "Primero pasa el diezmo; así lo que entregas al tesorero ya va sin él." : "Al entregar todo, la venta queda Terminada."} />}
+      {enLaActual && vista === "entregar" && est.actual !== "terminada" && <PistaEtapa texto={pistaEntregar(est, fin.v2)} />}
       {!enLaActual && <>
         {vista === "entregar" && alTesorero > 0 && <button onClick={() => setPaso({ tipo: "tesorero" })} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Landmark size={14} /> Entregar al tesorero · {fm(alTesorero)}</button>}
         <PistaEtapa volverA={est.actual} onVolver={() => setVista(est.actual)} />

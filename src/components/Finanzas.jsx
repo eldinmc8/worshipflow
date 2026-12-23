@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, ChevronLeft, ChevronRight, Plus, Minus, FileText, Camera, Paperclip, Settings, Loader2, Check, Ban, HandCoins, Wallet, HeartHandshake, Lock, Trash2, Users } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, Plus, Minus, FileText, Paperclip, Settings, Loader2, Check, Ban, Banknote, Church, HandCoins, Wallet, HeartHandshake, Lock, Trash2, Users } from "lucide-react";
 import { useCerrarConAtras } from "../lib/atras.js";
 import { ModalShell, inputStyle, primaryBtn, addBtnStyle, EncabezadoPestana } from "../pantallas/compartido.jsx";
 import { todayLocal } from "../lib/dates.js";
@@ -8,12 +8,17 @@ import { confirmDialog } from "../lib/confirm.js";
 import {
   formatoMonto, leerMonto, rangoMes, nombreMes, resumenPeriodo, saldosPorCaja, ordenarCajas, categoriasPara, categoriasUsadas,
   lineasIniciales, totalConteo, faltaParaCerrar, cargarFinanzas, subirRecibo, urlRecibo, guardarMovimiento, anularMovimiento,
-  guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda, crearCaja, cargarVentas, cargarDiezmo, ponerDiezmo, MODOS_DIEZMO,
+  guardarConteo, cerrarConteo, borrarConteo, darAcceso, quitarAcceso, cambiarMoneda, crearCaja, cargarVentas, cargarDiezmo, textoModoDiezmo,
+  fechaCorta, porConfirmar, dineroPendiente, conteosSinEntregar, ventasTerminadasSinDiezmo, darDinero,
 } from "../lib/finanzas.js";
 import { VentanaElegirTesorero } from "./TesoreroGrupo.jsx";
 import { pdfInforme, pdfComprobante, fechaLarga } from "../lib/finanzasPdf.js";
-import { BotonesPdf, Firma, achicarFoto } from "./FinanzasPiezas.jsx";
+import { BotonesPdf, ElegirPersona, faltaFirma, Firma, FirmasDeEntrega, SubirFoto, achicarFoto, useFirmas } from "./FinanzasPiezas.jsx";
 import { TarjetaVentas, VentanaNuevaVenta, VentanaVenta, VentanaVendedores } from "./FinanzasVentas.jsx";
+import { VentanaDiezmoVentas } from "./FinanzasDiezmo.jsx";
+import {
+  TarjetaConfirmar, TarjetaPorEntregar, VentanaConfirmar, VentanaEntregar, VentanaEntregarDinero, VentanaLlevaOfrenda, VentanaPasarCaja, VentanaReciboEntrega,
+} from "./FinanzasEntregas.jsx";
 
 // Finanzas de la iglesia (Eldin, 2026-12-16). Ver lib/finanzas.js. Pantalla completa que se abre desde la
 // tarjeta de Inicio; solo la ven el fundador y quienes él designe (lo revisa la base, no solo la pantalla).
@@ -42,8 +47,11 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const completo = !!estado?.veo;
   const [ventas, setVentas] = useState({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] });
   const [diezmo, setDiezmo] = useState({ modo: "no", pct: 10 }); // cómo da diezmo la iglesia de sus ventas
-  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] })), cargarDiezmo()])
-    .then(([d, v, z]) => { setDatos(d); setVentas(v); setDiezmo(z); }).catch((e) => setError(e.message));
+  // v2: la base ya tiene el SQL "Finanzas sin huecos" (2026-12-23). Sin él, todo sigue como estaba.
+  const v2 = (estado?.version || 1) >= 2;
+  const [confirmar, setConfirmar] = useState([]); // entregas que me toca confirmar
+  const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] })), cargarDiezmo(), v2 ? porConfirmar() : []])
+    .then(([d, v, z, c]) => { setDatos(d); setVentas(v); setDiezmo(z); setConfirmar(c); }).catch((e) => setError(e.message));
   useEffect(() => { recargar(); }, []);
 
   const cajas = useMemo(() => ordenarCajas(datos?.cajas), [datos]);
@@ -76,6 +84,18 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const nombresDe = (ids) => (ids || []).map((id) => miembros.find((m) => m.id === id)?.nombre).filter(Boolean).sort((a, b) => a.localeCompare(b, "es")).join(", ");
   const ventaAbierta = ventana?.tipo === "venta" ? ventas.ventas.find((v) => v.id === ventana.id) : null;
 
+  // ---- Entregar dinero sin huecos (Eldin, 2026-12-23; FinanzasEntregas.jsx)
+  const tesorero = estado?.tesorero_id ? { id: estado.tesorero_id, nombre: nombreDe(estado.tesorero_id) || estado.tesorero_nombre } : null;
+  const fin = { v2, moneda, iglesiaId, miId, miembros, cajas, saldos, pdfBase, tesorero, liderDe };
+  const pendientes = v2 ? dineroPendiente({ datos: ventas, cajas, diezmo, miembros, liderDe }) : [];
+  const esperan = ventas.entregas.filter((e) => e.por_confirmar && !e.anulada_en && e.para_usuario_id !== miId);
+  const conteosPendientes = v2 && completo ? conteosSinEntregar(datos?.conteos, hoyIso()) : [];
+  const cerrarVentana = () => setVentana(null);
+  const verVenta = (v) => setVentana({ tipo: "venta", id: v.id });
+  const entregarVenta = (p) => setVentana({ tipo: "entregar", venta: p.venta, caja: p.caja, max: p.enManos, quien: p.quien, diezmoFalta: p.diezmoFalta });
+  const conRecibo = (entrega) => { recargar(); setVentana({ tipo: "reciboEntrega", entrega }); };
+  const puedoAnular = (e) => lideroCaja(cajas.find((c) => c.id === e.caja_id)) || (e.por_confirmar && e.creado_por === miId);
+
   const pantalla = (
     <div role={embebido ? "region" : "dialog"} aria-label="Finanzas" style={embebido
       ? { color: "var(--wf-text)" }
@@ -88,7 +108,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
             <span>{nombreMes(mes.anio, mes.mes)}</span>
             <button onClick={() => moverMes(1)} aria-label="Mes siguiente" disabled={esMesActual} style={{ ...flechaMes, opacity: esMesActual ? 0.3 : 1 }}><ChevronRight size={16} /></button>
           </div>}
-            acciones={completo && <button onClick={() => setVentana({ tipo: "ajustes" })} aria-label="Quién ve las finanzas y moneda" style={{ ...botonHeader, background: "var(--wf-hover)", color: "var(--wf-heading)" }}><Settings size={18} /></button>} />
+            acciones={completo && <button onClick={() => setVentana({ tipo: "ajustes" })} aria-label="Ajustes de Finanzas" style={{ ...botonHeader, background: "var(--wf-hover)", color: "var(--wf-heading)" }}><Settings size={18} /></button>} />
         </div>
       ) : (
       <div style={{ background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)", padding: "calc(14px + env(safe-area-inset-top)) 16px 22px", borderRadius: "0 0 26px 26px", flexShrink: 0 }}>
@@ -102,7 +122,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
               <button onClick={() => moverMes(1)} aria-label="Mes siguiente" disabled={esMesActual} style={{ ...flechaMes, opacity: esMesActual ? 0.3 : 1 }}><ChevronRight size={16} /></button>
             </div>
           </div>
-          {completo && <button onClick={() => setVentana({ tipo: "ajustes" })} aria-label="Quién ve las finanzas y moneda" style={botonHeader}><Settings size={18} /></button>}
+          {completo && <button onClick={() => setVentana({ tipo: "ajustes" })} aria-label="Ajustes de Finanzas" style={botonHeader}><Settings size={18} /></button>}
         </div>
       </div>
       )}
@@ -112,6 +132,8 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
           {error && <div style={{ ...card, color: C.rojo, fontSize: 13 }}>{error}</div>}
           {!datos && !error && <div style={{ display: "flex", justifyContent: "center", padding: 40 }}><Loader2 className="animate-spin" size={26} color="var(--wf-muted)" /></div>}
           {datos && (<>
+            <TarjetaConfirmar lista={confirmar} fin={fin} onConfirmar={(item, si) => setVentana({ tipo: "confirmar", item, si })} />
+
             {!guiaVista && completo && (
               <div style={{ ...card, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
                 <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>Así funciona</div>
@@ -125,17 +147,21 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
               </div>
             )}
 
-            {!completo && !guiaVista && (
+            {!completo && !guiaVista && (misCajas.length > 0 || cajasCrear.length > 0 || ventas.ventas.length > 0) && (
               <div style={{ ...card, background: "color-mix(in srgb, var(--wf-brand-accent) 10%, var(--wf-card))" }}>
                 <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{soloVentas ? (cajasCrear.length ? "Eres encargada de ventas" : "Eres encargado de una venta") : "La caja de tu grupo"}</div>
                 <div style={{ fontSize: 13, lineHeight: 1.6, color: "var(--wf-text-2)" }}>{soloVentas && cajasCrear.length
                   ? `Puedes crear ventas para ${cajasCrear.map((c) => c.nombre).join(", ")} cuando haya (en el culto o fuera de él): toca "Nueva venta". El dinero entra a la caja con recibo.`
                   : soloVentas
-                  ? "Cuando un hermano te entregue dinero, tócalo en la lista, anota cuánto y que firme con el dedo en tu teléfono. Después entregas lo juntado al tesorero."
+                  ? "Toca la venta para anotar lo que se vende y lo que te entregan. El dinero que tengas en tus manos sale en \"Dinero por entregar\": de ahí se lo entregas al tesorero, con recibo."
                   : "Aquí ves solo el dinero de tu grupo. Crea una venta, asigna a cada hermano cuántos le tocan y cuando te entreguen, que firmen en tu teléfono."}</div>
                 <button onClick={() => { setGuiaVista(true); try { localStorage.setItem(GUIA_KEY, "1"); } catch { /* sin almacenamiento */ } }} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 10 }}>Entendido</button>
               </div>
             )}
+
+            <TarjetaPorEntregar pendientes={cajaVista ? pendientes.filter((p) => p.caja?.id === cajaVista.id) : pendientes} esperan={esperan.filter((e) => !cajaVista || e.caja_id === cajaVista.id)}
+              conteos={cajaVista ? [] : conteosPendientes} ventas={ventas.ventas} fin={fin} onEntregar={entregarVenta} onVenta={verVenta}
+              onRecibo={(entrega) => setVentana({ tipo: "reciboEntrega", entrega })} onConteo={(conteo) => setVentana({ tipo: "llevaOfrenda", conteo })} />
 
             {!soloVentas && (<>
             {cajaVista && (
@@ -151,13 +177,15 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
                 <div><div style={etiqueta}>Entró en {nombreMes(mes.anio, mes.mes).split(" ")[0].toLowerCase()}</div><b style={{ color: C.verde, fontSize: 16 }}>+ {fm(resumen.entro)}</b></div>
                 <div style={{ textAlign: "right" }}><div style={etiqueta}>Salió</div><b style={{ color: C.rojo, fontSize: 16 }}>− {fm(resumen.salio)}</b></div>
               </div>
+              {resumen.entreCajas > 0 && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 8 }}>Además, {fm(resumen.entreCajas)} pasaron de una caja a otra: no se cuentan como que entraron ni salieron.</div>}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
               <button onClick={() => setVentana({ tipo: "movimiento", mov: "ingreso" })} style={{ ...botonAccion, background: C.verde }}><Plus size={17} /> Ingreso</button>
               <button onClick={() => setVentana({ tipo: "movimiento", mov: "gasto" })} style={{ ...botonAccion, background: C.rojo }}><Minus size={17} /> Gasto</button>
               {completo && <button onClick={() => setVentana({ tipo: "conteo", conteo: conteoAbierto || null })} style={{ ...botonAccion, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)" }}><HandCoins size={17} /> {conteoAbierto ? "Seguir conteo" : "Contar ofrenda"}</button>}
-              <button onClick={() => setVentana({ tipo: "reporte" })} style={{ ...botonAccion, background: "var(--wf-card)", color: "var(--wf-heading)", boxShadow: "0 1px 3px rgba(22,50,79,0.12)", gridColumn: completo ? "auto" : "1 / -1" }}><FileText size={17} /> Reporte</button>
+              {v2 && <button onClick={() => setVentana({ tipo: "entregarDinero" })} style={{ ...botonAccion, background: C.azul }}><Banknote size={17} /> Entregar dinero</button>}
+              <button onClick={() => setVentana({ tipo: "reporte" })} style={{ ...botonAccion, background: "var(--wf-card)", color: "var(--wf-heading)", boxShadow: "0 1px 3px rgba(22,50,79,0.12)", gridColumn: completo !== v2 ? "auto" : "1 / -1" }}><FileText size={17} /> Reporte</button>
             </div>
 
             <div style={card}>
@@ -176,14 +204,14 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
               )).flatMap((fila, i) => {
                 const c = cajas[i];
                 if (c.tipo === "ayuda" || !lideroCaja(c)) return [fila];
-                const elijoTesorero = !!c.ministerio_id && (completo || liderDe(c) === miId);
-                return [fila, ...(c.ministerio_id ? [(
+                const elijoTesorero = completo || (!!c.ministerio_id && liderDe(c) === miId);
+                return [fila, ...(c.ministerio_id || v2 ? [(
                   <button key={`${c.id}-t`} disabled={!elijoTesorero} onClick={() => setVentana({ tipo: "tesoreroCaja", id: c.id })} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "0 0 4px 25px", fontSize: 12, color: "var(--wf-muted)", cursor: elijoTesorero ? "pointer" : "default", fontFamily: "inherit" }}>
-                    Líder: <b style={{ color: "var(--wf-text)" }}>{nombreDe(liderDe(c)) || "sin líder"}</b> · Tesorero: <b style={{ color: "var(--wf-text)" }}>{nombreDe(c.tesorero_id) || "no hay"}</b>{elijoTesorero && <> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>Elegir</span></>}
+                    {c.ministerio_id && <>Líder: <b style={{ color: "var(--wf-text)" }}>{nombreDe(liderDe(c)) || "sin líder"}</b> · </>}{c.tipo === "general" ? "Tesorero de la iglesia" : "Tesorero"}: <b style={{ color: "var(--wf-text)" }}>{nombreDe(c.tesorero_id) || "no hay"}</b>{elijoTesorero && <> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>Elegir</span></>}
                   </button>
                 )] : []), (
                   <button key={`${c.id}-v`} onClick={() => setVentana({ tipo: "vendedores", id: c.id })} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: "0 0 10px 25px", fontSize: 12, color: "var(--wf-muted)", cursor: "pointer", fontFamily: "inherit" }}>
-                    Pueden crear ventas: <b style={{ color: "var(--wf-text)" }}>{nombresDe(c.vendedores) || "solo el líder"}</b> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>Elegir</span>
+                    Pueden crear ventas: <b style={{ color: "var(--wf-text)" }}>{nombresDe(c.vendedores) || (c.ministerio_id ? "solo el líder" : "nadie más")}</b> · <span style={{ color: "var(--wf-brand-accent)", fontWeight: 700 }}>Elegir</span>
                   </button>
                 )];
               })}
@@ -193,7 +221,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
 
             {!ventas.sinVentas && (completo || misCajas.length > 0 || cajasCrear.length > 0 || ventas.ventas.length > 0) && (
               <TarjetaVentas datos={ventas} cajas={cajas} moneda={moneda} diezmo={diezmo} puedoCrear={cajasCrear.length > 0}
-                onAbrir={(v) => setVentana({ tipo: "venta", id: v.id })} onNueva={() => setVentana({ tipo: "nuevaVenta" })} />
+                onAbrir={verVenta} onNueva={() => setVentana({ tipo: "nuevaVenta" })} onDiezmo={completo ? () => setVentana({ tipo: "diezmo" }) : null} />
             )}
 
             {!soloVentas && (<>
@@ -240,11 +268,12 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       </div>
 
       {ventana?.tipo === "movimiento" && datos && (
-        <VentanaMovimiento tipoInicial={ventana.mov} cajas={misCajas} movimientos={datos.movimientos} moneda={moneda} iglesiaId={iglesiaId} miId={miId}
-          onCerrar={() => setVentana(null)} onGuardado={() => { setVentana(null); recargar(); }} />
+        <VentanaMovimiento tipoInicial={ventana.mov} cajaInicial={ventana.cajaId || cajaVer} conFirma={ventana.conFirma} cajas={misCajas} movimientos={datos.movimientos} completo={completo} fin={fin}
+          onCerrar={cerrarVentana} onGuardado={(entrega) => { if (entrega) conRecibo(entrega); else { cerrarVentana(); recargar(); } }} />
       )}
       {ventana?.tipo === "detalle" && (
-        <VentanaDetalle mov={ventana.mov} caja={(datos?.cajas || []).find((c) => c.id === ventana.mov.caja_id)} nombreCaja={nombreCaja} conteo={(datos?.conteos || []).find((c) => c.id === ventana.mov.conteo_id)} entrega={ventas.entregas.find((e) => e.movimiento_id === ventana.mov.id)}
+        <VentanaDetalle mov={ventana.mov} caja={(datos?.cajas || []).find((c) => c.id === ventana.mov.caja_id)} nombreCaja={nombreCaja} conteo={(datos?.conteos || []).find((c) => c.id === ventana.mov.conteo_id)} entrega={ventas.entregas.find((e) => e.movimiento_id === ventana.mov.id || e.movimiento2_id === ventana.mov.id)}
+          onLleva={v2 && completo ? (conteo) => setVentana({ tipo: "llevaOfrenda", conteo }) : null}
           moneda={moneda} pdfBase={pdfBase} nombreDe={nombreDe} onCerrar={() => setVentana(null)} onAnulado={() => { setVentana(null); recargar(); }} />
       )}
       {ventana?.tipo === "conteo" && datos && (
@@ -254,7 +283,11 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       {ventana?.tipo === "conteoListo" && (
         <ModalShell title="Conteo cerrado" icon={Check} color={C.verde} onClose={() => setVentana(null)}>
           <p style={{ fontSize: 14, margin: "0 0 4px" }}>Entraron <b>{fm(ventana.conteo.total)}</b> a Ingresos.</p>
-          <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 14px" }}>Contaron {ventana.conteo.contador1} y {ventana.conteo.contador2}. Ya no se puede cambiar.</p>
+          <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 14px" }}>Contaron {ventana.conteo.contador1} y {ventana.conteo.contador2}. Ya no se puede cambiar.{ventana.conteo.lo_lleva ? <> Se llevó el dinero <b>{ventana.conteo.lo_lleva}</b>.</> : ""}</p>
+          {v2 && !ventana.conteo.lleva_en && (<>
+            <button onClick={() => setVentana({ tipo: "llevaOfrenda", conteo: ventana.conteo })} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: 12, marginBottom: 6, background: C.azul, color: "#fff" }}><Banknote size={16} /> Anotar quién se lleva el dinero</button>
+            <p style={{ fontSize: 12, color: "var(--wf-muted)", margin: "0 0 14px", lineHeight: 1.45 }}>Firma quien se lo lleva y sale en el PDF. También puedes anotarlo después.</p>
+          </>)}
           <BotonesPdf nombre={`Conteo ${ventana.conteo.fecha}.pdf`} armar={() => pdfComprobante({ ...pdfBase, conteo: ventana.conteo, caja: nombreCaja })} />
         </ModalShell>
       )}
@@ -264,6 +297,21 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       {ventana?.tipo === "nuevaVenta" && (
         <VentanaNuevaVenta cajas={cajasCrear} miembros={miembros} miId={miId} ventas={ventas.ventas}
           onCerrar={() => setVentana(null)} onCreada={(v) => { recargar(); setVentana({ tipo: "venta", id: v.id }); }} />
+      )}
+      {ventana?.tipo === "entregarDinero" && (
+        <VentanaEntregarDinero pendientes={pendientes} cajas={misCajas} cajaInicial={cajaVer} entregas={ventas.entregas} fin={fin} onEntregar={entregarVenta} onVenta={verVenta} onCerrar={cerrarVentana}
+          onAlTesorero={(caja) => setVentana({ tipo: "entregar", caja, max: Math.max(0, saldos[caja.id] || 0) })} onOtraCaja={(caja) => setVentana({ tipo: "pasarCaja", caja })}
+          onPersona={(caja) => setVentana({ tipo: "movimiento", mov: "gasto", cajaId: caja.id, conFirma: true })} />
+      )}
+      {ventana?.tipo === "entregar" && <VentanaEntregar venta={ventana.venta} caja={ventana.caja} max={ventana.max} quien={ventana.quien} diezmoFalta={ventana.diezmoFalta} fin={fin} onCerrar={cerrarVentana} onListo={conRecibo} />}
+      {ventana?.tipo === "pasarCaja" && <VentanaPasarCaja de={ventana.caja} fin={fin} onCerrar={cerrarVentana} onListo={conRecibo} />}
+      {ventana?.tipo === "reciboEntrega" && (
+        <VentanaReciboEntrega entrega={ventana.entrega} venta={ventas.ventas.find((v) => v.id === ventana.entrega.venta_id)} fin={fin} puedoAnular={puedoAnular(ventana.entrega)} onCerrar={cerrarVentana} onCambio={recargar} />
+      )}
+      {ventana?.tipo === "confirmar" && <VentanaConfirmar item={ventana.item} si={ventana.si} fin={fin} onCerrar={cerrarVentana} onListo={() => { cerrarVentana(); recargar(); }} />}
+      {ventana?.tipo === "llevaOfrenda" && <VentanaLlevaOfrenda conteo={ventana.conteo} fin={fin} onCerrar={cerrarVentana} onListo={(conteo) => { recargar(); setVentana({ tipo: "conteoListo", conteo }); }} />}
+      {ventana?.tipo === "diezmo" && (
+        <VentanaDiezmoVentas diezmo={diezmo} terminadas={v2 ? ventasTerminadasSinDiezmo(ventas, cajas).length : 0} moneda={moneda} onCerrar={cerrarVentana} onListo={() => { cerrarVentana(); recargar(); }} />
       )}
       {ventana?.tipo === "vendedores" && cajas.find((c) => c.id === ventana.id) && (
         <VentanaVendedores caja={cajas.find((c) => c.id === ventana.id)} miembros={miembros} onCerrar={() => setVentana(null)} onListo={() => { setVentana(null); recargar(); }} />
@@ -275,14 +323,13 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       {ventaAbierta && (
         <VentanaVenta venta={ventaAbierta} diezmo={diezmo} datos={ventas} iglesiaId={iglesiaId} caja={cajas.find((c) => c.id === ventaAbierta.caja_id)} miembros={miembros} moneda={moneda} pdfBase={pdfBase}
           soyLider={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id))}
-          puedoCerrar={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id)) || (ventaAbierta.creado_por === miId && vendoEn(cajas.find((c) => c.id === ventaAbierta.caja_id)))} miId={miId} onCerrar={() => setVentana(null)} onCambio={recargar} />
+          puedoCerrar={lideroCaja(cajas.find((c) => c.id === ventaAbierta.caja_id)) || (ventaAbierta.creado_por === miId && vendoEn(cajas.find((c) => c.id === ventaAbierta.caja_id)))} miId={miId} fin={fin} onCerrar={() => setVentana(null)} onCambio={recargar} />
       )}
       {ventana?.tipo === "caja" && (
         <VentanaCaja grupos={grupos} cajas={cajas} onCerrar={() => setVentana(null)} onCreada={() => { setVentana(null); recargar(); }} />
       )}
       {ventana?.tipo === "ajustes" && (
-        <VentanaAjustes estado={estado} miembros={miembros} acceso={datos?.acceso || []} moneda={moneda} diezmo={diezmo}
-          onDiezmo={async (modo, pct) => { await ponerDiezmo(modo, pct); setDiezmo({ modo, pct: Number(pct) }); }}
+        <VentanaAjustes estado={estado} miembros={miembros} acceso={datos?.acceso || []} moneda={moneda} diezmo={diezmo} onDiezmo={() => setVentana({ tipo: "diezmo" })}
           onMoneda={async (m) => { await cambiarMoneda(m); setMoneda(m); }} onCambioAcceso={recargar} onCerrar={() => setVentana(null)} />
       )}
     </div>
@@ -295,13 +342,13 @@ const flechaMes = { background: "none", border: "none", color: "inherit", cursor
 const botonAccion = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, border: "none", borderRadius: 14, padding: "13px 10px", fontSize: 14, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: "inherit" };
 const filaLista = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: "1px solid var(--wf-divider)", fontSize: 14 };
 const sub = { display: "block", color: "var(--wf-muted)", fontSize: 11.5, marginTop: 1 };
-const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const fechaCorta = (iso) => { const [, m, d] = (iso || "").split("-").map(Number); return m ? `${d} ${MESES_CORTOS[m - 1]}` : iso; };
 
 // ---------- Anotar ingreso o gasto ----------
-function VentanaMovimiento({ tipoInicial, cajas, movimientos, moneda, iglesiaId, miId, onCerrar, onGuardado }) {
+// conFirma: el dinero se le da a una persona y ella firma (queda también un recibo de entrega con las dos firmas).
+function VentanaMovimiento({ tipoInicial, cajaInicial = null, conFirma = false, cajas, movimientos, completo, fin, onCerrar, onGuardado }) {
+  const { moneda, iglesiaId, miId, v2 } = fin;
   const [tipo, setTipo] = useState(tipoInicial || "ingreso");
-  const [cajaId, setCajaId] = useState(cajas.find((c) => c.tipo === "general")?.id || cajas[0]?.id);
+  const [cajaId, setCajaId] = useState((cajas.find((c) => c.id === cajaInicial) || cajas.find((c) => c.tipo === "general") || cajas[0])?.id);
   const caja = cajas.find((c) => c.id === cajaId);
   const [monto, setMonto] = useState("");
   const [categoria, setCategoria] = useState("");
@@ -311,23 +358,36 @@ function VentanaMovimiento({ tipoInicial, cajas, movimientos, moneda, iglesiaId,
   const [archivo, setArchivo] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
-  const fotoRef = useRef(null);
+  const [pideFirma, setPideFirma] = useState(!!conFirma);
+  const [para, setPara] = useState({ id: null, nombre: "" });
+  const yo = fin.miembros.find((m) => m.id === miId)?.nombre || "";
+  const f = useFirmas(yo, para.nombre);
+  const aPersona = tipo === "gasto" && v2 && pideFirma;
   const opciones = [...categoriasPara(tipo, caja), ...categoriasUsadas(movimientos, tipo)];
   const valor = leerMonto(monto);
+  const hay = fin.saldos[cajaId] || 0;
+  // El líder o tesorero de una caja sube la foto a la carpeta de su caja (la base lo permite desde el SQL del 2026-12-23).
+  const conFoto = completo || v2;
 
   const guardar = async () => {
     if (!valor) { setError("Escribe el monto"); return; }
     if (!categoria.trim()) { setError("Elige para qué es"); return; }
+    if (aPersona && !para.nombre.trim()) { setError("Escribe a quién se lo das"); return; }
+    if (aPersona && faltaFirma(f)) { setError(faltaFirma(f)); return; }
     setGuardando(true); setError(null);
     try {
-      const recibo_path = archivo ? await subirRecibo(iglesiaId, await achicarFoto(archivo)) : null;
+      const recibo_path = archivo ? await subirRecibo(iglesiaId, await achicarFoto(archivo), { cajaId: completo ? null : cajaId }) : null;
+      if (aPersona) {
+        onGuardado(await darDinero({ cajaId, monto: valor, categoria: categoria.trim(), para: para.nombre.trim(), firma: f.firmaEntrega, firma2: f.firmaRecibe, nota: nota.trim(), fecha, reciboPath: recibo_path }));
+        return;
+      }
       await guardarMovimiento({ caja_id: cajaId, tipo, monto: valor, categoria: categoria.trim(), fecha, nota: nota.trim(), recibo_path, creado_por: miId });
       onGuardado();
     } catch (e) { setError(e.message); setGuardando(false); }
   };
 
   return (
-    <ModalShell title={tipo === "ingreso" ? "Anotar ingreso" : "Anotar gasto"} icon={tipo === "ingreso" ? Plus : Minus} color={tipo === "ingreso" ? C.verde : C.rojo} onClose={onCerrar}>
+    <ModalShell title={tipo === "ingreso" ? "Anotar ingreso" : aPersona ? "Darle dinero a una persona" : "Anotar gasto"} icon={tipo === "ingreso" ? Plus : Minus} color={tipo === "ingreso" ? C.verde : C.rojo} onClose={onCerrar}>
       <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
         <button onClick={() => { setTipo("ingreso"); setCategoria(""); }} style={pill(tipo === "ingreso")}>Entró dinero</button>
         <button onClick={() => { setTipo("gasto"); setCategoria(""); }} style={pill(tipo === "gasto")}>Salió dinero</button>
@@ -337,8 +397,9 @@ function VentanaMovimiento({ tipoInicial, cajas, movimientos, moneda, iglesiaId,
         <span style={{ fontSize: 20, fontWeight: 700, color: "var(--wf-muted)" }}>{moneda}</span>
         <input inputMode="decimal" autoFocus value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0.00" aria-label="Monto" style={{ ...inputStyle, fontSize: 22, fontWeight: 700, padding: "10px 12px" }} />
       </div>
+      {tipo === "gasto" && valor > hay + 0.001 && <div style={{ fontSize: 12.5, color: C.rojo, marginTop: 6, lineHeight: 1.45 }}>En {caja?.nombre} hay {formatoMonto(hay, moneda)}. ¿Falta anotar algo que entró? Puedes guardarlo igual.</div>}
       {cajas.length > 1 && (<>
-        <label style={lbl}>¿De qué caja?</label>
+        <label style={lbl}>{tipo === "ingreso" ? "¿A qué caja?" : "¿De qué caja?"}</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{cajas.map((c) => <button key={c.id} onClick={() => { setCajaId(c.id); setCategoria(""); }} style={pill(c.id === cajaId)}>{c.nombre}</button>)}</div>
       </>)}
       <label style={lbl}>¿Para qué es?</label>
@@ -351,11 +412,21 @@ function VentanaMovimiento({ tipoInicial, cajas, movimientos, moneda, iglesiaId,
       <input type="date" value={fecha} max={hoyIso()} onChange={(e) => setFecha(e.target.value || hoyIso())} style={inputStyle} />
       <label style={lbl}>Nota (opcional)</label>
       <input value={nota} onChange={(e) => setNota(e.target.value.slice(0, 300))} placeholder={tipo === "gasto" ? "Ej.: Recibo de luz de noviembre" : "Ej.: Donación de la familia Pérez"} style={inputStyle} />
-      <label style={lbl}>Foto del recibo (opcional)</label>
-      <input ref={fotoRef} type="file" accept="image/*,application/pdf" capture="environment" style={{ display: "none" }} onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
-      <button onClick={() => fotoRef.current?.click()} style={{ ...addBtnStyle, justifyContent: "center", border: "2px dashed var(--wf-border)", boxShadow: "none", padding: 14 }}>
-        {archivo ? <><Paperclip size={15} /> {archivo.name.slice(0, 30)}</> : <><Camera size={15} /> Tomar foto o subir</>}
-      </button>
+      {conFoto && (<>
+        <label style={lbl}>Foto del recibo (opcional)</label>
+        <SubirFoto archivo={archivo} onCambiar={setArchivo} />
+      </>)}
+      {tipo === "gasto" && v2 && (
+        <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5, marginTop: 14, cursor: "pointer" }}>
+          <input type="checkbox" checked={pideFirma} onChange={(e) => setPideFirma(e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0 }} />
+          <span>Se le da a una persona y firma que lo recibió<small style={sub}>Una ayuda, un pago o dinero para una compra</small></span>
+        </label>
+      )}
+      {aPersona && (<>
+        <label style={lbl}>¿A quién se lo das?</label>
+        <ElegirPersona miembros={fin.miembros} miId={miId} valor={para} onCambiar={setPara} etiquetaAria="A quién se lo das" />
+        <FirmasDeEntrega f={f} />
+      </>)}
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 10 }}>{error}</div>}
       <button onClick={guardar} disabled={guardando} style={{ ...primaryBtn, marginTop: 14, padding: 12, fontSize: 14, opacity: guardando ? 0.6 : 1 }}>
         {guardando ? "Guardando…" : `Guardar ${tipo === "ingreso" ? "ingreso" : "gasto"}${valor ? ` de ${formatoMonto(valor, moneda)}` : ""}`}
@@ -366,14 +437,15 @@ function VentanaMovimiento({ tipoInicial, cajas, movimientos, moneda, iglesiaId,
 const lbl = { display: "block", fontSize: 12, color: "var(--wf-muted)", margin: "12px 0 5px", fontWeight: 600 };
 
 // ---------- Ver un movimiento: comprobante, recibo, anular ----------
-function VentanaDetalle({ mov, caja, nombreCaja, conteo, entrega, moneda, pdfBase, nombreDe, onCerrar, onAnulado }) {
+function VentanaDetalle({ mov, caja, nombreCaja, conteo, entrega, moneda, pdfBase, nombreDe, onLleva = null, onCerrar, onAnulado }) {
   const [foto, setFoto] = useState(null);
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState(null);
   useEffect(() => { if (mov.recibo_path) urlRecibo(mov.recibo_path).then(setFoto).catch(() => setFoto(null)); }, [mov.recibo_path]);
   const ingreso = mov.tipo === "ingreso";
-  const filas = [["Fecha", fechaLarga(mov.fecha)], ["Caja", caja?.nombre], ["Para qué", mov.categoria], ["Nota", mov.nota], ["Anotó", nombreDe(mov.creado_por)], ["Comprobante", `No. ${mov.numero}`]];
+  const filas = [["Fecha", fechaLarga(mov.fecha)], ["Caja", caja?.nombre], ["Para qué", mov.categoria], ["Nota", mov.nota],
+    ["Entregó", entrega?.de_nombre], ["Recibió", entrega?.para_nombre], ["Se llevó el dinero", conteo?.lo_lleva], ["Anotó", nombreDe(mov.creado_por)], ["Comprobante", `No. ${mov.numero}`]];
   const anular = async () => {
     if (!motivo.trim()) { setError("Escribe por qué se anula"); return; }
     try { await anularMovimiento(mov.id, motivo.trim()); onAnulado(); } catch (e) { setError(e.message); }
@@ -396,10 +468,11 @@ function VentanaDetalle({ mov, caja, nombreCaja, conteo, entrega, moneda, pdfBas
         <BotonesPdf nombre={conteo ? `Conteo ${conteo.fecha}.pdf` : `Comprobante ${mov.numero}.pdf`}
           armar={() => (conteo ? pdfComprobante({ ...pdfBase, conteo, caja: nombreCaja }) : pdfComprobante({ ...pdfBase, movimiento: mov, caja, anotadoPor: nombreDe(mov.creado_por), entrega }))} />
       </div>
+      {onLleva && conteo?.estado === "cerrado" && !conteo.lleva_en && <button onClick={() => onLleva(conteo)} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8 }}><Banknote size={15} /> Anotar quién se llevó el dinero</button>}
       {!mov.anulado_en && !mov.conteo_id && (!anulando
         ? <button onClick={() => setAnulando(true)} style={{ ...addBtnStyle, justifyContent: "center", marginTop: 8, color: C.rojo }}><Ban size={15} /> Anular (se anotó mal)</button>
         : <div style={{ marginTop: 12 }}>
-            <label style={lbl}>¿Por qué se anula? Queda anotado quién y cuándo.</label>
+            <label style={lbl}>¿Por qué se anula? Queda anotado quién y cuándo.{entrega ? ` Se anula el recibo No. ${entrega.numero} completo.` : ""}</label>
             <input value={motivo} onChange={(e) => setMotivo(e.target.value.slice(0, 200))} placeholder="Ej.: El monto era Q 640, no Q 460" style={inputStyle} autoFocus />
             <button onClick={anular} style={{ ...primaryBtn, background: C.rojo, marginTop: 8 }}>Anular este movimiento</button>
           </div>)}
@@ -548,12 +621,9 @@ function VentanaReporte({ movimientos, cajas, moneda, pdfBase, mesInicial, cajaI
   );
 }
 
-// ---------- Quién ve las finanzas y moneda ----------
+// ---------- Ajustes de Finanzas: quién las ve, moneda y diezmo de las ventas ----------
 function VentanaAjustes({ estado, miembros, acceso, moneda, diezmo, onDiezmo, onMoneda, onCambioAcceso, onCerrar }) {
   const [m, setM] = useState(moneda);
-  const [modoDiezmo, setModoDiezmo] = useState(diezmo?.modo || "no");
-  const [pct, setPct] = useState(String(diezmo?.pct || 10));
-  const [diezmoGuardado, setDiezmoGuardado] = useState(false);
   const [error, setError] = useState(null);
   const [trabajando, setTrabajando] = useState(null);
   const cambiar = async (id, dar) => {
@@ -562,8 +632,15 @@ function VentanaAjustes({ estado, miembros, acceso, moneda, diezmo, onDiezmo, on
     setTrabajando(null);
   };
   return (
-    <ModalShell title="Quién ve las finanzas" icon={Lock} color={C.azul} onClose={onCerrar}>
-      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 10px", lineHeight: 1.5 }}>Solo las personas marcadas ven y anotan las finanzas. Los demás, aunque sean administradores, no ven nada.</p>
+    <ModalShell title="Ajustes de Finanzas" icon={Settings} color={C.azul} onClose={onCerrar}>
+      {/* El diezmo va primero y con su propia ventana (Eldin, 2026-12-23): estaba hasta abajo y no se encontraba. */}
+      <div style={etiqueta}>Diezmo de las ventas</div>
+      <div style={{ ...filaLista, borderBottom: "none" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}><Church size={17} color={diezmo?.modo === "no" ? "var(--wf-muted)" : C.verde} />{diezmo?.modo === "no" ? "Desactivado" : textoModoDiezmo(diezmo)}</span>
+        <button onClick={onDiezmo} style={pill(diezmo?.modo === "no")}>{diezmo?.modo === "no" ? "Activar" : "Cambiar"}</button>
+      </div>
+      <div style={{ ...etiqueta, marginTop: 14 }}><Lock size={11} style={{ verticalAlign: -1 }} /> Quién ve las finanzas</div>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "6px 0 10px", lineHeight: 1.5 }}>Solo las personas marcadas ven y anotan las finanzas. Los demás, aunque sean administradores, no ven nada.</p>
       <div style={{ maxHeight: 300, overflowY: "auto" }}>
         {miembros.map((u) => {
           const esFundador = u.id === estado?.fundador;
@@ -580,25 +657,11 @@ function VentanaAjustes({ estado, miembros, acceso, moneda, diezmo, onDiezmo, on
         })}
       </div>
       {!estado?.doy_acceso && <p style={{ fontSize: 12, color: "var(--wf-muted)" }}>Solo un administrador con acceso puede cambiar esto.</p>}
-      <label style={lbl}>Moneda</label>
+      <div style={{ ...etiqueta, margin: "16px 0 6px" }}>Moneda</div>
       <div style={{ display: "flex", gap: 8 }}>
         <input value={m} onChange={(e) => setM(e.target.value.slice(0, 6))} aria-label="Moneda" style={{ ...inputStyle, width: 90 }} />
         <button onClick={async () => { setError(null); try { await onMoneda(m.trim() || "Q"); } catch (e) { setError(e.message); } }} disabled={m.trim() === moneda} style={{ ...primaryBtn, width: "auto", padding: "9px 16px", opacity: m.trim() === moneda ? 0.5 : 1 }}>Guardar</button>
       </div>
-      {/* Diezmo de las ventas (Eldin, 2026-12-18): cada iglesia lo dice una vez; cada venta muestra cuánto le toca. */}
-      <label style={lbl}>Diezmo de las ventas</label>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {MODOS_DIEZMO.map(([v, t]) => <button key={v} onClick={() => { setModoDiezmo(v); setDiezmoGuardado(false); }} aria-pressed={modoDiezmo === v} style={pill(modoDiezmo === v)}>{t}</button>)}
-      </div>
-      {modoDiezmo !== "no" && (
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13 }}>
-          <input inputMode="decimal" value={pct} onChange={(e) => { setPct(e.target.value.replace(/[^0-9.]/g, "").slice(0, 5)); setDiezmoGuardado(false); }} aria-label="Porcentaje del diezmo" style={{ ...inputStyle, width: 64 }} />
-          <span>% {modoDiezmo === "vendido" ? "de lo vendido" : "de la ganancia (lo que entró menos lo gastado)"}</span>
-        </div>
-      )}
-      <button onClick={async () => { setError(null); try { await onDiezmo(modoDiezmo, Number(pct) || 10); setDiezmoGuardado(true); } catch (e) { setError(e.message); } }}
-        disabled={modoDiezmo === diezmo?.modo && Number(pct) === Number(diezmo?.pct)} style={{ ...primaryBtn, width: "auto", padding: "9px 16px", marginTop: 8, opacity: modoDiezmo === diezmo?.modo && Number(pct) === Number(diezmo?.pct) ? 0.5 : 1 }}>{diezmoGuardado ? "Guardado ✓" : "Guardar"}</button>
-      {modoDiezmo !== "no" && <p style={{ fontSize: 12, color: "var(--wf-muted)", margin: "6px 0 0", lineHeight: 1.5 }}>Cada venta muestra cuánto diezmo le toca, y quien maneja la caja del grupo lo pasa a la Caja general con firma y recibo.</p>}
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
     </ModalShell>
   );
