@@ -523,7 +523,7 @@ function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, ig
         </>)}
 
         {vista === "cerrar" && (<>
-          <GuiaEtapa>{abierta ? "Cuando terminen de vender, toca \"Cerrar la mesa\" en Vender: se cuenta el dinero y se firma." : "La mesa ya se cerró. Si sobró dinero para comprar o se le debe a alguien, devuélvelo aquí."}</GuiaEtapa>
+          <GuiaEtapa>{abierta ? "Cuando terminen de vender, se cierra la mesa: se cuenta el dinero y se firma." : "La mesa ya se cerró. Si sobró dinero para comprar o se le debe a alguien, devuélvelo aquí."}</GuiaEtapa>
           {!abierta && <div style={{ ...etiqueta }}>Lo que se vendió</div>}
           {!abierta && <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", fontSize: 14 }}><span>Total vendido</span><b style={{ color: C.verde }}>{fm(t.total)}</b></div>}
           {venta.cierre && <div style={{ fontSize: 13, padding: "8px 10px", borderRadius: 10, background: "var(--wf-hover)" }}>Dinero contado: <b>{fm(venta.cierre.hay ?? venta.cierre.contado)}</b>{sacadoAlCerrar(venta.cierre) > 0 && <> · en compras: <b>{fm(sacadoAlCerrar(venta.cierre))}</b></>}</div>}
@@ -544,7 +544,7 @@ function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, ig
         <button onClick={() => { guardarPaso(venta.id, "vender"); setPasoLocal("vender"); }} style={botonSiguiente}>Siguiente: empezar a vender →</button>
         <PistaEtapa texto="¿No compraron nada? Igual toca Siguiente." />
       </>)}
-      {enLaActual && vista === "vender" && abierta && (<>
+      {est.actual === "vender" && (vista === "vender" || vista === "cerrar") && abierta && (<>
         <button onClick={() => setPaso({ tipo: "cerrar" })} style={botonSiguiente}><Lock size={15} /> Siguiente: cerrar la mesa y contar →</button>
         <PistaEtapa texto={fin.v2 ? "Se cuenta el dinero, se firma y entra a la caja." : "Se cuenta el dinero, firman las dos y entra a la caja."} />
       </>)}
@@ -659,7 +659,7 @@ function VentanaCerrarMesa({ venta, total, caja, datos, diezmo, fin, onCerrar, o
         <FirmasDeEntrega f={f} />
       </div>
       <Pie error={error} trabajando={trabajando} texto="Cerrar y dar recibo" onClick={() => enviar(
-        () => !(m.entro > 0) ? "Escribe cuánto dinero hay" : !entrega.nombre.trim() ? "Elige quién lo entrega" : !recibe.nombre.trim() ? (v2 ? "Elige quién se queda con el dinero" : "Escribe quién recibe el dinero") : faltaFirma(f),
+        () => !(m.entro > 0) ? "Escribe cuánto dinero hay" : !entrega.nombre.trim() ? "Elige quién lo entrega" : !recibe.nombre.trim() ? (v2 ? "Elige quién se queda con el dinero" : "Elige quién recibe el dinero") : faltaFirma(f),
         cerrar, (e) => onListo(e, cierre))} />
     </ModalShell>
   );
@@ -838,7 +838,8 @@ function VentanaPedidos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase,
         <button onClick={() => avanzar("cerrar")} style={botonSiguiente}>Siguiente: ya terminamos de vender →</button>
         <PistaEtapa texto={r.porCobrar > 0 ? `${r.sinPagar.length === 1 ? "Falta 1 pedido" : `Faltan ${r.sinPagar.length} pedidos`} por cobrar. Puedes seguir igual.` : null} />
       </>)}
-      {enLaActual && vista === "cerrar" && abierta && (cierro
+      {/* "Ya terminamos de vender" se guarda en el teléfono de la encargada: desde otro también se puede cerrar aquí. */}
+      {(enLaActual || est.actual === "vender") && vista === "cerrar" && abierta && (cierro
         ? <><button onClick={cerrarLaVenta} style={botonSiguiente}><Lock size={15} /> Listo: cerrar la venta →</button>
             <PistaEtapa texto={porEntregar.length || est.devolver || est.reembolsos.length ? "Primero termina lo de arriba." : "Después solo falta entregar a tesorería."} /></>
         : <PistaEtapa texto="Cuando esté todo recogido, la líder cierra la venta." />)}

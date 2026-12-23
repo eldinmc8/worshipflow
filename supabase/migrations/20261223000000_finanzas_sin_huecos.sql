@@ -111,6 +111,33 @@ language sql stable security definer set search_path = public as $$
                     where e.venta_id = p_venta and e.anulada_en is null and e.tipo = 'tesorero'), 0))
 $$;
 
+-- Una compra que se anota con la venta ya cerrada y el dinero ya entregado no se pagó con ese dinero. Sin esto tapaba lo que
+-- llegara después: decía "por entregar 0" con dinero en la mano.
+create or replace function public.wf_gasto_tras_entregar() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_manos numeric := public.wf_venta_en_manos(new.venta_id);
+begin
+  if new.de_la_venta and v_manos < 0 and exists (select 1 from public.finanzas_ventas v where v.id = new.venta_id and v.estado = 'cerrada') then
+    update public.finanzas_entregas set de_mas = de_mas + least(new.monto, -v_manos)
+     where id = (select e.id from public.finanzas_entregas e where e.venta_id = new.venta_id and e.tipo = 'tesorero' and e.anulada_en is null order by e.numero desc limit 1);
+  end if;
+  return null;
+end $$;
+drop trigger if exists wf_gasto_tras_entregar on public.finanzas_venta_gastos;
+create trigger wf_gasto_tras_entregar after insert on public.finanzas_venta_gastos
+  for each row execute function public.wf_gasto_tras_entregar();
+
+-- Lo mismo para las ventas de antes de este cambio (no toca ningún monto): el diezmo o la devolución que se anotó cuando ya
+-- se había entregado todo fue solo de cuentas, y las compras que no salieron de ese dinero ya no se descuentan.
+update public.finanzas_entregas e set forma = 'cuentas'
+  from (select x.id, sum(x.monto) over (partition by x.venta_id order by x.numero desc) as va from public.finanzas_entregas x
+         where x.tipo in ('diezmo', 'reembolso') and x.forma = 'mano' and x.anulada_en is null) s
+ where s.id = e.id and s.va <= 0.005 - public.wf_venta_en_manos(e.venta_id);
+update public.finanzas_entregas e set de_mas = e.de_mas - public.wf_venta_en_manos(e.venta_id)
+  from (select distinct on (x.venta_id) x.id from public.finanzas_entregas x join public.finanzas_ventas v on v.id = x.venta_id
+         where x.tipo = 'tesorero' and x.anulada_en is null and v.estado = 'cerrada' order by x.venta_id, x.numero desc) u
+ where u.id = e.id and public.wf_venta_en_manos(e.venta_id) < 0 and public.wf_venta_tope(e.venta_id) >= 0;
+
 -- Diezmo que todavía falta pasar de una venta, según lo que eligió la iglesia. Igual que diezmoDeVenta.
 create or replace function public.wf_diezmo_que_falta(p_venta uuid) returns numeric
 language plpgsql stable security definer set search_path = public as $$
@@ -183,20 +210,18 @@ revoke execute on function public.wf_monto_texto(numeric), public.wf_saldo_caja(
 
 -- ---------- Volver a abrir una mesa ----------
 -- El cierre anterior (lo contado y los ingredientes) se anula solo; al cerrarla otra vez entra lo correcto una sola vez.
+-- Se anulan todos los que sigan vivos: antes de este cambio una mesa podía quedar con dos cierres.
 -- Corre después de wf_venta_mesa_protegida (orden alfabético).
 create or replace function public.wf_venta_mesa_reabrir() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare v_entrega uuid; v_motivo text := 'Se volvió a abrir la mesa';
+declare v_motivo text := 'Se volvió a abrir la mesa';
 begin
   if old.modo = 'mesa' and old.estado = 'cerrada' and new.estado = 'abierta' then
-    v_entrega := nullif(old.cierre->>'entrega_id', '')::uuid;
-    if v_entrega is not null then
-      update public.finanzas_movimientos m set anulado_en = now(), anulado_por = auth.uid(), motivo_anulacion = v_motivo
-        from public.finanzas_entregas e
-       where e.id = v_entrega and m.id in (e.movimiento_id, e.movimiento2_id) and m.anulado_en is null;
-      update public.finanzas_entregas set anulada_en = now(), anulada_por = auth.uid(), motivo_anulacion = v_motivo
-       where id = v_entrega and anulada_en is null;
-    end if;
+    update public.finanzas_movimientos m set anulado_en = now(), anulado_por = auth.uid(), motivo_anulacion = v_motivo
+      from public.finanzas_entregas e
+     where e.venta_id = old.id and e.tipo = 'mesa' and e.anulada_en is null and m.id in (e.movimiento_id, e.movimiento2_id) and m.anulado_en is null;
+    update public.finanzas_entregas set anulada_en = now(), anulada_por = auth.uid(), motivo_anulacion = v_motivo
+     where venta_id = old.id and tipo = 'mesa' and anulada_en is null;
     new.cierre := null;
   end if;
   if new.sin_diezmo is distinct from old.sin_diezmo and not public.wf_lidero_caja(old.caja_id) then

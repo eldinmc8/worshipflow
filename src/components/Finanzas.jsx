@@ -340,7 +340,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       {ventana?.tipo === "confirmar" && <VentanaConfirmar item={ventana.item} si={ventana.si} fin={fin} onCerrar={cerrarVentana} onListo={(entrega) => { if (ventana.si && entrega) conRecibo(entrega); else { cerrarVentana(); recargar(); } }} />}
       {ventana?.tipo === "llevaOfrenda" && <VentanaLlevaOfrenda conteo={ventana.conteo} fin={fin} onCerrar={cerrarVentana} onListo={(conteo) => { recargar(); setVentana({ tipo: "conteoListo", conteo }); }} />}
       {ventana?.tipo === "diezmo" && (
-        <VentanaDiezmoVentas diezmo={diezmo} terminadas={v2 ? ventasTerminadasSinDiezmo(ventas, cajas).length : 0} moneda={moneda} onCerrar={cerrarVentana} onListo={() => { cerrarVentana(); recargar(); }} />
+        <VentanaDiezmoVentas diezmo={diezmo} v2={v2} terminadas={v2 ? ventasTerminadasSinDiezmo(ventas, cajas).length : 0} moneda={moneda} onCerrar={cerrarVentana} onListo={() => { cerrarVentana(); recargar(); }} />
       )}
       {ventana?.tipo === "vendedores" && cajas.find((c) => c.id === ventana.id) && (
         <VentanaVendedores caja={cajas.find((c) => c.id === ventana.id)} miembros={miembros} onCerrar={() => setVentana(null)} onListo={() => { setVentana(null); recargar(); }} />

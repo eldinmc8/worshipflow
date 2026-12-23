@@ -20,7 +20,7 @@ const enlace = { background: "none", border: "none", padding: "8px 0 0", color: 
 
 // ---------- Activar o cambiar el diezmo de las ventas ----------
 // terminadas = cuántas ventas ya terminaron sin dar diezmo (al activarlo se pregunta si también cuentan).
-export function VentanaDiezmoVentas({ diezmo, terminadas = 0, moneda, onCerrar, onListo }) {
+export function VentanaDiezmoVentas({ diezmo, terminadas = 0, moneda, v2, onCerrar, onListo }) {
   const activo = diezmo.modo !== "no";
   const [si, setSi] = useState(true);
   const [modo, setModo] = useState(activo ? diezmo.modo : "ganancia");
@@ -49,7 +49,7 @@ export function VentanaDiezmoVentas({ diezmo, terminadas = 0, moneda, onCerrar, 
         <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "var(--wf-hover)", fontSize: 13, lineHeight: 1.55 }}>
           Ejemplo: se vendieron {fm(500)} y se gastaron {fm(200)} en compras. El diezmo es <b>{fm(((modo === "vendido" ? 500 : 300) * p) / 100)}</b>.
         </div>
-        <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "10px 0 0", lineHeight: 1.5 }}>Cada venta dice cuánto le toca. Al entregarle el dinero al tesorero se incluye con un toque y entra a la Caja general, con recibo.</p>
+        <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "10px 0 0", lineHeight: 1.5 }}>Cada venta dice cuánto le toca. {v2 ? "Al entregarle el dinero al tesorero se incluye con un toque y entra" : "Desde ahí se pasa"} a la Caja general, con recibo.</p>
         {pregunta && (<>
           <label style={lbl}>{terminadas === 1 ? "Ya hay 1 venta terminada" : `Ya hay ${terminadas} ventas terminadas`} que no dieron diezmo. ¿También cuentan?</label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
