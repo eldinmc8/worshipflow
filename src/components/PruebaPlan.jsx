@@ -78,18 +78,20 @@ export function ProbarProyeccion({ onProbar }) {
   const [oculto, setOculto] = useState(() => !!leer(CLAVE_PROBAR));
   if (!onProbar || oculto) return null;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 14, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 18, padding: "14px 16px", marginBottom: 16 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 18, padding: "14px 16px", marginBottom: 16 }}>
       <span style={{ width: 44, height: 44, borderRadius: 14, background: "#16324F", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         <MonitorPlay size={22} color="#F0B86E" />
       </span>
-      <span style={{ flex: 1, minWidth: 0 }}>
+      <span style={{ flex: "1 1 200px", minWidth: 0 }}>
         <span style={{ display: "block", fontSize: 15, fontWeight: 700, color: "var(--wf-text)" }}>¿Cómo se ve en la pantalla de tu iglesia?</span>
         <span style={{ display: "block", fontSize: 13, color: "var(--wf-muted)", marginTop: 2 }}>Abre la proyección con una canción de ejemplo y pásala con las flechas. Toma un minuto.</span>
       </span>
+      <span style={{ display: "flex", alignItems: "center", gap: 14 }}>
       <button onClick={() => { guardar(CLAVE_PROBAR); setOculto(true); onProbar(); }} style={{ flexShrink: 0, border: "none", borderRadius: 12, padding: "10px 14px", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
         Prueba la proyección ahora
       </button>
       <button onClick={() => { guardar(CLAVE_PROBAR); setOculto(true); }} aria-label="Ocultar" style={{ flexShrink: 0, border: "none", background: "transparent", color: "var(--wf-muted)", cursor: "pointer", padding: 4, display: "flex" }}><X size={18} /></button>
+      </span>
     </div>
   );
 }

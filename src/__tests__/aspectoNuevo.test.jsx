@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Aspecto nuevo (2026-12-22): mientras Eldin lo prueba está escondido; solo lo ve el equipo que lo prende.
+// Aspecto nuevo (2026-12-22): prendido para todos desde el 2026-12-23; cada equipo puede volver al anterior.
 import React from "react"; // eslint-disable-line no-unused-vars
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, cleanup, act } from "@testing-library/react";
@@ -12,7 +12,8 @@ beforeEach(() => { localStorage.clear(); document.documentElement.removeAttribut
 afterEach(() => { cleanup(); vi.useRealTimers(); delete window.wfApertura; });
 
 describe("interruptor del aspecto nuevo", () => {
-  it("sin prenderlo, la app se queda como siempre", () => {
+  it("quien eligió el anterior se queda con la app como siempre", () => {
+    ponerAspectoNuevo(false);
     iniciarAspecto();
     expect(aspectoNuevo()).toBe(false);
     expect(document.documentElement.hasAttribute("data-aspecto")).toBe(false);
@@ -29,9 +30,7 @@ describe("interruptor del aspecto nuevo", () => {
     expect(aspectoNuevo()).toBe(true);
     expect(nombreBotonIniciar()).toBe("Proyectar este culto");
   });
-  it("en un teléfono viene prendido, se puede apagar y se recuerda; en la página web no", () => {
-    const pantalla = vi.spyOn(window, "screen", "get").mockReturnValue({ width: 390, height: 844 });
-    window.matchMedia = () => ({ matches: true });
+  it("viene prendido en cualquier equipo, se puede apagar y se recuerda; en la página web no", () => {
     try {
       iniciarAspecto();
       expect(aspectoNuevo()).toBe(true);
@@ -42,7 +41,7 @@ describe("interruptor del aspecto nuevo", () => {
       window.wfEsWeb = true;
       iniciarAspecto();
       expect(aspectoNuevo()).toBe(false);
-    } finally { pantalla.mockRestore(); delete window.matchMedia; delete window.wfEsWeb; }
+    } finally { delete window.wfEsWeb; }
   });
   it("?nuevo=no lo quita", () => {
     ponerAspectoNuevo(true);

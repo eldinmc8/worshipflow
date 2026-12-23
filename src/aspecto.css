@@ -439,10 +439,14 @@
 }
 
 /* ---------- Consola de la computadora ----------
-   Los botones chicos de cada fila y miniatura salen al pasar el mouse (o con el teclado), para que se lean los nombres y
-   la letra. En pantallas táctiles, donde no hay mouse, se quedan siempre a la vista. */
+   Los botones chicos de cada fila salen al pasar el mouse, con el teclado o al tocarla, para que se lean los nombres.
+   Los de las miniaturas, con el mouse; en pantallas táctiles se quedan siempre a la vista. */
+[data-aspecto="nuevo"] .wf-consola .orden-fila:not(:hover):not(:focus-within) .orden-quitar { display: none !important; }
+/* Tableta de pie: lo que no cabe baja a otro renglón, para que "Finalizar evento" y "Final" no queden fuera. */
+@media (max-width: 960px) {
+  [data-aspecto="nuevo"] .wf-consola-barra, [data-aspecto="nuevo"] [data-tour="envivo-mando"] { flex-wrap: wrap; row-gap: 6px; }
+}
 @media (hover: hover) and (pointer: fine) {
-  [data-aspecto="nuevo"] .wf-consola .orden-fila:not(:hover):not(:focus-within) .orden-quitar { display: none !important; }
   [data-aspecto="nuevo"] .wf-rejilla-consola .thumb button { opacity: 0; transition: opacity .16s ease; }
   [data-aspecto="nuevo"] .wf-rejilla-consola .thumb:hover button, [data-aspecto="nuevo"] .wf-rejilla-consola .thumb:focus-within button { opacity: 1; }
 }
