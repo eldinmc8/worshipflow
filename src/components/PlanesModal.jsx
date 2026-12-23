@@ -43,11 +43,14 @@ export function PlanesModal({ onClose, teamName }) {
     supabase.auth.getUser?.().then(({ data }) => setCorreo(data?.user?.email || "")).catch(() => {});
     if (PAGOS_SOLO_SUPER_ADMIN) supabase.rpc?.("soy_super_admin").then(({ data }) => setSuperAdmin(!!data)).catch(() => {});
   }, []);
-  const puedePagar = pagosConfigurados() && !!plan?.soy_admin && !!plan?.iglesia_id && !plan?.tiene_suscripcion && (!PAGOS_SOLO_SUPER_ADMIN || superAdmin);
+  // Pago atrasado (2026-12-22): Paddle sigue reintentando esa suscripción, aunque la iglesia ya esté en Gratis. Se
+  // arregla en el portal; abrir otro pago crearía una segunda suscripción.
+  const pagoAtrasado = plan?.pago_estado === "past_due" && !!plan?.soy_admin;
+  const puedePagar = !pagoAtrasado && pagosConfigurados() && !!plan?.soy_admin && !!plan?.iglesia_id && !plan?.tiene_suscripcion && (!PAGOS_SOLO_SUPER_ADMIN || superAdmin);
   // Ya no se ofrece el mes gratis con tarjeta (Eldin, 2026-12-07): las iglesias nuevas reciben 14 días del plan
   // Iglesia sin tarjeta al crearse. El beneficio de lanzamiento por grupo sigue en TarjetaBeneficio.
   // Iglesia que ya paga con tarjeta: cambia de plan o administra su suscripción sin escribir por WhatsApp.
-  const conSuscripcion = !!plan?.tiene_suscripcion && !!plan?.soy_admin;
+  const conSuscripcion = !!plan?.tiene_suscripcion && !!plan?.soy_admin && !pagoAtrasado;
   const [ocupado, setOcupado] = useState(false);
   const periodoSel = anual ? "anual" : "mensual";
   const cambiarPlan = async (p) => {
@@ -101,6 +104,19 @@ export function PlanesModal({ onClose, teamName }) {
     <ModalShell title="Tu plan" icon={Crown} color="var(--wf-brand-accent)" onClose={onClose} alto>
       <div style={{ flex: 1, overflowY: "auto", margin: "0 -4px", padding: "0 4px" }}>
         <TarjetaBeneficio plan={plan} correo={correo} puedeActivar={puedePagar} teamName={teamName} />
+        {pagoAtrasado && (
+          <div role="alert" style={{ background: "var(--wf-bg)", boxShadow: "0 0 0 2px #C23B32", borderRadius: 14, padding: 14, marginBottom: 14 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#C23B32", marginBottom: 4 }}>Tu último pago no pasó</div>
+            <div style={{ fontSize: 12.5, marginBottom: 10 }}>
+              {plan.vencido
+                ? "Tu iglesia pasó a Gratis y todo sigue guardado. Arregla el pago y tu plan vuelve solo."
+                : `Tu iglesia conserva su plan hasta el ${new Date(plan.vence).toLocaleDateString()}. Si el pago no se arregla, pasa a Gratis sin borrar nada.`}
+            </div>
+            <button onClick={abrirPortal} disabled={ocupado} style={{ width: "100%", border: "none", borderRadius: 12, padding: "10px 12px", fontSize: 13, fontWeight: 700, cursor: ocupado ? "wait" : "pointer", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", opacity: ocupado ? 0.6 : 1 }}>
+              Arreglar mi pago
+            </button>
+          </div>
+        )}
         {plan && (
           <div style={{ background: "var(--wf-bg)", borderRadius: 14, padding: 14, marginBottom: 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
@@ -111,7 +127,7 @@ export function PlanesModal({ onClose, teamName }) {
             {plan.prueba_terminada && (
               <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>Terminó tu prueba de 14 días del plan Iglesia. Estás en Gratis y todo sigue guardado; elige un plan para volver a usarlo todo.</div>
             )}
-            {plan.vencido && !plan.prueba_terminada && plan.plan_contratado !== "gratis" && (
+            {plan.vencido && !pagoAtrasado && !plan.prueba_terminada && plan.plan_contratado !== "gratis" && (
               <div style={{ fontSize: 12, color: "#C23B32", marginBottom: 10 }}>Tu plan {planPorId(plan.plan_contratado).nombre} venció. Tus datos siguen guardados; renueva para volver a usar todo.</div>
             )}
             <Medidor label="Miembros" usados={plan.uso?.miembros ?? 0} limite={plan.limites?.miembros} />

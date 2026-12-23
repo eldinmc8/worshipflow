@@ -54,12 +54,13 @@ describe("cambios del plan según la suscripción", () => {
   it("cancelación programada: sigue activa pero marca que se cancela al final", () => {
     expect(cambiosPorSuscripcion(sub({ scheduled_change: { action: "cancel" } })).pago_estado).toBe("cancela_al_final");
   });
-  it("cancelada o pausada: vence en ese momento; atrasada: no cambia la fecha", () => {
+  it("cancelada o pausada: vence en ese momento; atrasada: 7 días desde el cobro", () => {
     expect(cambiosPorSuscripcion(sub({ status: "canceled", canceled_at: "2026-12-13T00:00:00Z" }))).toMatchObject({ plan_vence: "2026-12-13T00:00:00Z" });
     expect(cambiosPorSuscripcion(sub({ status: "paused", paused_at: "2026-12-01T00:00:00Z" }))).toMatchObject({ plan_vence: "2026-12-01T00:00:00Z" });
-    const atrasada = cambiosPorSuscripcion(sub({ status: "past_due" }));
+    const atrasada = cambiosPorSuscripcion(sub({ status: "past_due", current_billing_period: { starts_at: "2026-12-22T03:43:33Z", ends_at: "2027-01-22T03:43:33Z" } }));
     expect(atrasada.pago_estado).toBe("past_due");
-    expect(atrasada).not.toHaveProperty("plan_vence");
+    expect(atrasada).toMatchObject({ plan_vence: "2026-12-29T03:43:33.000Z", en_prueba: false });
+    expect(cambiosPorSuscripcion(sub({ status: "past_due", current_billing_period: null }))).not.toHaveProperty("plan_vence");
   });
   it("PADDLE_PRECIOS agrega los precios del modo real", () => {
     expect(precios('{"pri_live":{"plan":"ministerio","periodo":"anual"}}').pri_live.plan).toBe("ministerio");

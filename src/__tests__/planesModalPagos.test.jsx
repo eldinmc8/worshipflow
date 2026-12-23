@@ -37,6 +37,19 @@ describe("Tu plan con Paddle", () => {
     expect(screen.getByText("Administrar mi suscripción")).toBeTruthy();
     expect(screen.queryByText("Pagar con tarjeta")).toBeNull();
   });
+  it("pago atrasado: arreglar el pago, sin cambiar de plan ni abrir una segunda suscripción", async () => {
+    await abrir({ ...base, pago_estado: "past_due", tiene_suscripcion: true });
+    expect(screen.getByText("Arreglar mi pago")).toBeTruthy();
+    expect(screen.getByText(/conserva su plan hasta/)).toBeTruthy();
+    expect(screen.queryByText("Cambiar a este plan")).toBeNull();
+    expect(screen.queryByText("Pagar con tarjeta")).toBeNull();
+  });
+  it("pago atrasado y ya en Gratis: todavía se puede arreglar el pago", async () => {
+    await abrir({ ...base, plan: "gratis", pago_estado: "past_due", vencido: true, tiene_suscripcion: false }, "Plan Gratis");
+    await waitFor(() => expect(screen.getByText("Arreglar mi pago")).toBeTruthy());
+    expect(screen.getByText(/pasó a Gratis/)).toBeTruthy();
+    expect(screen.queryByText("Pagar con tarjeta")).toBeNull();
+  });
   it("sin suscripción (super admin en modo de prueba): pagar con tarjeta", async () => {
     await abrir({ ...base, plan: "gratis", plan_contratado: "gratis", tiene_suscripcion: false }, "Plan Gratis");
     await waitFor(() => expect(screen.getAllByText("Pagar con tarjeta").length).toBe(3));
