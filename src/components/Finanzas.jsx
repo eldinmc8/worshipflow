@@ -33,7 +33,8 @@ const GUIA_KEY = "wf_finanzas_guia_vista";
 const hoyIso = () => { const d = todayLocal(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 // embebido (Eldin, 2026-12-16): es una pestaña de la barra de abajo, no una capa encima.
-export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, miembros = [], grupos = [], miId, onCerrar, embebido = false }) {
+// avisos = cuántos avisos de dinero me han llegado (campanita): al llegar uno se vuelve a leer todo.
+export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, miembros = [], grupos = [], miId, onCerrar, embebido = false, avisos = 0 }) {
   useCerrarConAtras(!embebido, onCerrar);
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
@@ -52,7 +53,20 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const [confirmar, setConfirmar] = useState([]); // entregas que me toca confirmar
   const recargar = () => Promise.all([cargarFinanzas({ completo }), cargarVentas().catch(() => ({ ventas: [], hermanos: [], entregas: [], pedidos: [], gastos: [] })), cargarDiezmo(), v2 ? porConfirmar() : []])
     .then(([d, v, z, c]) => { setDatos(d); setVentas(v); setDiezmo(z); setConfirmar(c); }).catch((e) => setError(e.message));
-  useEffect(() => { recargar(); }, []);
+  const recargarRef = useRef(recargar);
+  recargarRef.current = recargar;
+  useEffect(() => { recargarRef.current(); }, [avisos, v2, completo]);
+  // Al volver a la app (estaba en el bolsillo) se ve lo que anotaron los demás mientras tanto.
+  useEffect(() => {
+    let desde = null;
+    const alCambiar = () => {
+      if (document.visibilityState !== "visible") { desde = Date.now(); return; }
+      if (desde && Date.now() - desde > 20000) recargarRef.current();
+      desde = null;
+    };
+    document.addEventListener("visibilitychange", alCambiar);
+    return () => document.removeEventListener("visibilitychange", alCambiar);
+  }, []);
 
   const cajas = useMemo(() => ordenarCajas(datos?.cajas), [datos]);
   const nombreCaja = useMemo(() => Object.fromEntries((datos?.cajas || []).map((c) => [c.id, c.nombre])), [datos]);
@@ -85,7 +99,10 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
   const ventaAbierta = ventana?.tipo === "venta" ? ventas.ventas.find((v) => v.id === ventana.id) : null;
 
   // ---- Entregar dinero sin huecos (Eldin, 2026-12-23; FinanzasEntregas.jsx)
-  const tesorero = estado?.tesorero_id ? { id: estado.tesorero_id, nombre: nombreDe(estado.tesorero_id) || estado.tesorero_nombre } : null;
+  // El tesorero de la iglesia es el de la Caja general; a quien no ve esa caja, la base le dice solo quién es.
+  const general = cajas.find((c) => c.tipo === "general");
+  const idTesorero = general ? general.tesorero_id : estado?.tesorero_id;
+  const tesorero = idTesorero ? { id: idTesorero, nombre: nombreDe(idTesorero) || estado?.tesorero_nombre || "" } : null;
   const fin = { v2, moneda, iglesiaId, miId, miembros, cajas, saldos, pdfBase, tesorero, liderDe };
   const pendientes = v2 ? dineroPendiente({ datos: ventas, cajas, diezmo, miembros, liderDe }) : [];
   const esperan = ventas.entregas.filter((e) => e.por_confirmar && !e.anulada_en && e.para_usuario_id !== miId);

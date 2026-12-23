@@ -33,6 +33,18 @@ const sinRepetir = (lista) => lista.filter((p) => p?.nombre).filter((p, i, l) =>
 export const vaALaIglesia = (fin, p) => !fin.tesorero || p?.id === fin.tesorero.id || p?.nombre === fin.tesorero.nombre || p?.nombre === CUENTA.nombre;
 const nombreCaja = (fin, id) => (fin.cajas || []).find((c) => c.id === id)?.nombre || "";
 
+// "De aquí sale el diezmo": va incluido en lo que se entrega y entra a la Caja general.
+export function CasillaDiezmo({ incluye, onCambiar, diezmo, falta, quedan, caja, abierta = false, fm }) {
+  return (
+    <label style={{ ...nota, display: "flex", gap: 10, alignItems: "flex-start", marginTop: 14, cursor: "pointer" }}>
+      <input type="checkbox" checked={incluye} onChange={(e) => onCambiar(e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0 }} />
+      <span>{incluye
+        ? <><b>De aquí sale el diezmo: {fm(diezmo)}.</b> Entra a la Caja general, y quedan {fm(quedan)} de {caja?.nombre || "la caja de la venta"}.</>
+        : <><b>Incluir el diezmo ({fm(falta)}).</b> {abierta ? "La venta sigue abierta: lo normal es pasarlo al terminar." : "Si no lo marcas, queda pendiente para pasarlo aparte al tesorero de la iglesia."}</>}</span>
+    </label>
+  );
+}
+
 // ---------- Entregarle el dinero al tesorero (de una venta o de una caja) ----------
 // max = lo que hay por entregar; quien = quién lo tiene; diezmoFalta = lo que la venta todavía debe a la Caja general.
 export function VentanaEntregar({ venta = null, caja, max, quien = "", diezmoFalta = 0, fin, onCerrar, onListo }) {
@@ -119,14 +131,7 @@ export function VentanaEntregar({ venta = null, caja, max, quien = "", diezmoFal
         </>)}
         {confirma && <div style={nota}>Le avisamos a <b>{recibe.nombre}</b> en la app para que confirme que lo recibió. Si dice que no, la entrega se anula y te avisamos.</div>}
 
-        {fin.v2 && venta && diezmoFalta > 0 && (
-          <label style={{ ...nota, display: "flex", gap: 10, alignItems: "flex-start", marginTop: 14, cursor: "pointer" }}>
-            <input type="checkbox" checked={incluyeDiezmo} onChange={(e) => setConDiezmo(e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0 }} />
-            <span>{incluyeDiezmo
-              ? <><b>De aquí sale el diezmo: {fm(diezmo)}.</b> Entra a la Caja general, y quedan {fm(Math.max(0, valor - diezmo))} de {caja?.nombre}.</>
-              : <><b>Incluir el diezmo ({fm(diezmoFalta)}).</b> {venta.estado === "abierta" ? "La venta sigue abierta: lo normal es pasarlo al terminar." : "Si no lo marcas, queda pendiente para pasarlo aparte al tesorero de la iglesia."}</>}</span>
-          </label>
-        )}
+        {fin.v2 && venta && diezmoFalta > 0 && <CasillaDiezmo incluye={incluyeDiezmo} onCambiar={setConDiezmo} diezmo={diezmo} falta={diezmoFalta} quedan={Math.max(0, valor - diezmo)} caja={caja} abierta={venta.estado === "abierta"} fm={fm} />}
         <Detalles valor={detalles} onCambiar={setDetalles} ejemplo="Ej.: Se entregó en un sobre cerrado" />
         <FirmasDeEntrega f={f} quienes={quienes} />
       </div>

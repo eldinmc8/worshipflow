@@ -1,4 +1,4 @@
-import { formatoMonto as formatoMontoApp, firmasDeEntrega } from "./finanzas.js";
+import { formatoMonto as formatoMontoApp, diaDe, firmasDeEntrega } from "./finanzas.js";
 import { parseIsoDateLocal, MONTH_NAMES_FULL } from "./dates.js";
 
 // PDF de Finanzas (Eldin, 2026-12-16: "reportes en PDF súper claros instantáneamente"). Se arma en el
@@ -135,6 +135,22 @@ function firmasConImagen(doc, y, lados) {
   return y + ancho / 3 + 30;
 }
 
+// Datos en dos columnas (Fecha, Caja, Detalles…). Un texto largo baja a los renglones que necesite sin encimarse.
+function filasDeDatos(doc, y, datos) {
+  const W = doc.internal.pageSize.getWidth();
+  doc.setFontSize(11);
+  datos.filter(([, v]) => v).forEach(([k, v]) => {
+    const renglones = doc.splitTextToSize(textoPdf(v), W - 190);
+    const alto = 12 + renglones.length * 14;
+    y = saltoSiHaceFalta(doc, y, alto);
+    doc.setFont("helvetica", "normal"); doc.setTextColor(...GRIS); doc.text(k, 40, y + 14);
+    doc.setTextColor(...(k === "ANULADO" ? ROJO : AZUL)); doc.text(renglones, 150, y + 14);
+    doc.setDrawColor(...LINEA); doc.line(40, y + alto - 4, W - 40, y + alto - 4);
+    y += alto;
+  });
+  return y;
+}
+
 const ladosDeEntrega = (entrega) => {
   const f = firmasDeEntrega(entrega);
   return [{ titulo: "Entregó", ...f.entrega }, { titulo: "Recibió", ...f.recibe }];
@@ -145,6 +161,11 @@ export async function pdfInforme({ iglesia, logoUrl, moneda, titulo, periodo, re
   const doc = await nuevoDoc();
   let y = await encabezado(doc, { iglesia, logoUrl, titulo: titulo || "Informe financiero", subtitulo: periodo });
   y = tarjetasTotales(doc, y, [["Saldo anterior", resumen.saldoAnterior], ["Entró", resumen.entro, VERDE], ["Salió", resumen.salio, ROJO], ["Saldo final", resumen.saldoFinal, AZUL]], moneda);
+  if (resumen.entreCajas > 0) {
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...GRIS);
+    doc.text(`Además, ${formatoMonto(resumen.entreCajas, moneda)} pasaron de una caja a otra: no se cuentan como que entraron ni salieron.`, 40, y + 2, { maxWidth: doc.internal.pageSize.getWidth() - 80 });
+    y += 18;
+  }
   y = tabla(doc, y, "Ingresos", resumen.ingresos.map((x) => [x.categoria, x.total]), moneda, { total: resumen.entro, colorTotal: VERDE });
   y = tabla(doc, y, "Gastos", resumen.gastos.map((x) => [x.categoria, x.total]), moneda, { total: resumen.salio, colorTotal: ROJO });
   if ((cajas || []).length > 1) y = tabla(doc, y, "Saldo de cada caja al final del período", cajas.map((c) => [c.nombre, resumen.porCaja[c.id] || 0]), moneda);
@@ -190,14 +211,7 @@ export async function pdfComprobante({ iglesia, logoUrl, moneda, movimiento, caj
     y = tarjetasTotales(doc, y, [[ingreso ? "Ingreso" : "Gasto", movimiento.monto, ingreso ? VERDE : ROJO]], moneda);
     const datos = [["Fecha", fechaLarga(movimiento.fecha)], ["Caja", caja?.nombre || ""], ["Categoría", movimiento.categoria || ""], ["Nota", movimiento.nota || ""], ["Anotado por", anotadoPor || ""]];
     if (movimiento.anulado_en) datos.push(["ANULADO", movimiento.motivo_anulacion || ""]);
-    doc.setFontSize(11);
-    datos.filter(([, v]) => v).forEach(([k, v]) => {
-      doc.setFont("helvetica", "normal"); doc.setTextColor(...GRIS); doc.text(k, 40, y + 14);
-      doc.setTextColor(...(k === "ANULADO" ? ROJO : AZUL)); doc.text(String(v), 150, y + 14, { maxWidth: W - 190 });
-      doc.setDrawColor(...LINEA); doc.line(40, y + 22, W - 40, y + 22);
-      y += 26;
-    });
-    y += 10;
+    y = filasDeDatos(doc, y, datos) + 10;
   }
   if (esConteo) {
     y = saltoSiHaceFalta(doc, y, 130);
@@ -209,6 +223,8 @@ export async function pdfComprobante({ iglesia, logoUrl, moneda, movimiento, caj
       doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...GRIS);
       doc.text(`Contó: ${n || ""}`, x + ancho / 2, y + ancho / 3 + 18, { align: "center" });
     });
+    // Quién se llevó la ofrenda ya contada (2026-12-23).
+    if (conteo.lo_lleva) firmasConImagen(doc, y + ancho / 3 + 30, [{ titulo: "Se llevó el dinero", nombre: conteo.lo_lleva, firma: conteo.firma3 }]);
   } else if (entrega) {
     firmasConImagen(doc, y, ladosDeEntrega(entrega));
   } else {
@@ -218,31 +234,32 @@ export async function pdfComprobante({ iglesia, logoUrl, moneda, movimiento, caj
   return doc.output("blob");
 }
 
-// Recibo de una entrega con firma: el hermano al encargado, o el encargado al tesorero.
-export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, venta, caja }) {
+// Recibo de una entrega con sus firmas (ver firmasDeEntrega). cajaDestino: a dónde entró, si pasó a otra caja.
+const TITULO_ENTREGA = {
+  tesorero: "Entrega al tesorero", mesa: "Cierre de la mesa", inversion: "Dinero para invertir", devolucion: "Devolución de lo que sobró",
+  reembolso: "Devolución de inversión", diezmo: "Diezmo de la venta", traspaso: "Paso entre cajas", salida: "Dinero entregado",
+};
+export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, venta, caja, cajaDestino = "" }) {
   const doc = await nuevoDoc();
-  const W = doc.internal.pageSize.getWidth();
-  const alTesorero = entrega.tipo === "tesorero";
   const mesa = entrega.tipo === "mesa";
-  const fecha = (entrega.creado_en || "").slice(0, 10);
-  const TITULOS = { tesorero: "Entrega al tesorero", mesa: "Cierre de la mesa", inversion: "Dinero para invertir", devolucion: "Devolución de lo que sobró", reembolso: "Devolución de inversión", diezmo: "Diezmo de la venta" };
-  let y = await encabezado(doc, { iglesia, logoUrl, titulo: TITULOS[entrega.tipo] || "Recibo", subtitulo: `No. ${entrega.numero ?? ""}` });
+  const fecha = diaDe(entrega.creado_en);
+  let y = await encabezado(doc, { iglesia, logoUrl, titulo: TITULO_ENTREGA[entrega.tipo] || "Recibo", subtitulo: `No. ${entrega.numero ?? ""}` });
   y = tarjetasTotales(doc, y, mesa && venta?.cierre
     ? [["Vendido", venta.cierre.vendido, AZUL], ["Dinero contado", venta.cierre.contado, VERDE], ...(Number(venta.cierre.gasto) ? [["Ingredientes", venta.cierre.gasto, ROJO]] : [])]
-    : [[alTesorero || entrega.tipo === "devolucion" || entrega.tipo === "reembolso" || entrega.tipo === "diezmo" ? "Entregado" : "Recibido", entrega.monto, VERDE]], moneda);
+    : [[entrega.tipo === "hermano" || entrega.tipo === "inversion" || mesa ? "Recibido" : "Entregado", entrega.monto, VERDE]], moneda);
   if (mesa) {
     const lineas = (venta?.productos || []).map((p) => [`${p.nombre} × ${Number(venta.vendido?.[p.id]) || 0}`, (Number(venta.vendido?.[p.id]) || 0) * Number(p.precio)]).filter((l) => l[1] > 0);
     if (lineas.length) y = tabla(doc, y, "Lo que se vendió", lineas, moneda);
   }
-  const datos = [["Fecha", fecha ? fechaLarga(fecha) : ""], [mesa ? "Cobró" : "Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""], ...(entrega.tipo === "diezmo" ? [["Pasó a", "Caja general"]] : []), ["Detalles", entrega.nota || ""]];
-  if (entrega.anulada_en) datos.push(["ANULADO", entrega.motivo_anulacion || ""]);
-  doc.setFontSize(11);
-  datos.filter(([, v]) => v).forEach(([k, v]) => {
-    doc.setFont("helvetica", "normal"); doc.setTextColor(...GRIS); doc.text(k, 40, y + 14);
-    doc.setTextColor(...(k === "ANULADO" ? ROJO : AZUL)); doc.text(String(v), 150, y + 14, { maxWidth: W - 190 });
-    doc.setDrawColor(...LINEA); doc.line(40, y + 22, W - 40, y + 22);
-    y += 26;
-  });
+  const datos = [
+    ["Fecha", fecha ? fechaLarga(fecha) : ""], [mesa ? "Cobró" : "Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""],
+    ["Pasó a", entrega.tipo === "diezmo" ? "Caja general" : cajaDestino],
+    ["Cómo", entrega.forma === "banco" ? "Depósito o transferencia" : entrega.forma === "cuentas" ? "Ya lo tenía el tesorero: solo cambió de caja" : ""],
+    ["Diezmo", Number(entrega.diezmo) > 0 ? `${formatoMonto(entrega.diezmo, moneda)} de esta entrega pasaron a la Caja general` : ""],
+    ["Por confirmar", entrega.por_confirmar && !entrega.anulada_en ? `Falta que ${entrega.para_nombre} confirme que lo recibió` : ""],
+    ["Detalles", entrega.nota || ""], ["ANULADO", entrega.anulada_en ? entrega.motivo_anulacion || "Sí" : ""],
+  ];
+  y = filasDeDatos(doc, y, datos);
   firmasConImagen(doc, y, ladosDeEntrega(entrega));
   pie(doc);
   return doc.output("blob");
