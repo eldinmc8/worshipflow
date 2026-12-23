@@ -8,8 +8,14 @@
 // Planes: los que tienen `gratis: true` los usa cualquier iglesia; los demás piden el plan Ministerio o
 // mayor (FUNCIONES_PLAN.galeria_disenos en lib/planes.js).
 import { nuevaDiapositiva, nuevaCapaTexto as T, nuevaCapaIcono as I, nuevaCapaForma as F, degradado } from "./diapositivas.js";
+import { urlFondo } from "./fondosDiseno.js";
 
 const conFondo = (fondo, capas) => ({ ...nuevaDiapositiva(fondo), capas });
+// Plantillas modernas: fondo dibujado para WorshipFlow (lib/fondosDiseno.js) y letra limpia, sin sombra.
+const foto = (clave, color, capas) => conFondo({ tipo: "imagen", url: urlFondo(clave), color }, capas);
+const M = (texto, props) => T({ texto, fuente: "intertight", negrita: false, alinear: "left", sombra: 0, x: 7, w: 60, ...props });
+const TITULO = { fuente: "instrument", interlineado: 0.95 };
+const AVISO = { tamano: 34, negrita: true, espaciado: 0.24, h: 6 };
 const grad = (color, color2, angulo = 150) => ({ tipo: "degradado", color, color2, angulo, url: "", ajuste: "cover" });
 
 export const CATEGORIAS_DISENOS = [
@@ -168,6 +174,115 @@ export const GALERIA_DISENOS = [
       I("manos", { x: 45, y: 16, w: 10, h: 17.8, color: "#FFFFFF" }),
       T({ texto: "Oremos", fuente: "greatvibes", tamano: 220, y: 36, h: 26, negrita: false }),
       T({ texto: "Por nombre · por nombre · por nombre", tamano: 48, y: 66, h: 9, negrita: false, color: "#D9F2F0" }),
+    ]),
+  },
+  // Estilo moderno (2026-12-23, Eldin: "algo más profesional y moderno"): solo se cambian la fecha y la hora.
+  {
+    clave: "que-bueno", categoria: "anuncios", nombre: "Qué bueno que viniste",
+    crear: () => foto("colores-marca", "#16324F", [
+      M("Qué bueno\nque viniste", { tamano: 210, negrita: true, espaciado: -0.045, interlineado: 0.95, y: 21, w: 70, h: 40 }),
+      M("¿Primera vez aquí? Queremos conocerte.", { tamano: 48, y: 67, h: 9 }),
+    ]),
+  },
+  {
+    clave: "santa-cena", categoria: "anuncios", nombre: "Santa Cena",
+    crear: () => foto("trigo-vino", "#1C0A10", [
+      M("Santa", { ...TITULO, tamano: 290, color: "#F7E9D8", y: 18, h: 26 }),
+      M("Cena", { ...TITULO, cursiva: true, tamano: 290, color: "#F7E9D8", y: 42, h: 26 }),
+      M("Este domingo · 10:00 a. m.", { tamano: 46, color: "#E9CFB4", y: 73, h: 9 }),
+    ]),
+  },
+  {
+    clave: "bautismos", categoria: "anuncios", nombre: "Bautismos",
+    crear: () => foto("agua", "#0A4A6B", [
+      M("Bautismos", { ...TITULO, alinear: "center", tamano: 284, x: 5, w: 90, y: 26, h: 30 }),
+      M("¿Quieres dar este paso? Habla con tu pastor", { alinear: "center", tamano: 48, x: 10, w: 80, y: 58, h: 9 }),
+      M("DOMINGO 15 · 4:00 P. M.", { ...AVISO, alinear: "center", x: 10, w: 80, y: 82 }),
+    ]),
+  },
+  {
+    clave: "anuncio-jovenes", categoria: "anuncios", nombre: "Noche de jóvenes",
+    crear: () => foto("escenario", "#0B0716", [
+      M("NOCHE DE\nJÓVENES", { fuente: "anton", alinear: "center", tamano: 280, interlineado: 1.15, x: 5, w: 90, y: 8, h: 61 }),
+      M("VIERNES  —  7:00 P. M.", { ...AVISO, alinear: "center", tamano: 42, espaciado: 0.14, x: 10, w: 80, y: 70, h: 7 }),
+    ]),
+  },
+  {
+    clave: "reunion-mujeres", categoria: "anuncios", nombre: "Reunión de mujeres",
+    crear: () => foto("arco-hojas", "#F3E7DD", [
+      M("DESAYUNO DE MUJERES", { ...AVISO, tamano: 32, color: "#8A5346", y: 19, w: 52 }),
+      M("Juntas\nflorecemos", { ...TITULO, tamano: 200, color: "#3C2320", y: 27, w: 52, h: 37 }),
+      M("Sábado 14 · 9:00 a. m.", { tamano: 46, color: "#3C2320", y: 71, w: 52, h: 9 }),
+    ]),
+  },
+  {
+    clave: "escuela-ninos", categoria: "anuncios", nombre: "Escuela bíblica de niños",
+    crear: () => foto("figuras-ninos", "#FBF4E8", [
+      M("PARA NIÑOS DE 4 A 11", { ...AVISO, tamano: 32, color: "#C4560F", y: 19, w: 48 }),
+      M("Escuela\nbíblica", { tamano: 200, negrita: true, espaciado: -0.045, interlineado: 0.95, color: "#16324F", y: 27, w: 48, h: 38 }),
+      M("Lunes a viernes · 9:00 a. m.", { tamano: 44, color: "#16324F", y: 71, w: 48, h: 9 }),
+    ]),
+  },
+  {
+    clave: "campamento", categoria: "anuncios", nombre: "Campamento",
+    crear: () => foto("montanas-noche", "#1E5070", [
+      M("CAMPAMENTO", { ...AVISO, y: 12 }),
+      M("Lejos del ruido", { ...TITULO, tamano: 208, y: 17, w: 80, h: 21 }),
+      M("Del 10 al 12 · Inscríbete hoy", { tamano: 46, y: 40, h: 8 }),
+    ]),
+  },
+  {
+    clave: "cumpleanos-mes", categoria: "anuncios", nombre: "Cumpleaños del mes",
+    crear: () => foto("celebracion", "#2B0F2C", [
+      M("CUMPLEAÑOS DEL MES", { ...AVISO, tamano: 32, color: "#FFD98A", y: 15 }),
+      M("Un año más\nde su gracia", { ...TITULO, cursiva: true, tamano: 190, y: 22, w: 66, h: 36 }),
+      M("Nombre · día 3\nNombre · día 12\nNombre · día 25", { tamano: 48, interlineado: 1.45, y: 62, h: 24 }),
+    ]),
+  },
+  {
+    clave: "navidad", categoria: "anuncios", nombre: "Culto de Navidad",
+    crear: () => foto("noche-navidad", "#0B1832", [
+      M("Noche de paz", { ...TITULO, alinear: "center", tamano: 232, x: 5, w: 90, y: 44, h: 25 }),
+      M("CULTO DE NAVIDAD", { ...AVISO, alinear: "center", x: 10, w: 80, y: 70 }),
+      M("24 de diciembre · 7:00 p. m.", { alinear: "center", tamano: 46, x: 10, w: 80, y: 77, h: 9 }),
+    ]),
+  },
+  {
+    clave: "resurreccion", categoria: "anuncios", nombre: "Domingo de Resurrección",
+    crear: () => foto("amanecer-cruz", "#6B2D3E", [
+      M("Él vive", { ...TITULO, cursiva: true, tamano: 270, interlineado: 1.1, y: 11, h: 31 }),
+      M("DOMINGO DE RESURRECCIÓN", { ...AVISO, y: 45 }),
+      M("10:00 a. m.", { tamano: 46, y: 52, h: 8 }),
+    ]),
+  },
+  {
+    clave: "reunion-oracion", categoria: "anuncios", nombre: "Reunión de oración",
+    crear: () => foto("luz-oracion", "#0E1116", [
+      M("OREMOS\nJUNTOS", { fuente: "anton", tamano: 244, interlineado: 1.08, y: 17, w: 50, h: 50 }),
+      M("Miércoles · 7:00 p. m.", { tamano: 46, y: 71, w: 45, h: 9 }),
+    ]),
+  },
+  {
+    clave: "grupos-casa", categoria: "anuncios", nombre: "Grupos en casa",
+    crear: () => foto("casas-noche", "#12203D", [
+      M("GRUPOS EN CASA", { ...AVISO, y: 12 }),
+      M("Hay lugar para ti", { ...TITULO, tamano: 208, y: 17, w: 86, h: 21 }),
+      M("Todos los jueves · Pregunta cuál te queda cerca", { tamano: 46, y: 40, w: 80, h: 8 }),
+    ]),
+  },
+  {
+    clave: "donacion-viveres", categoria: "anuncios", nombre: "Colecta de víveres",
+    crear: () => foto("naranja", "#D96A1A", [
+      M("COLECTA DE VÍVERES", { ...AVISO, y: 16 }),
+      M("Que a nadie\nle falte el pan", { tamano: 180, negrita: true, espaciado: -0.045, interlineado: 0.98, y: 24, w: 86, h: 36 }),
+      M("Trae arroz, frijol, aceite o enlatados.\nHasta el domingo 30, en la entrada.", { tamano: 46, interlineado: 1.35, y: 66, w: 70, h: 15 }),
+    ]),
+  },
+  {
+    clave: "celular-silencio", categoria: "anuncios", nombre: "Celular en silencio",
+    crear: () => foto("luna-celular", "#0B0D14", [
+      M("Un momento\nsin ruido", { ...TITULO, tamano: 220, y: 21, w: 58, h: 40 }),
+      M("Por favor, pon tu celular en silencio.", { tamano: 46, y: 67, w: 56, h: 9 }),
     ]),
   },
 ];
