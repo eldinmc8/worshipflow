@@ -3254,7 +3254,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           index.css) — así el navy del header llega hasta el borde físico de la pantalla, detrás del
           notch/la muesca, en vez de dejar una franja sin pintar ahí (que en modo oscuro de iOS se veía
           negra en vez de fundirse con la app). */}
-      <div ref={cabezaRef} className="wf-cabeza" style={{ background: "var(--wf-brand-primary)", padding: isCompact ? "calc(11px + env(safe-area-inset-top)) 16px 15px" : "calc(16px + env(safe-area-inset-top)) 20px 26px", borderRadius: isCompact ? "0 0 24px 24px" : "0 0 28px 28px", position: "relative", overflow: "hidden", display: editandoCancion ? "none" : undefined }}>
+      <div ref={cabezaRef} className="wf-cabeza" style={{ background: "var(--wf-brand-primary)", padding: isCompact ? "calc(11px + env(safe-area-inset-top)) 16px 15px" : "calc(16px + env(safe-area-inset-top)) 20px 26px", borderRadius: isCompact ? "0 0 24px 24px" : "0 0 28px 28px", position: "relative", overflow: "hidden", display: editandoCancion || (nuevo && navFlotante) ? "none" : undefined }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, position: "relative", zIndex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
             {/* Fondo blanco detrás del logo (el ícono ya trae su propio fondo blanco, pero el círculo
@@ -3762,7 +3762,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
 
       {tab === "envivo" && liveEvent && (
         <div style={{ width: "100%", flex: 1, minHeight: 0, display: "flex" }}>
-          <MultimediaControl
+          <MultimediaControl onNotificaciones={() => setShowNotifications(true)} sinLeer={unreadCount}
             key={liveEvent.id || "libre"} eventoId={liveEvent.id || null}
             myIglesiaId={myIglesiaId} palabrasPorParte={palabrasPorParte} iglesiaNombre={myIglesia.nombre} usuarioId={userId} onGuardarPista={guardarPistaCancion}
             pasoDiseno={pasoDiseno} setPasoDiseno={setPasoDiseno}
