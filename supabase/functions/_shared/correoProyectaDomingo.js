@@ -16,7 +16,7 @@ export function armarCorreoProyectaDomingo({ nombre, iglesia, dias }) {
   const pasos = [
     ["Arma el culto desde tu celular.", "En Eventos abre \"Culto de ejemplo\". Cambia la fecha, las canciones, la lectura y el sermón por los de tu iglesia."],
     ["Invita a tu equipo.", "En Ajustes, Miembros, copia el \"Enlace para unirse\" y mándalo por WhatsApp. Los músicos ven la letra y los acordes en su celular."],
-    ["Conecta la computadora al proyector o al televisor.", "Abre WorshipFlow en esa computadora, entra al culto y toca \"Iniciar evento\". Luego \"Abrir proyección\", lleva esa ventana a la pantalla del proyector y ponla en pantalla completa."],
+    ["Conecta la computadora al proyector o al televisor.", "Abre WorshipFlow en esa computadora, entra al culto y toca \"Proyectar este culto\". Luego \"Abrir proyección\", lleva esa ventana a la pantalla del proyector y ponla en pantalla completa."],
     ["Pasa las diapositivas.", "Con las flechas del teclado, o desde tu celular con \"Controlar diapositivas desde aquí\" en Inicio."],
   ];
   const html = `<!DOCTYPE html><html><body style="margin:0;background:#F4F6FA;font-family:Inter,Arial,sans-serif;color:#16324F">

@@ -368,20 +368,18 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
         )}
         {seccion === "apariencia" && (
           <>
-          {/* Aspecto nuevo (Eldin, 2026-12-22): en el teléfono todos pueden volver al anterior; en computadora, solo el super admin. */}
-          {(onGoToPlataforma || esTelefono()) && (
-            <div style={{ ...tarjeta, display: "flex", alignItems: "center", gap: 12 }}>
+          {/* Aspecto nuevo (Eldin, 2026-12-22): todos pueden volver al anterior por un tiempo. */}
+          <div style={{ ...tarjeta, display: "flex", alignItems: "center", gap: 12 }}>
               <Sparkles size={nuevo ? 20 : 18} color="var(--wf-brand-accent)" style={{ flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: nuevo ? 16.5 : 14, fontWeight: 700, color: "var(--wf-text)" }}>Aspecto nuevo</div>
-                <div style={{ fontSize: nuevo ? 14 : 12, color: "var(--wf-muted)", marginTop: 1 }}>{esTelefono() ? "Apágalo si prefieres el anterior. Solo cambia en este teléfono." : "En prueba. Solo tú lo ves, en este equipo."}</div>
+                <div style={{ fontSize: nuevo ? 14 : 12, color: "var(--wf-muted)", marginTop: 1 }}>Apágalo si prefieres el anterior. Solo cambia en {esTelefono() ? "este teléfono" : "este equipo"}.</div>
               </div>
               <button type="button" role="switch" aria-checked={nuevo} aria-label="Aspecto nuevo" onClick={() => ponerAspectoNuevo(!nuevo)}
                 style={{ flexShrink: 0, width: 52, height: 32, borderRadius: 16, border: "none", position: "relative", cursor: "pointer", background: nuevo ? "var(--wf-brand-accent)" : "var(--wf-border)", transition: "background .2s" }}>
                 <span style={{ position: "absolute", top: 4, left: 4, width: 24, height: 24, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 4px rgba(0,0,0,.25)", transform: nuevo ? "translateX(20px)" : "none", transition: "transform .22s" }} />
               </button>
             </div>
-          )}
           <div style={tarjeta}>
             {subtitulo(<Moon size={18} color="var(--wf-text-2)" />, "Modo de color")}
             <div style={{ display: "flex", gap: 6 }}>

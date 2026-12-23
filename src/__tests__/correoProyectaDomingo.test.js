@@ -8,7 +8,7 @@ describe("correo proyecta tu primer culto este domingo", () => {
     expect(c.asunto).toBe("Te quedan 5 días de prueba: proyecta tu primer culto este domingo");
     expect(c.html).toContain("Iglesia &lt;Luz&gt;");
     expect(c.html).not.toContain("<Luz>");
-    for (const b of ["Culto de ejemplo", "Iniciar evento", "Abrir proyección", "Enlace para unirse"]) expect(c.texto).toContain(b);
+    for (const b of ["Culto de ejemplo", "Proyectar este culto", "Abrir proyección", "Enlace para unirse"]) expect(c.texto).toContain(b);
     expect(c.texto).toContain("wa.me/50239816407");
   });
   it("1 día en singular y sin nombre", () => {
