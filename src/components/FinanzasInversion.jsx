@@ -66,7 +66,7 @@ export function TarjetaInversion({ venta, datos, cobrado = 0, caja, moneda, pdfB
             <b style={{ color: C.rojo, whiteSpace: "nowrap" }}>− {fm(g.monto)}</b>
           </button>
         ))}
-        {r.movimientos.length > 0 && <div style={{ ...etiqueta, marginTop: 12 }}>Recibos</div>}
+        {r.movimientos.length > 0 && <div style={{ ...etiqueta, marginTop: 12 }}>Recibos del dinero para comprar</div>}
         {r.movimientos.slice().sort((a, b) => (b.numero || 0) - (a.numero || 0)).map((e) => (
           <button key={e.id} onClick={() => setVentana({ tipo: "recibo", entrega: e })} style={fila}>
             <span>{TITULO_RECIBO[e.tipo]}<small style={sub}>No. {e.numero} · {e.de_nombre} → {e.para_nombre}</small></span>

@@ -96,7 +96,6 @@ export function TarjetaDiezmo({ venta, datos, cobrado = 0, caja, diezmo, soyLide
         </div>
       )}
       {venta.estado === "abierta" && d.falta > 0 && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 6 }}>La venta sigue abierta: si entra más dinero o hay más gastos, el diezmo cambia.</div>}
-      {recibos.length > 0 && <div style={{ ...etiqueta, marginTop: 12 }}>Recibos</div>}
       {recibos.map((e) => (
         <button key={e.id} onClick={() => setVentana({ tipo: "recibo", entrega: e })} style={{ ...fila, opacity: e.anulada_en ? 0.5 : 1 }}>
           <span><span style={{ textDecoration: e.anulada_en ? "line-through" : "none" }}>Diezmo a la Caja general</span><small style={sub}>No. {e.numero} · {e.de_nombre} → {e.para_nombre}{e.anulada_en ? " · anulado" : ""}</small></span>

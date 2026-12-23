@@ -57,9 +57,11 @@ export function VentanaEntregar({ venta = null, caja, max, tope = max, quien = "
   const reciben = quienesReciben({ caja, tesorero: fin.tesorero, liderId: fin.liderDe(caja), miembros: fin.miembros });
   const recibeSiempre = reciben.find((p) => p.nombre !== tiene) || { id: null, nombre: "" };
   const [monto, setMonto] = useState(venta && (max || compras) > 0 ? String(max || compras) : "");
-  const [forma, setForma] = useState("mano");
+  // Si el tesorero de esta caja soy yo, lo que sigue es llevarlo al banco: a mí mismo no me lo entrego.
+  const alBanco = fin.v2 && !venta && reciben[0]?.id === fin.miId;
+  const [forma, setForma] = useState(alBanco ? "banco" : "mano");
   const [entrega, setEntrega] = useState((fin.v2 && entregan[0]) || yo); // antes del SQL, siempre entrega quien lo anota
-  const [recibe, setRecibe] = useState(recibeSiempre);
+  const [recibe, setRecibe] = useState(alBanco ? CUENTA : recibeSiempre);
   const [enTelefono, setEnTelefono] = useState(false);
   const [conDiezmo, setConDiezmo] = useState(null); // null = lo que se sugiere
   const [archivo, setArchivo] = useState(null);
@@ -333,6 +335,7 @@ export function VentanaEntregarDinero({ pendientes, cajas, cajaInicial = null, e
   const fm = (v) => formatoMonto(v, fin.moneda);
   const [cajaId, setCajaId] = useState(cajaInicial || cajas[0]?.id || null);
   const caja = cajas.find((c) => c.id === cajaId) || cajas[0];
+  const soyTesorero = !!caja && quienesReciben({ caja, tesorero: fin.tesorero, miembros: fin.miembros })[0]?.id === fin.miId;
   const ultima = caja && entregas.filter((e) => e.caja_id === caja.id && e.tipo === "tesorero" && !e.anulada_en).sort((a, b) => (b.numero || 0) - (a.numero || 0))[0];
   return (
     <ModalShell title="Entregar dinero" icon={HandCoins} color="var(--wf-brand-accent)" onClose={onCerrar}>
@@ -342,7 +345,7 @@ export function VentanaEntregarDinero({ pendientes, cajas, cajaInicial = null, e
         <div style={{ ...etiqueta, marginTop: pendientes.length ? 18 : 0 }}>De una caja</div>
         {cajas.length > 1 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>{cajas.map((c) => <button key={c.id} aria-pressed={c.id === caja.id} onClick={() => setCajaId(c.id)} style={chip(c.id === caja.id)}>{c.nombre}</button>)}</div>}
         <div style={{ ...ayuda, marginTop: 8 }}>En {caja.nombre} hay <b style={{ color: "var(--wf-text)" }}>{fm(fin.saldos[caja.id] || 0)}</b>.{ultima ? ` Última entrega: ${fm(ultima.monto)} a ${ultima.para_nombre}, el ${fechaCorta(diaDe(ultima.creado_en))}.` : ""}</div>
-        <Opcion icon={Landmark} color={C.azul} titulo="Al tesorero o al banco" texto="Queda anotado quién lo tiene. El dinero sigue siendo de esta caja." onClick={() => onAlTesorero(caja)} />
+        <Opcion icon={Landmark} color={C.azul} titulo={soyTesorero ? "Al banco o a otra persona de tesorería" : "Al tesorero o al banco"} texto="Queda anotado quién lo tiene. El dinero sigue siendo de esta caja." onClick={() => onAlTesorero(caja)} />
         {caja.tipo !== "ayuda" && <Opcion icon={ArrowLeftRight} color="#5661B3" titulo="A otra caja" texto="Sale de esta caja y entra a la otra." onClick={() => onOtraCaja(caja)} />}
         <Opcion icon={HandHeart} color={C.verde} titulo="A una persona" texto="Una ayuda, un pago o una compra, con su firma. Es un gasto de esta caja." onClick={() => onPersona(caja)} />
       </>)}

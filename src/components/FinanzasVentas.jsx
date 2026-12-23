@@ -285,7 +285,7 @@ function VentanaHermanos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase
         </>)}
 
         {vista === "entregar" && (<>
-          {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.toca > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " (La venta sigue abierta: si ya tienes dinero puedes entregarlo.)" : ""}</GuiaEtapa>}
+          {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.falta > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " (La venta sigue abierta: si ya tienes dinero puedes entregarlo.)" : ""}</GuiaEtapa>}
           <PorEntregar monto={r.enManos} titulo="En manos del encargado" venta={venta} datos={datos} fin={fin} onEntregar={() => setPaso({ tipo: "tesorero" })} />
           <TarjetaDiezmo venta={venta} datos={datos} caja={caja} diezmo={diezmo} soyLider={soyLider} fin={fin} onCambio={onCambio} />
           {(est.inv.invertido > 0 || est.inv.gastado > 0) && inversion("cerrar")}
@@ -531,7 +531,7 @@ function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, ig
         </>)}
 
         {vista === "entregar" && (<>
-          {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.toca > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " Primero hay que cerrar la mesa." : ""}</GuiaEtapa>}
+          {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.falta > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " Primero hay que cerrar la mesa." : ""}</GuiaEtapa>}
           {!abierta && <PorEntregar monto={alTesorero} quien={alTesorero > 0 ? quienTiene(venta, datos.entregas) : ""} venta={venta} datos={datos} fin={fin} onEntregar={() => setPaso({ tipo: "tesorero" })} />}
           <TarjetaDiezmo venta={venta} datos={datos} caja={caja} diezmo={diezmo} soyLider={soyLider} fin={fin} onCambio={onCambio} />
           {est.actual === "terminada" && inversion("cerrar")}
@@ -815,7 +815,7 @@ function VentanaPedidos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase,
         </>)}
 
         {vista === "entregar" && (<>
-          {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.toca > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " (La venta sigue abierta: lo normal es entregar al final, pero si ya tienes dinero puedes entregarlo.)" : ""}</GuiaEtapa>}
+          {est.actual === "terminada" ? <VentaTerminada /> : <GuiaEtapa>Último paso: {est.diezmo?.falta > 0 ? "pasa el diezmo a la Caja general y entrega " : "entrega "}el dinero al tesorero, con las dos firmas.{abierta ? " (La venta sigue abierta: lo normal es entregar al final, pero si ya tienes dinero puedes entregarlo.)" : ""}</GuiaEtapa>}
           <PorEntregar monto={alTesorero} quien={alTesorero > 0 ? quienTiene(venta, datos.entregas) || encargada : ""} venta={venta} datos={datos} fin={fin} onEntregar={() => setPaso({ tipo: "tesorero" })} />
           {/* Lo cobrado que nadie ha pasado a la caja: sin esto la etapa decía Q0.00 y no se entendía por qué (2026-12-23). */}
           {porEntregar.length > 0 && (
@@ -866,8 +866,10 @@ function VentanaPedido({ venta, pedido, personas, hermanos, miembros, miId, mone
   const fm = (v) => formatoMonto(v, moneda);
   const total = (venta.productos || []).reduce((s, p) => s + (Number(lineas[p.id]) || 0) * Number(p.precio), 0);
   const yo = miembros.find((m) => m.id === miId)?.nombre;
-  const nombres = [...new Set([...(personas || []).map((h) => h.nombre), ...(yo ? [yo] : [])])].sort((a, b) => a.localeCompare(b, "es"));
-  const idDe = async (nombre) => (await personaDeVenta(venta.id, hermanos, nombre, nombre === yo ? miId : null)).id;
+  // De un toque: la encargada, sus ayudantes, quien anota y los que ya cobraron o llevaron algo en esta venta.
+  const equipo = [venta.encargado_id, ...(venta.ayudantes || []), miId].map((id) => miembros.find((m) => m.id === id)).filter((m) => m?.nombre);
+  const nombres = [...new Set([...(personas || []), ...equipo].map((h) => h.nombre))].sort((a, b) => a.localeCompare(b, "es"));
+  const idDe = async (nombre) => (await personaDeVenta(venta.id, hermanos, nombre, equipo.find((m) => m.nombre === nombre)?.id || null)).id;
   const cambiar = (id, d) => setLineas((l) => ({ ...l, [id]: Math.max(0, (Number(l[id]) || 0) + d) }));
   const nombreEntrega = personas.find((h) => h.id === entregaId)?.nombre;
 
