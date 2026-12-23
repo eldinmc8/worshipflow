@@ -8,13 +8,16 @@ import { listarPlantillasIglesia, guardarPlantillaIglesia, borrarPlantillaIglesi
 import { ICONOS_DISENO } from "./iconosDiseno.js";
 import DiapositivaDisenada from "./DiapositivaDisenada.jsx";
 import GaleriaDisenos from "./GaleriaDisenos.jsx";
+import PanelElementos, { TIPO_ARRASTRE } from "./PanelElementos.jsx";
+import { urlElemento } from "../lib/elementos.js";
+import { FONDOS_DISENO } from "../lib/fondosDiseno.js";
 import { ENTRADAS, PERMANENCIAS, ANIM_CAPA_VACIA, pasosDeDiapositiva } from "../lib/animaciones.js";
 import {
   FUENTES, COLORES, PLANTILLAS, LIENZO_ANCHO, familiaDe, nuevaCapaTexto, nuevaCapaImagen, clonarDiapositiva, clonarCapa,
   posicionRapida, ajustarAGuias, redondear, nuevaDiapositiva, FORMAS, nuevaCapaForma, nuevaCapaIcono, DEGRADADOS, degradado, cssDegradado,
 } from "../lib/diapositivas.js";
 import { subirFondo } from "../lib/multimedia.js";
-import { useArrastreLista } from "../lib/arrastreLista.js";
+import { useArrastreGrid } from "../lib/arrastreGrid.js";
 import { confirmDialog, promptDialog } from "../lib/confirm.js";
 import { notifyError, showToast } from "../lib/toast.js";
 
@@ -31,8 +34,9 @@ import { useCerrarConAtras } from "../lib/atras.js";
 let portapapeles = null; // { tipo: "capa", capa } | { tipo: "diapositiva", diapositiva }
 
 const C = {
-  fondo: "#0F141C", panel: "#121923", cinta: "#141B26", borde: "#222B38", campo: "#1E2633", bordeCampo: "#2C3646",
-  texto: "#E8ECF2", suave: "#9AA4B2", tenue: "#6B7584", naranja: "#E8821E", azul: "#2F8CFF", marino: "#16324F",
+  // Los de la app (2026-12-23), para que el editor se sienta parte de ella y siga el modo oscuro. Lo diseñado no los usa.
+  fondo: "var(--wf-bg)", panel: "var(--wf-card)", cinta: "var(--wf-card)", borde: "var(--wf-divider)", campo: "var(--wf-hover)", bordeCampo: "var(--wf-border)",
+  texto: "var(--wf-text)", suave: "var(--wf-muted)", tenue: "var(--wf-faint)", rojo: "var(--wf-rojo)", naranja: "#E8821E", azul: "#2F8CFF", marino: "#16324F",
 };
 const estiloCampo = { background: C.campo, border: `1px solid ${C.bordeCampo}`, borderRadius: 8, padding: "6px 9px", fontSize: 12.5, color: C.texto, width: "100%", boxSizing: "border-box", fontFamily: "inherit" };
 const etiqueta = { color: C.suave, fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5, marginBottom: 6, textTransform: "uppercase" };
@@ -41,8 +45,8 @@ function BotonCinta({ icon: Icon, label, onClick, activo, deshabilitado, titulo 
   return (
     <button
       onClick={onClick} disabled={deshabilitado} title={titulo || label}
-      style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 60, height: 52, padding: "0 6px", borderRadius: 10, border: "none", cursor: deshabilitado ? "default" : "pointer", background: activo ? C.naranja : "transparent", color: activo ? C.marino : deshabilitado ? "#4A5464" : "#C9D1DC", fontSize: 11, fontWeight: activo ? 700 : 500 }}
-      onMouseEnter={(e) => { if (!activo && !deshabilitado) e.currentTarget.style.background = "#1E2633"; }}
+      style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 60, height: 52, padding: "0 6px", borderRadius: 10, border: "none", cursor: deshabilitado ? "default" : "pointer", background: activo ? C.naranja : "transparent", color: activo ? C.marino : deshabilitado ? C.tenue : C.texto, opacity: deshabilitado ? 0.55 : 1, fontSize: 12, fontWeight: activo ? 700 : 500 }}
+      onMouseEnter={(e) => { if (!activo && !deshabilitado) e.currentTarget.style.background = C.campo; }}
       onMouseLeave={(e) => { if (!activo) e.currentTarget.style.background = "transparent"; }}
     >
       <Icon size={18} />{label}
@@ -88,7 +92,7 @@ function Segmentos({ opciones, valor, onCambiar }) {
 function Deslizador({ valor, min, max, paso = 1, onCambiar, onInicio, sufijo = "" }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <input type="range" min={min} max={max} step={paso} value={valor} onPointerDown={onInicio} onChange={(e) => onCambiar(Number(e.target.value))} style={{ flex: 1, accentColor: C.naranja }} />
+      <input type="range" min={min} max={max} step={paso} value={valor} onPointerDown={onInicio} onChange={(e) => onCambiar(Number(e.target.value))} style={{ flex: 1, accentColor: "#C4640E" }} />
       <span style={{ fontSize: 11.5, color: C.suave, minWidth: 34, textAlign: "right" }}>{Math.round(valor)}{sufijo}</span>
     </div>
   );
@@ -111,8 +115,8 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
   const [editandoTexto, setEditandoTexto] = useState(null);
   const [guias, setGuias] = useState({ x: null, y: null });
   const [menu, setMenu] = useState(null); // { x, y, indice } — clic derecho en una miniatura
-  const [plantillasAbiertas, setPlantillasAbiertas] = useState(nueva && abrirPlantillas && !(typeof window !== "undefined" && window.innerWidth < 768)); // una diapositiva nueva abre con las plantillas a la vista
-  const [panelInsertar, setPanelInsertar] = useState(null); // null | "formas" | "iconos"
+  // Panel de la izquierda (computadora): "plantillas" | "elementos" | "texto" | "formas" | "iconos" | null (cerrado).
+  const [lado, setLado] = useState(nueva && abrirPlantillas ? "plantillas" : "elementos");
   const [buscarIcono, setBuscarIcono] = useState("");
   // Plantillas propias de la iglesia (null = todavía no se cargan, o la tabla no existe aún).
   const [misPlantillas, setMisPlantillas] = useState(null);
@@ -231,8 +235,8 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
   const terminarGesto = () => { gestoRef.current = null; setGuias({ x: null, y: null }); };
 
   // ---- Acciones ----
-  const agregarTexto = () => {
-    const c = nuevaCapaTexto();
+  const agregarTexto = (props) => {
+    const c = nuevaCapaTexto(props);
     cambiarDiap((d) => ({ ...d, capas: [...d.capas, c] }));
     setCapaSel(c.id);
     if (movilRef.current) { setHoja("editar"); return; }
@@ -240,8 +244,24 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
   };
   const agregarCapa = (c) => {
     cambiarDiap((d) => ({ ...d, capas: [...d.capas, c] }));
-    setCapaSel(c.id); setEditandoTexto(null); setPanelInsertar(null); setZona("lienzo");
+    setCapaSel(c.id); setEditandoTexto(null); setZona("lienzo");
     if (movilRef.current) setHoja(null);
+  };
+  // Un elemento entra al centro, o donde se suelte (centro = { x, y } en % del lienzo).
+  const agregarElemento = (clave, centro = { x: 50, y: 50 }) => {
+    const w = 16, h = (w * 16) / 9;
+    // Blanco, o azul marino si el fondo es claro, para que siempre se vea al entrar.
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(String(diap?.fondo?.color || "#000000").slice(i, i + 2), 16) || 0);
+    const color = (r * 299 + g * 587 + b * 114) / 1000 > 165 ? "#16324F" : "#FFFFFF";
+    agregarCapa(nuevaCapaImagen(urlElemento(clave), 1, 1, { color, w, h, x: redondear(centro.x - w / 2), y: redondear(centro.y - h / 2) }));
+  };
+  const soltarElemento = (e) => {
+    const clave = e.dataTransfer.getData(TIPO_ARRASTRE);
+    if (!clave) return;
+    e.preventDefault();
+    const r = lienzoRef.current.getBoundingClientRect();
+    const dentro = (v) => Math.min(100, Math.max(0, v));
+    agregarElemento(clave, { x: dentro(((e.clientX - r.left) / r.width) * 100), y: dentro(((e.clientY - r.top) / r.height) * 100) });
   };
   const elegirImagen = async (file, destino) => {
     if (!file) return;
@@ -370,7 +390,7 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
       else if (mod && k === "v") { e.preventDefault(); a.pegar(); }
       else if (mod && k === "d") { e.preventDefault(); if (a.capa && a.zona !== "lista") a.duplicarCapa(); else a.duplicarDiapositiva(); }
       else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); if (a.capa && a.zona !== "lista") a.borrarCapa(); else if (a.zona === "lista") a.borrarDiapositiva(); }
-      else if (e.key === "Escape") { setVistaPrevia(null); setCapaSel(null); setMenu(null); setPlantillasAbiertas(false); setPanelInsertar(null); }
+      else if (e.key === "Escape") { setVistaPrevia(null); setCapaSel(null); setMenu(null); }
       else if (e.key.startsWith("Arrow")) {
         e.preventDefault();
         if (a.capa && a.zona !== "lista") {
@@ -393,8 +413,8 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
   }, [editandoTexto]);
 
   // ---- Lista de diapositivas: arrastrar para reordenar ----
-  const arrastre = useArrastreLista({
-    habilitado: true,
+  const arrastre = useArrastreGrid({
+    habilitado: true, grupoDe: () => "tira",
     onReorder: (desde, hacia) => {
       cambiar((ds) => { const arr = [...ds]; const [m] = arr.splice(desde, 1); arr.splice(hacia, 0, m); return arr; });
       setSel(hacia);
@@ -416,7 +436,7 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
                       <button key={f.clave} onClick={() => agregarCapa(nuevaCapaForma(f.clave))} title={f.nombre}
                         style={{ background: C.campo, border: `1px solid ${C.bordeCampo}`, borderRadius: 8, padding: 8, cursor: "pointer", color: C.texto, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, fontSize: 11 }}>
                         <span style={{ width: 54, height: 34, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                          <span style={{ display: "block", width: `${Math.min(100, ej.w * 1.6)}%`, height: `${Math.max(6, Math.min(100, ej.h * 1.6))}%`, background: ej.color || "transparent", border: ej.borde ? `2px solid ${ej.borde}` : "none", borderRadius: ej.forma === "circulo" ? "50%" : Math.min(10, (ej.radio || 0) / 6), aspectRatio: ej.forma === "circulo" ? "1" : undefined, maxHeight: "100%" }} />
+                          <span style={{ display: "block", width: `${Math.min(100, ej.w * 1.6)}%`, height: `${Math.max(6, Math.min(100, ej.h * 1.6))}%`, background: ej.color || "transparent", border: ej.borde ? `2px solid ${C.suave}` : "none", borderRadius: ej.forma === "circulo" ? "50%" : Math.min(10, (ej.radio || 0) / 6), aspectRatio: ej.forma === "circulo" ? "1" : undefined, maxHeight: "100%" }} />
                         </span>
                         {f.nombre}
                       </button>
@@ -452,10 +472,10 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
     {misPlantillas?.length > 0 && (
                   <>
                     <div style={{ ...etiqueta, marginBottom: 8 }}>De mi iglesia</div>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: movil ? "1fr 1fr 1fr" : "1fr 1fr", gap: 8, marginBottom: 14 }}>
                       {misPlantillas.map((t) => (
                         <div key={t.id} style={{ position: "relative" }}>
-                          <button onClick={() => { usarPlantilla({ clave: t.id, nombre: t.nombre, crear: () => clonarDiapositiva(t.diapositiva) }); setPlantillasAbiertas(false); }} style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", textAlign: "left", color: C.texto, width: "100%" }}>
+                          <button onClick={() => { usarPlantilla({ clave: t.id, nombre: t.nombre, crear: () => clonarDiapositiva(t.diapositiva) }); }} style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", textAlign: "left", color: C.texto, width: "100%" }}>
                             <div style={{ position: "relative", aspectRatio: "16/9", borderRadius: 8, overflow: "hidden", border: `1px solid ${C.naranja}` }}><DiapositivaDisenada diapositiva={t.diapositiva} /></div>
                             <div style={{ fontSize: 11.5, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.nombre}</div>
                           </button>
@@ -468,14 +488,14 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
                 {/* Galería de diseños listos (2026-11-22): ofrendas, jóvenes, sermón y anuncios, con candado por plan. */}
                 <div style={{ ...etiqueta, marginBottom: 8 }}>Diseños listos</div>
                 <div style={{ marginBottom: 14 }}>
-                  <GaleriaDisenos oscuro columnas={3} onElegir={(d) => { usarPlantilla(d); setPlantillasAbiertas(false); }} />
+                  <GaleriaDisenos columnas={movil ? 3 : 2} onElegir={(d) => { usarPlantilla(d); }} />
                 </div>
                 <div style={{ ...etiqueta, marginBottom: 8 }}>Plantillas · todo se puede cambiar después</div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+                <div style={{ display: "grid", gridTemplateColumns: movil ? "1fr 1fr 1fr" : "1fr 1fr", gap: 8 }}>
                   {PLANTILLAS.map((p) => {
                     const ejemplo = p.crear();
                     return (
-                      <button key={p.clave} onClick={() => { usarPlantilla(p); setPlantillasAbiertas(false); }} style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", textAlign: "left", color: C.texto }}>
+                      <button key={p.clave} onClick={() => { usarPlantilla(p); }} style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", textAlign: "left", color: C.texto }}>
                         <div style={{ position: "relative", aspectRatio: "16/9", borderRadius: 8, overflow: "hidden", border: `1px solid ${C.bordeCampo}` }}><DiapositivaDisenada diapositiva={ejemplo} /></div>
                         <div style={{ fontSize: 11.5, marginTop: 4 }}>{p.nombre}</div>
                       </button>
@@ -553,6 +573,12 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
                 </div>
               </div>
             </>
+          ) : capa?.tipo === "imagen" && capa.color ? (
+            <>
+              <div style={{ ...etiqueta, fontSize: 12, color: C.texto }}>Elemento</div>
+              <div style={{ marginBottom: 14 }}><div style={etiqueta}>Color</div><Muestras valor={capa.color} onCambiar={(v) => cambiarCapa({ color: v })} /></div>
+              <div style={{ marginBottom: 14 }}><div style={etiqueta}>Opacidad</div><Deslizador valor={Math.round((capa.opacidad ?? 1) * 100)} min={5} max={100} sufijo="%" onInicio={marcarHistoria} onCambiar={(v) => cambiarCapa({ opacidad: v / 100 }, { guardarHistoria: false })} /></div>
+            </>
           ) : capa?.tipo === "imagen" ? (
             <>
               <div style={{ ...etiqueta, fontSize: 12, color: C.texto }}>Imagen</div>
@@ -596,14 +622,24 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
                     <Segmentos valor={fondo.ajuste || "cover"} onCambiar={(v) => cambiarDiap((d) => ({ ...d, fondo: { ...d.fondo, ajuste: v } }))} opciones={[["contain", "Completa"], ["cover", "Llenar"]]} />
                     <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
                       <button onClick={() => inputFondoRef.current?.click()} style={{ ...estiloCampo, cursor: "pointer" }}>Cambiar…</button>
-                      <button onClick={() => cambiarDiap((d) => ({ ...d, fondo: { ...d.fondo, tipo: "color", url: "" } }))} style={{ ...estiloCampo, cursor: "pointer", color: "#FF8A80" }}>Quitar</button>
+                      <button onClick={() => cambiarDiap((d) => ({ ...d, fondo: { ...d.fondo, tipo: "color", url: "" } }))} style={{ ...estiloCampo, cursor: "pointer", color: C.rojo }}>Quitar</button>
                     </div>
                   </>
                 ) : (
                   <button onClick={() => inputFondoRef.current?.click()} style={{ ...estiloCampo, cursor: "pointer" }}>Subir imagen…</button>
                 )}
+                <div style={{ ...etiqueta, marginTop: 14 }}>Fondos listos</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+                  {FONDOS_DISENO.map((f) => (
+                    <button key={f.clave} type="button" title={f.nombre} aria-label={`Fondo ${f.nombre}`} aria-pressed={fondo.url === f.url}
+                      onClick={() => cambiarDiap((d) => ({ ...d, fondo: { ...d.fondo, tipo: "imagen", url: f.url, ajuste: "cover" } }))}
+                      style={{ aspectRatio: "16/9", padding: 0, border: "none", borderRadius: 7, overflow: "hidden", cursor: "pointer", outline: fondo.url === f.url ? `2px solid ${C.naranja}` : `1px solid ${C.bordeCampo}` }}>
+                      <img src={f.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div style={{ fontSize: 11.5, color: C.tenue, lineHeight: 1.6 }}>Usa <b>Texto</b>, <b>Imagen</b>, <b>Forma</b> o <b>Ícono</b> {movil ? "abajo" : "arriba"} para agregar algo encima. Las páginas de un PDF quedan como fondo: puedes ponerles texto o un logo encima sin rehacer el archivo.</div>
+              <div style={{ fontSize: 11.5, color: C.tenue, lineHeight: 1.6 }}>Usa {movil ? null : <><b>Elementos</b>, </>}<b>Texto</b>, <b>Imagen</b>, <b>Formas</b> o <b>Íconos</b> {movil ? "abajo" : "a la izquierda"} para agregar algo encima. Las páginas de un PDF quedan como fondo: puedes ponerles texto o un logo encima sin rehacer el archivo.</div>
             </>
           )}
           {capa && (
@@ -684,7 +720,7 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
   );
 
   const lienzoJSX = (
-          <div style={{ position: "relative", width: lienzoPx.w, height: lienzoPx.h, boxShadow: "0 10px 40px rgba(0,0,0,0.55)" }} onPointerDown={(e) => e.stopPropagation()}>
+          <div style={{ position: "relative", width: lienzoPx.w, height: lienzoPx.h, boxShadow: "0 10px 34px rgba(22,50,79,0.22)" }} onPointerDown={(e) => e.stopPropagation()}>
             <DiapositivaDisenada diapositiva={diap ? { ...diap, capas: diap.capas.filter((c) => c.id !== editandoTexto) } : null} lienzoRef={lienzoRef} onPointerDownLienzo={() => { setZona("lienzo"); setCapaSel(null); setEditandoTexto(null); }}>
               {guias.x !== null && <div style={{ position: "absolute", left: `${guias.x}%`, top: 0, bottom: 0, width: 1, background: "#FF4FA3", pointerEvents: "none" }} />}
               {guias.y !== null && <div style={{ position: "absolute", top: `${guias.y}%`, left: 0, right: 0, height: 1, background: "#FF4FA3", pointerEvents: "none" }} />}
@@ -703,7 +739,7 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
                         background: c.caja || "rgba(0,0,0,0.25)", border: `2px solid ${C.azul}`, borderRadius: (c.radio || 0) * escala, outline: "none",
                         padding: c.caja ? `${18 * escala}px ${32 * escala}px` : 0, margin: 0, overflow: "hidden",
                         fontFamily: familiaDe(c.fuente), fontSize: (c.tamano || 64) * escala, color: c.color, fontWeight: c.negrita ? 700 : 400, fontStyle: c.cursiva ? "italic" : "normal",
-                        textAlign: c.alinear || "center", lineHeight: 1.2, transform: c.rotacion ? `rotate(${c.rotacion}deg)` : undefined,
+                        textAlign: c.alinear || "center", lineHeight: c.interlineado || 1.2, letterSpacing: c.espaciado ? `${c.espaciado}em` : undefined, transform: c.rotacion ? `rotate(${c.rotacion}deg)` : undefined,
                       }}
                     />
                   );
@@ -772,23 +808,23 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
     ];
     const tituloHoja = { plantillas: "Plantillas", formas: "Formas", iconos: "Íconos", fondo: "Fondo de la diapositiva", editar: capa ? ({ texto: "Texto", imagen: "Imagen", forma: "Forma", icono: "Ícono" }[capa.tipo] || "Editar") : "Editar", diapos: `Diapositiva ${sel + 1} de ${diaps.length}` }[hoja];
     const botonAccion = (Icon, label, onClick, peligro) => (
-      <button onClick={onClick} style={{ flex: 1, minWidth: 64, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "8px 4px", borderRadius: 10, border: `1px solid ${C.bordeCampo}`, background: C.campo, color: peligro ? "#FF8A80" : C.texto, fontSize: 11, cursor: "pointer" }}>
+      <button onClick={onClick} style={{ flex: 1, minWidth: 64, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: "8px 4px", borderRadius: 10, border: `1px solid ${C.bordeCampo}`, background: C.campo, color: peligro ? C.rojo : C.texto, fontSize: 11, cursor: "pointer" }}>
         <Icon size={18} />{label}
       </button>
     );
     return createPortal(
-      <div style={{ position: "fixed", inset: 0, zIndex: 9000, background: C.fondo, color: C.texto, display: "flex", flexDirection: "column", fontFamily: "'Poppins', sans-serif" }}>
+      <div style={{ position: "fixed", inset: 0, zIndex: 9000, background: C.fondo, color: C.texto, display: "flex", flexDirection: "column", fontFamily: "var(--wf-font-ui)" }}>
         {/* Barra superior */}
         <div style={{ height: 52, background: C.marino, display: "flex", alignItems: "center", gap: 6, padding: "0 8px", flexShrink: 0 }}>
           <button onClick={cerrar} aria-label="Cancelar" style={{ width: 36, height: 36, borderRadius: 10, border: "none", background: "transparent", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><XIcon size={20} /></button>
-          <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Nombre" aria-label="Nombre del grupo" style={{ ...estiloCampo, flex: 1, minWidth: 0, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)", fontSize: 14 }} />
+          <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Nombre" aria-label="Nombre del grupo" style={{ ...estiloCampo, flex: 1, minWidth: 0, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)", color: "#fff", fontSize: 14 }} />
           <button onClick={deshacer} disabled={!hist.pasado.length} aria-label="Deshacer" style={{ width: 34, height: 36, border: "none", background: "transparent", color: hist.pasado.length ? "#fff" : "#5A6578", display: "flex", alignItems: "center", justifyContent: "center" }}><Undo2 size={18} /></button>
           <button onClick={rehacer} disabled={!hist.futuro.length} aria-label="Rehacer" style={{ width: 34, height: 36, border: "none", background: "transparent", color: hist.futuro.length ? "#fff" : "#5A6578", display: "flex", alignItems: "center", justifyContent: "center" }}><Redo2 size={18} /></button>
           <button onClick={listo} disabled={subiendo} style={{ background: C.naranja, color: C.marino, border: "none", borderRadius: 10, padding: "8px 12px", fontSize: 13, fontWeight: 800, cursor: "pointer", flexShrink: 0 }}>{subiendo ? "Subiendo…" : "Listo"}</button>
         </div>
 
         {/* Lienzo */}
-        <div ref={areaRef} style={{ flex: 1, minHeight: 0, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", background: "#0B1017" }}
+        <div ref={areaRef} style={{ flex: 1, minHeight: 0, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", background: C.fondo }}
           onPointerDown={() => { setCapaSel(null); setEditandoTexto(null); if (hoja === "editar") setHoja(null); }}>
 {lienzoJSX}
           <div style={{ position: "absolute", left: 0, right: 0, bottom: 6, textAlign: "center", fontSize: 11, color: C.tenue, pointerEvents: "none" }}>
@@ -860,7 +896,7 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
             </button>
           )}
           {herramientas.map(([clave, Icon, label, accion]) => (
-            <button key={clave} onClick={accion} style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 58, padding: "6px 4px", borderRadius: 10, border: "none", background: hoja === clave ? C.naranja : "transparent", color: hoja === clave ? C.marino : "#C9D1DC", fontSize: 11, fontWeight: hoja === clave ? 700 : 500, cursor: "pointer" }}>
+            <button key={clave} onClick={accion} style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 58, padding: "6px 4px", borderRadius: 10, border: "none", background: hoja === clave ? C.naranja : "transparent", color: hoja === clave ? C.marino : C.texto, fontSize: 11, fontWeight: hoja === clave ? 700 : 500, cursor: "pointer" }}>
               <Icon size={19} />{label}
             </button>
           ))}
@@ -873,11 +909,11 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
     );
   }
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, zIndex: 9000, background: C.fondo, color: C.texto, display: "flex", flexDirection: "column", fontFamily: "'Poppins', sans-serif" }} onPointerDown={() => { if (menu) setMenu(null); if (plantillasAbiertas) setPlantillasAbiertas(false); if (panelInsertar) setPanelInsertar(null); }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 9000, background: C.fondo, color: C.texto, display: "flex", flexDirection: "column", fontFamily: "var(--wf-font-ui)" }} onPointerDown={() => { if (menu) setMenu(null); }}>
       {/* Barra superior */}
       <div style={{ height: 54, background: C.marino, display: "flex", alignItems: "center", gap: 12, padding: "0 16px", flexShrink: 0 }}>
-        <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 17, fontWeight: 600, whiteSpace: "nowrap" }}>Diseño de diapositivas</span>
-        <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Nombre del grupo" aria-label="Nombre del grupo" style={{ ...estiloCampo, width: 280, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)" }} />
+        <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 17, fontWeight: 600, whiteSpace: "nowrap", color: "#fff" }}>Diseño de diapositivas</span>
+        <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Nombre del grupo" aria-label="Nombre del grupo" style={{ ...estiloCampo, width: 280, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)", color: "#fff", fontSize: 14 }} />
         <span style={{ fontSize: 12, color: "#C9D1DC" }}>{diaps.length} diapositiva{diaps.length === 1 ? "" : "s"}</span>
         <div style={{ flex: 1 }} />
         {subiendo && <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#C9D1DC" }}><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> Subiendo imagen…</span>}
@@ -890,32 +926,6 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
         <GrupoCinta label="Edición">
           <BotonCinta icon={Undo2} label="Deshacer" onClick={deshacer} deshabilitado={!hist.pasado.length} titulo="Deshacer (Ctrl+Z)" />
           <BotonCinta icon={Redo2} label="Rehacer" onClick={rehacer} deshabilitado={!hist.futuro.length} titulo="Rehacer (Ctrl+Y)" />
-        </GrupoCinta>
-        <GrupoCinta label="Insertar">
-          <BotonCinta icon={Type} label="Texto" onClick={agregarTexto} />
-          <BotonCinta icon={ImagePlus} label="Imagen" onClick={() => inputImagenRef.current?.click()} />
-          <div style={{ position: "relative" }} onPointerDown={(e) => e.stopPropagation()}>
-            <BotonCinta icon={Shapes} label="Forma" onClick={() => setPanelInsertar((p) => (p === "formas" ? null : "formas"))} activo={panelInsertar === "formas"} titulo="Rectángulo, círculo, línea, franja, marco" />
-            {panelInsertar === "formas" && (
-              <div style={{ position: "absolute", top: 58, left: 0, zIndex: 5, background: C.panel, border: `1px solid ${C.bordeCampo}`, borderRadius: 12, padding: 10, width: 300, boxShadow: "0 12px 30px rgba(0,0,0,0.5)" }}>
-                <div style={{ ...etiqueta, marginBottom: 8 }}>Formas</div>
-                {gridFormas}
-              </div>
-            )}
-          </div>
-          <div style={{ position: "relative" }} onPointerDown={(e) => e.stopPropagation()}>
-            <BotonCinta icon={Smile} label="Ícono" onClick={() => setPanelInsertar((p) => (p === "iconos" ? null : "iconos"))} activo={panelInsertar === "iconos"} titulo="Cruz, paloma, Biblia, corazón, micrófono…" />
-            {panelInsertar === "iconos" && (
-              <div style={{ position: "absolute", top: 58, left: 0, zIndex: 5, background: C.panel, border: `1px solid ${C.bordeCampo}`, borderRadius: 12, padding: 10, width: 380, maxHeight: "62vh", overflowY: "auto", boxShadow: "0 12px 30px rgba(0,0,0,0.5)" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, ...estiloCampo, marginBottom: 10 }}>
-                  <Search size={14} color={C.suave} />
-                  <input autoFocus value={buscarIcono} onChange={(e) => setBuscarIcono(e.target.value)} placeholder="Buscar: cruz, música, fecha…" style={{ background: "transparent", border: "none", outline: "none", color: C.texto, fontSize: 12.5, flex: 1, fontFamily: "inherit" }} />
-                </div>
-                {listaIconos}
-              </div>
-            )}
-          </div>
-          <BotonCinta icon={PaintBucket} label="Fondo" onClick={() => { setCapaSel(null); setEditandoTexto(null); }} activo={!capa} titulo="Opciones del fondo (a la derecha)" />
         </GrupoCinta>
         <GrupoCinta label="Alinear en la diapositiva">
           <BotonCinta icon={AlignLeft} label="Izquierda" onClick={() => alinearCapa("x", 0)} deshabilitado={!capa} />
@@ -931,57 +941,82 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
           <BotonCinta icon={SendToBack} label="Atrás" onClick={() => ordenCapa(false)} deshabilitado={!capa} />
           <BotonCinta icon={Trash2} label="Eliminar" onClick={borrarCapa} deshabilitado={!capa} titulo="Eliminar (Supr)" />
         </GrupoCinta>
-        <GrupoCinta label="Animación">
+        <GrupoCinta label="Animación" ultimo>
           <BotonCinta icon={Play} label="Reproducir" onClick={() => setVistaPrevia({ paso: 0, vuelta: Date.now() })} titulo="Ver las animaciones de esta diapositiva como en la proyección" />
-        </GrupoCinta>
-        <GrupoCinta label="Diseños" ultimo>
-          <BotonCinta icon={BookmarkPlus} label="Guardar plantilla" onClick={guardarComoPlantilla} titulo="Guardar esta diapositiva como plantilla de tu iglesia, para reusarla" />
-          <div style={{ position: "relative" }} onPointerDown={(e) => e.stopPropagation()}>
-            <BotonCinta icon={LayoutTemplate} label="Plantillas" onClick={() => setPlantillasAbiertas((v) => !v)} activo={plantillasAbiertas} />
-            {plantillasAbiertas && (
-              <div style={{ position: "absolute", top: 58, right: 0, zIndex: 5, background: C.panel, border: `1px solid ${C.bordeCampo}`, borderRadius: 12, padding: 10, width: 560, maxHeight: "70vh", overflowY: "auto", boxShadow: "0 12px 30px rgba(0,0,0,0.5)" }}>
-                {contenidoPlantillas}
-              </div>
-            )}
-          </div>
         </GrupoCinta>
       </div>
 
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
-        {/* Diapositivas del grupo */}
-        <div style={{ width: 220, flexShrink: 0, background: C.panel, borderRight: `1px solid ${C.borde}`, overflowY: "auto", padding: 12 }} onPointerDown={() => setZona("lista")}>
-          <div style={{ ...etiqueta }}>Diapositivas</div>
-          {diaps.map((d, i) => (
-            <div
-              key={d.id} {...arrastre.filaProps(i)}
-              onClick={() => { setSel(i); setCapaSel(null); setEditandoTexto(null); setZona("lista"); }}
-              onContextMenu={(e) => { e.preventDefault(); setSel(i); setZona("lista"); setMenu({ x: e.clientX, y: e.clientY, indice: i }); }}
-              style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 10, cursor: "pointer", ...arrastre.estiloFila(i) }}
-            >
-              <span style={{ fontSize: 11, color: C.suave, width: 14, textAlign: "right", paddingTop: 4 }}>{i + 1}</span>
-              <div style={{ position: "relative", flex: 1, aspectRatio: "16/9", borderRadius: 8, overflow: "hidden", outline: i === sel ? `2px solid ${C.naranja}` : `1px solid ${C.bordeCampo}`, outlineOffset: i === sel ? 1 : 0 }}>
-                <DiapositivaDisenada diapositiva={d} />
-              </div>
-            </div>
-          ))}
-          <button onClick={() => insertarDiapositiva(nuevaDiapositiva(), diaps.length - 1)} style={{ width: "100%", aspectRatio: "16/9", marginLeft: 22, maxWidth: "calc(100% - 22px)", borderRadius: 8, border: `2px dashed ${C.bordeCampo}`, background: "transparent", color: C.tenue, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, fontSize: 12 }}>
-            <Plus size={16} /> Nueva diapositiva
-          </button>
-          <div style={{ fontSize: 10.5, color: C.tenue, marginTop: 10, lineHeight: 1.5 }}>Arrastra para cambiar el orden. Clic derecho para duplicar, copiar o borrar.</div>
+        {/* Herramientas, como en Canva: cada una abre su panel al lado (tocarla otra vez lo cierra) */}
+        <div role="toolbar" aria-label="Agregar a la diapositiva" aria-orientation="vertical" style={{ width: 84, flexShrink: 0, background: C.panel, borderRight: `1px solid ${C.borde}`, padding: "10px 6px", display: "flex", flexDirection: "column", gap: 4, overflowY: "auto", boxSizing: "border-box" }}>
+          {[["plantillas", LayoutTemplate, "Plantillas"], ["elementos", Sparkles, "Elementos"], ["texto", Type, "Texto"], ["imagen", ImagePlus, "Imagen"], ["formas", Shapes, "Formas"], ["iconos", Smile, "Íconos"], ["fondo", PaintBucket, "Fondo"]].map(([k, Icono, nombre]) => {
+            const activa = k === "fondo" ? !lado && !capa : lado === k;
+            const tocar = () => {
+              if (k === "imagen") { inputImagenRef.current?.click(); return; }
+              if (k === "fondo") { setCapaSel(null); setEditandoTexto(null); setLado(null); return; } // sus opciones están a la derecha
+              setLado((l) => (l === k ? null : k));
+            };
+            return (
+              <button key={k} type="button" onClick={tocar} aria-pressed={k === "imagen" ? undefined : activa} title={k === "imagen" ? "Subir una imagen" : k === "fondo" ? "Opciones del fondo (a la derecha)" : nombre}
+                style={{ border: "none", borderRadius: 14, background: activa ? "var(--wf-active-bg)" : "transparent", color: activa ? "var(--wf-active-text)" : C.texto, height: 62, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, fontSize: 12.5, fontWeight: activa ? 800 : 600, fontFamily: "inherit", cursor: "pointer", flexShrink: 0 }}>
+                <Icono size={21} />{nombre}
+              </button>
+            );
+          })}
         </div>
+        {lado && (
+          <div data-panel={lado} style={{ width: "clamp(230px, 22vw, 300px)", flexShrink: 0, background: C.panel, borderRight: `1px solid ${C.borde}`, overflowY: lado === "elementos" ? "hidden" : "auto", padding: lado === "elementos" ? 0 : 14, boxSizing: "border-box" }}>
+            {lado === "elementos" && <PanelElementos onElegir={(clave) => agregarElemento(clave)} onIcono={(clave) => agregarCapa(nuevaCapaIcono(clave))} />}
+            {lado === "plantillas" && (
+              <>
+                <button type="button" onClick={guardarComoPlantilla} title="Guardar esta diapositiva como plantilla de tu iglesia, para reusarla" style={{ ...estiloCampo, height: 40, cursor: "pointer", fontWeight: 700, fontSize: 13, marginBottom: 14, display: "flex", alignItems: "center", justifyContent: "center", gap: 7 }}><BookmarkPlus size={16} /> Guardar esta como plantilla</button>
+                {contenidoPlantillas}
+              </>
+            )}
+            {lado === "texto" && [["Agregar un título", 23, 800, { tamano: 150, y: 36, h: 24 }], ["Agregar un subtítulo", 17.5, 700, { tamano: 80, y: 42, h: 14 }], ["Agregar texto", 14.5, 500, { tamano: 52, y: 44, h: 12, negrita: false }]].map(([t, tam, peso, props]) => (
+              <button key={t} type="button" onClick={() => agregarTexto(props)} style={{ width: "100%", border: `1px solid ${C.bordeCampo}`, background: C.campo, borderRadius: 14, padding: "15px 14px", marginBottom: 10, fontSize: tam, fontWeight: peso, fontFamily: "inherit", color: C.texto, textAlign: "left", cursor: "pointer" }}>{t}</button>
+            ))}
+            {lado === "formas" && gridFormas}
+            {lado === "iconos" && (
+              <>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, ...estiloCampo, marginBottom: 10 }}>
+                  <Search size={14} color={C.suave} />
+                  <input value={buscarIcono} onChange={(e) => setBuscarIcono(e.target.value)} aria-label="Buscar íconos" placeholder="Buscar: cruz, música, fecha…" style={{ background: "transparent", border: "none", outline: "none", color: C.texto, fontSize: 13, flex: 1, minWidth: 0, fontFamily: "inherit" }} />
+                </div>
+                {listaIconos}
+              </>
+            )}
+          </div>
+        )}
 
         {/* Lienzo */}
-        <div ref={areaRef} style={{ flex: 1, minWidth: 0, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", background: "#0B1017" }}
+        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <div ref={areaRef} style={{ flex: 1, minHeight: 0, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", background: C.fondo, overflow: "hidden" }}
+          onDragOver={(e) => { if (e.dataTransfer.types.includes(TIPO_ARRASTRE)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }} onDrop={soltarElemento}
           onPointerDown={() => { setZona("lienzo"); setCapaSel(null); setEditandoTexto(null); }}>
           {lienzoJSX}
-          <div style={{ position: "absolute", left: 16, bottom: 12, fontSize: 11.5, color: C.tenue }}>
-            {capa ? (capa.tipo === "texto" ? "Texto seleccionado · Doble clic para escribir · Flechas para mover · Alt = sin guías" : `${capa.tipo === "forma" ? "Forma seleccionada" : capa.tipo === "icono" ? "Ícono seleccionado" : "Imagen seleccionada"} · Arrastra las esquinas para cambiar el tamaño · Shift = libre`) : "Clic en un elemento para seleccionarlo"}
+          <div style={{ position: "absolute", left: 16, right: 160, bottom: 12, fontSize: 11.5, color: C.tenue, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", pointerEvents: "none" }}>
+            {capa ? (capa.tipo === "texto" ? "Texto seleccionado · Doble clic para escribir · Flechas para mover · Alt = sin guías" : `${capa.tipo === "forma" ? "Forma seleccionada" : capa.tipo === "icono" ? "Ícono seleccionado" : capa.color ? "Elemento seleccionado" : "Imagen seleccionada"} · Arrastra las esquinas para cambiar el tamaño · Shift = libre`) : "Clic en un elemento para seleccionarlo"}
           </div>
           <div style={{ position: "absolute", right: 16, bottom: 12, fontSize: 11.5, color: C.tenue }}>Diapositiva {sel + 1} de {diaps.length} · 16:9</div>
         </div>
+        {/* Diapositivas del grupo, en una tira: se arrastran para cambiar el orden */}
+        <div aria-label="Diapositivas" title="Arrastra para cambiar el orden · Clic derecho para duplicar, copiar o borrar" style={{ height: 102, flexShrink: 0, background: C.panel, borderTop: `1px solid ${C.borde}`, display: "flex", alignItems: "center", gap: 12, padding: "0 16px", overflowX: "auto", boxSizing: "border-box" }} onPointerDown={() => setZona("lista")}>
+          {diaps.map((d, i) => (
+            <div key={d.id} {...arrastre.itemProps(i)} aria-label={`Diapositiva ${i + 1}`}
+              onClick={() => { setSel(i); setCapaSel(null); setEditandoTexto(null); setZona("lista"); }}
+              onContextMenu={(e) => { e.preventDefault(); setSel(i); setZona("lista"); setMenu({ x: e.clientX, y: Math.max(8, Math.min(e.clientY, window.innerHeight - 150)), indice: i }); }}
+              style={{ position: "relative", width: 124, aspectRatio: "16/9", flexShrink: 0, borderRadius: 10, overflow: "hidden", cursor: "pointer", outline: i === sel ? `3px solid ${C.naranja}` : `1px solid ${C.bordeCampo}`, outlineOffset: i === sel ? 1 : 0, ...arrastre.estiloItem(i) }}>
+              <DiapositivaDisenada diapositiva={d} />
+              <span style={{ position: "absolute", left: 5, top: 3, fontSize: 11, fontWeight: 700, color: "#fff", textShadow: "0 1px 3px #000" }}>{i + 1}</span>
+            </div>
+          ))}
+          <button type="button" onClick={() => insertarDiapositiva(nuevaDiapositiva(), diaps.length - 1)} aria-label="Nueva diapositiva" title="Nueva diapositiva" style={{ width: 124, aspectRatio: "16/9", flexShrink: 0, borderRadius: 10, border: `2px dashed ${C.bordeCampo}`, background: "transparent", color: C.suave, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Plus size={20} /></button>
+        </div>
+        </div>
 
         {/* Propiedades */}
-        <div style={{ width: 290, flexShrink: 0, background: C.panel, borderLeft: `1px solid ${C.borde}`, overflowY: "auto", padding: 16, fontSize: 12.5 }}>
+        <div style={{ width: "clamp(236px, 21vw, 290px)", boxSizing: "border-box", flexShrink: 0, background: C.panel, borderLeft: `1px solid ${C.borde}`, overflowY: "auto", padding: 16, fontSize: 12.5 }}>
           {panelPropiedades}
           <div style={{ marginTop: 18, padding: 10, borderRadius: 10, background: C.campo, color: C.suave, fontSize: 11, lineHeight: 1.6 }}>
             Ctrl+C / Ctrl+V copia y pega (también entre grupos) · Ctrl+D duplica · Supr elimina · Ctrl+Z deshace · Flechas mueven lo seleccionado
@@ -991,14 +1026,14 @@ export default function EditorDiapositivas({ titulo: tituloInicial, diapositivas
 
       {vistaPreviaJSX}
       {menu && (
-        <div onPointerDown={(e) => e.stopPropagation()} style={{ position: "fixed", left: menu.x, top: menu.y, zIndex: 9100, background: C.panel, border: `1px solid ${C.bordeCampo}`, borderRadius: 10, padding: 4, minWidth: 190, boxShadow: "0 12px 30px rgba(0,0,0,0.5)" }}>
+        <div onPointerDown={(e) => e.stopPropagation()} style={{ position: "fixed", left: menu.x, top: menu.y, zIndex: 9100, background: C.panel, border: `1px solid ${C.bordeCampo}`, borderRadius: 10, padding: 4, minWidth: 190, boxShadow: "0 12px 30px rgba(8,18,30,0.28)" }}>
           {[
             [CopyPlus, "Duplicar", () => duplicarDiapositiva(menu.indice), "Ctrl+D"],
             [Copy, "Copiar", () => copiar(menu.indice), "Ctrl+C"],
             ...(portapapeles?.tipo === "diapositiva" ? [[ClipboardPaste, "Pegar después", () => pegar(menu.indice), "Ctrl+V"]] : []),
             [Trash2, "Eliminar", () => borrarDiapositiva(menu.indice), "Supr", true],
           ].map(([Icon, label, accion, atajo, peligro]) => (
-            <button key={label} onClick={() => { setMenu(null); accion(); }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", background: "transparent", border: "none", borderRadius: 7, padding: "7px 10px", cursor: "pointer", color: peligro ? "#FF8A80" : C.texto, fontSize: 12.5, textAlign: "left" }}
+            <button key={label} onClick={() => { setMenu(null); accion(); }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", background: "transparent", border: "none", borderRadius: 7, padding: "7px 10px", cursor: "pointer", color: peligro ? C.rojo : C.texto, fontSize: 12.5, textAlign: "left" }}
               onMouseEnter={(e) => { e.currentTarget.style.background = C.campo; }} onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}>
               <Icon size={14} /> <span style={{ flex: 1 }}>{label}</span> <span style={{ color: C.tenue, fontSize: 11 }}>{atajo}</span>
             </button>

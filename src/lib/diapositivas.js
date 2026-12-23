@@ -40,6 +40,9 @@ export const FUENTES = [
   { clave: "pacifico", nombre: "Pacifico", family: "'Pacifico', cursive" },
   { clave: "marker", nombre: "Permanent Marker", family: "'Permanent Marker', cursive" },
   { clave: "georgia", nombre: "Georgia", family: "Georgia, 'Times New Roman', serif" },
+  // Las de las plantillas modernas (2026-12-23).
+  { clave: "instrument", nombre: "Instrument Serif (elegante)", family: "'Instrument Serif', 'Playfair Display', serif" },
+  { clave: "intertight", nombre: "Inter Tight (moderna)", family: "'Inter Tight', 'Inter', sans-serif" },
   // Caligrafía (fase 2 del editor, 2026-10-11) — como las letras de las diapositivas de Bienvenida.
   { clave: "greatvibes", nombre: "Great Vibes (caligrafía)", family: "'Great Vibes', cursive" },
   { clave: "allura", nombre: "Allura (caligrafía)", family: "'Allura', cursive" },

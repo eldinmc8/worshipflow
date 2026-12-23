@@ -33,6 +33,15 @@ export function CapaDisenada({ capa, animar = false }) {
       </div>
     );
   }
+  // Elemento de un solo color (lib/elementos.js): el dibujo es el molde y se pinta con el color elegido.
+  if (capa.tipo === "imagen" && capa.color) {
+    const molde = `url("${capa.url}") center / contain no-repeat`;
+    return (
+      <div style={{ ...base, opacity: capa.opacidad ?? 1, pointerEvents: "none", filter: filtro }}>
+        <div data-elemento={capa.url} style={{ width: "100%", height: "100%", background: capa.color, WebkitMask: molde, mask: molde }} />
+      </div>
+    );
+  }
   if (capa.tipo === "imagen") {
     return (
       <img
@@ -56,7 +65,7 @@ export function CapaDisenada({ capa, animar = false }) {
       <div style={{
         fontFamily: familiaDe(capa.fuente), fontSize: enCqw(capa.tamano || 64), color: capa.color || "#fff",
         fontWeight: capa.negrita ? 700 : 400, fontStyle: capa.cursiva ? "italic" : "normal",
-        textAlign: alinear, lineHeight: 1.2, whiteSpace: "pre-wrap", overflowWrap: "break-word",
+        textAlign: alinear, lineHeight: capa.interlineado || 1.2, letterSpacing: capa.espaciado ? `${capa.espaciado}em` : undefined, whiteSpace: "pre-wrap", overflowWrap: "break-word",
         // Sin "sombra" elegida: la de siempre (suave, solo sin caja). Con sombra elegida, esa.
         textShadow: capa.sombra === undefined ? (capa.caja ? "none" : `0 ${enCqw(3)} ${enCqw(14)} rgba(0,0,0,0.35)`) : capa.caja ? "none" : sombraTexto(capa.sombra),
       }}>{animar && capa.anim && capa.anim.unidad && capa.anim.unidad !== "todo" ? textoPorPartes(capa) : capa.texto}</div>

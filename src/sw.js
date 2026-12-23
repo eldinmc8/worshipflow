@@ -39,10 +39,12 @@ registerRoute(
   ({ request, url }) => request.destination === "image" && (url.origin === self.location.origin || url.pathname.startsWith("/storage/v1/object/public/")),
   new CacheFirst({
     cacheName: "wf-imagenes",
+    // 700 y no 300 (2026-12-23): los dibujos del editor (public/elementos, unos 350 y muy livianos) también entran aquí, y
+    // no deben sacar los fondos de la iglesia.
     // Sin esto, una imagen guardada con "Preparar para usar sin conexión" podía no encontrarse por el
     // encabezado "Vary" del servidor (2026-11-20, ver lib/prepararSinConexion.js).
     matchOptions: { ignoreVary: true },
-    plugins: [new CacheableResponsePlugin({ statuses: [0, 200] }), new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 60 })],
+    plugins: [new CacheableResponsePlugin({ statuses: [0, 200] }), new ExpirationPlugin({ maxEntries: 700, maxAgeSeconds: 60 * 60 * 24 * 60 })],
   })
 );
 
