@@ -253,6 +253,8 @@ export const armadoDe = (plantilla) => ({
   serviceOrder: (plantilla?.serviceOrder || []).map((it, i) => ({ ...it, id: `#${i}`, encargados: (it.encargados || []).map((m, j) => ({ ...m, id: `#${i}.${j}`, status: "pendiente" })) })),
 });
 
+const sinHuecos = (p) => String(p.title || "").trim().replace(/\s+/g, " "); // un espacio doble la mandaba al principio de la lista
+
 // Arma los cultos nuevos (todavía sin guardar) con los momentos y el equipo de su plantilla. Cada uno queda en
 // ctx.deEstaOrden para que el resto de la orden lo encuentre. Mismo formato que ubicar().
 export function crearCultos(pedido, ctx, id) {
@@ -288,7 +290,7 @@ export function crearCultos(pedido, ctx, id) {
         clave: `plantilla:${normalizar(`${dicho} ${pedido.plantilla || ""}`)}:${dow}:${parteDicha || ""}`,
         titulo: `¿Con qué plantilla creo ${nombre ? `"${nombre}"` : "el culto"}?`,
         opciones: [
-          ...[...ordenarPor(primero, (p) => p.title), ...ordenarPor(ctx.plantillas.filter((p) => !primero.includes(p)), (p) => p.title)].map((p) => ({ valor: p.id, texto: p.title.trim() })),
+          ...[...ordenarPor(primero, sinHuecos), ...ordenarPor(ctx.plantillas.filter((p) => !primero.includes(p)), sinHuecos)].map((p) => ({ valor: p.id, texto: sinHuecos(p) })),
           { valor: "blanco", texto: "En blanco", detalle: "Sin momentos ni equipo: lo armas después" },
         ],
       };
@@ -328,7 +330,7 @@ export function crearCultos(pedido, ctx, id) {
     const nuevo = {
       id: `nuevo:${clave}`, nuevo: true, title: nombre || tituloAutomatico(fecha, hora), date: fecha, hora,
       location: lugar || plantilla?.location || "", ministryId: grupo?.id || plantilla?.ministryId || null, ministeriosInvitados: plantilla?.ministeriosInvitados || [],
-      plantillaId: plantilla?.id || null, plantilla: plantilla?.title?.trim() || null, opcionesPlantilla: opciones,
+      plantillaId: plantilla?.id || null, plantilla: plantilla ? sinHuecos(plantilla) : null, opcionesPlantilla: opciones,
       cancelado: ctx.quitado(clave),
       ...armadoDe(plantilla),
     };

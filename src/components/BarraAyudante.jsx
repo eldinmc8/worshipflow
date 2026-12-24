@@ -13,7 +13,7 @@ export default function BarraAyudante({ onAbrir, pendiente = "" }) {
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-.012em", lineHeight: 1.25 }}>¿Qué hago por ti?</span>
-        <span style={{ display: "block", marginTop: 1, fontSize: 13.5, lineHeight: 1.35, color: pendiente ? "var(--wf-active-text)" : "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pendiente ? `Sin terminar: ${pendiente}` : "Pon a alguien, crea un culto, pregunta…"}</span>
+        <span style={{ display: "block", marginTop: 1, fontSize: 13.5, lineHeight: 1.35, color: pendiente ? "var(--wf-active-text)" : "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pendiente ? `Sin terminar: ${pendiente}` : "Pon a alguien, crea un culto…"}</span>
       </span>
       <ChevronRight size={19} color="var(--wf-faint)" aria-hidden="true" />
     </button>

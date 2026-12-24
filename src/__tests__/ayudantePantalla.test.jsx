@@ -188,6 +188,20 @@ describe("pedir, hacerlo y deshacerlo", () => {
 });
 
 describe("la ventana", () => {
+  it("con el aspecto anterior hace lo mismo", async () => {
+    ponerAspectoNuevo(false);
+    abrirApp();
+    fireEvent.click(await barra());
+    fireEvent.change(await screen.findByLabelText("Escribe lo que necesitas"), { target: { value: "Agrega Digno el domingo en la mañana" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Hacerlo" }));
+    await screen.findByText("Listo");
+    expect(mundo.falso.db.items_servicio.some((i) => i.evento_id === "d1am" && i.cancion_id === "c3")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    await screen.findByText("Listo, lo regresé como estaba");
+    expect(mundo.falso.db.items_servicio.some((i) => i.evento_id === "d1am" && i.cancion_id === "c3")).toBe(false);
+  });
+
   it("sin internet o sin pedidos dice qué pasó y no borra lo escrito", async () => {
     abrirApp();
     ia.falla = Object.assign(new Error("Hoy ya usaron los 30 pedidos de tu iglesia. Mañana hay más."), { datos: { uso: { usados: 30, limite: 30 } } });

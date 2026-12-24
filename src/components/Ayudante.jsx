@@ -252,6 +252,6 @@ function Pie({ children }) {
   const telefono = useConsulta("(max-width: 767px)");
   const abajo = !nuevo ? "20px" : telefono ? "(22px + env(safe-area-inset-bottom))" : "24px";
   return (
-    <div style={{ position: "sticky", bottom: 0, zIndex: 1, margin: `0 -20px calc(-1 * ${abajo})`, padding: `16px 20px ${!nuevo ? "18px" : telefono ? "calc(16px + env(safe-area-inset-bottom))" : "20px"}`, background: "linear-gradient(to top, var(--wf-card) 82%, transparent)" }}>{children}</div>
+    <div style={{ position: "sticky", bottom: `calc(-1 * ${abajo})`, zIndex: 1, margin: `0 -20px calc(-1 * ${abajo})`, padding: `16px 20px ${!nuevo ? "18px" : telefono ? "calc(16px + env(safe-area-inset-bottom))" : "20px"}`, background: "linear-gradient(to top, var(--wf-card) 82%, transparent)" }}>{children}</div>
   );
 }

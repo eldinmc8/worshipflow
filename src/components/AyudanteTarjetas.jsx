@@ -13,6 +13,7 @@ const caja = { background: "var(--wf-hover)", borderRadius: 18, padding: "13px 1
 const titulo = { fontSize: 16, fontWeight: 700, letterSpacing: "-.012em", lineHeight: 1.3, color: "var(--wf-heading)", overflowWrap: "anywhere" };
 const chico = { fontSize: 14, lineHeight: 1.4, color: "var(--wf-muted)", overflowWrap: "anywhere" };
 const enlace = { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "4px 2px", border: "none", background: "none", fontFamily: "inherit", fontSize: 14, fontWeight: 700, color: "var(--wf-active-text)", cursor: "pointer" };
+const junta = (t) => String(t ?? "").replace(/(\d) ([ap]m)\b/g, "$1\u00a0$2"); // "10:00 am" no se parte en dos renglones
 const redondo = { display: "flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, margin: "-5px -7px -5px 0", padding: 0, border: "none", borderRadius: 19, background: "none", color: "var(--wf-muted)", cursor: "pointer", flexShrink: 0 };
 
 // Aviso corto: "nota" (algo que conviene ver) o "mal" (algo que falló).
@@ -20,7 +21,7 @@ export function Aviso({ tipo = "nota", children }) {
   const Icono = tipo === "mal" ? TriangleAlert : Info;
   return (
     <div role={tipo === "mal" ? "alert" : undefined} style={{ display: "flex", gap: 10, padding: "11px 13px", marginBottom: 10, borderRadius: 15, fontSize: 14.5, lineHeight: 1.45, ...(tipo === "mal" ? { background: "color-mix(in srgb, #C23B32 11%, var(--wf-card))", color: "var(--wf-text)" } : { background: "var(--wf-active-bg)", color: "var(--wf-active-text)" }) }}>
-      <Icono size={18} color={tipo === "mal" ? ROJO : undefined} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+      <Icono size={18} color={tipo === "mal" ? "var(--wf-rojo)" : undefined} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
       <div style={{ minWidth: 0 }}>{children}</div>
     </div>
   );
@@ -117,6 +118,7 @@ export function Tarjeta({ t, hecha = false, puedeSacar = true, onSacar, onCambia
   const f = t.fila;
   const dibujo = DIBUJOS[t.tipo];
   const nombre = t.porCosa ? comoSeDice({ ...t, titulo: t.titulo }) : t.titulo;
+  const deTodas = t.tipo === "crear" && t.filas.length > 1 ? (t.filas[0].avisos || []).filter((a) => t.filas.every((x) => x.avisos?.includes(a))) : []; // lo mismo en todas se dice una vez
   const plantillas = [...new Map((t.tipo === "crear" ? (t.filas.some((x) => x.plantilla) ? t.filas : [f]) : []).filter((x) => x.plantilla).map((x) => [x.plantilla.clave, x])).values()];
   return (
     <section style={caja}>
@@ -124,7 +126,7 @@ export function Tarjeta({ t, hecha = false, puedeSacar = true, onSacar, onCambia
         {t.porCosa && t.tipo === "poner" ? <Cara nombre={t.titulo} foto={t.foto} /> : dibujo && <Icono de={dibujo[0]} color={dibujo[1]} />}
         <div style={{ flex: 1, minWidth: 0 }}>
           {QUE_ES[t.tipo] && !/cultos nuevos$/.test(t.titulo) && <div style={{ fontSize: 13, fontWeight: 700, color: dibujo[1] }}>{QUE_ES[t.tipo]}</div>}
-          <div style={titulo}>{nombre}</div>
+          <div style={titulo}>{junta(nombre)}</div>
           {t.detalle && <div style={chico}>{t.porCosa && t.tipo === "quitar" ? `De ${t.detalle}` : t.detalle}</div>}
         </div>
         {t.tono && t.porCosa && <Tono tono={t.tono} />}
@@ -140,6 +142,7 @@ export function Tarjeta({ t, hecha = false, puedeSacar = true, onSacar, onCambia
         </div>
       ))}
       {f?.detalles?.length > 0 && <div style={{ ...chico, marginTop: 7 }}>{f.detalles.join(" · ")}</div>}
+      {!hecha && deTodas.map((a) => <div key={a} style={{ ...chico, marginTop: 4, color: "var(--wf-active-text)" }}>{a} en cada uno</div>)}
       {plantillas.map((x) => (
         <label key={x.plantilla.clave} style={{ display: "block", marginTop: 9 }}>
           <span style={{ ...chico, display: "block", marginBottom: 4 }}>{plantillas.length > 1 ? `Plantilla de los ${plural(DIAS_SEMANA[parseIsoDateLocal(x.evento.fecha).getDay()].toLowerCase())}` : "Plantilla"}</span>
@@ -156,13 +159,13 @@ export function Tarjeta({ t, hecha = false, puedeSacar = true, onSacar, onCambia
 
       {t.filas.length > 0 && (
         <div style={{ marginTop: 9, borderTop: "1px solid var(--wf-divider)" }}>
-          {t.filas.map((x, i) => <Renglon key={x.id} f={x} de={t} primero={i === 0} hecha={hecha} puedeSacar={puedeSacar} onSacar={onSacar} onCambiar={onCambiar} />)}
+          {t.filas.map((x, i) => <Renglon key={x.id} f={x} de={t} primero={i === 0} hecha={hecha} puedeSacar={puedeSacar} yaDicho={deTodas} onSacar={onSacar} onCambiar={onCambiar} />)}
         </div>
       )}
     </section>
   );
 }
-function Renglon({ f, de, primero, hecha, puedeSacar, onSacar, onCambiar }) {
+function Renglon({ f, de, primero, hecha, puedeSacar, yaDicho, onSacar, onCambiar }) {
   const [Dibujo, color] = DIBUJOS[f.tipo] || [];
   // Bajo un culto dice quién y en qué puesto; bajo una persona o una canción, en cuáles cultos.
   const que = f.porCulto ? f.evento?.cuando || "Falta saber en cuál culto" : comoSeDice(f);
@@ -174,11 +177,11 @@ function Renglon({ f, de, primero, hecha, puedeSacar, onSacar, onCambiar }) {
     <div style={{ display: "flex", alignItems: "flex-start", gap: 11, padding: "10px 0 9px", borderTop: primero ? "none" : "1px solid var(--wf-divider)" }}>
       {!f.porCulto && <div style={{ opacity: f.igual ? 0.55 : 1 }}>{f.tipo === "poner" ? <Cara nombre={f.titulo} foto={f.foto} alto={34} /> : <Icono de={Dibujo} color={color} alto={34} />}</div>}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15.5, fontWeight: f.porCulto ? 600 : 700, lineHeight: 1.35, overflowWrap: "anywhere", color: f.igual ? "var(--wf-muted)" : "var(--wf-text)" }}>{que}</div>
+        <div style={{ fontSize: 15.5, fontWeight: f.porCulto ? 600 : 700, lineHeight: 1.35, overflowWrap: "anywhere", color: f.igual ? "var(--wf-muted)" : "var(--wf-text)" }}>{junta(que)}</div>
         {detalle && <div style={chico}>{detalle}</div>}
         {f.falta && <PorDefinir />}
         {!hecha && f.apodo && <div style={{ ...chico, marginTop: 1 }}>{f.apodo.nota || `Así le dices a "${f.apodo.dicho}"`} · <button type="button" onClick={() => onCambiar(f.apodo.clave, "?")} style={{ ...enlace, minHeight: 28, padding: 0, textDecoration: "underline" }}>Cambiar</button></div>}
-        {!hecha && <Avisos f={f} />}
+        {!hecha && <Avisos f={f} yaDicho={yaDicho} />}
       </div>
       {f.tipo === "cancion" && !f.porCulto && f.tono && (
         <span style={{ display: "flex", alignItems: "center", gap: 5, minHeight: 21 }}>
@@ -192,10 +195,10 @@ function Renglon({ f, de, primero, hecha, puedeSacar, onSacar, onCambiar }) {
 }
 const Sacar = ({ f, que, onSacar }) => <button type="button" onClick={() => onSacar(f)} aria-label={`No hacer: ${que}`} title="No hacer esto" style={redondo}><X size={18} /></button>;
 const PorDefinir = () => <div style={{ ...chico, color: "var(--wf-active-text)" }}>Falta tu respuesta</div>;
-const Avisos = ({ f }) => (f.avisos || []).map((a) => <div key={a} style={{ ...chico, marginTop: 1, color: f.igual ? "var(--wf-muted)" : "var(--wf-active-text)" }}>{a}</div>);
+const Avisos = ({ f, yaDicho = [] }) => (f.avisos || []).filter((a) => !yaDicho.includes(a)).map((a) => <div key={a} style={{ ...chico, marginTop: 1, color: f.igual ? "var(--wf-muted)" : "var(--wf-active-text)" }}>{a}</div>);
 
 // ---------------- Las respuestas ----------------
-const ESTADOS = { pendiente: ["sin confirmar", "var(--wf-active-text)", "var(--wf-active-bg)"], rechazado: ["no puede", ROJO, "color-mix(in srgb, #C23B32 12%, var(--wf-card))"] };
+const ESTADOS = { pendiente: ["sin confirmar", "var(--wf-active-text)", "var(--wf-active-bg)"], rechazado: ["no puede", "var(--wf-rojo)", "color-mix(in srgb, #C23B32 12%, var(--wf-card))"] };
 function Estado({ estado }) {
   if (estado === "confirmado") return <Check size={17} color={VERDE} strokeWidth={2.6} aria-label="confirmado" style={{ flexShrink: 0 }} />;
   const e = ESTADOS[estado];
@@ -206,7 +209,7 @@ export function Respuesta({ r, onVer }) {
     <section style={caja}>
       <Tocable onClick={r.eventoId ? () => onVer(r.eventoId) : null} etiqueta={`Abrir ${r.titulo}`}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={titulo}>{r.titulo}</div>
+          <div style={titulo}>{junta(r.titulo)}</div>
           {r.detalle && <div style={chico}>{r.detalle}</div>}
         </div>
       </Tocable>
