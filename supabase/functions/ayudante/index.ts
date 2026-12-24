@@ -7,7 +7,8 @@ import { ESQUEMA, INSTRUCCIONES, MAX_FRASE, hoyConfiable, leerRespuesta, mensaje
 //   { modo: "estado" }  → { activo }          (¿esta iglesia ya lo tiene?)
 //   { frase, hoy }      → { pasos, uso }      (gasta uno del tope diario del plan)
 // Con el header x-bienvenida-secret (desde SQL) entiende la frase sin sesión y sin gastar el tope: sirve para
-// repasar muchas frases cuando se cambian las instrucciones.
+// repasar muchas frases cuando se cambian las instrucciones. Con { contar: true } no usa la IA (no cuesta): solo dice si la
+// clave sirve y cuánto mide el pedido.
 const MODELO = "claude-haiku-5-5";
 
 // Por ahora solo la iglesia de Eldin (la del dueño de la plataforma). Para abrirlo a todas: true.
@@ -28,15 +29,15 @@ const NO_ENTENDI: Record<string, string> = {
   ilegible: "No te entendí. Dímelo con otras palabras.",
 };
 
+const laIA = () => new Anthropic({ timeout: 25_000, maxRetries: 1 });
+const pedido = (frase: string, hoy: string): Anthropic.MessageCountTokensParams => ({
+  model: MODELO,
+  system: [{ type: "text", text: INSTRUCCIONES, cache_control: { type: "ephemeral" } }],
+  messages: [{ role: "user", content: mensajeParaLaIA({ frase, hoy }) }],
+  output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA } },
+});
 async function entender(frase: string, hoy: string) {
-  const anthropic = new Anthropic({ timeout: 25_000, maxRetries: 1 });
-  const message = await anthropic.messages.create({
-    model: MODELO,
-    max_tokens: 4000,
-    system: [{ type: "text", text: INSTRUCCIONES, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: mensajeParaLaIA({ frase, hoy }) }],
-    output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA } },
-  });
+  const message = await laIA().messages.create({ ...pedido(frase, hoy), max_tokens: 4000 } as Anthropic.MessageCreateParamsNonStreaming);
   return { leido: leerRespuesta(message), usage: message.usage };
 }
 
@@ -61,9 +62,14 @@ Deno.serve(async (req: Request) => {
     if (secreto) {
       const { data: valido } = await admin.rpc("verificar_secreto_bienvenida", { p_secreto: secreto });
       if (valido !== true) return json({ error: "No autorizado." }, 401);
-      const inicio = Date.now();
-      const { leido, usage } = await entender(frase, hoyConfiable(body.hoy));
-      return json({ frase, ...leido, usage, ms: Date.now() - inicio });
+      const inicio = Date.now(), hoy = hoyConfiable(body.hoy);
+      try {
+        if (body.contar) return json({ ...await laIA().messages.countTokens(pedido(frase, hoy)), ms: Date.now() - inicio });
+        const { leido, usage } = await entender(frase, hoy);
+        return json({ frase, ...leido, usage, ms: Date.now() - inicio });
+      } catch (e) {
+        return json({ frase, error: explicarFallo(e, true) }, 503);
+      }
     }
 
     const sesion = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
