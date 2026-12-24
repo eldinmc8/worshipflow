@@ -87,6 +87,12 @@ describe("poner a alguien", () => {
     expect(plan(poner({ personas: ["Pedro"], puesto: "guitarra", fechas: D1, momento: "am" })).cambios[0].puesto.nombre).toBe("Guitarra eléctrica");
     expect(botones(plan(poner({ personas: ["Marta"], puesto: "guitarra", fechas: D1, momento: "am" })))).toEqual(["Guitarra acústica", "Guitarra eléctrica"]);
   });
+  it("dice a quién le llegará un aviso: al que entra y al que sale, menos quien ya dijo que no puede", () => {
+    const am = { fechas: D1, momento: "am" };
+    expect(responder(poner({ personas: ["Marta"], puesto: "bajo", ...am }), "Cambiar a Luis Gómez por Marta Ruiz").avisar.sort()).toEqual(["Luis Gómez", "Marta Ruiz"]);
+    expect(plan(poner({ personas: ["Marta"], puesto: "multimedia", ...am })).avisar).toEqual(["Marta Ruiz"]); // Juan ya había dicho que no
+    expect(plan(poner({ personas: ["yo"], puesto: "multimedia", ...am })).avisar).toEqual([]);
+  });
   it("sin decir el puesto lo pregunta, con lo que suele hacer primero", () => {
     const r = plan(poner({ personas: ["Juan"], fechas: D2, momento: "am" }));
     expect(r.pregunta.titulo).toBe("¿En qué pongo a Juan Carlos López?");
@@ -211,6 +217,15 @@ describe("crear, mover y borrar cultos", () => {
     expect(r.pregunta).toBeNull();
     expect(r.cambios.map((c) => c.tipo)).toEqual(["crear", "crear", "poner", "poner"]);
   });
+  it("en uno en blanco agrega el puesto que se dijo, sin preguntar; si no se sabe de qué es, pregunta", () => {
+    const ensayo = { accion: "crear_evento", titulo: "Ensayo", fechas: ["2026-12-26"], hora: "17:00" };
+    const con = (puesto) => plan([ensayo, poner({ personas: ["Marta"], puesto, fechas: ["2026-12-26"] })]);
+    expect([con("bienvenida"), con("piano")].map((r) => [r.pregunta, r.cambios[1].puesto])).toEqual([
+      [null, { tipo: "bloque", id: null, nombre: "Bienvenida", nuevo: true, predica: false }],
+      [null, { tipo: "rol", id: null, nombre: "Piano", nuevo: true, predica: false }],
+    ]);
+    expect(con("refrigerio").pregunta.opciones.map((o) => o.valor)).toEqual(["nuevo:rol", "nuevo:bloque"]);
+  });
   it("mover de día u hora corrige también el título", () => {
     const [f] = plan({ accion: "cambiar_evento", fechas: ["2027-01-01"], fecha_nueva: "2027-01-02" }).filas;
     expect(f.lineas).toEqual([{ que: "Día", antes: "Viernes 1 de enero", despues: "Sábado 2 de enero" }]);
@@ -279,8 +294,8 @@ describe("lo demás", () => {
     const vacia = { eventos: [], plantillas: [], grupos: [], canciones: [] };
     expect(plan(poner({ personas: ["Marta"], puesto: "piano" }), {}, vacia).pregunta).toMatchObject({ titulo: "¿En cuál culto?", opciones: [] });
     const r = plan([{ accion: "crear_evento", fechas: ["2027-02-07"], hora: "10:00" }, poner({ personas: ["Marta"], puesto: "piano", fechas: ["2027-02-07"] })], {}, vacia);
-    expect(r.cambios).toMatchObject([{ tipo: "crear", plantillaId: null }]);
-    expect(botones(r)).toEqual(['Agregar "Piano"']);
+    expect(r.cambios).toMatchObject([{ tipo: "crear", plantillaId: null }, { tipo: "poner", puesto: { tipo: "rol", nombre: "Piano", nuevo: true } }]);
+    expect(r.pregunta).toBeNull();
   });
   it("lo mismo en más cultos que personas sale por persona; si no, por culto", () => {
     const uno = [culto("a", "2027-01-03", "10:00", { roles: [rol("Piano")] })];

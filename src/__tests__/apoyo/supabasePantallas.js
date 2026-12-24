@@ -2,18 +2,28 @@
 // cualquier consulta con datos de ejemplo en memoria, sin internet. A diferencia de lib/__tests__/
 // fakeSupabase.js (preciso, para probar guardados), aquí lo importante es que NINGUNA llamada falle:
 // cualquier método desconocido del query builder simplemente se encadena.
-export function crearSupabaseFalso(tablas = {}) {
+// { guarda: true }: además cambia y borra de verdad las filas (para probar que algo quedó guardado). falla: función
+// (tabla, op) → true para que esa escritura falle.
+export function crearSupabaseFalso(tablas = {}, { guarda = false, falla = () => false } = {}) {
   const db = Object.fromEntries(Object.entries(tablas).map(([k, v]) => [k, v.map((f) => ({ ...f }))]));
   const filasDe = (t) => (db[t] ||= []);
 
   function consulta(tabla) {
-    const filtros = [];
+    const filtros = [], exactos = [];
+    let sinSaber = false; // un filtro que aquí no se entiende: mejor no borrar ni cambiar nada
     let unaSola = false;
     let rango = null;
     let escritura = null;
     const ejecutar = () => {
       if (escritura) {
+        if (falla(tabla, escritura.op)) return { data: null, error: { message: "sin conexión" } };
         const filas = filasDe(tabla);
+        if (guarda && (escritura.op === "update" || escritura.op === "delete") && exactos.length && !sinSaber) {
+          const suyas = filas.filter((f) => exactos.every((fn) => fn(f)));
+          if (escritura.op === "update") suyas.forEach((f) => Object.assign(f, escritura.datos[0]));
+          else db[tabla] = filas.filter((f) => !suyas.includes(f));
+          return { data: unaSola ? suyas[0] ?? null : suyas, error: null };
+        }
         if (escritura.op === "insert" || escritura.op === "upsert") {
           escritura.datos.forEach((r) => {
             const i = filas.findIndex((f) => f.id && f.id === r.id);
@@ -31,13 +41,15 @@ export function crearSupabaseFalso(tablas = {}) {
     const api = new Proxy({}, {
       get(_, prop) {
         if (prop === "then") return (ok, mal) => Promise.resolve(ejecutar()).then(ok, mal);
-        if (prop === "eq") return (c, v) => { filtros.push((f) => !(c in f) || f[c] === v); return api; };
-        if (prop === "in") return (c, v) => { filtros.push((f) => !(c in f) || v.includes(f[c])); return api; };
+        if (prop === "eq") return (c, v) => { filtros.push((f) => !(c in f) || f[c] === v); exactos.push((f) => f[c] === v); return api; };
+        if (prop === "in") return (c, v) => { filtros.push((f) => !(c in f) || v.includes(f[c])); exactos.push((f) => v.includes(f[c])); return api; };
         if (prop === "range") return (a, b) => { rango = [a, b]; return api; };
         if (prop === "single" || prop === "maybeSingle") return () => { unaSola = true; return api; };
         if (prop === "insert" || prop === "upsert") return (d) => { escritura = { op: prop, datos: Array.isArray(d) ? d : [d] }; return api; };
-        if (prop === "update" || prop === "delete") return () => { escritura = { op: prop, datos: [] }; return api; };
-        return () => api; // select, order, not, is, ilike, or, gte, lte, limit, returns…
+        if (prop === "update" || prop === "delete") return (d) => { escritura = { op: prop, datos: d ? [d] : [] }; return api; };
+        if (prop === "not") return (c, op, v) => { if (op === "is" && v === null) exactos.push((f) => f[c] != null); else sinSaber = true; return api; };
+        if (["or", "is", "neq", "gt", "gte", "lt", "lte", "ilike", "like", "match", "filter"].includes(prop)) return () => { sinSaber = true; return api; };
+        return () => api; // select, order, limit, returns…
       },
     });
     return api;

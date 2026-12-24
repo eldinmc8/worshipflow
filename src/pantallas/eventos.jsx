@@ -296,7 +296,7 @@ function EtiquetasInvitados({ ev, ministries, claro = false }) {
   );
 }
 
-export function EventList({ events, plantillas, isAdminViewer, liveEventId, liveLibre, onSelect, onCreate, onPublicarVarias = null, canStartLive, onStartFree, library, myUserId, ministries = [], gruposQueLidero = new Set(), usuarios = [], isCompact = false }) {
+export function EventList({ events, plantillas, isAdminViewer, liveEventId, liveLibre, onSelect, onCreate, onPublicarVarias = null, canStartLive, onStartFree, library, myUserId, ministries = [], gruposQueLidero = new Set(), usuarios = [], isCompact = false, ayudante = null }) {
   const [viewMode, setViewMode] = useSubpantalla("eventos", "eventos"); // "plantillas": atrás regresa a los eventos
   const [publicarDe, setPublicarDe] = useState(null); // plantilla abierta en "Publicar en varias fechas"
   const nuevo = useAspectoNuevo();
@@ -522,6 +522,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
           </select>}
       </>} />
 
+      {ayudante}
       <div role="tablist" aria-label="Cómo ver los eventos" className="wf-segmento" style={{ "--n": 2, "--i": esCalendario ? 1 : 0, display: "flex", background: "var(--wf-hover)", borderRadius: 14, padding: 3, marginBottom: 14 }}>
         {[["lista", "Lista"], ["calendario", "Calendario"]].map(([v, nombre]) => {
           const on = vista === v;

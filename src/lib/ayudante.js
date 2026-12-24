@@ -111,6 +111,7 @@ function elPuesto({ dicho, persona, sale, eventos }, ctx) {
   const recordado = !ctx.elegido(clave) && !ctx.olvidado(clave) ? ctx.apodos.puestos[llave] : null;
   if (recordado && unicos.has(recordado)) return { claves: [recordado], apodo: { dicho, clave } };
   const musical = esMusical(dicho), nombre = conMayuscula(dicho);
+  if (!todos.length && musical !== null) return { nuevo: { tipo: musical ? "rol" : "bloque", nombre } }; // culto en blanco: no hay nada que escoger
   const cerca = puestosCercanos(dicho, todos).slice(0, 3);
   const r = ctx.duda({
     clave,
@@ -218,6 +219,7 @@ function poner(paso, i, ctx) {
         ...fila, que: `${persona.id}|${clavePuesto(slot.nombre)}`, puesto: slot.nombre, puestoNuevo: !!slot.nuevo,
         detalle: salen.length ? `En lugar de ${nombres(salen)}` : quedan.length ? `Con ${nombres(quedan.slice(0, 3))}${quedan.length > 3 ? ` y ${quedan.length - 3} más` : ""}` : "",
         apodo: q.apodo || p.apodo || null,
+        avisa: [...(yaEsta ? [] : [{ id: persona.id, nombre: persona.nombre }]), ...salen.filter((m) => m.status !== "rechazado").map((m) => ({ id: m.usuarioId, nombre: m.n }))],
         igual: !!yaEsta && !salen.length,
         cambio: yaEsta && !salen.length ? null : { tipo: "poner", evento: ev.id, puesto: { tipo: slot.tipo, id: slot.id || null, nombre: slot.nombre, nuevo: !!slot.nuevo, predica: !!slot.predica }, persona: yaEsta ? null : { id: persona.id, nombre: persona.nombre }, salen: salen.map((m) => m.id) },
       };
@@ -262,6 +264,7 @@ function quitar(paso, i, ctx) {
       if (!cargos.length) return lugar.eventos.length > 1 && esta(ev) === false ? null : { ...base(q), id, evento, igual: true, avisos: [paso.puesto && cargosDe(ev, q.persona, ctx).length ? `No está en ${paso.puesto}: está en ${unir(cargosDe(ev, q.persona, ctx).map((x) => x.nombre))}` : "No está en ese culto"] };
       return {
         ...base(q), id, evento, puesto: unir(cargos.map((x) => x.nombre)), que: `${q.persona.id || q.persona.nombre}|sale`, apodo: q.apodo || null,
+        avisa: cargos.some((x) => x.gente.some((m) => esSuya(m, q.persona) && m.status !== "rechazado")) ? [q.persona] : [],
         cambio: { tipo: "quitar", evento: ev.id, persona: { id: q.persona.id, nombre: q.persona.nombre }, de: cargos.map((x) => ({ tipo: x.tipo, id: x.id, miembros: x.gente.filter((m) => esSuya(m, q.persona)).map((m) => m.id) })) },
       };
     }).filter(Boolean);
@@ -438,7 +441,8 @@ export function resolver(pasos, datos, elecciones = {}, quitados = []) {
   });
   const filas = conLoQueQuita([...filasDeCreados(ctx), ...nuevas, ...demas].map((f) => (f.cambio && f.evento?.fecha && f.evento.fecha < ctx.hoy ? { ...f, avisos: [...(f.avisos || []), "Ese culto ya pasó"] } : f)));
   const cambios = filas.map((f) => f.cambio).filter(Boolean);
-  const avisar = [...new Map(cambios.flatMap((c) => (c.persona?.id && c.persona.id !== ctx.miId ? [[c.persona.id, c.persona.nombre]] : []))).values()];
+  // A quién le llega un aviso: a quien entra y a quien sale, igual que lo manda avisosDe (ayudanteHacer.js).
+  const avisar = [...new Map(filas.filter((f) => f.cambio && !(f.evento?.fecha && f.evento.fecha < ctx.hoy)).flatMap((f) => f.avisa || []).filter((p) => p.id && p.id !== ctx.miId).map((p) => [p.id, p.nombre])).values()];
   return {
     filas, tarjetas: agrupar(filas), respuestas, avisos: avisosDeFecha(datos.frase, pasos),
     pregunta: ctx.pregunta, cambios, avisar, noEntendi: pasos.some((p) => p.accion === "otra"),

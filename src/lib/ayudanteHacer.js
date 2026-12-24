@@ -200,6 +200,12 @@ export async function hacer(cambios, manos) {
 // Para saber si alguien ya trabajó en un culto recién creado: sus momentos, sus cantos y su gente (no sus confirmaciones).
 const huellaDe = (ev) => [...ev.serviceOrder.flatMap((it) => [it.id, ...(it.encargados || []).map((m) => m.id)]), ...ev.worshipRoles.flatMap((r) => [r.id, ...r.members.map((m) => m.id)])].sort().join(" ");
 
+// Dos intentos de la misma orden ("Intentar con lo que faltó") se deshacen juntos.
+export const juntarRegistros = (a, b) => ({
+  creados: [...a.creados, ...b.creados],
+  cambiados: [...new Map([...a.cambiados, ...b.cambiados].map((c) => [c.id, null])).keys()].map((id) => ({ id, pasos: [...a.cambiados, ...b.cambiados].filter((c) => c.id === id).flatMap((c) => c.pasos) })),
+});
+
 // ---------------- Deshacer ----------------
 // Devuelve { fallas }: lo que no se pudo regresar, en palabras.
 export async function deshacer(registro, manos) {

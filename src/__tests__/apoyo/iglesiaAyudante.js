@@ -57,3 +57,25 @@ export function armarIglesia() {
   return { eventos, plantillas };
 }
 export const armarDatos = (extra = {}) => ({ frase: "", hoy: HOY, hora: "09:00", miId: "eldin", personas, canciones, grupos, apodos: {}, ...armarIglesia(), ...extra });
+
+// Los mismos cultos como los guarda la base, para abrir la app completa con ellos (ayudantePantalla.test.jsx).
+export function comoFilas(iglesiaId, extra = {}) {
+  const { eventos, plantillas } = armarIglesia();
+  const f = { eventos: [], items_servicio: [], roles_evento: [], miembros_rol: [] };
+  const deEse = (gente, de) => gente.forEach((m, i) => f.miembros_rol.push({ id: m.id, item_servicio_id: null, rol_id: null, ...de, nombre: m.n, usuario_id: m.usuarioId, estado: m.status, lead: m.lead, orden: i, iglesia_id: iglesiaId }));
+  [...eventos, ...plantillas].forEach((ev) => {
+    f.eventos.push({ id: ev.id, titulo: ev.title, fecha: ev.date, hora: ev.hora, fecha_label: "", ubicacion: ev.location, es_plantilla: ev.esPlantilla, ministerio_id: ev.ministryId, ministerios_invitados: [], iglesia_id: iglesiaId });
+    ev.serviceOrder.forEach((it, i) => {
+      f.items_servicio.push({ id: it.id, evento_id: ev.id, orden: i, estructura: [], iglesia_id: iglesiaId, ...(it.type === "cancion" ? { tipo: "cancion", cancion_id: it.songId, tonalidad_override: it.keyOverride || null } : { tipo: "bloque", titulo: it.title, descripcion: "" }) });
+      deEse(it.encargados, { item_servicio_id: it.id });
+    });
+    ev.worshipRoles.forEach((r, i) => { f.roles_evento.push({ id: r.id, evento_id: ev.id, nombre: r.name, orden: i, iglesia_id: iglesiaId }); deEse(r.members, { rol_id: r.id }); });
+  });
+  return {
+    ...f,
+    usuarios: personas.map((p) => ({ ...p, rol: p.id === "eldin" ? "admin" : "miembro", rol_id: null, iglesia_id: iglesiaId, activo: true, email: `${p.id}@iglesia.org` })),
+    canciones: canciones.map((c) => ({ id: c.id, titulo: c.title, artista: c.artist, tonalidad: c.key, tempo: c.tempo, categoria: c.category, iglesia_id: iglesiaId })),
+    ministerios: grupos.map((g) => ({ id: g.id, nombre: g.name, color: "#E8821E", lider_id: null, permisos_lider: {}, iglesia_id: iglesiaId })),
+    ...extra,
+  };
+}

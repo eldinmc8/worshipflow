@@ -1,7 +1,7 @@
 // El asistente "¿Qué hago por ti?": "Hacerlo" y "Deshacer" sobre una iglesia en memoria.
 import { describe, expect, it } from "vitest";
 import { resolver } from "../ayudante.js";
-import { avisosDe, deshacer, hacer } from "../ayudanteHacer.js";
+import { avisosDe, deshacer, hacer, juntarRegistros } from "../ayudanteHacer.js";
 import { insertarCancion } from "../ordenCulto.js";
 import { armarDatos, armarIglesia, canciones, HOY } from "../../__tests__/apoyo/iglesiaAyudante.js";
 
@@ -146,6 +146,20 @@ describe("deshacer", () => {
     expect(ig.ev("d2am").hora).toBe("08:30");
     expect(ig.ev(nuevo.id)).toBeTruthy();
     expect(fallas).toEqual(["Domingo 7 de febrero · 10:00 am (ya le hicieron cambios: ábrelo si quieres borrarlo)"]);
+  });
+  it("si algo falló y se intentó otra vez, un solo Deshacer regresa los dos intentos", async () => {
+    const falla = ["d3am"], ig = iglesia({ falla }), antes = foto(ig);
+    const orden = poner({ personas: ["Marta"], puesto: "bienvenida", fechas: ["2027-01-03", "2027-01-10"], momento: "am" });
+    const uno = await hacer(ig.plan(orden), ig.manos);
+    expect(uno.fallas).toEqual(["Domingo 10 de enero · 10:00 am"]);
+    falla.length = 0;
+    const loQueFalto = ig.plan([orden, poner({ personas: ["Ana"], puesto: "piano", ...D2 })]);
+    expect(loQueFalto.map((c) => c.evento)).toEqual(["d3am", "d2am"]); // la bienvenida del 3 ya estaba
+    const dos = await hacer(loQueFalto, ig.manos);
+    const juntos = juntarRegistros(uno.registro, dos.registro);
+    expect(juntos.cambiados.map((c) => [c.id, c.pasos.length])).toEqual([["d2am", 2], ["d3am", 1]]);
+    expect(await deshacer(juntos, ig.manos)).toEqual({ fallas: [] });
+    expect(foto(ig)).toBe(antes);
   });
   it("una confirmación nueva no impide deshacer un culto recién creado", async () => {
     const ig = iglesia();
