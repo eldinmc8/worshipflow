@@ -1,11 +1,12 @@
 // Los ejemplos de la ventana "¿Qué hago por ti?", con la gente, los puestos y los cantos de esa iglesia: así se entiende de
 // una vez cómo pedir, y el que se toca de verdad funciona.
 import { normalizar } from "./busqueda.js";
-import { DIAS_SEMANA } from "./publicarVarias.js";
+import { DIAS_SEMANA, finDeMes, isoLocal } from "./publicarVarias.js";
 import { compareByDay, parseIsoDateLocal } from "./dates.js";
-import { fechasEnPalabras, porVenir, sumarDias } from "./ayudanteEventos.js";
+import { resolver } from "./ayudante.js";
+import { enEsosDias, fechasEnPalabras, porVenir, sumarDias } from "./ayudanteEventos.js";
 import { cargosDe, quienesSuelen } from "./ayudanteGente.js";
-import { clavePuesto } from "./ayudantePuestos.js";
+import { clavePuesto, porClave } from "./ayudantePuestos.js";
 
 const GENERALES = ["Pon a Ana en el piano el domingo", "Agrega una canción al próximo culto"];
 const NUEVO = "Crea un ensayo el sábado a las 5 de la tarde";
@@ -16,6 +17,21 @@ function cuando(fecha, hoy) {
   if (fecha === hoy) return "hoy";
   if (fecha === sumarDias(hoy, 1)) return "mañana";
   return fecha <= sumarDias(hoy, 6) ? `el ${DIAS_SEMANA[parseIsoDateLocal(fecha).getDay()].toLowerCase()}` : `el ${fechasEnPalabras([fecha], hoy).replace(/^\S+ /, "")}`;
+}
+
+// "En enero pon en batería a los mismos de diciembre": un puesto que un mes tuvo gente y al siguiente está vacío. Antes de
+// ofrecerlo se arma, para que al tocarlo sí haya algo que hacer. El puesto del otro ejemplo (yaDicho) queda de último.
+function deOtroMes(ctx, yaDicho) {
+  const primero = (n) => { const d = parseIsoDateLocal(`${ctx.hoy.slice(0, 7)}-01`); return isoLocal(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
+  const puestosCon = (desde, si) => porClave(ctx.eventos.filter((e) => e.date >= desde && e.date <= finDeMes(desde)).flatMap((e) => (e.worshipRoles || []).filter((r) => si(e, (r.members || []).some((m) => m.status !== "rechazado")))).map((r) => ({ nombre: r.name.trim() })));
+  for (const [de, para] of [[primero(0), primero(1)], [primero(-1), primero(0)]]) {
+    const antes = puestosCon(de, (_e, hay) => hay), faltan = puestosCon(para, (e, hay) => !hay && porVenir(e, ctx));
+    const dias = { como_desde: de, como_hasta: finDeMes(de), desde: para, hasta: finDeMes(para) };
+    const puesto = [...faltan.values()].filter((p) => antes.has(p.clave)).sort((a, b) => (a.clave === yaDicho) - (b.clave === yaDicho)).slice(0, 4).find((p) => resolver([{ accion: "repetir_personas", puesto: p.nombre, ...dias }], { ...ctx, canciones: [] }).cambios.length > 1);
+    const mes = (desde) => enEsosDias(desde, finDeMes(desde), ctx.hoy).replace(/^en /, "");
+    if (puesto) return `En ${mes(para)} pon en ${minuscula(puesto.nombre)} a los mismos de ${mes(de)}`;
+  }
+  return null;
 }
 
 // datos: los mismos de resolver() (ayudante.js), sin la frase.
@@ -36,9 +52,10 @@ export function ejemplosPara(datos) {
   const sinElla = (s) => !(futuros[0].serviceOrder || []).some((it) => it.songId === s.id);
   const canto = futuros.length ? (ctx.canciones || []).filter(sinElla).sort((a, b) => (veces.get(b.id) || 0) - (veces.get(a.id) || 0))[0] : null;
 
+  const otroMes = deOtroMes(ctx, vacio && clavePuesto(vacio.r.name));
   const suyos = [
     vacio && `Pon a ${nombre(vacio.libres[0])} en ${minuscula(vacio.r.name.trim())} ${cuando(vacio.ev.date, ctx.hoy)}`,
-    cambio && `Cambia a ${nombre(ctx.personas.find((p) => p.id === cambio.gente[0].usuarioId))} por ${nombre(cambio.libres[0])} ${cuando(cambio.ev.date, ctx.hoy)}`,
+    otroMes || (cambio && `Cambia a ${nombre(ctx.personas.find((p) => p.id === cambio.gente[0].usuarioId))} por ${nombre(cambio.libres[0])} ${cuando(cambio.ev.date, ctx.hoy)}`),
     canto && `Agrega ${canto.title.trim()} al próximo culto`,
   ].filter(Boolean);
   return [...(suyos.length ? suyos : GENERALES), NUEVO];

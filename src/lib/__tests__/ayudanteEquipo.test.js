@@ -53,13 +53,22 @@ it("recuerda cómo le dicen a cada quien, y uno nuevo no borra los demás", () =
 });
 
 describe("los ejemplos", () => {
+  const esAlabanza = (it) => /alabanza/i.test(it.title || "");
   it("usan la gente, los puestos y los cantos de esa iglesia", () => {
-    const e = ejemplosPara(armarDatos({ esAlabanza: (it) => /alabanza/i.test(it.title || "") }));
+    const e = ejemplosPara(armarDatos({ esAlabanza }));
     expect(e).toHaveLength(4);
-    expect(e[0]).toMatch(/^Pon a .+ en .+ mañana$/); // el viernes 25 está vacío
-    expect(e[1]).toMatch(/^Cambia a .+ por .+ el /);
+    expect(e[0]).toMatch(/^Pon a .+ en bajo eléctrico mañana$/); // el viernes 25 está vacío
+    expect(e[1]).toBe("En enero pon en piano a los mismos de diciembre"); // enero está vacío y diciembre no
     expect(e[2]).toBe("Agrega Cuán grande es Él al próximo culto");
     expect(e[3]).toBe("Crea un ensayo el sábado a las 5 de la tarde");
+  });
+  it("si no hay un mes de dónde copiar, enseñan a cambiar a alguien", () => {
+    const deAntes = { "2026-12-13": "2026-11-15", "2026-12-20": "2026-11-22" };
+    const eventos = armarDatos().eventos.filter((ev) => deAntes[ev.date] || ev.date > "2026-12-31").map((ev) => ({ ...ev, date: deAntes[ev.date] || ev.date }));
+    expect(ejemplosPara(armarDatos({ esAlabanza, eventos }))[1]).toBe("Cambia a José por Luis Gómez el 10 de enero");
+  });
+  it("ya entrado el mes, ofrece el mes de antes", () => {
+    expect(ejemplosPara(armarDatos({ esAlabanza, hoy: "2027-01-05" }))[1]).toMatch(/^En enero pon en .+ a los mismos de diciembre$/);
   });
   it("una iglesia nueva ve unos generales", () => {
     const e = ejemplosPara(armarDatos({ eventos: [], plantillas: [], canciones: [], personas: [] }));

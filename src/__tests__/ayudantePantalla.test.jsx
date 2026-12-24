@@ -16,6 +16,8 @@ const DICE = {
   "Pon a Luis en el bajo el domingo en la noche": [{ accion: "poner_persona", personas: ["Luis"], puesto: "bajo", fechas: [D1], momento: "tarde" }],
   "Crea un ensayo el sábado a las 5 y pon a Marta en la bienvenida": [{ accion: "crear_evento", titulo: "Ensayo", fechas: ["2026-12-26"], hora: "17:00" }, { accion: "poner_persona", personas: ["Marta"], puesto: "bienvenida", fechas: ["2026-12-26"] }],
   "Agrega Digno el domingo en la mañana": [{ accion: "poner_cancion", canciones: ["Digno"], fechas: [D1], momento: "am" }],
+  "Según lo hecho en diciembre, agrega a quien toca el piano para todo el les de enero": [{ accion: "repetir_personas", puesto: "piano", desde: "2027-01-01", hasta: "2027-01-31", como_desde: "2026-12-01", como_hasta: "2026-12-31" }],
+  "En enero en la mañana pon en el bajo a los mismos de diciembre": [{ accion: "repetir_personas", puesto: "bajo", momento: "am", desde: "2027-01-01", hasta: "2027-01-31", como_desde: "2026-12-01", como_hasta: "2026-12-31" }],
   "Pásame el recibo de la luz": [{ accion: "otra" }],
 };
 
@@ -75,11 +77,12 @@ async function pedir(frase) {
   fireEvent.click(v.getByRole("button", { name: "Enviar" }));
   return v;
 }
-const enBajo = (evento) => {
+const enPuesto = (evento, puesto) => {
   const db = mundo.falso.db;
-  const roles = db.roles_evento.filter((r) => r.evento_id === evento && r.nombre === "Bajo eléctrico").map((r) => r.id);
+  const roles = db.roles_evento.filter((r) => r.evento_id === evento && r.nombre === puesto).map((r) => r.id);
   return db.miembros_rol.filter((m) => roles.includes(m.rol_id)).map((m) => m.nombre);
 };
+const enBajo = (evento) => enPuesto(evento, "Bajo eléctrico");
 
 describe("la barra", () => {
   it("sale en Inicio y en Eventos, y solo se pregunta una vez al día si está activo", async () => {
@@ -132,6 +135,35 @@ describe("pedir, hacerlo y deshacerlo", () => {
     expect(enBajo("d1pm")).toEqual([]);
     expect(ia.avisos.map((a) => a.titulo)).toEqual(["Se te ha asignado", "Te quitaron del equipo de alabanza"]);
     expect(ia.pedidos.filter((p) => p.frase)).toEqual([{ frase: "Pon a Luis en el bajo el domingo en la noche", hoy: "2026-12-24" }]); // la respuesta no gasta otro pedido
+  });
+
+  it("copia a un mes a quienes sirvieron el mes anterior, se puede sacar un día y avisa una sola vez", async () => {
+    abrirApp();
+    const enero = () => ["d2am", "d3am", "d4am", "d5am", "d6am"].map((d) => enPuesto(d, "Piano").join());
+    const v = await pedir("Según lo hecho en diciembre, agrega a quien toca el piano para todo el les de enero");
+    expect(await v.findByText("Ana Lucía Pérez")).toBeTruthy();
+    expect(v.getByText("Me basé en los cultos de diciembre. Donde ya hay alguien no cambio nada.")).toBeTruthy();
+    fireEvent.click(v.getByRole("button", { name: /^No hacer: Domingo 17 de enero/ }));
+    fireEvent.click(v.getByRole("button", { name: "Hacerlo" }));
+    await v.findByText("Listo");
+    expect(enero()).toEqual(["Ana Lucía Pérez", "Ana Lucía Pérez", "", "Ana Lucía Pérez", "Ana Lucía Pérez"]);
+    expect(ia.avisos).toHaveLength(1);
+    expect(ia.avisos[0]).toMatchObject({ usuario_id: "ana", titulo: "Se te ha asignado" });
+    fireEvent.click(v.getByRole("button", { name: "Deshacer" }));
+    await v.findByText("Listo, lo regresé como estaba");
+    expect(enero()).toEqual(["", "", "", "", ""]);
+  });
+
+  it("si en ese puesto va más de una persona, la tarjeta dice quién va cada día", async () => {
+    abrirApp();
+    const v = await pedir("En enero en la mañana pon en el bajo a los mismos de diciembre");
+    expect(await v.findByText("5 cultos")).toBeTruthy();
+    expect(v.getAllByText("Luis Gómez")).toHaveLength(4);
+    expect(v.getByText("Ya está ahí: no cambio nada")).toBeTruthy(); // José, el 10
+    expect(v.getAllByRole("button", { name: /^No hacer: Luis Gómez · Domingo/ })).toHaveLength(4);
+    fireEvent.click(v.getByRole("button", { name: "Hacerlo" }));
+    await v.findByText("Listo");
+    expect(["d2am", "d3am", "d4am"].map((d) => enBajo(d))).toEqual([["Luis Gómez"], ["José González"], ["Luis Gómez"]]);
   });
 
   it("crea un evento con su gente y lo abre", async () => {

@@ -8,7 +8,7 @@ import { ESQUEMA, INSTRUCCIONES, MAX_FRASE, hoyConfiable, leerRespuesta, mensaje
 //   { frase, hoy }      → { pasos, uso }      (gasta uno del tope diario del plan)
 // Con el header x-bienvenida-secret (desde SQL) entiende la frase sin sesión y sin gastar el tope: sirve para
 // repasar muchas frases cuando se cambian las instrucciones. Con { contar: true } no usa la IA (no cuesta): solo dice si la
-// clave sirve y cuánto mide el pedido.
+// clave sirve y cuánto mide el pedido. Eso NO revisa el molde de la respuesta (ESQUEMA): si se cambia, mandar una frase.
 const MODELO = "claude-haiku-5-5";
 
 // Por ahora solo la iglesia de Eldin (la del dueño de la plataforma). Para abrirlo a todas: true.
@@ -21,6 +21,16 @@ const corsHeaders = {
 };
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+}
+
+// Una consulta que falla no es un "no": se repite y, si sigue, es un error. Pasa poquísimo, pero un tropiezo de un segundo
+// no debe decirle a nadie que no tiene el asistente (la app lo recordaría una semana).
+// deno-lint-ignore no-explicit-any
+async function leer(consulta: () => PromiseLike<{ data: any; error: unknown }>) {
+  let r = await consulta();
+  if (r.error) r = await consulta();
+  if (r.error) throw r.error;
+  return r.data;
 }
 
 const NO_ENTENDI: Record<string, string> = {
@@ -60,7 +70,7 @@ Deno.serve(async (req: Request) => {
 
     const secreto = req.headers.get("x-bienvenida-secret");
     if (secreto) {
-      const { data: valido } = await admin.rpc("verificar_secreto_bienvenida", { p_secreto: secreto });
+      const valido = await leer(() => admin.rpc("verificar_secreto_bienvenida", { p_secreto: secreto }));
       if (valido !== true) return json({ error: "No autorizado." }, 401);
       const inicio = Date.now(), hoy = hoyConfiable(body.hoy);
       try {
@@ -73,14 +83,15 @@ Deno.serve(async (req: Request) => {
     }
 
     const sesion = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-    const { data: { user } } = await sesion.auth.getUser();
+    const { data: { user }, error: sinSesion } = await sesion.auth.getUser();
+    if (!user && !(sinSesion?.status && sinSesion.status >= 400 && sinSesion.status < 500)) throw sinSesion;
     if (!user) return json({ error: "Tu sesión se cerró. Vuelve a entrar." }, 401);
-    const { data: quien } = await admin.from("usuarios").select("rol, estado, iglesia_id").eq("id", user.id).maybeSingle();
-    const { data: duenos } = await admin.from("super_admins").select("usuario_id");
-    const idsDuenos = (duenos ?? []).map((d: { usuario_id: string }) => d.usuario_id);
+    const quien = await leer(() => admin.from("usuarios").select("rol, estado, iglesia_id").eq("id", user.id).maybeSingle());
+    const duenos = await leer(() => admin.from("super_admins").select("usuario_id"));
+    const idsDuenos: string[] = (duenos ?? []).map((d: { usuario_id: string }) => d.usuario_id);
     let activo = quien?.rol === "admin" && quien.estado === "activo";
     if (activo && !ABIERTO_A_TODAS) {
-      const { data: deSuIglesia } = await admin.from("usuarios").select("id").in("id", idsDuenos).eq("iglesia_id", quien!.iglesia_id);
+      const deSuIglesia = await leer(() => admin.from("usuarios").select("id").in("id", idsDuenos).eq("iglesia_id", quien.iglesia_id));
       activo = !!deSuIglesia?.length;
     }
     if (body.modo === "estado") return json({ activo });
@@ -89,7 +100,7 @@ Deno.serve(async (req: Request) => {
     if (frase.length > MAX_FRASE) return json({ error: NO_ENTENDI.larga }, 400);
 
     // El tope de hoy se aparta ANTES de preguntarle a la IA (la base lo cuenta una sola vez aunque pidan dos a la par).
-    const tope = { p_iglesia: quien!.iglesia_id };
+    const tope = { p_iglesia: quien.iglesia_id };
     const { data: reserva, error: sinTope } = await admin.rpc("reservar_mensaje_asistente", tope);
     if (sinTope) throw sinTope;
     const uso = { usados: reserva.usados, limite: reserva.limite };
