@@ -254,7 +254,7 @@ export async function pdfReciboEntrega({ iglesia, logoUrl, moneda, entrega, vent
   }
   const datos = [
     ["Fecha", fecha ? fechaLarga(fecha) : ""], [mesa ? "Cobró" : "Entregó", entrega.de_nombre], ["Recibió", entrega.para_nombre], ["Venta", venta?.nombre || ""], ["Caja", caja?.nombre || ""],
-    ["Pasó a", entrega.tipo === "diezmo" ? "Caja general" : cajaDestino],
+    ["Pasó a", entrega.tipo === "diezmo" ? "Caja general" : entrega.tipo === "tesorero" ? "" : cajaDestino], // el dinero entregado sigue siendo de su caja
     ["Cómo", entrega.forma === "banco" ? "Depósito o transferencia" : entrega.forma === "cuentas" ? "Ya lo tenía el tesorero: solo cambió de caja" : ""],
     ["Diezmo", Number(entrega.diezmo) > 0 ? `${formatoMonto(entrega.diezmo, moneda)} de esta entrega pasaron a la Caja general` : ""],
     ["Por confirmar", entrega.por_confirmar && !entrega.anulada_en ? `Falta que ${entrega.para_nombre} confirme que lo recibió` : ""],

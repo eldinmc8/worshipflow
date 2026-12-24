@@ -805,7 +805,7 @@ function VentanaPedidos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase,
         </>)}
 
         {vista === "cerrar" && (<>
-          <GuiaEtapa>{abierta ? "Ya no se venden más. Recoge el dinero de quien cobró y, si sobró dinero para comprar, devuélvelo. Después cierra la venta." : "La venta está cerrada. Si sobró dinero para comprar o se le debe a alguien, devuélvelo aquí."}</GuiaEtapa>
+          <GuiaEtapa>{abierta ? "Ya no se venden más. Recoge el dinero de quien cobró y, si sobró dinero para comprar, devuélvelo. Después cierra la venta." : porEntregar.length ? "La venta está cerrada, pero falta recoger el dinero de quien cobró." : "La venta está cerrada. Si sobró dinero para comprar o se le debe a alguien, devuélvelo aquí."}</GuiaEtapa>
           {r.porCobrar > 0 && <div style={{ fontSize: 13, color: C.rojo, marginBottom: 8 }}>Faltan {fm(r.porCobrar)} por cobrar ({r.sinPagar.length} {r.sinPagar.length === 1 ? "pedido" : "pedidos"}). Se marcan como pagados en Vender.</div>}
           <div style={etiqueta}>Dinero por recoger</div>
           {porEntregar.length ? listaPorRecoger : <div style={{ fontSize: 13, color: C.verde, padding: "8px 0", fontWeight: 600 }}>✓ Ya se recogió todo lo cobrado</div>}
