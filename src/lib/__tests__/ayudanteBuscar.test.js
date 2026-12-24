@@ -1,7 +1,7 @@
 // El asistente "¿Qué hago por ti?": lo que se le manda a la IA, cómo se limpia su respuesta y cómo la app reconoce puestos,
 // personas, canciones, tonos y fechas aunque se digan distinto.
 import { describe, expect, it } from "vitest";
-import { ACCIONES, ESQUEMA, hoyConfiable, leerRespuesta, limpiarPasos, mensajeParaLaIA } from "../../../supabase/functions/_shared/ayudanteFrase.js";
+import { ACCIONES, CAMPOS, ESQUEMA, INSTRUCCIONES, hoyConfiable, leerRespuesta, limpiarPasos, mensajeParaLaIA } from "../../../supabase/functions/_shared/ayudanteFrase.js";
 import { clavePuesto, esDeUno, esMusical, puestosQueCalzan } from "../ayudantePuestos.js";
 import { cancionesQueCalzan, leerTono, personasQueCalzan, tonoPara } from "../ayudanteGente.js";
 import { avisosDeFecha, fechasEnPalabras, nombrePropio, tituloAlMover } from "../ayudanteEventos.js";
@@ -17,11 +17,29 @@ describe("lo que se le manda a la IA", () => {
     expect(m.endsWith("Lo que pide: pon a Ana en el piano el domingo")).toBe(true);
     expect(m.length).toBeLessThan(2200);
   });
-  it("el esquema no usa nada que la API rechace", () => {
+  it("el molde no usa nada que la API rechace", () => {
     const t = JSON.stringify(ESQUEMA);
     for (const malo of ["maxItems", "minItems", "maximum", "minimum", "maxLength", "oneOf", "nullable"]) expect(t).not.toContain(malo);
-    expect(ESQUEMA.additionalProperties).toBe(false);
-    expect(ESQUEMA.properties.pasos.items.additionalProperties).toBe(false);
+    // Con datos opcionales la API contesta "Schema is too complex" (pasó el 2026-12-24): todo va en `required`.
+    const revisar = (m) => {
+      if (m.type === "array") return revisar(m.items);
+      if (m.type !== "object") return undefined;
+      expect(m.additionalProperties).toBe(false);
+      expect(m.required).toEqual(Object.keys(m.properties));
+      return Object.values(m.properties).forEach(revisar);
+    };
+    revisar(ESQUEMA);
+  });
+  it("cada acción y cada campo del molde se explica en las instrucciones, y los ejemplos lo cumplen", () => {
+    for (const x of [...ACCIONES, ...CAMPOS]) expect(INSTRUCCIONES).toContain(x);
+    const ejemplos = INSTRUCCIONES.split("\n").filter((l) => l.includes(" → {")).map((l) => JSON.parse(l.slice(l.indexOf(" → ") + 3)));
+    expect(ejemplos.length).toBeGreaterThan(7);
+    const claves = ESQUEMA.properties.pasos.items.required;
+    ejemplos.flatMap((e) => e.pasos).forEach((p) => {
+      expect(Object.keys(p)).toEqual(claves);
+      expect(ACCIONES).toContain(p.accion);
+      p.detalles.forEach((d) => { expect(Object.keys(d)).toEqual(["campo", "valor"]); expect(CAMPOS).toContain(d.campo); });
+    });
   });
   it("el día del teléfono solo vale si está cerca del reloj del servidor", () => {
     const ahora = new Date("2026-12-24T03:00:00Z");
@@ -34,8 +52,15 @@ describe("lo que se le manda a la IA", () => {
 describe("la respuesta de la IA", () => {
   const de = (texto, stop_reason = "end_turn") => leerRespuesta({ stop_reason, content: [{ type: "text", text: texto }] });
   it("deja solo lo que la app sabe leer", () => {
-    expect(limpiarPasos([{ accion: "poner_persona", personas: [" Ana  Lucía ", "", 5], puesto: "piano", fechas: ["2027-01-10", "2027-01-03", "2027-02-30", "2027-01-10"], hora: "9:05", momento: "am", inventado: "x" }]))
+    const d = (campo, valor) => ({ campo, valor });
+    expect(limpiarPasos([{ accion: "poner_persona", personas: [" Ana  Lucía ", "", 5], puesto: "piano", fechas: ["2027-01-10", "2027-01-03", "2027-02-30", "2027-01-10"], detalles: [d("hora", "9:05"), d("momento", "am"), d("inventado", "x"), null] }]))
       .toEqual([{ accion: "poner_persona", personas: ["Ana Lucía"], puesto: "piano", fechas: ["2027-01-03", "2027-01-10"], hora: "09:05" }]);
+    expect(limpiarPasos([{ accion: "poner_cancion", personas: [], puesto: "", fechas: [], detalles: [d("cancion", "Digno"), d("cancion", "Alabaré"), d("tono", "Sol"), d("momento", "Mañana"), d("en_todos", "sí")] }]))
+      .toEqual([{ accion: "poner_cancion", canciones: ["Digno", "Alabaré"], tono: "Sol", momento: "am", en_todos: true }]);
+    expect(limpiarPasos([{ accion: "poner_persona", detalles: [d("en_todos", "no"), d("momento", "PM"), d("hora", "25:00"), d("desde", "enero")] }])).toEqual([{ accion: "poner_persona", momento: "tarde" }]);
+    expect(limpiarPasos([{ accion: "que_eventos", detalles: [d("desde", "2027-01-01"), d("hasta", "2027-01-31")] }])).toEqual([{ accion: "preguntar", pregunta: "que_eventos", desde: "2027-01-01", hasta: "2027-01-31" }]);
+    expect(limpiarPasos([{ accion: "repetir_personas", personas: [], puesto: "piano", fechas: [], detalles: [d("desde", "2027-01-31"), d("hasta", "2027-01-01"), d("como_desde", "2026-12-01"), d("como_hasta", "2026-12-31")] }])) // al revés: se acomoda
+      .toEqual([{ accion: "repetir_personas", puesto: "piano", desde: "2027-01-01", hasta: "2027-01-31", como_desde: "2026-12-01", como_hasta: "2026-12-31" }]);
     expect(limpiarPasos([{ accion: "borrar_todo" }, { accion: "preguntar", pregunta: "clima" }])).toEqual([{ accion: "otra" }, { accion: "otra" }]);
     expect(ACCIONES).toContain("otra");
   });

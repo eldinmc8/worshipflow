@@ -3,14 +3,14 @@
 import { compareByDay, parseIsoDateLocal } from "./dates.js";
 import { necesitaAtencion } from "./inicio.js";
 import { conMayuscula, puestosQueCalzan, soloDiceAlabanza } from "./ayudantePuestos.js";
-import { cuandoEs, fechasEnPalabras, nombrePropio, porVenir, sumarDias, todosLosQueCalzan, unir } from "./ayudanteEventos.js";
+import { cuandoEs, enEsosDias, fechasEnPalabras, nombrePropio, porVenir, sumarDias, todosLosQueCalzan, unir } from "./ayudanteEventos.js";
 import { cargosDe, esSuya, puestosDe } from "./ayudanteGente.js";
 
 const MAX = 12; // renglones por respuesta: más no se leen en el teléfono
 
 // Los cultos de los que habla la pregunta. Sin día: el próximo día con culto (o los de `dias` días).
 function cultosDe(paso, ctx, dias = 0) {
-  if (paso.fechas?.length || paso.evento || paso.momento || paso.hora) return todosLosQueCalzan(paso, { ...ctx, deEstaOrden: [] });
+  if (paso.fechas?.length || paso.evento || paso.momento || paso.hora) return todosLosQueCalzan(paso, { ...ctx, deEstaOrden: [] }, { pasados: true });
   const futuros = ctx.eventos.filter((e) => porVenir(e, ctx)).sort(compareByDay);
   if (paso.desde || paso.hasta || dias) {
     const desde = paso.desde || ctx.hoy, hasta = paso.hasta || sumarDias(desde, dias || 31);
@@ -65,7 +65,7 @@ export function responderPregunta(paso, i, ctx, { laPersona, laCancion }) {
 
   if (paso.pregunta === "que_eventos") {
     const cultos = cultosDe(paso, ctx, 7);
-    const titulo = paso.fechas?.length ? conMayuscula(fechasEnPalabras(paso.fechas, ctx.hoy)) : paso.desde || paso.hasta ? "Los cultos de esos días" : "Los próximos 7 días";
+    const titulo = paso.fechas?.length ? conMayuscula(fechasEnPalabras(paso.fechas, ctx.hoy)) : paso.desde && paso.hasta ? conMayuscula(enEsosDias(paso.desde, paso.hasta, ctx.hoy)) : paso.desde || paso.hasta ? "Los cultos de esos días" : "Los próximos 7 días";
     return sola(id, titulo, "No hay cultos esos días.", recortar(cultos.map((ev) => ({ texto: cuandoEs(ev, ctx.hoy), detalle: nombrePropio(ev), eventoId: ev.id }))));
   }
 

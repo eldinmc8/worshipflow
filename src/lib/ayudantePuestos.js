@@ -13,7 +13,7 @@ const FAMILIAS = {
   percusion: ["percusi", "conga", "cajon", "pander", "timbal", "bongo"],
   bajo: ["bajo", "bajista"],
   guitarra: ["guitar"],
-  alabanza: ["alabanza", "adoracion", "music"],
+  alabanza: ["alabanza", "adoracion", "music", "banda"],
   predica: ["predic", "mensaje", "sermon", "ensenanza", "expone", "exposi", "palabra"],
   lectura: ["lectura", "leer", "lee", "lector"],
   oracion: ["oracion", "orar", "ora", "interce", "clamor"],
@@ -56,6 +56,13 @@ export function marcas(texto) {
 
 // Dos nombres del mismo puesto ("Dirección de cantos y alabanza" / "…alabanzas") tienen la misma clave.
 export const clavePuesto = (nombre) => [...marcas(nombre)].sort().join("+") || normalizar(nombre);
+
+// Los puestos sin repetir, cada uno con su clave: Map clave → puesto.
+export const porClave = (puestos) => {
+  const m = new Map();
+  puestos.forEach((p) => { const clave = clavePuesto(p.nombre); if (!m.has(clave)) m.set(clave, { ...p, clave }); });
+  return m;
+};
 
 export const esDeUno = (nombre) => DE_UNO.some((f) => marcas(nombre).has(`*${f}`));
 

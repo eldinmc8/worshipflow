@@ -137,8 +137,8 @@ function Inicio({ s, datos, borrador, onEnviar, onRapida, onDeshacer }) {
   const quedan = s.uso ? Math.max(0, s.uso.limite - s.uso.usados) : null;
 
   useEffect(() => { borrador.current = texto; }, [texto, borrador]);
-  // El cuadro crece con lo escrito.
-  useEffect(() => { const c = cuadro.current; if (c) { c.style.height = "auto"; c.style.height = `${Math.min(c.scrollHeight, 200)}px`; } }, [texto]);
+  // El cuadro crece con lo escrito. La barra para bajar sale solo cuando ya no cabe (un pelito de altura la hacía salir siempre).
+  useEffect(() => { const c = cuadro.current; if (c) { c.style.height = "auto"; c.style.overflowY = c.scrollHeight > 200 ? "auto" : "hidden"; c.style.height = `${Math.min(c.scrollHeight, 200)}px`; } }, [texto]);
   // En la computadora se puede escribir de una vez; en el teléfono no, para que el teclado no tape los ejemplos.
   useEffect(() => { if (conRaton) cuadro.current?.focus(); }, [conRaton]);
 
@@ -203,7 +203,7 @@ function Revisar({ s, plan, hoy, alSeguir, onHacer, onCambiar, onOtra, onVer }) 
       {plan.avisos.map((a) => <Aviso key={a}>{a}</Aviso>)}
       {pregunta && <Pregunta key={pregunta.clave} pregunta={pregunta} hoy={hoy} onElegir={elegir} onRegresar={s.respondidas.length ? regresar : null} />}
       {respuestas.map((r) => <Respuesta key={r.id} r={r} onVer={onVer} />)}
-      {plan.noEntendi && <Aviso>{tarjetas.length || respuestas.length ? "Hay una parte que no entendí o que todavía no sé hacer." : "Eso no lo entendí o todavía no lo sé hacer."} Puedo poner o quitar gente de un culto, crear cultos, cambiarles el día o la hora, agregar canciones y decirte qué falta.</Aviso>}
+      {plan.noEntendi && <Aviso>{tarjetas.length || respuestas.length ? "Hay una parte que no entendí o que todavía no sé hacer." : "Eso no lo entendí o todavía no lo sé hacer."} Puedo poner o quitar gente de un culto, repetir a quienes sirvieron otro día u otro mes, crear cultos, cambiarles el día o la hora, agregar canciones y decirte qué falta.</Aviso>}
       {total > 0 && <div role="heading" aria-level={3} style={{ ...rotulo, marginTop: pregunta || respuestas.length ? 18 : 4 }}>{pregunta ? "Lo que llevo" : hayQueHacer ? "Esto es lo que haré" : "No hay nada que cambiar"}</div>}
       {tarjetas.map((t) => <Tarjeta key={t.id} t={t} onSacar={(f) => alSeguir((x) => ({ quitados: [...x.quitados, ...f.quita] }))} onCambiar={(clave, valor) => alSeguir((x) => ({ elecciones: { ...x.elecciones, [clave]: valor } }))} onVer={onVer} />)}
       {nada && !total && !plan.noEntendi && !tarjetas.length && <Aviso>No quedó nada por hacer.</Aviso>}

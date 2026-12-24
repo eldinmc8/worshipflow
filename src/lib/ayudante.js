@@ -6,9 +6,10 @@
 import { normalizar } from "./busqueda.js";
 import { formatHora } from "./dates.js";
 import { ordenarPor } from "./orden.js";
-import { avisosDeFecha, crearCultos, cuandoEs, diaDe, diaQueYaNoEs, fechasEnPalabras, nombrePropio, palabrasPropias, porVenir, tituloAlMover, todosLosQueCalzan, ubicar, unir } from "./ayudanteEventos.js";
+import { avisosDeFecha, crearCultos, crearLosDeSiempre, cuandoEs, diaDe, diaQueYaNoEs, eventoDe, nombrePropio, palabrasPropias, porVenir, sinCulto, tituloAlMover, todosLosQueCalzan, ubicar, unir } from "./ayudanteEventos.js";
 import { cancionesQueCalzan, cargosDe, esSuya, hablaDeSi, leerTono, personasQueCalzan, puestosDe, puestosDeSiempre, quienesSuelen, tonoPara } from "./ayudanteGente.js";
-import { clavePuesto, conMayuscula, esDeUno, esMusical, puestosCercanos, puestosQueCalzan, soloDiceAlabanza } from "./ayudantePuestos.js";
+import { clavePuesto, conMayuscula, esDeUno, esMusical, porClave, puestosCercanos, puestosQueCalzan, soloDiceAlabanza } from "./ayudantePuestos.js";
+import { repetir } from "./ayudanteRepetir.js";
 import { responderPregunta } from "./ayudanteRespuestas.js";
 
 function armarContexto(datos, elecciones, quitados) {
@@ -21,7 +22,7 @@ function armarContexto(datos, elecciones, quitados) {
     apodos: { personas: {}, puestos: {}, ...datos.apodos },
     esAlabanza: datos.esAlabanza || ((it) => it.type === "seccion" && /alabanza|ador/i.test(it.title || "")),
     deEstaOrden: [], creados: new Map(), fechasPendientes: new Set(), creacionPendiente: false, tomados: new Set(), hechos: new Set(),
-    pregunta: null,
+    pregunta: null, avisos: [], vacios: new Map(),
     quitado: (id) => fuera.has(id),
     elegido,
     olvidado: (clave) => elecciones[clave] === "?", // tocó "Cambiar": se vuelve a preguntar
@@ -59,11 +60,6 @@ function laPersona(dicho, ctx) {
 }
 
 // ---------------- En qué puesto ----------------
-const porClave = (puestos) => {
-  const m = new Map();
-  puestos.forEach((p) => { const clave = clavePuesto(p.nombre); if (!m.has(clave)) m.set(clave, { ...p, clave }); });
-  return m;
-};
 // El mismo puesto para todos los cultos del paso: { claves } · { nuevo: { tipo, nombre } } · null si falta escoger.
 function elPuesto({ dicho, persona, sale, eventos }, ctx) {
   const unicos = porClave(eventos.flatMap((ev) => puestosDe(ev, ctx)));
@@ -127,8 +123,6 @@ function elPuesto({ dicho, persona, sale, eventos }, ctx) {
   return r && (r.startsWith("nuevo:") ? { nuevo: { tipo: r.slice(6), nombre } } : { claves: [r] });
 }
 
-const eventoDe = (ev, ctx) => ({ id: ev.id, cuando: cuandoEs(ev, ctx.hoy), nombre: nombrePropio(ev), nuevo: !!ev.nuevo, fecha: ev.date || "" });
-const sinCulto = (paso, ctx) => ({ id: null, cuando: paso.fechas?.length ? conMayuscula(fechasEnPalabras(paso.fechas, ctx.hoy)) : paso.evento ? conMayuscula(paso.evento) : "" });
 
 // ---------------- Poner a alguien ----------------
 function poner(paso, i, ctx) {
@@ -245,7 +239,7 @@ function quitar(paso, i, ctx) {
     return soloDiceAlabanza(paso.puesto) && !calzan.some((x) => normalizar(x.nombre) === normalizar(paso.puesto)) ? cargos.filter((x) => x.tipo === "rol") : calzan;
   };
   const esta = (ev) => (quienes.length ? quienes.some((q) => suyos(ev, q.persona).length) : suyos(ev, null).length > 0);
-  const dijoCual = paso.fechas?.length || paso.evento || paso.hora || paso.momento;
+  const dijoCual = paso.fechas?.length || paso.desde || paso.hasta || paso.evento || paso.hora || paso.momento;
   const donde = dijoCual ? todosLosQueCalzan(paso, ctx) : ctx.eventos.filter((e) => porVenir(e, ctx));
   if ((donde.length > 1 || !dijoCual) && !donde.some(esta)) {
     const otro = donde.find((ev) => quienes.some((q) => cargosDe(ev, q.persona, ctx).length)); // está, pero en otro puesto
@@ -277,11 +271,15 @@ function quitar(paso, i, ctx) {
 function crear(paso, i, ctx) {
   let fechas = paso.fechas || [];
   const nombre = palabrasPropias(paso.titulo || paso.evento).length ? conMayuscula(paso.titulo || paso.evento) : "";
-  const espera = { id: `${i}`, tipo: "crear", titulo: nombre || "Culto nuevo", evento: sinCulto({ fechas }, ctx), falta: true };
+  const espera = { id: `${i}`, tipo: "crear", titulo: nombre || "Culto nuevo", evento: sinCulto({ ...paso, evento: "" }, ctx), falta: true };
   // Lo sacó con la X: lo que iba en ese culto tampoco se hace.
   if (ctx.quitado(espera.id)) {
     fechas.forEach((f) => ctx.deEstaOrden.push({ id: `nuevo:${i}:${f}`, nuevo: true, cancelado: true, title: nombre, date: f, hora: paso.hora || null, worshipRoles: [], serviceOrder: [] }));
     return [];
+  }
+  if (!fechas.length && (paso.desde || paso.hasta)) {
+    const { pendiente, notas, sinCostumbre } = crearLosDeSiempre(paso, ctx, `${i}`);
+    if (!sinCostumbre) return [...(pendiente ? [espera] : []), ...notasAparte(notas, i)];
   }
   if (!fechas.length) {
     const r = ctx.duda({ clave: `fecha:${i}`, titulo: `¿Qué día es ${nombre ? `"${nombre}"` : "el culto nuevo"}?`, opciones: [], fecha: { etiqueta: "Elige el día" } });
@@ -395,7 +393,7 @@ function quitarCancion(paso, i, ctx) {
   const enEse = (ev, dicho) => { const suyas = cancionesDe(ev, ctx); const { seguras } = cancionesQueCalzan(dicho, suyas.map((x) => x.song)); return suyas.filter((x) => seguras.includes(x.song)); };
   const tiene = dichos.length ? (ev) => dichos.some((d) => enEse(ev, d).length) : (ev) => cancionesDe(ev, ctx).length > 0;
   const base = (d, j) => ({ id: `${i}:${j}`, tipo: "quitarCancion", que: `sale|${normalizar(d)}`, titulo: conMayuscula(d) || "Una canción", evento: sinCulto(paso, ctx) });
-  const donde = paso.fechas?.length || paso.evento || paso.hora || paso.momento ? todosLosQueCalzan(paso, ctx) : ctx.eventos.filter((e) => porVenir(e, ctx));
+  const donde = paso.fechas?.length || paso.desde || paso.hasta || paso.evento || paso.hora || paso.momento ? todosLosQueCalzan(paso, ctx) : ctx.eventos.filter((e) => porVenir(e, ctx));
   if (donde.length > 1 && !donde.some(tiene)) return (dichos.length ? dichos : [""]).map((d, j) => ({ ...base(d, j), igual: true, avisos: [dichos.length ? "No está en ninguno de esos cultos" : "Esos cultos no tienen canciones"] }));
   const lugar = ubicar(paso, ctx, { mejor: tiene });
   if (lugar.pendiente) return (dichos.length ? dichos : [""]).map((d, j) => ({ ...base(d, j), falta: true }));
@@ -424,7 +422,7 @@ function quitarCancion(paso, i, ctx) {
 }
 
 // ---------------- Todo junto ----------------
-const HACEN = { poner_persona: poner, quitar_persona: quitar, cambiar_evento: cambiar, borrar_evento: borrar, poner_cancion: ponerCancion, quitar_cancion: quitarCancion };
+const HACEN = { repetir_personas: (paso, i, ctx) => repetir(paso, i, ctx, { laPersona }), poner_persona: poner, quitar_persona: quitar, cambiar_evento: cambiar, borrar_evento: borrar, poner_cancion: ponerCancion, quitar_cancion: quitarCancion };
 
 // datos: { frase, hoy "YYYY-MM-DD", hora "HH:MM", eventos, plantillas, personas, canciones, grupos, miId, apodos, esAlabanza }.
 // elecciones: { [clave de la pregunta]: valor }. quitados: ids de lo que la persona sacó con la X.
@@ -434,7 +432,10 @@ export function resolver(pasos, datos, elecciones = {}, quitados = []) {
   // Primero lo que se crea: así "pon a Ana en el culto del viernes" encuentra el que se está creando.
   const nuevas = pasos.flatMap((p, i) => (p.accion === "crear_evento" ? crear(p, i, ctx) : []));
   const respuestas = [];
-  const demas = pasos.flatMap((p, i) => {
+  // Lo que se repite de otros días va al final: llena solo lo que quedó vacío ("…y el 10 pon a Luis").
+  const orden = pasos.map((p, i) => ({ i, p: p.accion === "poner_persona" && (p.como_desde || p.como_hasta) ? { ...p, accion: "repetir_personas" } : p }));
+  const repite = (x) => x.p.accion === "repetir_personas";
+  const demas = [...orden.filter((x) => !repite(x)), ...orden.filter(repite)].flatMap(({ p, i }) => {
     if (ctx.quitado(`${i}`)) return [];
     if (p.accion === "preguntar") { respuestas.push(...responderPregunta(p, i, ctx, { laPersona, laCancion })); return []; }
     return HACEN[p.accion] ? HACEN[p.accion](p, i, ctx) : [];
@@ -444,7 +445,7 @@ export function resolver(pasos, datos, elecciones = {}, quitados = []) {
   // A quién le llega un aviso: a quien entra y a quien sale, igual que lo manda avisosDe (ayudanteHacer.js).
   const avisar = [...new Map(filas.filter((f) => f.cambio && !(f.evento?.fecha && f.evento.fecha < ctx.hoy)).flatMap((f) => f.avisa || []).filter((p) => p.id && p.id !== ctx.miId).map((p) => [p.id, p.nombre])).values()];
   return {
-    filas, tarjetas: agrupar(filas), respuestas, avisos: avisosDeFecha(datos.frase, pasos),
+    filas, tarjetas: agrupar(filas), respuestas, avisos: [...new Set([...avisosDeFecha(datos.frase, pasos), ...ctx.avisos])],
     pregunta: ctx.pregunta, cambios, avisar, noEntendi: pasos.some((p) => p.accion === "otra"),
     listo: !ctx.pregunta && cambios.length > 0,
   };
@@ -479,19 +480,20 @@ export function agrupar(filas) {
 
   const sueltas = filas.filter((f) => ["poner", "quitar", "cancion", "quitarCancion"].includes(f.tipo));
   const cultos = new Set(sueltas.map((f) => f.evento?.id).filter(Boolean)), ques = new Set(sueltas.map((f) => f.que));
-  const porCosa = cultos.size > ques.size;
+  const porCosa = cultos.size > ques.size && !sueltas.some((f) => f.enCulto); // el equipo completo de un mes se lee culto por culto
   const grupos = new Map();
   sueltas.forEach((f) => { const k = porCosa ? f.que : f.evento?.id || f.evento?.cuando || ""; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); });
   grupos.forEach((suyas, k) => {
     const [f] = suyas;
+    if (porCosa && f.rol) { tarjetas.push({ id: `cosa:${k}`, tipo: "rol", titulo: f.rol, detalle: `${new Set(suyas.map((x) => x.evento.id)).size} cultos`, porCosa: true, filas: suyas.map((x) => ({ ...x, porCulto: true, conQuien: true })) }); return; }
     if (porCosa) { tarjetas.push({ id: `cosa:${k}`, tipo: f.tipo, titulo: f.titulo, detalle: f.puesto || "", tono: f.tono, foto: f.foto, porCosa: true, filas: suyas.map((x) => ({ ...x, porCulto: true })) }); return; }
     const nueva = creadas.length === 1 && creadas[0].evento?.id && creadas[0].evento.id === f.evento?.id ? tarjetas[0] : null;
     if (nueva) nueva.filas = suyas;
-    else tarjetas.push({ id: `culto:${k}`, tipo: "culto", titulo: f.evento?.cuando || "Falta saber en cuál culto", detalle: f.evento?.nombre || "", evento: f.evento, filas: suyas });
+    else tarjetas.push({ id: `culto:${k}`, tipo: "culto", titulo: f.evento?.cuando || "Falta saber en cuál culto", detalle: [f.evento?.nombre, suyas.find((x) => x.como)?.como].filter(Boolean).join(" · "), evento: f.evento, filas: suyas });
   });
   filas.filter((f) => f.tipo === "cambiar" || f.tipo === "borrar").forEach((f) => tarjetas.push({ id: f.id, tipo: f.tipo, titulo: f.titulo, detalle: f.detalle || "", evento: f.evento, fila: f, filas: [] }));
   const notas = filas.filter((f) => f.tipo === "nota");
-  if (notas.length) tarjetas.push({ id: "notas", tipo: "nota", notas: notas.map((f) => f.titulo), filas: [] });
+  if (notas.length) tarjetas.push({ id: "notas", tipo: "nota", notas: [...new Set(notas.map((f) => f.titulo))], filas: [] });
   return tarjetas;
 }
 

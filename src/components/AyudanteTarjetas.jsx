@@ -1,7 +1,7 @@
 // Piezas de la ventana del asistente (Ayudante.jsx): la pregunta con botones, las tarjetas de lo que se va a hacer y las
 // respuestas. Lo que muestran viene ya armado de lib/ayudante.js.
 import { useId, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarClock, CalendarDays, CalendarPlus, Check, ChevronRight, Info, Music, Pencil, Plus, Search, Trash2, TriangleAlert, UserMinus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, CalendarDays, CalendarPlus, Check, ChevronRight, Info, Music, Pencil, Plus, Search, Trash2, TriangleAlert, UserMinus, Users, X } from "lucide-react";
 import { inputStyle } from "../pantallas/compartido.jsx";
 import { buscar } from "../lib/busqueda.js";
 import { parseIsoDateLocal } from "../lib/dates.js";
@@ -14,7 +14,7 @@ const titulo = { fontSize: 16, fontWeight: 700, letterSpacing: "-.012em", lineHe
 const chico = { fontSize: 14, lineHeight: 1.4, color: "var(--wf-muted)", overflowWrap: "anywhere" };
 const enlace = { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "4px 2px", border: "none", background: "none", fontFamily: "inherit", fontSize: 14, fontWeight: 700, color: "var(--wf-active-text)", cursor: "pointer" };
 const junta = (t) => String(t ?? "").replace(/(\d) ([ap]m)\b/g, "$1\u00a0$2"); // "10:00 am" no se parte en dos renglones
-const redondo = { display: "flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, margin: "-5px -7px -5px 0", padding: 0, border: "none", borderRadius: 19, background: "none", color: "var(--wf-muted)", cursor: "pointer", flexShrink: 0 };
+const redondo = { display: "flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, margin: "-8px -7px -8px 0", padding: 0, border: "none", borderRadius: 19, background: "none", color: "var(--wf-muted)", cursor: "pointer", flexShrink: 0 };
 
 // Aviso corto: "nota" (algo que conviene ver) o "mal" (algo que falló).
 export function Aviso({ tipo = "nota", children }) {
@@ -108,7 +108,7 @@ const Tono = ({ tono }) => <span style={{ fontFamily: "'JetBrains Mono', monospa
 
 // ---------------- Lo que se va a hacer ----------------
 const plural = (dia) => (dia.endsWith("o") ? `${dia}s` : dia); // domingos, sábados; los demás no cambian
-const DIBUJOS = { crear: [CalendarPlus, VERDE], culto: [CalendarDays, AZUL], quitar: [UserMinus, ROJO], cancion: [Music, VERDE], quitarCancion: [Music, ROJO], cambiar: [CalendarClock, "#E8821E"], borrar: [Trash2, ROJO] };
+const DIBUJOS = { crear: [CalendarPlus, VERDE], culto: [CalendarDays, AZUL], rol: [Users, AZUL], quitar: [UserMinus, ROJO], cancion: [Music, VERDE], quitarCancion: [Music, ROJO], cambiar: [CalendarClock, "#E8821E"], borrar: [Trash2, ROJO] };
 const QUE_ES = { crear: "Culto nuevo", cambiar: "Cambiar el culto", borrar: "Borrar el culto" };
 const comoSeDice = (f) => (f.tipo === "quitar" ? `Quitar a ${f.titulo}` : f.tipo === "quitarCancion" ? `Quitar "${f.titulo}"` : f.titulo);
 
@@ -167,17 +167,19 @@ export function Tarjeta({ t, hecha = false, puedeSacar = true, onSacar, onCambia
 }
 function Renglon({ f, de, primero, hecha, puedeSacar, yaDicho, onSacar, onCambiar }) {
   const [Dibujo, color] = DIBUJOS[f.tipo] || [];
-  // Bajo un culto dice quién y en qué puesto; bajo una persona o una canción, en cuáles cultos.
-  const que = f.porCulto ? f.evento?.cuando || "Falta saber en cuál culto" : comoSeDice(f);
-  const detalle = (f.porCulto
+  // Bajo un culto dice quién y en qué puesto; bajo una persona o una canción, en cuáles cultos; bajo un puesto, quién y cuándo.
+  const cuando = junta(f.evento?.cuando || "Falta saber en cuál culto"), que = f.porCulto && !f.conQuien ? cuando : comoSeDice(f);
+  const conX = !hecha && puedeSacar && !f.igual;
+  const detalle = (f.conQuien ? [f.detalle] : f.porCulto
     ? [f.tipo === "crear" ? f.titulo !== "Culto nuevo" && f.titulo !== de.detalle && f.titulo : f.evento?.nombre, f.tipo !== "crear" && f.puesto && f.puesto !== de.detalle && f.puesto, f.detalle]
     : [f.tipo === "quitar" ? f.puesto && `De ${f.puesto}` : f.puesto && `${f.puesto}${f.puestoNuevo && !f.evento?.nuevo ? " (puesto nuevo)" : ""}`, f.detalle]
   ).filter(Boolean).join(" · ");
   return (
     <div style={{ display: "flex", alignItems: "flex-start", gap: 11, padding: "10px 0 9px", borderTop: primero ? "none" : "1px solid var(--wf-divider)" }}>
-      {!f.porCulto && <div style={{ opacity: f.igual ? 0.55 : 1 }}>{f.tipo === "poner" ? <Cara nombre={f.titulo} foto={f.foto} alto={34} /> : <Icono de={Dibujo} color={color} alto={34} />}</div>}
+      {(!f.porCulto || f.conQuien) && <div style={{ opacity: f.igual ? 0.55 : 1 }}>{f.tipo === "poner" ? <Cara nombre={f.titulo} foto={f.foto} alto={34} /> : <Icono de={Dibujo} color={color} alto={34} />}</div>}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15.5, fontWeight: f.porCulto ? 600 : 700, lineHeight: 1.35, overflowWrap: "anywhere", color: f.igual ? "var(--wf-muted)" : "var(--wf-text)" }}>{junta(que)}</div>
+        <div style={{ fontSize: 15.5, fontWeight: f.porCulto && !f.conQuien ? 600 : 700, lineHeight: 1.35, overflowWrap: "anywhere", color: f.igual ? "var(--wf-muted)" : "var(--wf-text)" }}>{que}</div>
+        {f.conQuien && <div style={{ ...chico, ...(!f.igual && { color: "var(--wf-text)" }), marginRight: conX ? -42 : 0 }}>{cuando}</div>} {/* cabe entera: pasa por debajo de la X */}
         {detalle && <div style={chico}>{detalle}</div>}
         {f.falta && <PorDefinir />}
         {!hecha && f.apodo && <div style={{ ...chico, marginTop: 1 }}>{f.apodo.nota || `Así le dices a "${f.apodo.dicho}"`} · <button type="button" onClick={() => onCambiar(f.apodo.clave, "?")} style={{ ...enlace, minHeight: 28, padding: 0, textDecoration: "underline" }}>Cambiar</button></div>}
@@ -189,7 +191,7 @@ function Renglon({ f, de, primero, hecha, puedeSacar, yaDicho, onSacar, onCambia
           <Tono tono={f.tono} />
         </span>
       )}
-      {!hecha && puedeSacar && !f.igual && <Sacar f={f} que={que} onSacar={onSacar} />}
+      {conX && <Sacar f={f} que={f.conQuien ? `${que} · ${cuando}` : que} onSacar={onSacar} />}
     </div>
   );
 }
