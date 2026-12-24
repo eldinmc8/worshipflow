@@ -44,7 +44,7 @@ export function GuiaEtapa({ children }) {
 export function PistaEtapa({ texto, volverA, onVolver }) {
   return (<>
     {texto && <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center", marginTop: 6, lineHeight: 1.4 }}>{texto}</div>}
-    {volverA && <button onClick={onVolver} style={{ display: "block", width: "100%", background: "none", border: "none", color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13, padding: "10px 0 2px", cursor: "pointer", fontFamily: "inherit" }}>Ir a lo que toca ahora: {NOMBRE_ETAPA[volverA] || volverA}</button>}
+    {volverA && <button onClick={onVolver} style={{ display: "block", width: "100%", background: "none", border: "none", color: "var(--wf-brand-accent)", fontWeight: 700, fontSize: 13, padding: "10px 0 2px", cursor: "pointer", fontFamily: "inherit" }}>{volverA === "terminada" ? "Volver al resumen" : `Ir a lo que toca ahora: ${NOMBRE_ETAPA[volverA] || volverA}`}</button>}
   </>);
 }
 

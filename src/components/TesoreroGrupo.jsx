@@ -4,8 +4,9 @@ import { ModalShell, primaryBtn } from "../pantallas/compartido.jsx";
 import { supabase, callUsersFunction } from "../lib/supabaseClient.js";
 import { ponerTesorero, crearCaja } from "../lib/finanzas.js";
 
-// Tesorero de la caja de un grupo (Eldin, 2026-12-18). El líder del grupo (o quien ve todas las finanzas) elige
-// a una persona; el líder y el tesorero ven y manejan la caja del grupo en la pestaña Finanzas.
+// Tesorero de una caja (Eldin, 2026-12-18). El líder del grupo (o quien ve todas las finanzas) elige a una persona; el líder
+// y el tesorero ven y manejan la caja del grupo en la pestaña Finanzas. El de la Caja general es el "Tesorero de la iglesia"
+// (2026-12-23): sale de primero al entregar dinero y, si no ve todas las finanzas, ve y maneja solo la Caja general.
 
 const VERDE = "#1F8A73";
 const ordenNombre = (a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" });
@@ -14,13 +15,14 @@ export function VentanaElegirTesorero({ caja, miembros, liderId, onCerrar, onLis
   const [sel, setSel] = useState(caja.tesorero_id || null);
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  const general = caja.tipo === "general", grupo = !!caja.ministerio_id;
   const gente = useMemo(() => [...miembros].filter((m) => m.nombre && m.id !== liderId && (m.estado || "activo") === "activo").sort(ordenNombre), [miembros, liderId]);
   const guardar = async () => {
     setGuardando(true); setError(null);
     try {
       await ponerTesorero(caja.id, sel);
       if (sel && sel !== caja.tesorero_id) {
-        callUsersFunction("notificar-asignacion", { usuario_id: sel, tipo: "asignacion", titulo: `Eres tesorero de ${caja.nombre}`, cuerpo: "Ábrelo en la pestaña Finanzas para ver y anotar el dinero del grupo." }).catch(() => {});
+        callUsersFunction("notificar-asignacion", { usuario_id: sel, tipo: "asignacion", titulo: `Eres tesorero de ${general ? "la iglesia" : caja.nombre}`, cuerpo: `Ábrelo en la pestaña Finanzas para ver y anotar el dinero ${grupo ? "del grupo" : `de ${caja.nombre}`}.` }).catch(() => {});
       }
       onListo(sel);
     } catch (e) { setError(e.message); setGuardando(false); }
@@ -32,10 +34,13 @@ export function VentanaElegirTesorero({ caja, miembros, liderId, onCerrar, onLis
     </button>
   );
   return (
-    <ModalShell title={`Tesorero de ${caja.nombre}`} icon={Wallet} color="#1F8A73" onClose={onCerrar} alto>
-      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 8px", lineHeight: 1.5 }}>El tesorero lleva el dinero del grupo: lo ve y lo anota en Finanzas, igual que el líder. Nadie más del grupo lo ve.</p>
+    <ModalShell title={general ? "Tesorero de la iglesia" : `Tesorero de ${caja.nombre}`} icon={Wallet} color="#1F8A73" onClose={onCerrar} alto>
+      <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 8px", lineHeight: 1.5 }}>{general
+        ? "A quien elijas le entregan el dinero de las ventas y los diezmos: sale de primero al entregar y lo confirma con su firma. En Finanzas ve y anota la Caja general; las demás cajas no, si no se las das."
+        : grupo ? "El tesorero lleva el dinero del grupo: lo ve y lo anota en Finanzas, igual que el líder. Nadie más del grupo lo ve."
+        : `El tesorero lleva el dinero de ${caja.nombre}: lo ve y lo anota en Finanzas. No ve las demás cajas.`}</p>
       <div style={{ flex: 1, overflowY: "auto" }}>
-        {filaPersona(null, "Sin tesorero (solo el líder)")}
+        {filaPersona(null, grupo ? "Sin tesorero (solo el líder)" : "Nadie por ahora")}
         {gente.map((m) => filaPersona(m.id, m.nombre))}
       </div>
       {error && <div style={{ color: "#C23B32", fontSize: 12.5, marginTop: 8 }}>{error}</div>}

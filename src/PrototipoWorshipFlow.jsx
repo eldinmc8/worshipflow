@@ -83,7 +83,7 @@ import AbrirEnComputadora from "./components/AbrirEnComputadora.jsx";
 import { TarjetaPista } from "./components/PistaCancion.jsx";
 import { ReproductorAudio } from "./components/BotonesRapidos.jsx";
 import { useHayPantalla } from "./lib/pantallaTelefono.js";
-import { estadoFinanzas } from "./lib/finanzas.js";
+import { esAvisoDeFinanzas, estadoFinanzas } from "./lib/finanzas.js";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
 import { BarraPrueba, PastillaPrueba } from "./components/PruebaPlan.jsx";
 import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio } from "./lib/suscribirse.js";
@@ -1798,6 +1798,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (n.evento_id) { setShowNotifications(false); goToEvent(n.evento_id); }
     // "Pide entrar a la iglesia" (notificar-asignacion, accion solicitud_ingreso): lleva a Miembros, donde se aprueba.
     else if (n.titulo === "Pide entrar a la iglesia" && realIsAdmin && onGoToUsuarios) { setShowNotifications(false); onGoToUsuarios(); }
+    // Avisos de dinero ("Confirma el dinero que recibiste", "Te toca cobrar en…"): se resuelven en Finanzas (2026-12-23). A
+    // veces la pestaña le sale a la persona justo por ese aviso, así que primero se vuelve a preguntar si la ve.
+    else if (esAvisoDeFinanzas(n.titulo)) refrescarFinanzas().then((e) => { if (e?.veo || e?.parcial) { setShowNotifications(false); irAPestana("finanzas"); } });
   };
   const markAllNotificationsRead = () => {
     setNotifications((ns) => ns.map((n) => ({ ...n, leido: true })));
@@ -2418,7 +2421,18 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   }, [avisoRemoto]);
   // Finanzas (Eldin, 2026-12-16): la base dice si esta persona la ve (fundador o designado, y la iglesia con Finanzas prendido).
   const [finanzasEstado, setFinanzasEstado] = useState(null);
-  useEffect(() => { if (userId) estadoFinanzas().then(setFinanzasEstado); }, [userId]);
+  // Se vuelve a preguntar cuando llega un aviso de dinero o al volver a la app: la pestaña puede aparecerle a quien le toca
+  // confirmar una entrega. Sin señal se queda como estaba (la pestaña no desaparece a media anotación).
+  const refrescarFinanzas = () => estadoFinanzas().then((e) => { setFinanzasEstado((antes) => (antes?.activo && !e?.activo ? antes : e)); return e; });
+  const avisosFinanzas = notifications.filter((n) => esAvisoDeFinanzas(n.titulo)).length;
+  useEffect(() => { if (userId) refrescarFinanzas(); }, [userId, avisosFinanzas]);
+  const conFinanzas = !!finanzasEstado?.activo;
+  useEffect(() => {
+    if (!conFinanzas) return undefined;
+    const alVolver = () => { if (document.visibilityState === "visible") refrescarFinanzas(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [conFinanzas]);
   // ¿Quién puede abrir el control? Multimedia/Administrador (o un rol con permiso de en vivo) cuando hay algo en vivo que
   // lleva otro equipo o que lleva ESTE teléfono; y, practicando, el teléfono que practica (en la computadora es la consola).
   const puedeControlRemoto = practica ? enTelefono : canControlLive && !!(liveEventId || liveLibre) && (!llevoLaTransmision || enTelefono);
@@ -3326,7 +3340,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
                 key={n.id}
                 onClick={() => openNotification(n)}
                 className="hoverable"
-                style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%", textAlign: "left", background: n.leido ? "var(--wf-card)" : "var(--wf-active-bg)", border: n.leido ? "1px solid var(--wf-hover)" : "1px solid var(--wf-active-text)", borderRadius: 14, padding: "10px 12px", cursor: n.evento_id ? "pointer" : "default" }}
+                style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%", textAlign: "left", background: n.leido ? "var(--wf-card)" : "var(--wf-active-bg)", border: n.leido ? "1px solid var(--wf-hover)" : "1px solid var(--wf-active-text)", borderRadius: 14, padding: "10px 12px", cursor: n.evento_id || esAvisoDeFinanzas(n.titulo) ? "pointer" : "default" }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   {!n.leido && <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--wf-brand-accent)", flexShrink: 0 }} />}
@@ -3363,7 +3377,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       {tab === "finanzas" && !nameOverride && !roleOverride && (finanzasEstado?.veo || finanzasEstado?.parcial) && (
         <ConPlan funcion="finanzas" onCerrar={() => setTab("inicio")}>
           <Suspense fallback={null}><Finanzas embebido estado={finanzasEstado} iglesiaId={perfil?.iglesia_id} iglesiaNombre={myIglesia.nombre} logoUrl={myIglesia.logoUrl}
-            miembros={usuariosReales} grupos={ministries} miId={userId} onCerrar={() => setTab("inicio")} /></Suspense>
+            miembros={usuariosReales} grupos={ministries} miId={userId} avisos={avisosFinanzas} onCerrar={() => setTab("inicio")} /></Suspense>
         </ConPlan>
       )}
       {tab === "finanzas" && nameOverride && !roleOverride && finanzasEstado?.veo && (

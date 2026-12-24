@@ -94,11 +94,13 @@ describe("finanzas: ventas de grupos (RLS real)", () => {
     expect(m.anulado_en).not.toBeNull();
   });
 
-  it("venta cerrada ya no recibe dinero", async () => {
+  // Desde 2026-12-23 (finanzas sin huecos) el dinero que llega tarde entra aunque la venta esté cerrada.
+  it("venta cerrada: el dinero que llega tarde también se recibe con sus dos firmas", async () => {
     await actuarComo(db, LIDER);
     await db.query(`update public.finanzas_ventas set estado = 'cerrada' where id = $1`, [venta]);
     await actuarComo(db, ENCARGADO);
-    await expect(db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 10, $3)`, [venta, juan, FIRMA])).rejects.toThrow(/cerrada/);
+    await expect(db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 10, $3)`, [venta, juan, FIRMA])).rejects.toThrow(/firma de quien recibe/);
+    expect((await db.query(`select * from public.finanzas_recibir_de_hermano($1, $2, 10, $3, p_firma2 => $3)`, [venta, juan, FIRMA])).rows[0].tipo).toBe("hermano");
   });
 });
 
