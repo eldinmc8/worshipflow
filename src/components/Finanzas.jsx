@@ -668,7 +668,7 @@ function VentanaAjustes({ estado, miembros, acceso, moneda, diezmo, onDiezmo, on
         <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}><Church size={17} color={diezmo?.modo === "no" ? "var(--wf-muted)" : C.verde} />{diezmo?.modo === "no" ? "Desactivado" : textoModoDiezmo(diezmo)}</span>
         <button onClick={onDiezmo} style={pill(diezmo?.modo === "no")}>{diezmo?.modo === "no" ? "Activar" : "Cambiar"}</button>
       </div>
-      <div style={{ ...etiqueta, marginTop: 14 }}><Lock size={11} style={{ verticalAlign: -1 }} /> Quién ve las finanzas</div>
+      <div style={{ ...etiqueta, marginTop: 14, display: "flex", alignItems: "center", gap: 5 }}><Lock size={11} /> Quién ve las finanzas</div>
       <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "6px 0 10px", lineHeight: 1.5 }}>Solo las personas marcadas ven y anotan las finanzas. Los demás, aunque sean administradores, no ven nada.</p>
       <div style={{ maxHeight: 300, overflowY: "auto" }}>
         {miembros.map((u) => {

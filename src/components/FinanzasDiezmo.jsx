@@ -104,7 +104,7 @@ export function TarjetaDiezmo({ venta, datos, cobrado = 0, caja, diezmo, soyLide
       ))}
       {(soyLider || fin.v2) && d.falta > 0 && (
         <button onClick={() => setVentana({ tipo: "pagar" })} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10, padding: 11, ...(fin.v2 ? { background: "var(--wf-hover)", color: "var(--wf-heading)" } : {}) }}>
-          <Church size={15} /> {fin.v2 ? "Pasarlo aparte" : "Pasar"} a la Caja general · {fm(d.falta)}
+          <Church size={15} /> <span>{fin.v2 ? "Pasarlo aparte" : "Pasar"} a la Caja general · <span style={{ whiteSpace: "nowrap" }}>{fm(d.falta)}</span></span>
         </button>
       )}
       {puedoQuitar && d.pagado <= 0 && d.falta > 0 && <button onClick={() => cambiarSin(true)} style={{ ...enlace, color: "var(--wf-muted)", fontWeight: 600 }}>Esta venta no da diezmo</button>}
