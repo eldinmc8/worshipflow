@@ -44,7 +44,8 @@ const singular = (p) => (p.length > 4 && p.endsWith("es") && !/[aeiou]es$/.test(
 // "Guitarra eléctrica" → { *guitarra, electrica }. Lo que tiene familia se compara por familia; lo demás, por la palabra.
 export function marcas(texto) {
   const out = new Set();
-  normalizar(texto).split(" ").filter((p) => p && !SOBRAN.has(p)).forEach((p) => {
+  // Sin números: "Voz 1" y "Voz 2" son el mismo puesto con dos lugares.
+  normalizar(texto).split(" ").filter((p) => p && !SOBRAN.has(p) && !/^\d+$/.test(p)).forEach((p) => {
     const familia = Object.keys(FAMILIAS).find((f) => FAMILIAS[f].some((c) => p.startsWith(c)));
     out.add(familia ? `*${familia}` : singular(p));
   });

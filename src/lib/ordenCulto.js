@@ -33,3 +33,13 @@ export function insertarEnBloque(orden, items, bloqueId) {
   if (fin === -1) return [...orden, ...lista];
   return [...orden.slice(0, fin), ...lista, ...orden.slice(fin)];
 }
+
+// Un canto en el bloque de su clasificación (Canciones → Clasificaciones, ej. "Alabanza"): al final del último bloque
+// que la trae en el nombre. Si el culto no tiene ese bloque se usa otroBloque (id) y, si tampoco hay, se crea al final con
+// crearBloque(nombre). Sin clasificación: al final del culto (o de otroBloque). No modifica `orden`.
+export function insertarCancion(orden, item, bloque, { crearBloque, otroBloque = null } = {}) {
+  const buscado = (bloque || "").toLowerCase();
+  const suyo = buscado ? [...orden].reverse().find((it) => it.type === "seccion" && (it.title || "").toLowerCase().includes(buscado)) : null;
+  if (suyo || otroBloque || !buscado) return insertarEnBloque(orden, item, suyo?.id || otroBloque);
+  return [...orden, crearBloque(bloque), item];
+}

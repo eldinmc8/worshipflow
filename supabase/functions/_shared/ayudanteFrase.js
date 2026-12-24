@@ -107,8 +107,9 @@ export function hoyConfiable(iso, ahora = new Date()) {
   return Math.abs(Date.parse(iso) - Date.parse(servidor)) <= 86400000 ? iso : servidor;
 }
 
-// Las próximas 9 fechas de cada día de la semana, para que la IA las copie y no tenga que hacer cuentas.
-const SEMANAS = 9;
+// Las fechas de cada día de la semana por unos cuatro meses, para que la IA las copie y no tenga que hacer cuentas
+// ("todos los domingos de marzo"). Si una sale mal, la app también la revisa (avisosDeFecha en ayudanteEventos.js).
+const SEMANAS = 18;
 export function mensajeParaLaIA({ frase, hoy }) {
   const renglones = Array.from({ length: 7 }, (_, i) => {
     const primero = sumarDias(hoy, i + 1);

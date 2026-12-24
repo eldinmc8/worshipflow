@@ -411,7 +411,7 @@ export function sincronizarServiceOrder(eventoId, serviceOrder, { soloIds = null
 // Guarda los roles del equipo de alabanza (roles_evento + miembros_rol por rol_id) de un evento —
 // mismo guardado por diferencias que sincronizarServiceOrderInterno, por la misma razón: nunca borrar
 // un rol ni un integrante que este dispositivo no conocía.
-async function sincronizarWorshipRolesInterno(eventoId, worshipRoles) {
+async function sincronizarWorshipRolesInterno(eventoId, worshipRoles, soloIds = null) {
   await esperarCreacionEvento(eventoId);
   const rolesRows = worshipRoles.map((r, i) => ({ id: r.id, evento_id: eventoId, nombre: r.name, orden: i }));
   const miembrosRows = [];
@@ -422,13 +422,16 @@ async function sincronizarWorshipRolesInterno(eventoId, worshipRoles) {
   });
   const rolIdsLocales = rolesRows.map((r) => r.id);
   const miembroIdsLocales = miembrosRows.map((m) => m.id);
+  // soloIds (asistente): manda solo los roles que cambiaron, para no pisar una confirmación que acaba de llegar en otro.
+  const rolesPorMandar = soloIds ? rolesRows.filter((r) => soloIds.has(r.id)) : rolesRows;
+  const miembrosPorMandar = soloIds ? miembrosRows.filter((m) => soloIds.has(m.rol_id)) : miembrosRows;
 
-  if (rolesRows.length) {
-    const { error: rolErr } = await supabase.from("roles_evento").upsert(rolesRows);
+  if (rolesPorMandar.length) {
+    const { error: rolErr } = await supabase.from("roles_evento").upsert(rolesPorMandar);
     if (rolErr) throw rolErr;
   }
-  if (miembrosRows.length) {
-    const { error: mErr } = await supabase.from("miembros_rol").upsert(miembrosRows);
+  if (miembrosPorMandar.length) {
+    const { error: mErr } = await supabase.from("miembros_rol").upsert(miembrosPorMandar);
     if (mErr) throw mErr;
   }
 
@@ -453,8 +456,14 @@ async function sincronizarWorshipRolesInterno(eventoId, worshipRoles) {
   actualizarTrasGuardar(`roles:${eventoId}`, rolIdsEnBase, rolIdsLocales);
   actualizarTrasGuardar(`miembrosRol:${eventoId}`, (miembrosEnBase ?? []).map((r) => r.id), miembroIdsLocales);
 }
-export function sincronizarWorshipRoles(eventoId, worshipRoles) {
-  return encolar(`worshiproles:${eventoId}`, () => sincronizarWorshipRolesInterno(eventoId, worshipRoles));
+export function sincronizarWorshipRoles(eventoId, worshipRoles, { soloIds = null } = {}) {
+  return encolar(`worshiproles:${eventoId}`, () => sincronizarWorshipRolesInterno(eventoId, worshipRoles, soloIds));
+}
+// Los ids de lo que cambió entre dos versiones del setlist (o del equipo), para soloIds. También los que solo cambiaron de
+// LUGAR: al insertar algo a mitad del culto todo lo de abajo se recorre, y su "orden" en la base tiene que recorrerse igual.
+export function idsQueCambiaron(antes, despues) {
+  const eran = new Map((antes || []).map((x, i) => [x.id, `${i}|${JSON.stringify(x)}`]));
+  return new Set((despues || []).filter((x, i) => eran.get(x.id) !== `${i}|${JSON.stringify(x)}`).map((x) => x.id));
 }
 
 // Crea un evento nuevo completo (datos + setlist + roles de alabanza + recordatorios) desde el
