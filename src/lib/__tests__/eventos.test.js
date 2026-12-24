@@ -303,3 +303,23 @@ describe("orden de una canción solo para este culto", () => {
     expect(cargar().serviceOrder[0].ordenEvento).toBeUndefined();
   });
 });
+
+describe("guardar solo lo que cambió (asistente)", () => {
+  it("cambiar un puesto del equipo no pisa la confirmación que acaba de llegar en otro", async () => {
+    const eventoId = "evento-solo";
+    fake.db.eventos = [{ id: eventoId, titulo: "Domingo AM" }];
+    fake.db.roles_evento = [{ id: "r-piano", evento_id: eventoId, nombre: "Piano", orden: 0 }, { id: "r-bajo", evento_id: eventoId, nombre: "Bajo", orden: 1 }];
+    fake.db.miembros_rol = [{ id: "m-ana", rol_id: "r-piano", nombre: "Ana", usuario_id: "u-ana", estado: "pendiente", lead: false, orden: 0 }];
+    const cargado = eventos.eventoCompletoAFormatoEditor({ evento: fake.db.eventos[0], items: [], encargados: [], roles: fake.db.roles_evento, roleMembers: fake.db.miembros_rol, recordatorios: [], vistas: [] });
+    eventos.registrarLineaBaseEventos([cargado]);
+    fake.db.miembros_rol[0].estado = "confirmado"; // Ana confirma desde su teléfono; este equipo todavía no lo sabe
+
+    const nuevo = cargado.worshipRoles.map((r) => (r.id === "r-bajo" ? { ...r, members: [{ id: "m-luis", n: "Luis", usuarioId: "u-luis", status: "pendiente", lead: false }] } : r));
+    expect([...eventos.idsQueCambiaron(cargado.worshipRoles, nuevo)]).toEqual(["r-bajo"]);
+    await eventos.sincronizarWorshipRoles(eventoId, nuevo, { soloIds: eventos.idsQueCambiaron(cargado.worshipRoles, nuevo) });
+    expect(fake.db.miembros_rol.map((m) => [m.id, m.estado])).toEqual([["m-ana", "confirmado"], ["m-luis", "pendiente"]]);
+    // Y lo que se quita sí se borra.
+    await eventos.sincronizarWorshipRoles(eventoId, cargado.worshipRoles, { soloIds: eventos.idsQueCambiaron(nuevo, cargado.worshipRoles) });
+    expect(fake.db.miembros_rol.map((m) => m.id)).toEqual(["m-ana"]);
+  });
+});

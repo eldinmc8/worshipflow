@@ -159,7 +159,7 @@ function Iniciales({ nombre, fondo = "var(--wf-hover)", color = "var(--wf-text)"
   return <span style={{ width: 36, height: 36, borderRadius: 18, background: fondo, color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{ini}</span>;
 }
 
-export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, llevoDesdeAqui = false, onProbarProyeccion = null, onProyectar = null, eligiendoDonde = false, slidesDeCulto = null, liveStyle = null, preparar = null }) {
+export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, llevoDesdeAqui = false, onProbarProyeccion = null, onProyectar = null, eligiendoDonde = false, slidesDeCulto = null, liveStyle = null, preparar = null, ayudante = null }) {
   const nuevo = useAspectoNuevo();
   const liveEvent = liveLibre ? EVENTO_LIBRE : events.find((e) => e.id === liveEventId);
   // "Prepara tu próximo culto" (Eldin, 2026-12-20): solo para el administrador de una iglesia nueva (en prueba).
@@ -544,6 +544,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
           {isCompact ? (
             <>
               {vivo}
+              {ayudante}
               <AvisoPrueba />
               {guia}
               {proximoCulto}
@@ -559,6 +560,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
             <div style={{ display: "flex", gap: 24, alignItems: "flex-start" }}>
               <div style={{ flex: 1.2, minWidth: 0 }}>
                 {vivo}
+                {ayudante}
                 <AvisoPrueba />
                 {!liveEvent && <ProbarProyeccion onProbar={onProbarProyeccion} />}
                 {guia}
@@ -609,6 +611,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
             </span>
           </button>
         )}
+        {ayudante}
         {/* Prueba de 14 días (2026-12-07): días que quedan, y en computadora probar la proyección con un ejemplo. */}
         <AvisoPrueba />
         {/* Arriba de la guía del primer culto (2026-12-22): antes se escondía mientras la guía estuviera, o sea, justo

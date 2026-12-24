@@ -12,14 +12,14 @@ import { supabase, callUsersFunction } from "./lib/supabaseClient.js";
 import { personasDePlantilla, resumenRango } from "./lib/publicarVarias.js";
 import { showToast, notifyError, esFalloDeConexion } from "./lib/toast.js";
 import { ordenarPor } from "./lib/orden.js";
-import { registrarLineaBaseEventos, listEventosCompletos, sincronizarServiceOrder, sincronizarWorshipRoles, crearEventoCompleto, deleteEvento, updateEvento, marcarAsignacionVista } from "./lib/eventos.js";
+import { registrarLineaBaseEventos, listEventosCompletos, sincronizarServiceOrder, sincronizarWorshipRoles, idsQueCambiaron, crearEventoCompleto, deleteEvento, updateEvento, marcarAsignacionVista } from "./lib/eventos.js";
 import { limpiarInvitados, lideraGrupoInvitado, eventoEsDelGrupo } from "./lib/gruposEvento.js";
 import { registrarLineaBaseMinisterios, listMinisteriosCompletos, sincronizarPlan, sincronizarRecursos, crearMinisterio, actualizarLiderMinisterio, actualizarNombreMinisterio, actualizarPermisosLider, actualizarColorMinisterio, eliminarMinisterio } from "./lib/ministerios.js";
 import { listCancionesCompletas, updateCancion, guardarLetraCancion, guardarCancionDesdeEditor, deleteCancion, deleteCanciones } from "./lib/canciones.js";
 import { saveCache, loadCache } from "./lib/offlineCache.js";
 import { subscribeTableChanges } from "./lib/realtime.js";
 import { palabrasPorParteSegun, expandirVersiculosLargos, reorganizarLetra } from "./lib/dividirTexto.js";
-import { insertarEnBloque } from "./lib/ordenCulto.js";
+import { insertarCancion, insertarEnBloque } from "./lib/ordenCulto.js";
 import { puntosDeBosquejo } from "./lib/importarPresentacion.js";
 import { estiloDeBiblia } from "./lib/estiloBiblia.js";
 import { esBloquePredicacion, guardarBosquejo, aplicarBosquejoAlOrden, bosquejoAItems, eliminarBosquejo, quitarBosquejoDelOrden, completarVersosBosquejo, subtituloProyectable, copiarBosquejosAEvento } from "./lib/bosquejos.js";
@@ -48,7 +48,7 @@ import { estaEnPredicacion, perteneceA, temporizadorActivo, iniciarTemporizador,
 import { isUpcoming, compareByDay, formatFullDate, formatHora } from "./lib/dates.js";
 import { CLAVES_TUTORIAL, pasosBienvenida, pasosEventos, pasosEvento, pasosCanciones, pasosEditorCancion, pasosEnVivo, marcarTutorialVisto, reiniciarTutoriales } from "./lib/tutoriales.js";
 import { esCultoDemo } from "./lib/guiaCultoDemo.js";
-import { Eye, WifiOff, EyeOff, ChevronRight, Bell, Pencil, Check, LayoutGrid, Home, Music, Calendar, MessageCircle, Radio, Image as ImgIcon, Settings, X, Gift, Wallet } from "lucide-react";
+import { Eye, WifiOff, EyeOff, ChevronRight, Bell, Pencil, Check, LayoutGrid, Home, Music, Calendar, Radio, Image as ImgIcon, Settings, X, Gift, Wallet } from "lucide-react";
 import AppLogo from "./AppLogo.jsx";
 import Tour from "./components/Tour.jsx";
 import ImportarCancionesPdf from "./components/ImportarCancionesPdf.jsx";
@@ -61,7 +61,6 @@ import { semitoneShift, transposeLine, CLASIFICACIONES_DEFAULT, fijarClasificaci
 import { InicioView } from "./pantallas/inicio.jsx";
 import { SettingsView } from "./pantallas/ajustes.jsx";
 import { MinistriesList, MinistryDetail } from "./pantallas/ministerios.jsx";
-import { AsistenteChatScreen } from "./pantallas/asistente.jsx";
 import { CancionesList, SongView, SongEditor } from "./pantallas/canciones.jsx";
 import { EventList, EventDetail, puedeVerDiapositivasEvento } from "./pantallas/eventos.jsx";
 import { BibleBrowserBody } from "./pantallas/biblia.jsx";
@@ -93,11 +92,15 @@ import { hayPedidoReto, olvidarPedidoReto } from "./lib/retoDiciembre.js";
 import { idEquipo, esteEquipoLleva, soloMiraLaConsola, ubicarAlAire, equipoDeFila, estiloSinViaje, esTelefono } from "./lib/equipo.js";
 import { queSigue } from "./lib/avanzarDiapositiva.js";
 import { dondeSeguir, sueltoDesde } from "./lib/retomarAlAire.js";
+import BarraAyudante from "./components/BarraAyudante.jsx";
+import { tieneAyudante, yaTieneAyudante } from "./lib/ayudanteServidor.js";
 export { ProjectionPanel } from "./pantallas/proyeccion.jsx";
 
 // El editor de diapositivas (solo escritorio) se descarga recién la primera vez que se abre.
 const Finanzas = lazy(() => import("./components/Finanzas.jsx")); // solo quien ve Finanzas lo descarga
 const EditorDiapositivas = lazy(() => import("./components/EditorDiapositivas.jsx"));
+const cargarAyudante = () => import("./components/Ayudante.jsx"); // el asistente "¿Qué hago por ti?", solo donde está activo
+const Ayudante = lazy(cargarAyudante);
 
 // ---------- Vista de celular: se activa sola según el ancho real de la pantalla, no un dispositivo fijo ----------
 const MOBILE_BREAKPOINT = 768;
@@ -881,8 +884,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         // También las que solo cambiaron de LUGAR: al insertar algo a mitad del culto (un versículo de la
         // Lectura, las diapositivas del bosquejo) todo lo de abajo se recorre y su "orden" en la base
         // tiene que recorrerse igual, o lo nuevo quedaría con el mismo número que lo que ya estaba ahí.
-        const antes = new Map((anterior || []).map((it, i) => [it.id, `${i}|${JSON.stringify(it)}`]));
-        soloIds = new Set(nuevoOrden.filter((it, i) => antes.get(it.id) !== `${i}|${JSON.stringify(it)}`).map((it) => it.id));
+        soloIds = idsQueCambiaron(anterior, nuevoOrden);
       }
       pendingSavesRef.current++;
       const eventoId = selectedEventId;
@@ -968,6 +970,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     const candidatos = ministries.filter((m) => /alabanza|adoraci/i.test(m.name || ""));
     return candidatos.length === 1 ? candidatos[0].id : null;
   };
+  const bloqueDeCancion = (song) => clasificaciones.find((c) => c.clave === song.category)?.bloque?.trim();
+  const crearBloqueDe = (nombre) => ({ id: nextId(), type: "seccion", title: `Bloque de ${nombre}`, description: `Bloque de ${nombre.toLowerCase()}.`, ministryId: ministerioParaBloque(`Bloque de ${nombre}`) });
   // cancionNueva: la que se acaba de crear desde "Agregar canciones" (todavía no está en `library` de
   // este render, ver crearCancionEnSetlist).
   // copia: lo que trae un canto copiado de otro culto (tono, orden para ese culto…; ver lib/copiarCantos.js).
@@ -976,18 +980,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (!song) return;
     const newItem = { structure: song.defaultStructure, ...(copia || {}), id: nextId(), type: "cancion", songId };
     if (destinoSetlist) { updateOrder((o) => colocar(o, newItem)); return; } // eligió el bloque a mano
-    const targetBlock = clasificaciones.find((c) => c.clave === song.category)?.bloque?.trim();
-    updateOrder((o) => {
-      if (!targetBlock) return [...o, newItem]; // sin clasificación: al final, como antes
-      let blockIdx = -1;
-      o.forEach((item, i) => { if (item.type === "seccion" && item.title.toLowerCase().includes(targetBlock.toLowerCase())) blockIdx = i; });
-      if (blockIdx === -1) {
-        return [...o, { id: nextId(), type: "seccion", title: `Bloque de ${targetBlock}`, description: `Bloque de ${targetBlock.toLowerCase()}.`, ministryId: ministerioParaBloque(`Bloque de ${targetBlock}`) }, newItem];
-      }
-      let insertAt = o.length;
-      for (let i = blockIdx + 1; i < o.length; i++) { if (o[i].type === "seccion") { insertAt = i; break; } }
-      return [...o.slice(0, insertAt), newItem, ...o.slice(insertAt)];
-    });
+    updateOrder((o) => insertarCancion(o, newItem, bloqueDeCancion(song), { crearBloque: crearBloqueDe }));
   };
   const addBible = (b) => { updateOrder((o) => colocar(o, { id: nextId(), type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd, ...(b.versos?.length > 1 ? { versos: b.versos } : {}) })); setShowBibleForm(false); };
   const addSlide = () => {
@@ -1563,7 +1556,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // createEvent (orden del culto, encargados en "pendiente", recordatorios). Se guardan de a pocos para no
   // saturar la conexión; onProgreso(n) mueve el contador del botón. A cada persona asignada en la
   // plantilla le llega UN aviso con todas sus fechas (ver personasDePlantilla).
-  const createEventsBatch = async (template, { fechas, hora, dateLabel, location }, onProgreso) => {
+  // callado: quien la llama avisa a la gente y dice lo que falló (el asistente, ver manosAyudante).
+  const createEventsBatch = async (template, { fechas, hora, dateLabel, location }, onProgreso, { callado = false } = {}) => {
     const nuevos = fechas.map(({ date, title }, i) => ({
       id: nextId(),
       title, dateLabel: dateLabel || "", date, hora: hora || null, location: location || "Por definir",
@@ -1578,6 +1572,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       ministeriosInvitados: limpiarInvitados(template.ministeriosInvitados, template.ministryId || null),
     }));
     setEventsSynced((evs) => [...evs, ...nuevos]);
+    pendingSavesRef.current++; // mientras se guardan, un refresco no los quita de la pantalla
     let hechos = 0;
     const fallidos = [];
     const cola = [...nuevos];
@@ -1590,13 +1585,14 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       }
     };
     await Promise.all([trabajador(), trabajador(), trabajador()]);
+    pendingSavesRef.current--;
     if (fallidos.length) {
       const set = new Set(fallidos);
       setEventsSynced((evs) => evs.filter((e) => !set.has(e.id)));
-      notifyError(`No se pudieron guardar ${fallidos.length} servicios`, new Error("Revisa tu conexión"));
+      if (!callado) notifyError(`No se pudieron guardar ${fallidos.length} servicios`, new Error("Revisa tu conexión"));
     }
     const creados = nuevos.filter((e) => !fallidos.includes(e.id));
-    if (creados.length) {
+    if (creados.length && !callado) {
       const rango = resumenRango(creados.map((e) => e.date));
       const base = template.title;
       personasDePlantilla(template).forEach((uid) => notificarAsignacion(uid, {
@@ -1605,7 +1601,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         eventoId: creados[0].id,
       }));
     }
-    return { creados: creados.length, fallidos: fallidos.length };
+    return { creados: creados.length, fallidos: fallidos.length, eventos: creados };
   };
   const deleteEvent = async (event) => {
     if (event.id === liveEventId) { showToast("No puedes eliminar un evento que está en vivo — finalízalo primero."); return; }
@@ -1879,6 +1875,81 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const esSupervisorViewer = usuariosReales.find((u) => u.id === myUserId)?.rol === "supervisor" || tienePermiso("ver_todos_eventos");
   const realEvents = events.filter((e) => !e.esPlantilla && (puedeEditarSetlist || esSupervisorViewer || isEventAssignedToMe(e, myUserId) || (e.ministryId && gruposQueLideroYo.has(e.ministryId)) || lideraGrupoInvitado(e, gruposQueLideroYo) || (e.serviceOrder || []).some((it) => lideraBloque(it, gruposQueLideroYo))));
   const plantillas = events.filter((e) => e.esPlantilla);
+
+  // ---- Asistente "¿Qué hago por ti?" (Eldin, 2026-12-24; components/Ayudante.jsx) ----
+  // La barra sale en Inicio y en Eventos, solo a administradores y solo donde la función `ayudante` dice que está activo
+  // (por ahora, la iglesia de Eldin). Lo pedido y en qué va viven aquí para no perderse al cerrar la ventana o cambiar de pestaña.
+  const [conAyudante, setConAyudante] = useState(() => yaTieneAyudante(myIglesiaId));
+  const [ayudanteAbierto, setAyudanteAbierto] = useState(false);
+  const [sesionAyudante, setSesionAyudante] = useState(null);
+  const borradorAyudanteRef = useRef("");
+  const ayudanteAbiertoRef = useRef(false);
+  useEffect(() => { ayudanteAbiertoRef.current = ayudanteAbierto; }, [ayudanteAbierto]);
+  useEffect(() => {
+    if (!realIsAdmin || !myIglesiaId) return undefined;
+    let vigente = true;
+    tieneAyudante(myIglesiaId).then((si) => { if (vigente) setConAyudante(si); }).catch(() => {}); // sin internet: lo que ya se sabía
+    return () => { vigente = false; };
+  }, [realIsAdmin, myIglesiaId]);
+  const verAyudante = conAyudante && realIsAdmin && !nameOverride && !roleOverride;
+  useEffect(() => {
+    if (!verAyudante) return undefined;
+    const reloj = setTimeout(() => cargarAyudante().catch(() => {}), 2500); // ya descargada cuando la toquen
+    return () => clearTimeout(reloj);
+  }, [verAyudante]);
+  // Las "manos" del asistente (ver lib/ayudanteHacer.js): los mismos guardados de la app, por id de evento y no solo para el
+  // que está abierto. Siempre el mismo objeto con las funciones al día: "Deshacer" puede llegar minutos después.
+  const manosAyudante = useRef({});
+  const guardarComoAyudante = async (id, { serviceOrder, worshipRoles, datos }) => {
+    const antes = eventsRef.current.find((e) => e.id === id);
+    if (!antes) return false;
+    if (serviceOrder && id === liveEventId && !adHoc && slides[activeIdx]) mantenerAlAireRef.current = slides[activeIdx].slideId; // lo que está al aire no se mueve
+    const cambia = { ...(serviceOrder ? { serviceOrder } : {}), ...(worshipRoles ? { worshipRoles } : {}) };
+    setEventsSynced((evs) => evs.map((e) => (e.id === id ? { ...e, ...cambia } : e)));
+    pendingSavesRef.current++;
+    try {
+      await Promise.all([
+        serviceOrder && sincronizarServiceOrder(id, serviceOrder, { soloIds: idsQueCambiaron(antes.serviceOrder, serviceOrder) }),
+        worshipRoles && sincronizarWorshipRoles(id, worshipRoles, { soloIds: idsQueCambiaron(antes.worshipRoles, worshipRoles) }),
+        datos && updateEventDetails(id, datos),
+      ]);
+      return true;
+    } catch (e) {
+      console.warn("El asistente no pudo guardar el evento", id, e);
+      // Se regresa solo lo que se intentó, y si nadie lo tocó mientras tanto.
+      const comoEra = (ev) => ({ ...Object.fromEntries(Object.keys(cambia).filter((k) => ev[k] === cambia[k]).map((k) => [k, antes[k]])), ...(datos ? { title: antes.title, dateLabel: antes.dateLabel, date: antes.date, hora: antes.hora, location: antes.location } : {}) });
+      setEventsSynced((evs) => evs.map((ev) => (ev.id === id ? { ...ev, ...comoEra(ev) } : ev)));
+      return false;
+    } finally {
+      pendingSavesRef.current--;
+    }
+  };
+  const borrarComoAyudante = async (id) => {
+    const ev = eventsRef.current.find((e) => e.id === id);
+    if (!ev || id === liveEventId) return false;
+    setEventsSynced((evs) => evs.filter((e) => e.id !== id));
+    pendingSavesRef.current++;
+    try { await deleteEvento(id); return true; } catch (e) {
+      console.warn("El asistente no pudo borrar el evento", id, e);
+      setEventsSynced((evs) => (evs.some((x) => x.id === id) ? evs : [...evs, ev]));
+      return false;
+    } finally {
+      pendingSavesRef.current--;
+    }
+  };
+  Object.assign(manosAyudante.current, {
+    hoy: hoyLocal(), eventos: () => eventsRef.current, idNuevo: nextId, avisar: notificarAsignacion,
+    crear: (plantilla, datos) => createEventsBatch(plantilla, datos, null, { callado: true }),
+    guardar: guardarComoAyudante, borrar: borrarComoAyudante,
+    conCancion: (orden, songId, tono) => {
+      const song = library.find((s) => s.id === songId);
+      if (!song) return orden;
+      const alabanza = [...orden].reverse().find((it) => isWorshipBlock(it));
+      return insertarCancion(orden, { structure: song.defaultStructure, ...(tono ? { keyOverride: tono } : {}), id: nextId(), type: "cancion", songId }, bloqueDeCancion(song), { crearBloque: crearBloqueDe, otroBloque: alabanza?.id || null });
+    },
+  });
+  const barraAyudante = verAyudante ? <BarraAyudante onAbrir={() => setAyudanteAbierto(true)} pendiente={sesionAyudante?.etapa === "revisar" ? sesionAyudante.frase : ""} /> : null;
+
   // Agregar versículos al Setlist es de administradores, con una sola excepción: quien esté asignado
   // como encargado de un bloque de Lectura bíblica/Oración EN ESTE EVENTO puede agregar su propio
   // versículo para esa lectura, aunque no sea administrador.
@@ -2853,14 +2924,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const goToEvent = (id) => requestLeaveSongEditor(() => abrirCon({ selectedEventId: id }, () => { setSelectedEventId(id); setOpenSong(null); setSelectedMinistryId(null); setTab("eventos"); }));
 
   // Pestañas de la barra de abajo (una sola lista: la usan la barra y el deslizar de lado).
-  const pestanasNav = [["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["finanzas", "Finanzas", Wallet], ["asistente", "Asistente", MessageCircle], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
+  const pestanasNav = [["inicio", "Inicio", Home], ["canciones", "Canciones", Music], ["eventos", "Eventos", Calendar], ["ministerios", "Grupos", LayoutGrid], ["finanzas", "Finanzas", Wallet], ["envivo", "En vivo", Radio], ["proyeccion", "Pantalla", ImgIcon], ["ajustes", "Ajustes", Settings]]
     .filter(([val]) => !enTelefono || (val !== "envivo" && val !== "proyeccion")) // Control en vivo/Proyección son de escritorio: en el teléfono (de pie o acostado) no aparecen
     .filter(([val]) => val !== "finanzas" || (nameOverride && !roleOverride && !!finanzasEstado?.veo) || (!nameOverride && !roleOverride && (!!finanzasEstado?.veo || !!finanzasEstado?.parcial))) // En "Ver como" sale solo una nota de qué vería esa persona (FinanzasVerComo). Finanzas: el fundador y quienes él designe (nunca en "Ver como": los datos serían los del admin real); el líder de un grupo con caja y el encargado de una venta ven solo lo suyo (lib/finanzas.js)
     .filter(([val]) => val !== "ministerios" || canSeeGrupos) // Grupos: solo admins o quien lidera al menos uno
-    .filter(([val]) => val !== "canciones" || canSeeCanciones) // Canciones: solo admins, músicos o rol con "ver_canciones"
-    .filter(([val]) => val !== "asistente"); // Escondido a propósito (2026-09-30, pedido de Eldin: no convence todavía) — el código y la
-    // Edge Function siguen intactos para retomarlo más adelante; para reactivarlo, volver a
-    // `val !== "asistente" || realIsAdmin`.
+    .filter(([val]) => val !== "canciones" || canSeeCanciones); // Canciones: solo admins, músicos o rol con "ver_canciones"
   const pestanaDeshabilitada = (val) => ((val === "envivo" || val === "proyeccion") && (!liveEvent || !canControlLive));
   const irAPestana = (val) => requestLeaveSongEditor(() => {
     const lista = pestanasNav.map(([v]) => v);
@@ -3311,6 +3379,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
 
       {/* El control del teléfono vive fuera de las pestañas: no se cierra ni se arma de nuevo al cambiar de una a otra. */}
       {controlRemotoAbierto && puedeControlRemoto && controlDelTelefono()}
+      {ayudanteAbierto && verAyudante && (
+        <Suspense fallback={null}>
+          <Ayudante eventos={events} personas={usuariosReales} canciones={library} grupos={ministries} miId={userId} iglesiaId={myIglesiaId} manos={manosAyudante.current}
+            sesion={sesionAyudante} setSesion={setSesionAyudante} borrador={borradorAyudanteRef} estaAbierta={() => ayudanteAbiertoRef.current}
+            onAbrir={() => setAyudanteAbierto(true)} onCerrar={() => setAyudanteAbierto(false)} onVer={(id) => { setAyudanteAbierto(false); goToEvent(id); }} />
+        </Suspense>
+      )}
       {dondeVerlo && (
         <DondeVerlo hayPantalla={hayPantalla} enVivo={!!dondeVerlo.yaEmpezo}
           onEmpezar={({ enGrande = false } = {}) => { setControlEnGrande(enGrande); return dondeVerlo.libre ? startFreeEvent() : startEvent(dondeVerlo.eventId); }}
@@ -3365,7 +3440,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         style={{ width: "100%", maxWidth: 1100, margin: "0 auto", flex: tab === "inicio" && !nuevo ? 1 : "none", minHeight: 0, display: "flex", flexDirection: "column" }}>
       {tab === "inicio" && (
         <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={verEnVivo} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => abrirCancion({ id, mode: "view" }, () => setTab("canciones"))} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? irAlMando : null} llevoDesdeAqui={enTelefono && llevoLaTransmision} onProbarProyeccion={canStartLive && !enTelefono ? probarProyeccion : null}
-          onProyectar={canStartLive ? iniciarCulto : null} eligiendoDonde={!!dondeVerlo} slidesDeCulto={slidesDeCulto} liveStyle={liveStyle}
+          onProyectar={canStartLive ? iniciarCulto : null} eligiendoDonde={!!dondeVerlo} slidesDeCulto={slidesDeCulto} liveStyle={liveStyle} ayudante={barraAyudante}
           preparar={realIsAdmin && !nameOverride && !roleOverride && planIglesia?.en_prueba ? {
             iglesiaId: perfil?.iglesia_id, miCorreo: perfil?.email || "",
             onBuscarInternet: () => setBuscandoWeb(true), onImportar: () => setImportandoPdf(true),
@@ -3434,18 +3509,6 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           finanzas={!nameOverride && !roleOverride && finanzasEstado?.activo ? finanzasEstado : null}
           myUserId={userId}
         />
-      )}
-
-      {realIsAdmin && (
-        // A diferencia del resto de las pantallas (que se desmontan al cambiar de pestaña), esta se
-        // mantiene montada siempre y solo se oculta con CSS — así la conversación con el asistente
-        // (y un plan pendiente de confirmar) sobrevive si el admin va a mirar Eventos/Canciones/etc.
-        // y vuelve, en vez de perderse cada vez que sale de esta pestaña. Sigue sin sobrevivir a
-        // cerrar la app del todo o recargar la página — eso sería guardar el historial en Supabase,
-        // que a propósito no se hace (ver AsistenteChatScreen).
-        <div style={{ display: tab === "asistente" ? "contents" : "none" }}>
-          <AsistenteChatScreen />
-        </div>
       )}
 
       {tab === "canciones" && openSong === null && (
@@ -3580,7 +3643,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {tab === "eventos" && !selectedEvent && (
-        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={(id) => abrirCon({ selectedEventId: id }, () => setSelectedEventId(id))} onCreate={createEvent} onPublicarVarias={createEventsBatch} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={iniciarLibre} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} />
+        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={(id) => abrirCon({ selectedEventId: id }, () => setSelectedEventId(id))} onCreate={createEvent} onPublicarVarias={createEventsBatch} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={iniciarLibre} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} ayudante={barraAyudante} />
       )}
 
       {tab === "eventos" && selectedEvent && !openSong && (

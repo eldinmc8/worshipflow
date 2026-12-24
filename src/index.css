@@ -570,3 +570,11 @@ img, svg {
    barra de navegación de la app se esconde: en los Android que achican la página quedaba encima del
    teclado, debajo de la barra de acordes (Eldin, 2026-12-06). */
 html[data-teclado="1"] .wf-nav-inferior { display: none !important; }
+
+/* Asistente "¿Qué hago por ti?" (components/Ayudante.jsx). */
+.wf-ayudante-cuadro { transition: border-color .18s, box-shadow .18s; }
+.wf-ayudante-cuadro:focus-within { border-color: var(--wf-brand-accent) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--wf-brand-accent) 15%, transparent); }
+.wf-ayudante-cuadro textarea::placeholder { color: var(--wf-faint); opacity: 1; }
+@keyframes wfAyudanteListo { from { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } to { transform: none; } }
+.wf-ayudante-listo { animation: wfAyudanteListo .42s cubic-bezier(.32,.72,0,1) both; }
+@media (prefers-reduced-motion: reduce) { .wf-ayudante-listo { animation: none; } }
