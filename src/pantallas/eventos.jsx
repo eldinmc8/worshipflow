@@ -1,6 +1,6 @@
 // Eventos: calendario y lista, detalle del evento y su Setlist (bloques, encargados, equipo de alabanza, bosquejo). Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import ConPlan from "../components/ConPlan.jsx";
-import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, History, Smartphone, MonitorPlay } from "lucide-react";
+import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, History, Smartphone, MonitorPlay, ClipboardCheck } from "lucide-react";
 import OrdenCancionEvento from "../components/OrdenCancionEvento.jsx";
 import CopiarDeOtroCulto from "../components/CopiarDeOtroCulto.jsx";
 import { arreglosAnteriores, arreglosPorCancion, fechaCorta } from "../lib/copiarCantos.js";
@@ -8,6 +8,7 @@ import { ElegirRepertorio } from "../components/Repertorios.jsx";
 import { AvisoPlan } from "../components/ConPlan.jsx";
 import { ordenEventoDe, resumenOrden } from "../lib/ordenEvento.js";
 import { bosquejoTieneCambiosSinEnviar, esBloquePredicacion } from "../lib/bosquejos.js";
+import { ETIQUETA_REVISION } from "../lib/revisionBosquejo.js";
 import { esCultoDemo, leerGuia, marcarPasoGuia, ocultarGuia, pasosGuiaDemo, soloYoEnLaIglesia } from "../lib/guiaCultoDemo.js";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { todayLocal, monthKey, monthLabelFromKey, parseIsoDateLocal, isUpcoming, compareByDay, MONTH_ABBR, MONTH_NAMES_FULL, formatFullDate, fechaConDia, horaDeEvento } from "../lib/dates.js";
@@ -167,7 +168,19 @@ function EtiquetaQuienPasa({ pasa }) {
   );
 }
 
-function BotonBosquejo({ bosquejo, onAbrir, grande = false, pasa = null }) {
+// En qué va el bosquejo con el pastor (2026-12-25, ver lib/revisionBosquejo.js).
+const ESTILO_REVISION = { por_revisar: ["rgba(246,195,68,0.18)", "#8A6300"], devuelto: ["rgba(232,130,30,0.14)", "#B4620F"], aprobado: ["rgba(31,138,115,0.14)", "#1F8A73"] };
+function EtiquetaRevision({ revision, sinMargen = false }) {
+  if (!revision || !ETIQUETA_REVISION[revision.estado]) return null;
+  const [fondo, color] = ESTILO_REVISION[revision.estado];
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, borderRadius: 20, padding: "3px 9px", marginLeft: sinMargen ? 0 : 6, background: fondo, color, whiteSpace: "nowrap" }}>
+      <ClipboardCheck size={11} /> {ETIQUETA_REVISION[revision.estado]}
+    </span>
+  );
+}
+
+function BotonBosquejo({ bosquejo, onAbrir, grande = false, pasa = null, revision = null }) {
   const nuevo = useAspectoNuevo();
   const tiene = !!(bosquejo && bosquejo.titulo);
   if (nuevo) {
@@ -177,7 +190,7 @@ function BotonBosquejo({ bosquejo, onAbrir, grande = false, pasa = null }) {
         <span aria-hidden="true" className="wf-icono" style={{ "--c": "var(--wf-brand-accent)" }}><Mic2 size={20} /></span>
         <span className="wf-fila-textos">
           <span className="wf-fila-titulo" style={{ display: "block" }}>{tiene ? bosquejo.titulo : "Agregar bosquejo"}</span>
-          <span className="wf-fila-sub" style={{ display: "block" }}>{!tiene ? "Escribe tu mensaje y sus puntos" : enviado ? <><EtiquetaBosquejoListo cambios={bosquejoTieneCambiosSinEnviar(bosquejo)} /><EtiquetaQuienPasa pasa={pasa} /></> : "Borrador · toca para seguir"}</span>
+          <span className="wf-fila-sub" style={{ display: "block" }}>{!tiene ? "Escribe tu mensaje y sus puntos" : enviado ? <><EtiquetaBosquejoListo cambios={bosquejoTieneCambiosSinEnviar(bosquejo)} /><EtiquetaQuienPasa pasa={pasa} /><EtiquetaRevision revision={revision} /></> : revision ? <EtiquetaRevision revision={revision} sinMargen /> : "Borrador · toca para seguir"}</span>
         </span>
         {tiene ? <ChevronRight size={20} color="var(--wf-faint)" style={{ flexShrink: 0, marginRight: 6 }} /> : <Plus size={21} color="var(--wf-brand-accent)" style={{ flexShrink: 0, marginRight: 8 }} />}
       </button>
@@ -197,7 +210,8 @@ function BotonBosquejo({ bosquejo, onAbrir, grande = false, pasa = null }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{bosquejo.titulo}</div>
         <div style={{ marginTop: 3 }}>
-          {enviado ? <><EtiquetaBosquejoListo cambios={bosquejoTieneCambiosSinEnviar(bosquejo)} /><EtiquetaQuienPasa pasa={pasa} /></>
+          {enviado ? <><EtiquetaBosquejoListo cambios={bosquejoTieneCambiosSinEnviar(bosquejo)} /><EtiquetaQuienPasa pasa={pasa} /><EtiquetaRevision revision={revision} /></>
+            : revision ? <EtiquetaRevision revision={revision} sinMargen />
             : <span style={{ fontSize: 11.5, color: "var(--wf-muted)" }}>Borrador · toca para seguir</span>}
         </div>
       </div>
@@ -224,7 +238,7 @@ function RestrictedGroupPanel({ blocks, worshipRoles, ministries, event, bosquej
             <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--wf-muted)", fontSize: 11, fontWeight: 700, letterSpacing: 0.6, marginBottom: 10 }}><Sparkles size={13} color="#5661B3" /> TU PRIVILEGIO EN ESTE EVENTO</div>
             <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 20, fontWeight: 600, marginBottom: 4 }}>{block.title}</div>
             {block.description && <div style={{ fontSize: 13, color: "var(--wf-text-2)", marginBottom: 16 }}>{block.description}</div>}
-            {bosquejoInfo?.puede(block) && <BotonBosquejo bosquejo={bosquejoInfo.bosquejos[block.id]} pasa={bosquejoInfo.quienPasa?.(block.id)} onAbrir={() => bosquejoInfo.abrir(block.id)} grande />}
+            {bosquejoInfo?.puede(block) && <BotonBosquejo bosquejo={bosquejoInfo.bosquejos[block.id]} pasa={bosquejoInfo.quienPasa?.(block.id)} revision={bosquejoInfo.revision?.(block.id)} onAbrir={() => bosquejoInfo.abrir(block.id)} grande />}
             {linkedMinistry && currentPlan?.detail && (
               <div style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "10px 12px", marginBottom: 14 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 4 }}>PLANIFICACIÓN DE ESTA SEMANA</div>
@@ -1916,11 +1930,27 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                   </div>
                 </div>
                 {bosquejoInfo?.puede(item) && (
-                  <div style={{ marginTop: 10 }}><BotonBosquejo bosquejo={bosquejoInfo.bosquejos[item.id]} pasa={bosquejoInfo.quienPasa?.(item.id)} onAbrir={() => bosquejoInfo.abrir(item.id)} /></div>
+                  <div style={{ marginTop: 10 }}><BotonBosquejo bosquejo={bosquejoInfo.bosquejos[item.id]} pasa={bosquejoInfo.quienPasa?.(item.id)} revision={bosquejoInfo.revision?.(item.id)} onAbrir={() => bosquejoInfo.abrir(item.id)} /></div>
                 )}
+                {/* El pastor revisa el bosquejo que le mandaron (2026-12-25, ver components/RevisarBosquejo.jsx). */}
+                {esBloquePredicacion(item) && bosquejoInfo?.puedeRevisar && bosquejoInfo.revision?.(item.id) && bosquejoInfo.revision(item.id).enviadoPor !== userId && (() => {
+                  const revision = bosquejoInfo.revision(item.id);
+                  return (
+                    <button type="button" onClick={() => bosquejoInfo.abrirRevision(item.id)} className="hoverable"
+                      style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", marginTop: 10, textAlign: "left", background: revision.estado === "por_revisar" ? "#1F8A73" : "var(--wf-card)", color: revision.estado === "por_revisar" ? "#fff" : "var(--wf-text)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "10px 12px", cursor: "pointer", fontFamily: "inherit" }}>
+                      <ClipboardCheck size={17} style={{ flexShrink: 0 }} />
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ display: "block", fontSize: 13.5, fontWeight: 700 }}>{revision.estado === "por_revisar" ? "Revisar bosquejo" : "Ver la revisión"}</span>
+                        <span style={{ display: "block", fontSize: 12, opacity: 0.85, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{revision.copia?.titulo || "Bosquejo"}</span>
+                      </span>
+                      {revision.estado !== "por_revisar" && <EtiquetaRevision revision={revision} />}
+                      <ChevronRight size={16} style={{ flexShrink: 0, opacity: 0.8 }} />
+                    </button>
+                  );
+                })()}
                 {!bosquejoInfo?.puede(item) && esBloquePredicacion(item) && bosquejoInfo?.bosquejos[item.id]?.enviadoAt && (
                   bosquejoInfo?.puedeVer?.(item)
-                    ? <div style={{ marginTop: 10 }}><BotonBosquejo bosquejo={bosquejoInfo.bosquejos[item.id]} pasa={bosquejoInfo.quienPasa?.(item.id)} onAbrir={() => bosquejoInfo.abrir(item.id)} /></div>
+                    ? <div style={{ marginTop: 10 }}><BotonBosquejo bosquejo={bosquejoInfo.bosquejos[item.id]} pasa={bosquejoInfo.quienPasa?.(item.id)} revision={bosquejoInfo.revision?.(item.id)} onAbrir={() => bosquejoInfo.abrir(item.id)} /></div>
                     : <div style={{ marginTop: 8 }}><EtiquetaBosquejoListo /><EtiquetaQuienPasa pasa={bosquejoInfo.quienPasa?.(item.id)} /></div>
                 )}
 

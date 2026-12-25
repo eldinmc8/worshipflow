@@ -54,6 +54,8 @@ import Tour from "./components/Tour.jsx";
 import ImportarCancionesPdf from "./components/ImportarCancionesPdf.jsx";
 import BuscarCancionWeb from "./components/BuscarCancionWeb.jsx";
 import BosquejoWizard from "./components/BosquejoWizard.jsx";
+import RevisarBosquejo from "./components/RevisarBosquejo.jsx";
+import { estadoPredicacion, listarRevisiones, pedirRevision, devolverBosquejo, avisarRevision } from "./lib/revisionBosquejo.js";
 import { stripBibleSearchMarkup } from "./lib/textoBiblia.js";
 import { cancionParaElEvento, leerClaveOtra, cancionesPrestadas } from "./lib/ordenEvento.js";
 import OrdenCancionEvento from "./components/OrdenCancionEvento.jsx";
@@ -535,6 +537,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [showSermonForm, setShowSermonForm] = useState(false);
   const [sermonPointText, setSermonPointText] = useState("");
   const [bosquejoAbierto, setBosquejoAbierto] = useState(null); // id del bloque de Predicación (ver BosquejoWizard)
+  // Revisión del pastor (2026-12-25, ver lib/revisionBosquejo.js): predicacion = lo que dice la base (null si la iglesia todavía
+  // no corrió el SQL: entonces no aparece nada de esto); revisiones = { [bloqueId]: revisión } que esta persona puede ver.
+  const [predicacion, setPredicacion] = useState(null);
+  const [revisiones, setRevisiones] = useState({});
+  const [revisandoBloque, setRevisandoBloque] = useState(null); // el pastor revisando ese bosquejo (RevisarBosquejo)
 
   const selectedEvent = events.find((e) => e.id === selectedEventId);
   const [liveEventId, setLiveEventId] = useState(null);
@@ -1685,7 +1692,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // desde AuthGate) — ya no un selector que cualquiera podía cambiarse solo. Un rol lo asigna un
   // administrador desde Usuarios. Solo un administrador puede "probar" cómo se ve la app con otro
   // rol/persona (ver Ajustes) — para todos los demás su acceso queda fijo a su cuenta real.
-  const ROLE_DB_TO_LABEL = { admin: "Administrador", multimedia: "Multimedia", musico: "Músico", miembro: "Miembro", supervisor: "Supervisor" };
+  const ROLE_DB_TO_LABEL = { admin: "Administrador", multimedia: "Multimedia", musico: "Músico", miembro: "Miembro", supervisor: "Supervisor", pastor: "Pastor" };
   const realIsAdmin = perfil?.rol === "admin";
   const realRoleLabel = ROLE_DB_TO_LABEL[perfil?.rol] || "Miembro";
 
@@ -1791,6 +1798,18 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       setNotifications((ns) => ns.map((x) => (x.id === n.id ? { ...x, leido: true } : x)));
       marcarLeida(n.id).catch(() => {});
     }
+    // Revisión del bosquejo (2026-12-25): al pastor le abre ese bosquejo para revisarlo; a quien predica, su bosquejo con
+    // los comentarios (el título lo pone notificar-asignacion, accion bosquejo_revision).
+    const deEseCulto = Object.values(revisiones).filter((r) => r.eventoId === n.evento_id);
+    if (n.evento_id && /^Bosquejo para revisar/.test(n.titulo || "") && predicacion?.puedoRevisar && deEseCulto.length) {
+      setShowNotifications(false);
+      setRevisandoBloque((deEseCulto.find((r) => r.estado === "por_revisar") || deEseCulto[0]).bloqueId);
+      return;
+    }
+    if (n.evento_id && /^(El pastor revisó tu bosquejo|Bosquejo aprobado)/.test(n.titulo || "") && deEseCulto.length) {
+      setShowNotifications(false); goToEvent(n.evento_id); setBosquejoAbierto(deEseCulto[0].bloqueId);
+      return;
+    }
     if (n.evento_id) { setShowNotifications(false); goToEvent(n.evento_id); }
     // "Pide entrar a la iglesia" (notificar-asignacion, accion solicitud_ingreso): lleva a Miembros, donde se aprueba.
     else if (n.titulo === "Pide entrar a la iglesia" && realIsAdmin && onGoToUsuarios) { setShowNotifications(false); onGoToUsuarios(); }
@@ -1872,7 +1891,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // ningún bloque del Setlist) ni siquiera veía que ese evento existiera — no alcanzaba con que
   // decidirVisibilidadSetlist lo dejara ver todo POR DENTRO del evento, si la lista de Eventos ya lo
   // filtraba afuera antes de poder entrar.
-  const esSupervisorViewer = usuariosReales.find((u) => u.id === myUserId)?.rol === "supervisor" || tienePermiso("ver_todos_eventos");
+  // El Pastor (2026-12-25) ve todo como el Supervisor, y además revisa los bosquejos (ver lib/revisionBosquejo.js).
+  const esSupervisorViewer = ["supervisor", "pastor"].includes(usuariosReales.find((u) => u.id === myUserId)?.rol) || tienePermiso("ver_todos_eventos") || tienePermiso("revisar_bosquejos");
   const realEvents = events.filter((e) => !e.esPlantilla && (puedeEditarSetlist || esSupervisorViewer || isEventAssignedToMe(e, myUserId) || (e.ministryId && gruposQueLideroYo.has(e.ministryId)) || lideraGrupoInvitado(e, gruposQueLideroYo) || (e.serviceOrder || []).some((it) => lideraBloque(it, gruposQueLideroYo))));
   const plantillas = events.filter((e) => e.esPlantilla);
 
@@ -1972,7 +1992,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // ---- Diapositivas del Setlist (pedido de Eldin, 2026-11-06): las slides y el bosquejo no son para
   // todos. Las ven Administrador, Supervisor, quien edita el Setlist, un rol con "ver_diapositivas" y,
   // en cada evento, quien está asignado al bloque de Multimedia o al de Predicación. Un músico no.
-  const esSupervisorReal = usuariosReales.find((u) => u.id === myUserId)?.rol === "supervisor";
+  const esSupervisorReal = ["supervisor", "pastor"].includes(usuariosReales.find((u) => u.id === myUserId)?.rol) || tienePermiso("revisar_bosquejos");
   const verDiapositivasSiempre = isAdminViewer || puedeEditarSetlistEvento || esSupervisorReal || tienePermiso("ver_diapositivas");
   const verDiapositivasEvento = puedeVerDiapositivasEvento(selectedEvent, myUserId, verDiapositivasSiempre);
   // Quien puede ver las diapositivas también puede abrir el bosquejo ya enviado, solo para leerlo.
@@ -2047,7 +2067,56 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     updateOrder((o) => ponerQuienPasa(o, bloqueId, pasa));
     showToast(pasa === "predicador" ? "Listo: tú pasas tus diapositivas. Multimedia ya lo ve." : "Listo: tus diapositivas las pasa Multimedia.", "info");
   };
-  const bosquejoInfo = { puede: puedeBosquejo, puedeVer: puedeVerBosquejo, abrir: setBosquejoAbierto, bosquejos: selectedEvent?.bosquejos || {}, quienPasa: (bloqueId) => quienPasaDelOrden(selectedEvent?.serviceOrder, bloqueId) };
+  // ---- Revisión del pastor (pedido de Eldin, 2026-12-25; ver lib/revisionBosquejo.js y components/RevisarBosquejo.jsx) ----
+  // Quien predica manda su bosquejo al pastor; el pastor lo devuelve con comentarios y correcciones o lo aprueba. Todo
+  // depende de predicacion_estado(): sin el SQL corrido, predicacion queda en null y nada de esto aparece.
+  const recargarRevisiones = () => listarRevisiones().then(setRevisiones);
+  useEffect(() => {
+    if (!myIglesiaId || !userId) return;
+    estadoPredicacion().then((e) => { setPredicacion(e); if (e) recargarRevisiones(); });
+  }, [myIglesiaId, userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!predicacion || !myIglesiaId) return undefined;
+    return subscribeTableChanges(`revisiones_bosquejo_${myIglesiaId}`, ["revisiones_bosquejo"], recargarRevisiones, 1200);
+  }, [!!predicacion, myIglesiaId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Al abrir un bosquejo se vuelve a preguntar (alguien pudo recibir el rol Pastor mientras tanto).
+  useEffect(() => { if (bosquejoAbierto && predicacion) estadoPredicacion().then((e) => { if (e) setPredicacion(e); }); }, [bosquejoAbierto]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nombreDeUsuario = (id) => usuariosReales.find((u) => u.id === id)?.nombre || "";
+  // Lo puede mandar al pastor: la iglesia tiene pastor y quien lo arma no es pastor.
+  const revisionDisponiblePara = (block) => !!predicacion && (predicacion.pastores || []).length > 0 && !predicacion.soyPastor && !!block && puedeBosquejo(block);
+  const pedirRevisionBosquejo = async () => {
+    const bloqueId = bosquejoAbierto;
+    try {
+      const r = await pedirRevision(bloqueId);
+      setRevisiones((rs) => ({ ...rs, [bloqueId]: r }));
+      avisarRevision(bloqueId);
+      showToast("Listo. Se lo mandaste al pastor; te avisamos cuando lo devuelva.", "info");
+      return r;
+    } catch (err) {
+      notifyError("No se pudo mandar al pastor", err);
+      throw err;
+    }
+  };
+  // El pastor lo devuelve o lo aprueba (los errores los muestra RevisarBosquejo).
+  const devolverRevision = async (comentarios, aprobar) => {
+    const bloqueId = revisandoBloque;
+    const r = await devolverBosquejo(bloqueId, comentarios, aprobar);
+    setRevisiones((rs) => ({ ...rs, [bloqueId]: r }));
+    avisarRevision(bloqueId);
+    showToast(aprobar ? "Aprobado. Ya le avisamos." : "Se lo devolviste con tus comentarios. Ya le avisamos.", "info");
+  };
+  // Inicio del pastor: los que le mandaron y todavía no revisa, del culto más cercano al más lejano (los de cultos ya
+  // pasados no). Solo a quien revisa de verdad (rol Pastor o el permiso); el administrador los ve en cada culto.
+  const porRevisarInicio = predicacion?.soyPastor ? Object.values(revisiones)
+    .filter((r) => r.estado === "por_revisar" && r.enviadoPor !== userId)
+    .map((r) => ({ r, ev: events.find((e) => e.id === r.eventoId) }))
+    .filter(({ ev }) => ev && (!ev.date || ev.date >= hoyLocal()))
+    .sort((a, b) => String(a.ev.date || "").localeCompare(String(b.ev.date || "")))
+    .map(({ r, ev }) => ({ bloqueId: r.bloqueId, titulo: r.copia?.titulo || "Bosquejo", quien: nombreDeUsuario(r.enviadoPor) || "Un predicador", cuando: [ev.title, ev.dateLabel].filter(Boolean).join(" · ") })) : [];
+  const bosquejoInfo = {
+    puede: puedeBosquejo, puedeVer: puedeVerBosquejo, abrir: setBosquejoAbierto, bosquejos: selectedEvent?.bosquejos || {}, quienPasa: (bloqueId) => quienPasaDelOrden(selectedEvent?.serviceOrder, bloqueId),
+    revision: (bloqueId) => revisiones[bloqueId] || null, puedeRevisar: !!predicacion?.puedoRevisar, abrirRevision: setRevisandoBloque,
+  };
 
   // ---- Estilo en vivo de la proyección: declarado más arriba (antes de `slides`), porque el tamaño de
   // letra decide en cuántas partes se dividen los versículos largos ----
@@ -3391,6 +3460,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
 
       {/* El control del teléfono vive fuera de las pestañas: no se cierra ni se arma de nuevo al cambiar de una a otra. */}
       {controlRemotoAbierto && puedeControlRemoto && controlDelTelefono()}
+      {revisandoBloque && revisiones[revisandoBloque] && predicacion?.puedoRevisar && (() => {
+        const r = revisiones[revisandoBloque];
+        const ev = events.find((e) => e.id === r.eventoId);
+        return <RevisarBosquejo key={revisandoBloque} revision={r} nombrePredicador={nombreDeUsuario(r.enviadoPor)} tituloEvento={ev ? [ev.title, ev.dateLabel].filter(Boolean).join(" · ") : ""}
+          onDevolver={devolverRevision} onClose={() => setRevisandoBloque(null)} />;
+      })()}
       {ayudanteAbierto && verAyudante && (
         <Suspense fallback={null}>
           <Ayudante eventos={events} personas={usuariosReales} canciones={library} grupos={ministries} miId={userId} iglesiaId={myIglesiaId} manos={manosAyudante.current}
@@ -3453,6 +3528,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       {tab === "inicio" && (
         <InicioView events={realEvents} library={library} ministries={ministries} myUserId={myUserId} myName={myName} puedeVerPendientes={puedeEditarSetlist} favoritesCount={favoritesCount} memberCount={usuariosReales.length} liveEventId={liveEventId} liveLibre={liveLibre} isCompact={isCompact} canSeeCanciones={canSeeCanciones} teamName={myIglesia.nombre} onSelectEvent={goToEvent} onGoLive={verEnVivo} onGoToTeam={realIsAdmin && onGoToUsuarios ? onGoToUsuarios : () => setTab("ajustes")} onOpenSong={(id) => abrirCancion({ id, mode: "view" }, () => setTab("canciones"))} avisoPush={avisoPush} onActivarPush={activarPushDesdeAviso} onOcultarPush={ocultarAvisoPush} onControlRemoto={puedeControlRemoto ? irAlMando : null} llevoDesdeAqui={enTelefono && llevoLaTransmision} onProbarProyeccion={canStartLive && !enTelefono ? probarProyeccion : null}
           onProyectar={canStartLive ? iniciarCulto : null} eligiendoDonde={!!dondeVerlo} slidesDeCulto={slidesDeCulto} liveStyle={liveStyle} ayudante={barraAyudante}
+          porRevisar={porRevisarInicio.length ? { lista: porRevisarInicio, onAbrir: setRevisandoBloque } : null}
           preparar={realIsAdmin && !nameOverride && !roleOverride && planIglesia?.en_prueba ? {
             iglesiaId: perfil?.iglesia_id, miCorreo: perfil?.email || "",
             onBuscarInternet: () => setBuscandoWeb(true), onImportar: () => setImportandoPdf(true),
@@ -3491,6 +3567,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           teamName={myIglesia.nombre}
           isCompact={isCompact}
           onVerTutorial={verTutorialDeNuevo}
+          predicacion={predicacion} onPredicacion={setPredicacion}
         />
       )}
 
@@ -3727,6 +3804,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           }}
           quienPasa={quienPasaDelOrden(selectedEvent.serviceOrder, bloqueBosquejo.id)} soyPredicador={soyPredicadorDelBloque(bloqueBosquejo)}
           onCambiarQuienPasa={cambiarQuienPasa}
+          revision={revisiones[bloqueBosquejo.id] || null} revisionDisponible={revisionDisponiblePara(bloqueBosquejo)}
+          revisionObligatoria={!!predicacion?.revisionObligatoria} onPedirRevision={pedirRevisionBosquejo}
           onGuardar={guardarBorradorBosquejo} onEnviar={enviarBosquejo}
           onClose={() => setBosquejoAbierto(null)}
           BibliaSelector={BibleBrowserBody}

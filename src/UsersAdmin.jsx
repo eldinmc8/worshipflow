@@ -8,6 +8,7 @@ import RolesAdmin from "./RolesAdmin.jsx";
 import { ordenarPor } from "./lib/orden.js";
 import EnlaceUnirse from "./components/EnlaceUnirse.jsx";
 import { BorrarBusqueda } from "./pantallas/compartido.jsx";
+import { estadoPredicacion } from "./lib/revisionBosquejo.js";
 
 import { esPopPropio, cuandoListo } from "./lib/atras.js";
 const ROLES = [
@@ -17,9 +18,13 @@ const ROLES = [
   { value: "miembro", label: "Miembro" },
   { value: "supervisor", label: "Supervisor" },
 ];
-const roleLabel = (v) => ROLES.find((r) => r.value === v)?.label || v;
+// Pastor (2026-12-25): ve todo como el Supervisor y revisa los bosquejos (ver lib/revisionBosquejo.js). Solo se ofrece cuando
+// la iglesia ya corrió el SQL (20261225000000_pastor_revisa_bosquejos.sql), porque antes la base no acepta ese rol.
+const ROL_PASTOR = { value: "pastor", label: "Pastor" };
+const roleLabel = (v) => [...ROLES, ROL_PASTOR].find((r) => r.value === v)?.label || v;
 
-// Roles personalizados (Roles y permisos) que no son copia de los 5 de fábrica.
+// Roles personalizados (Roles y permisos) que no son copia de los 5 de fábrica (las copias se sembraron con esos nombres;
+// un rol propio llamado "Pastor" sigue saliendo entre los personalizados).
 const soloPersonalizados = (rolesApp) => (rolesApp || []).filter((r) => !ROLES.some((legacy) => legacy.label === r.nombre));
 // Valor del selector de rol para una persona: "legacy:<rol>" o "custom:<rol_id>".
 const valorRolDe = (user, rolesApp) => (user.rol_id && soloPersonalizados(rolesApp).some((r) => r.id === user.rol_id) ? `custom:${user.rol_id}` : `legacy:${user.rol}`);
@@ -31,12 +36,12 @@ const patchDeValorRol = (valor) => {
   return tipo === "custom" ? { rol: "miembro", rol_id: v } : { rol: v, rol_id: null };
 };
 // Mismo selector en la lista, en el perfil y al invitar — de fábrica y personalizados juntos.
-function OpcionesRol({ rolesApp }) {
+function OpcionesRol({ rolesApp, conPastor = false }) {
   const personalizados = soloPersonalizados(rolesApp);
   return (
     <>
       <optgroup label="Roles de fábrica">
-        {ROLES.map((r) => <option key={r.value} value={`legacy:${r.value}`}>{r.label}</option>)}
+        {[...ROLES, ...(conPastor ? [ROL_PASTOR] : [])].map((r) => <option key={r.value} value={`legacy:${r.value}`}>{r.label}</option>)}
       </optgroup>
       {personalizados.length > 0 && (
         <optgroup label="Roles personalizados">
@@ -78,7 +83,7 @@ async function fetchScheduleForUser(usuarioId) {
   return data;
 }
 
-function UserProfile({ user, myEmail, busy, rolesApp, onUpdateField, onChangeRole, onBack, onResetPassword, onRemoveUser }) {
+function UserProfile({ user, myEmail, busy, rolesApp, conPastor = false, onUpdateField, onChangeRole, onBack, onResetPassword, onRemoveUser }) {
   const [tab, setTab] = useState("info"); // info | horario
   const [showRoleSelect, setShowRoleSelect] = useState(false);
   // Roles personalizados que un administrador haya creado en Ajustes → Roles, aparte de los 5 de
@@ -155,7 +160,7 @@ function UserProfile({ user, myEmail, busy, rolesApp, onUpdateField, onChangeRol
                 onChange={(e) => onChangeRole(user.id, patchDeValorRol(e.target.value))}
                 style={inputStyle}
               >
-                <OpcionesRol rolesApp={rolesApp} />
+                <OpcionesRol rolesApp={rolesApp} conPastor={conPastor || user.rol === "pastor"} />
               </select>
             </div>
           )}
@@ -267,6 +272,9 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
   }, [iglesiaId]);
   const cargarRoles = () => supabase.from("roles_app").select("id, nombre").order("orden").then(({ data }) => setRolesApp(data || []));
   useEffect(() => { cargarRoles(); }, []);
+  // ¿La base ya acepta el rol Pastor? (2026-12-25, ver lib/revisionBosquejo.js)
+  const [conPastor, setConPastor] = useState(false);
+  useEffect(() => { estadoPredicacion().then((e) => setConPastor(!!e)); }, []);
   // Quién SÍ tiene notificaciones push activadas en al menos un dispositivo — push_subscriptions solo
   // deja leer la propia fila por RLS (correcto, no se toca), así que esto pasa por una función aparte
   // (usuarios_con_push, ver migración 20261003000200) que solo devuelve usuario_id, nunca el endpoint/
@@ -397,7 +405,7 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
               <button onClick={onExit} style={ghostBtn}>← Volver a la app</button>
             </div>
             {error && <div style={{ background: "#FDECEA", border: "1px solid #C23B32", color: "#8A2A24", borderRadius: 12, padding: "8px 12px", fontSize: 13, marginBottom: 14 }}>{error}</div>}
-            <UserProfile user={selectedUser} myEmail={myEmail} busy={busy} rolesApp={rolesApp} onBack={() => window.history.back()} onUpdateField={updateField} onChangeRole={changeRole} onResetPassword={resetPassword} onRemoveUser={removeUser} />
+            <UserProfile user={selectedUser} myEmail={myEmail} busy={busy} rolesApp={rolesApp} conPastor={conPastor} onBack={() => window.history.back()} onUpdateField={updateField} onChangeRole={changeRole} onResetPassword={resetPassword} onRemoveUser={removeUser} />
           </>
         ) : (
           <div className="screen-enter">
@@ -409,7 +417,7 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
 
             {error && <div style={{ background: "#FDECEA", border: "1px solid #C23B32", color: "#8A2A24", borderRadius: 12, padding: "8px 12px", fontSize: 13, marginBottom: 14 }}>{error}</div>}
 
-            <EnlaceUnirse iglesiaId={iglesiaId} opcionesRol={<OpcionesRol rolesApp={rolesApp} />} valorARol={patchDeValorRol} onAprobado={load} />
+            <EnlaceUnirse iglesiaId={iglesiaId} opcionesRol={<OpcionesRol rolesApp={rolesApp} conPastor={conPastor} />} valorARol={patchDeValorRol} onAprobado={load} />
 
             <form onSubmit={addUser} style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 16, marginBottom: 20, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
               <div style={{ flex: "1 1 220px" }}>
@@ -419,7 +427,7 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
               <div style={{ flex: "1 1 150px" }}>
                 <label style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)" }}>Rol</label>
                 <select value={draft.rol} onChange={(e) => setDraft({ ...draft, rol: e.target.value })} style={inputStyle}>
-                  <OpcionesRol rolesApp={rolesApp} />
+                  <OpcionesRol rolesApp={rolesApp} conPastor={conPastor} />
                 </select>
               </div>
               <button type="submit" disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : "✉ Invitar por correo"}</button>
@@ -471,7 +479,7 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
                         onChange={(e) => changeRole(row.id, patchDeValorRol(e.target.value))}
                         style={{ ...inputStyle, flex: 1, minWidth: 0, padding: "6px 8px", fontSize: 12 }}
                       >
-                        <OpcionesRol rolesApp={rolesApp} />
+                        <OpcionesRol rolesApp={rolesApp} conPastor={conPastor || row.rol === "pastor"} />
                       </select>
                       <button
                         onClick={() => updateField(row.id, "estado", activo ? "inactivo" : "activo")}

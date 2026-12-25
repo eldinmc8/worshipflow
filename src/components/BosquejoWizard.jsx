@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Mic2, BookOpen, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Plus, Trash2, Check, Send, Eye, EyeOff, Lock, Presentation, Smartphone, Monitor } from "lucide-react";
+import { X, Mic2, BookOpen, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Plus, Trash2, Check, Send, Eye, EyeOff, Lock, Presentation, Smartphone, Monitor, ClipboardCheck, MessageSquareText } from "lucide-react";
 import ModoPredicar from "./ModoPredicar.jsx";
+import ComentarioPastor from "./ComentarioPastor.jsx";
+import { valorDeParte, conParte, sugerenciaAplicada, sugerenciasPendientes, nombreDeParte, pasoDeParte, cambioDesdeLaCopia, puedeIrAMultimedia, cuandoFue } from "../lib/revisionBosquejo.js";
 import { bosquejoVacio, nuevoPunto, nuevoSubpunto, letraSubpunto, bosquejoListoParaEnviar, bosquejoAItems, quienPasaValido, quienPasaRecordado, recordarQuienPasa } from "../lib/bosquejos.js";
 
 import { useCerrarConAtras } from "../lib/atras.js";
@@ -49,7 +51,10 @@ function TarjetaVersiculo({ v, onQuitar, compacta = false }) {
 // Quién pasa las diapositivas (2026-12-25, ver quienPasaDelOrden en lib/bosquejos.js): quienPasa = lo que ya tienen sus
 // diapositivas en el Setlist (null si no se ha enviado, o si se envió antes de esto); soyPredicador cambia el "Yo" de las
 // opciones; onCambiarQuienPasa(pasa) lo cambia en el Setlist de una vez cuando el bosquejo ya estaba enviado.
-export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bloqueado = false, soloLectura = false, onEliminar = null, vivo = null, quienPasa = null, soyPredicador = true, onCambiarQuienPasa = null, onGuardar, onEnviar, onClose, BibliaSelector }) {
+// Revisión del pastor (2026-12-25, ver lib/revisionBosquejo.js): revision = la de este bosquejo (o null); revisionDisponible =
+// esta persona lo puede mandar al pastor (la iglesia ya corrió el SQL, tiene pastor y quien predica no es pastor);
+// revisionObligatoria = la iglesia pide el visto bueno antes de Multimedia; onPedirRevision(b) lo manda (ya guardado).
+export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bloqueado = false, soloLectura = false, onEliminar = null, vivo = null, quienPasa = null, soyPredicador = true, onCambiarQuienPasa = null, revision = null, revisionDisponible = false, revisionObligatoria = false, onPedirRevision = null, onGuardar, onEnviar, onClose, BibliaSelector }) {
   const [b, setB] = useState(() => ({ ...bosquejoVacio(), ...(inicial || {}) }));
   const [pasa, setPasa] = useState(() => quienPasaValido(quienPasa) || quienPasaRecordado() || "multimedia");
   const elegirPasa = (valor) => {
@@ -58,6 +63,7 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
     recordarQuienPasa(valor);
     if (b.enviadoAt && onCambiarQuienPasa) onCambiarQuienPasa(valor);
   };
+  const [pidiendo, setPidiendo] = useState(false);
   // Ya enviado antes → abre directo en "Revisar"; si no, en el primer paso.
   const [paso, setPaso] = useState(() => (inicial?.enviadoAt ? 4 : 0));
   const [estado, setEstado] = useState("guardado"); // guardado · sin-guardar · guardando · error
@@ -177,6 +183,74 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
     </>
   ) : null;
 
+  // ---------- Revisión del pastor (2026-12-25) ----------
+  // Los comentarios se ven cuando el pastor ya lo devolvió o lo aprobó; mientras está con él, no.
+  const comentariosPastor = revision && (revision.estado === "devuelto" || revision.estado === "aprobado") ? revision.comentarios || [] : [];
+  const pendientes = sugerenciasPendientes(b, comentariosPastor);
+  const cambioDesdeQueLoMando = !!revision && cambioDesdeLaCopia(b, revision.copia);
+  const conRevision = revisionDisponible || !!revision;
+  // Si la iglesia lo pide, a Multimedia solo va aprobado (si no hay a quién mandárselo, no se detiene a nadie).
+  const necesitaVistoBueno = revisionDisponible && !puedeIrAMultimedia({ obligatoria: revisionObligatoria, revision });
+  const burbujas = (parte) => comentariosPastor.filter((c) => c.parte === parte).map((c) => (
+    <ComentarioPastor key={c.id} c={c} valorActual={valorDeParte(b, parte)} aplicada={sugerenciaAplicada(b, c)}
+      onAplicar={bloqueado ? null : () => cambiar(conParte(b, parte, c.sugerencia))} />
+  ));
+  const mandarAlPastor = async () => {
+    if (pidiendo || bloqueado || !onPedirRevision || !bosquejoListoParaEnviar(b)) return;
+    setPidiendo(true);
+    try {
+      if (await guardar()) await onPedirRevision(b);
+    } catch { /* el aviso de error lo da quien llama */ }
+    setPidiendo(false);
+  };
+  const etiquetaMandar = !revision ? "Enviar al pastor" : "Volver a mandar al pastor";
+  const puedeMandar = !revision || revision.estado !== "por_revisar" || cambioDesdeQueLoMando;
+  const tarjetaRevision = conRevision && !soloLectura ? (() => {
+    const estado = revision?.estado || null;
+    const colores = { por_revisar: ["rgba(246,195,68,0.16)", "#8A6300"], devuelto: ["rgba(232,130,30,0.13)", "#B4620F"], aprobado: ["rgba(31,138,115,0.13)", "#1F8A73"] }[estado] || ["var(--wf-card)", "#1F8A73"];
+    const huerfanos = comentariosPastor.filter((c) => c.parte !== "general" && valorDeParte(b, c.parte) === null && !c.sugerencia);
+    return (
+      <div style={{ background: colores[0], boxShadow: estado ? "none" : sombra, borderRadius: 16, padding: "12px 14px", marginBottom: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <ClipboardCheck size={18} color={colores[1]} style={{ flexShrink: 0 }} />
+          <div style={{ flex: 1, fontSize: 14, fontWeight: 700, color: "var(--wf-text)" }}>
+            {!estado ? "Revisión del pastor" : estado === "por_revisar" ? "Con el pastor" : estado === "devuelto" ? `El pastor te lo devolvió con ${comentariosPastor.length} comentario${comentariosPastor.length === 1 ? "" : "s"}` : "Aprobado por el pastor"}
+          </div>
+        </div>
+        <div style={{ fontSize: 12.5, color: "var(--wf-text-2)", lineHeight: 1.45, marginTop: 4 }}>
+          {!estado && (revisionObligatoria ? "Tu iglesia pide que el pastor lo revise antes de enviarlo a Multimedia." : "Si quieres, antes de enviarlo a Multimedia mándalo al pastor: te lo devuelve con sus comentarios y correcciones.")}
+          {estado === "por_revisar" && `Lo mandaste ${cuandoFue(revision.enviadoAt)}. Te avisamos cuando lo devuelva.${cambioDesdeQueLoMando ? " Cambiaste algo después de mandarlo: si quieres que lo vea, vuelve a mandárselo." : ""}`}
+          {estado === "devuelto" && (pendientes.length ? `${pendientes.length === 1 ? "Te falta 1 cambio" : `Te faltan ${pendientes.length} cambios`} por aplicar. Cada comentario está junto a su parte.` : "Cada comentario está junto a su parte. Cuando lo corrijas, vuelve a mandárselo.")}
+          {estado === "aprobado" && `${cuandoFue(revision.revisadoAt) ? `Lo aprobó ${cuandoFue(revision.revisadoAt)}.` : ""}${comentariosPastor.length ? ` Te dejó ${comentariosPastor.length} comentario${comentariosPastor.length === 1 ? "" : "s"}.` : ""} Ya lo puedes enviar a Multimedia.`}
+        </div>
+        {comentariosPastor.filter((c) => c.parte !== "general" && !huerfanos.includes(c)).length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
+            {comentariosPastor.filter((c) => c.parte !== "general" && !huerfanos.includes(c)).map((c) => (
+              <button key={c.id} type="button" onClick={() => irA(pasoDeParte(c.parte))}
+                style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "left", background: "var(--wf-card)", border: "none", borderRadius: 10, padding: "7px 10px", cursor: "pointer", fontFamily: "inherit" }}>
+                <MessageSquareText size={14} color="#B07D00" style={{ flexShrink: 0 }} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--wf-text)" }}>{nombreDeParte(b, c.parte)}{c.sugerencia ? (sugerenciaAplicada(b, c) ? " · aplicada ✓" : " · corrección") : ""}</span>
+                  <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.texto || c.sugerencia}</span>
+                </span>
+                <ChevronRight size={15} color="var(--wf-faint)" style={{ flexShrink: 0 }} />
+              </button>
+            ))}
+          </div>
+        )}
+        {[...comentariosPastor.filter((c) => c.parte === "general"), ...huerfanos].map((c) => (
+          <ComentarioPastor key={c.id} c={c} valorActual={valorDeParte(b, c.parte)} aplicada={sugerenciaAplicada(b, c)} quien={c.parte === "general" ? "El pastor" : `El pastor · ${nombreDeParte(b, c.parte)}`} />
+        ))}
+        {revisionDisponible && !bloqueado && !necesitaVistoBueno && puedeMandar && estado !== "aprobado" && (
+          <button type="button" onClick={mandarAlPastor} disabled={pidiendo || !bosquejoListoParaEnviar(b)}
+            style={{ ...botonSecundario, width: "100%", marginTop: 10, background: "var(--wf-card)", color: "#1F8A73", border: "1.5px solid #1F8A73", opacity: pidiendo ? 0.6 : 1 }}>
+            <ClipboardCheck size={16} /> {pidiendo ? "Mandando…" : etiquetaMandar}
+          </button>
+        )}
+      </div>
+    );
+  })() : null;
+
   // ---------- Contenido de cada paso ----------
   let cuerpo;
   if (eligiendo) {
@@ -210,6 +284,7 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
           onKeyDown={(e) => { if (e.key === "Enter") irA(1); }}
           placeholder="Ej. La gracia que transforma" style={input} maxLength={140}
         />
+        {burbujas("titulo")}
       </>
     );
   } else if (paso === 1) {
@@ -229,6 +304,7 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
         ) : (
           !bloqueado && <button type="button" onClick={() => setEligiendo("cita")} style={{ ...botonPrincipal, width: "100%" }}><BookOpen size={16} /> Buscar en la Biblia</button>
         )}
+        {burbujas("cita")}
       </>
     );
   } else if (paso === 2) {
@@ -240,6 +316,7 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
           placeholder="Ej. Dios nos ama antes de que cambiemos, y su amor es lo que nos cambia."
           rows={6} style={{ ...input, resize: "vertical", lineHeight: 1.5 }}
         />
+        {burbujas("idea")}
         <button
           type="button" disabled={bloqueado} onClick={() => cambiar({ mostrarIdea: !b.mostrarIdea })}
           style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 12, background: "var(--wf-card)", boxShadow: sombra, border: "none", borderRadius: 12, padding: "11px 12px", cursor: bloqueado ? "default" : "pointer", textAlign: "left", fontFamily: "inherit" }}
@@ -277,11 +354,13 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
                 value={p.titulo} onChange={(e) => cambiarPunto(p.id, { titulo: e.target.value })} readOnly={bloqueado}
                 placeholder="Ej. Su amor es inmerecido" style={{ ...input, fontWeight: 600 }} maxLength={160}
               />
+              {burbujas(`punto:${p.id}`)}
               <textarea
                 value={p.nota} onChange={(e) => cambiarPunto(p.id, { nota: e.target.value })} readOnly={bloqueado}
                 placeholder="Lo que vas a explicar en este punto (solo lo ves tú, no se proyecta)"
                 rows={2} style={{ ...input, fontSize: 13.5, marginTop: 8, resize: "vertical", lineHeight: 1.45 }}
               />
+              {burbujas(`nota:${p.id}`)}
               <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
                 {p.versiculos.map((v, k) => (
                   <TarjetaVersiculo key={`${v.ref}-${k}`} v={v} compacta onQuitar={bloqueado ? null : () => cambiarPunto(p.id, { versiculos: p.versiculos.filter((_, x) => x !== k) })} />
@@ -304,11 +383,13 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
                     value={s.titulo} onChange={(e) => cambiarSub(p.id, s.id, { titulo: e.target.value })} readOnly={bloqueado}
                     aria-label={`Título del subpunto ${letraSubpunto(k)}`} placeholder="Ej. La plenitud de su naturaleza divina" style={{ ...input, fontSize: 14, fontWeight: 600 }} maxLength={160}
                   />
+                  {burbujas(`sub:${s.id}`)}
                   <textarea
                     value={s.ideas} onChange={(e) => cambiarSub(p.id, s.id, { ideas: e.target.value })} readOnly={bloqueado}
                     aria-label={`Ideas del subpunto ${letraSubpunto(k)}`} placeholder={"Tus ideas, una por línea (solo las ves tú)\nEj. No es una criatura exaltada"}
                     rows={3} style={{ ...input, fontSize: 13.5, marginTop: 6, resize: "vertical", lineHeight: 1.45 }}
                   />
+                  {burbujas(`ideas:${s.id}`)}
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
                     {(s.versiculos || []).map((v, x) => (
                       <TarjetaVersiculo key={`${v.ref}-${x}`} v={v} compacta onQuitar={bloqueado ? null : () => cambiarSub(p.id, s.id, { versiculos: s.versiculos.filter((_, y) => y !== x) })} />
@@ -338,7 +419,8 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
         <div style={{ ...etiqueta, marginTop: 22 }}>CONCLUSIONES</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {conclusiones.map((c, k) => (
-            <div key={k} style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
+            <div key={k}>
+            <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
               <span style={{ width: 24, height: 24, borderRadius: 12, background: "#16324F", color: "#fff", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 10 }}>{k + 1}</span>
               <textarea
                 value={c} onChange={(e) => cambiarConclusion(k, e.target.value)} readOnly={bloqueado}
@@ -346,6 +428,8 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
                 style={{ ...input, fontSize: 14, resize: "vertical", lineHeight: 1.45 }}
               />
               {!bloqueado && <button type="button" onClick={() => cambiar({ conclusiones: conclusiones.filter((_, x) => x !== k) })} style={{ ...botonIcono, color: "#C23B32", marginTop: 6 }} aria-label={`Quitar conclusión ${k + 1}`} title="Quitar conclusión"><Trash2 size={15} /></button>}
+            </div>
+            <div style={{ marginLeft: 30 }}>{burbujas(`conclusion:${k}`)}</div>
             </div>
           ))}
         </div>
@@ -365,6 +449,7 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
             <span style={{ fontWeight: 500, fontSize: 12, opacity: 0.8 }}>· síguelo en tu celular</span>
           </button>
         )}
+        {tarjetaRevision}
         <Pregunta ayuda={b.enviadoAt ? "Ya lo enviaste. Si cambias algo, vuelve a enviarlo para que Multimedia tenga lo último." : "Revisa que todo esté bien. Toca cualquier parte para corregirla."}>Tu bosquejo</Pregunta>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <button type="button" onClick={() => irA(0)} style={{ textAlign: "left", background: "var(--wf-card)", boxShadow: sombra, border: "none", borderRadius: 14, padding: "12px 14px", cursor: "pointer", fontFamily: "inherit" }}>
@@ -453,6 +538,12 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
           <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 12, padding: "10px 12px" }}>
             <Lock size={15} style={{ flexShrink: 0 }} /> {soloLectura ? "Solo para leer. Lo arma y lo envía el predicador." : "El culto ya está en vivo. Si hay que corregir algo, pídeselo a Multimedia."}
           </div>
+        ) : necesitaVistoBueno ? (
+          // La iglesia pide el visto bueno del pastor (2026-12-25): primero va al pastor; aprobado, a Multimedia.
+          <button type="button" onClick={mandarAlPastor} disabled={pidiendo || !puedeMandar || !bosquejoListoParaEnviar(b)}
+            style={{ ...botonPrincipal, flex: 1, background: "#1F8A73", color: "#fff", opacity: pidiendo || !puedeMandar ? 0.6 : 1 }}>
+            {pidiendo ? "Mandando…" : <><ClipboardCheck size={16} /> {puedeMandar ? etiquetaMandar : "Está con el pastor"}</>}
+          </button>
         ) : (
           <button type="button" onClick={enviar} disabled={enviando || !bosquejoListoParaEnviar(b)} style={{ ...botonPrincipal, flex: 1, opacity: enviando ? 0.6 : 1 }}>
             {enviando ? "Enviando…" : <><Send size={16} /> {b.enviadoAt ? "Volver a enviar a Multimedia" : "Listo, enviar a Multimedia"}</>}

@@ -4,7 +4,7 @@ import PrimerCulto from "../components/PrimerCulto.jsx";
 import { pasosPrepararCulto } from "../lib/prepararCulto.js";
 import { fechaConDia, parseIsoDateLocal, isUpcoming, compareByDay, todayLocal, buildMonthWeeks, MONTH_NAMES_FULL, DOW_LABELS } from "../lib/dates.js";
 import { useState, useMemo } from "react";
-import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, ChevronLeft, Heart, Radio, Smartphone } from "lucide-react";
+import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, ChevronLeft, Heart, Radio, Smartphone, ClipboardCheck } from "lucide-react";
 import { misProximosServicios, cancionesParaEnsayar, companeros, indicaciones, necesitaAtencion, estaSemana, cuandoEs } from "../lib/inicio.js";
 import { acordeEn } from "../lib/preferencias.js";
 import { useAspectoNuevo } from "../lib/aspecto.js";
@@ -159,7 +159,7 @@ function Iniciales({ nombre, fondo = "var(--wf-hover)", color = "var(--wf-text)"
   return <span style={{ width: 36, height: 36, borderRadius: 18, background: fondo, color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{ini}</span>;
 }
 
-export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, llevoDesdeAqui = false, onProbarProyeccion = null, onProyectar = null, eligiendoDonde = false, slidesDeCulto = null, liveStyle = null, preparar = null, ayudante = null }) {
+export function InicioView({ events, library, ministries = [], myUserId, myName, favoritesCount, memberCount, liveEventId, liveLibre, onSelectEvent, onGoLive, onGoToTeam, onOpenSong, isCompact, canSeeCanciones, teamName, avisoPush, onActivarPush, onOcultarPush, puedeVerPendientes, onControlRemoto = null, llevoDesdeAqui = false, onProbarProyeccion = null, onProyectar = null, eligiendoDonde = false, slidesDeCulto = null, liveStyle = null, preparar = null, ayudante = null, porRevisar = null }) {
   const nuevo = useAspectoNuevo();
   const liveEvent = liveLibre ? EVENTO_LIBRE : events.find((e) => e.id === liveEventId);
   // "Prepara tu próximo culto" (Eldin, 2026-12-20): solo para el administrador de una iglesia nueva (en prueba).
@@ -320,6 +320,26 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
           {n.autor && <div style={{ fontSize: 13, color: "var(--wf-muted)", marginTop: 6 }}>— {n.autor}</div>}
         </TarjetaInicio>
       ))}
+    </>
+  );
+
+  // Bosquejos por revisar (Eldin, 2026-12-25; ver lib/revisionBosquejo.js): al pastor le llegan los bosquejos que le
+  // mandan los que predican. porRevisar = { lista: [{ bloqueId, titulo, quien, cuando }], onAbrir }.
+  const seccionPorRevisar = porRevisar?.lista?.length > 0 && (
+    <>
+      <TituloSeccion derecha={<span style={{ fontSize: 13, color: "var(--wf-muted)" }}>{porRevisar.lista.length}</span>}>Bosquejos por revisar</TituloSeccion>
+      <TarjetaInicio>
+        {porRevisar.lista.map((r, i) => (
+          <button key={r.bloqueId} onClick={() => porRevisar.onAbrir(r.bloqueId)} aria-label={`Revisar el bosquejo: ${r.titulo}`} className={nuevo ? "wf-renglon" : undefined} style={nuevo ? undefined : { display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderTop: i ? "1px solid var(--wf-divider)" : "none", background: "transparent", cursor: "pointer" }}>
+            <ClipboardCheck size={18} color="#1F8A73" style={{ flexShrink: 0 }} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: nuevo ? 15.5 : 14, color: "var(--wf-text)", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.titulo}</span>
+              <span style={{ display: "block", fontSize: 12.5, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.quien}{r.cuando ? ` · ${r.cuando}` : ""}</span>
+            </span>
+            <ChevronRight size={16} color="var(--wf-faint)" />
+          </button>
+        ))}
+      </TarjetaInicio>
     </>
   );
 
@@ -545,6 +565,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
             <>
               {vivo}
               {ayudante}
+              {seccionPorRevisar}
               <AvisoPrueba />
               {guia}
               {proximoCulto}
@@ -561,6 +582,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
               <div style={{ flex: 1.2, minWidth: 0 }}>
                 {vivo}
                 {ayudante}
+                {seccionPorRevisar}
                 <AvisoPrueba />
                 {!liveEvent && <ProbarProyeccion onProbar={onProbarProyeccion} />}
                 {guia}
@@ -612,6 +634,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
           </button>
         )}
         {ayudante}
+        {seccionPorRevisar}
         {/* Prueba de 14 días (2026-12-07): días que quedan, y en computadora probar la proyección con un ejemplo. */}
         <AvisoPrueba />
         {/* Arriba de la guía del primer culto (2026-12-22): antes se escondía mientras la guía estuviera, o sea, justo

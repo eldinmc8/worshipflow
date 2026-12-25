@@ -112,6 +112,66 @@ async function avisarBosquejoEnviado(
   return json({ success: true, avisados: destinatarios.length }, 200);
 }
 
+// Revisión del pastor (2026-12-25, migración 20261225000000_pastor_revisa_bosquejos.sql): la app acaba de cambiar una
+// revisión con bosquejo_pedir_revision o bosquejo_devolver y pide avisar. Todo sale de la revisión misma (nada del cuerpo
+// más que el bloque): solo si cambió en los últimos 10 minutos y la cambió quien llama. Por_revisar → a los pastores
+// (rol Pastor o un rol con "revisar_bosquejos", activos); devuelto/aprobado → a quien lo mandó y a quien predica en ese
+// bloque. No se repite el mismo aviso a la misma persona en 2 minutos.
+async function avisarRevisionBosquejo(admin: ReturnType<typeof createClient>, callerId: string, iglesiaId: string, bloqueId: string) {
+  if (!bloqueId) return json({ error: "Falta bloque_id." }, 400);
+  const { data: r } = await admin.from("revisiones_bosquejo")
+    .select("item_servicio_id, evento_id, iglesia_id, estado, copia, comentarios, enviado_por, revisado_por, updated_at")
+    .eq("item_servicio_id", bloqueId).maybeSingle();
+  if (!r || r.iglesia_id !== iglesiaId) return json({ error: "Esa revisión no existe." }, 400);
+  if (Date.now() - new Date(r.updated_at).getTime() > 10 * 60_000) return json({ error: "Esa revisión no acaba de cambiar." }, 400);
+  const quienLaCambio = r.estado === "por_revisar" ? r.enviado_por : r.revisado_por;
+  if (quienLaCambio !== callerId) return json({ error: "No tienes permiso para avisar sobre esta revisión." }, 403);
+
+  const { data: evento } = await admin.from("eventos").select("titulo").eq("id", r.evento_id).single();
+  const { data: quien } = await admin.from("usuarios").select("nombre").eq("id", callerId).single();
+  const tituloBosquejo = String((r.copia as { titulo?: string } | null)?.titulo || "").trim() || "tu bosquejo";
+  const cuantos = Array.isArray(r.comentarios) ? r.comentarios.length : 0;
+  const nombre = quien?.nombre || (r.estado === "por_revisar" ? "Un predicador" : "El pastor");
+
+  let destinatarios: string[] = [];
+  let titulo = "", cuerpo = "";
+  if (r.estado === "por_revisar") {
+    const { data: gente } = await admin.from("usuarios").select("id, rol, rol_id").eq("iglesia_id", iglesiaId).eq("estado", "activo");
+    const idsRoles = [...new Set((gente ?? []).map((u: { rol_id: string | null }) => u.rol_id).filter(Boolean))];
+    let conPermiso = new Set<string>();
+    if (idsRoles.length) {
+      const { data: roles } = await admin.from("roles_app").select("id, permisos").in("id", idsRoles);
+      conPermiso = new Set((roles ?? []).filter((x: { permisos?: Record<string, unknown> }) => x.permisos?.revisar_bosquejos === true).map((x: { id: string }) => x.id));
+    }
+    destinatarios = (gente ?? []).filter((u: { rol: string; rol_id: string | null }) => u.rol === "pastor" || (u.rol_id && conPermiso.has(u.rol_id))).map((u: { id: string }) => u.id);
+    titulo = `Bosquejo para revisar: ${tituloBosquejo}`;
+    cuerpo = `${nombre} te mandó su bosquejo para "${evento?.titulo || "el culto"}". Revísalo y devuélvelo con tus comentarios.`;
+  } else {
+    const { data: predican } = await admin.from("miembros_rol").select("usuario_id").eq("item_servicio_id", bloqueId).not("usuario_id", "is", null);
+    destinatarios = [r.enviado_por, ...(predican ?? []).map((m: { usuario_id: string }) => m.usuario_id)].filter(Boolean) as string[];
+    if (r.estado === "aprobado") {
+      titulo = `Bosquejo aprobado: ${tituloBosquejo}`;
+      cuerpo = `${nombre} aprobó tu bosquejo${cuantos ? ` y te dejó ${cuantos} comentario${cuantos === 1 ? "" : "s"}` : ""}. Ya lo puedes enviar a Multimedia.`;
+    } else {
+      titulo = `El pastor revisó tu bosquejo: ${tituloBosquejo}`;
+      cuerpo = `${nombre} te lo devolvió con ${cuantos} comentario${cuantos === 1 ? "" : "s"}. Ábrelo para ver sus correcciones.`;
+    }
+  }
+  destinatarios = [...new Set(destinatarios)].filter((id) => id !== callerId);
+  if (!destinatarios.length) return json({ success: true, avisados: 0 }, 200);
+
+  const desde = new Date(Date.now() - 2 * 60_000).toISOString();
+  const { data: yaAvisados } = await admin.from("notificaciones").select("usuario_id").in("usuario_id", destinatarios).eq("titulo", titulo).gte("created_at", desde);
+  const saltar = new Set((yaAvisados ?? []).map((n: { usuario_id: string }) => n.usuario_id));
+  let avisados = 0;
+  for (const usuarioId of destinatarios) {
+    if (saltar.has(usuarioId)) continue;
+    const { error } = await admin.from("notificaciones").insert({ usuario_id: usuarioId, tipo: "general", titulo, cuerpo, evento_id: r.evento_id, iglesia_id: iglesiaId });
+    if (!error) { avisados++; await enviarPush(admin, usuarioId, { title: titulo, body: cuerpo }); }
+  }
+  return json({ success: true, avisados }, 200);
+}
+
 // "Pide entrar a la iglesia" (2026-12-18): quien abrió el enlace para unirse acaba de quedar pendiente
 // y se les avisa a los administradores activos de ESA iglesia (campanita + push). Quien llama todavía no
 // tiene fila en "usuarios", así que esto va antes de ese chequeo; el servidor saca todo de la solicitud
@@ -186,6 +246,10 @@ Deno.serve(async (req: Request) => {
     // "Bosquejo listo" (2026-11-01): el predicador acaba de enviar su bosquejo y se le avisa a Multimedia.
     // Lo puede pedir el predicador asignado aunque no pueda asignar gente; los destinatarios los decide el
     // servidor (nunca el que llama), así nadie puede usar esto para mandar avisos a quien quiera.
+    // Revisión del pastor (2026-12-25): la puede pedir quien mandó o revisó el bosquejo, aunque no pueda asignar gente.
+    if (body.accion === "bosquejo_revision") {
+      return await avisarRevisionBosquejo(admin, caller.id, callerRow.iglesia_id, String(body.bloque_id || ""));
+    }
     if (body.accion === "bosquejo_enviado") {
       const pasa = body.pasa === "predicador" || body.pasa === "multimedia" ? body.pasa : null;
       return await avisarBosquejoEnviado(admin, caller.id, callerRow.iglesia_id, String(body.bloque_id || ""), puedeAsignar, pasa);

@@ -13,7 +13,8 @@ function json(payload: unknown, status: number) {
   });
 }
 
-const ROLES_VALIDOS = ["admin", "multimedia", "musico", "miembro", "supervisor"];
+// "pastor" (2026-12-25): revisa los bosquejos (migración 20261225000000_pastor_revisa_bosquejos.sql).
+const ROLES_VALIDOS = ["admin", "multimedia", "musico", "miembro", "supervisor", "pastor"];
 // A donde vuelve el navegador tras hacer clic en el enlace de invitación (con la sesión ya en el hash
 // de la URL) — ahí AuthGate.jsx detecta type=invite y pide elegir contraseña antes de entrar a la app.
 const APP_URL = "https://app.worshipflowapp.com/";

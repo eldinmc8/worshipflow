@@ -26,6 +26,9 @@ export const PERMISOS_APP = [
   { clave: "ver_diapositivas", grupo: "Eventos", etiqueta: "Ver las diapositivas y el bosquejo", detalle: "Slides, presentaciones y el bosquejo del predicador ya armado, en todos sus eventos. Solo mirar." },
   { clave: "editar_setlist", grupo: "Eventos", etiqueta: "Editar el Setlist", detalle: "Canciones, versículos, slides, bloques, orden, tonalidad para ese evento y encargados.", incluye: ["ver_todos_eventos", "ver_diapositivas"] },
   { clave: "gestionar_eventos", grupo: "Eventos", etiqueta: "Organizar eventos", detalle: "Crear eventos y plantillas, cambiar fecha y hora, recordatorios, publicar y eliminar.", incluye: ["ver_todos_eventos", "ver_diapositivas", "editar_setlist"] },
+  // Revisión del pastor (2026-12-25, ver lib/revisionBosquejo.js): el rol de fábrica "Pastor" ya la trae; con esto un rol
+  // propio (ej. "Anciano") también revisa. La base lo cumple en wf_revisa_bosquejos (20261225000000_pastor_revisa_bosquejos.sql).
+  { clave: "revisar_bosquejos", grupo: "Eventos", etiqueta: "Revisar los bosquejos (pastor)", detalle: "Le llegan los bosquejos que le mandan los que predican: los comenta, sugiere correcciones y los aprueba.", incluye: ["ver_todos_eventos", "ver_diapositivas"] },
   { clave: "ver_canciones", grupo: "Canciones", etiqueta: "Ver el cancionero", detalle: "La pestaña Canciones con letras y acordes." },
   { clave: "gestionar_canciones", grupo: "Canciones", etiqueta: "Gestionar canciones", detalle: "Crear, editar, cambiar la tonalidad original y borrar canciones.", incluye: ["ver_canciones"] },
   { clave: "gestionar_ministerios", grupo: "Ministerios", etiqueta: "Gestionar ministerios", detalle: "Todos los grupos: crearlos, su planificación, recursos y líder. Para un solo grupo, asígnalo como líder dentro del grupo." },

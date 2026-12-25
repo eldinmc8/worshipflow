@@ -11,7 +11,7 @@ import { estaSuscritoPush, suscribirPush, desuscribirPush, esRechazoDeNotificaci
 import { isUpcoming, formatFullDate } from "../lib/dates.js";
 import { usePreferencias, TAMANOS_LETRA, setTamanoLetra, NOTACIONES, setNotacion, acordeEn, setInstrumento } from "../lib/preferencias.js";
 import { INSTRUMENTOS } from "../lib/cambioTono.js";
-import { ChevronRight, ChevronLeft, KeyRound, Check, Calendar, Bell, Moon, Type, Music, Download, Radio, Tv, Users, Palette, Shield, Sparkles, MessageCircle, Send, LogOut, Speaker, Clock, Crown, WifiOff } from "lucide-react";
+import { ChevronRight, ChevronLeft, KeyRound, Check, Calendar, Bell, Moon, Type, Music, Download, Radio, Tv, Users, Palette, Shield, Sparkles, MessageCircle, Send, LogOut, Speaker, Clock, Crown, WifiOff, ClipboardCheck } from "lucide-react";
 import PantallaOtroEquipo from "../components/PantallaOtroEquipo.jsx";
 import { SalidaAudioModal, useSalidaAudioActual } from "../components/SalidaAudioVideos.jsx";
 import { BibleDownloadSection } from "./biblia.jsx";
@@ -25,6 +25,7 @@ import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "../lib/soporte.js";
 import { usePlan, planPorId, diasRestantes, abrirPlanes, tiene, nombrePlanRequerido } from "../lib/planes.js";
 import { beneficioPorGrupo, estadoBeneficio, fechaBeneficio } from "../lib/beneficios.js";
 import { AvisoBeneficioVencido } from "../components/BeneficioPlan.jsx";
+import { configurarPredicacion } from "../lib/revisionBosquejo.js";
 
 function NavRow({ icon: Icon, label, onClick, right, danger }) {
   const nuevo = useAspectoNuevo();
@@ -101,7 +102,7 @@ function useInstallState() {
   return state;
 }
 
-export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverride, myName, nameOverride, setNameOverride, usuariosReales, perfil, events, onSelectEvent, onGoToUsuarios, onGoToRoles, onGoToPlataforma, userId, myIglesiaId, teamName, isCompact, onVerTutorial }) {
+export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverride, myName, nameOverride, setNameOverride, usuariosReales, perfil, events, onSelectEvent, onGoToUsuarios, onGoToRoles, onGoToPlataforma, userId, myIglesiaId, teamName, isCompact, onVerTutorial, predicacion = null, onPredicacion = null }) {
   const [showTeamList, setShowTeamList] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
@@ -194,7 +195,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
       setPushBusy(false);
     }
   };
-  const ROLE_OPTIONS = ["Administrador", "Multimedia", "Músico", "Miembro", "Supervisor"];
+  const ROLE_OPTIONS = ["Administrador", "Multimedia", "Músico", "Miembro", "Supervisor", ...(predicacion ? ["Pastor"] : [])];
   const initials = (myName || "?").split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const misEventos = useMemo(
     () => events.filter((e) => !e.esPlantilla && isUpcoming(e) && (
@@ -275,7 +276,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   const textoBeneficio = !infoBeneficio ? "" : estadoBen === "activo"
     ? (infoBeneficio.mesesGratis > 0 ? `${infoBeneficio.nombre} · gratis hasta ${fechaBeneficio(plan.beneficio.gratis_hasta)}` : `${infoBeneficio.nombre} · $9.99 hasta ${fechaBeneficio(plan.beneficio.precio_hasta)}`)
     : estadoBen === "disponible" ? `${infoBeneficio.nombre} · beneficio por activar` : `${infoBeneficio.nombre} · plazo vencido`;
-  const TITULOS = { cuenta: "Mi cuenta", fechas: "Mis próximas fechas", avisos: "Notificaciones", apariencia: "Apariencia", dispositivo: "Este dispositivo", proyeccion: "Proyección y pantallas", sinconexion: "Usar sin conexión", identidad: "Identidad y horario", ayuda: "Ayuda y contacto", avanzado: "Avanzado" };
+  const TITULOS = { cuenta: "Mi cuenta", fechas: "Mis próximas fechas", avisos: "Notificaciones", apariencia: "Apariencia", dispositivo: "Este dispositivo", proyeccion: "Proyección y pantallas", sinconexion: "Usar sin conexión", identidad: "Identidad y horario", predicacion: "Predicación", ayuda: "Ayuda y contacto", avanzado: "Avanzado" };
 
   if (seccion) {
     return (
@@ -501,6 +502,45 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
 
           </>
         )}
+        {seccion === "predicacion" && realIsAdmin && predicacion && (
+          // Revisión del pastor (Eldin, 2026-12-25; ver lib/revisionBosquejo.js).
+          <>
+            <div style={tarjeta}>
+              {subtitulo(<ClipboardCheck size={nuevo ? 20 : 17} color="#1F8A73" />, "Revisión del pastor")}
+              <div style={{ fontSize: nuevo ? 14.5 : 13, color: "var(--wf-text-2)", lineHeight: 1.5 }}>
+                Quien predica puede mandarle su bosquejo al pastor. El pastor lo devuelve con comentarios y correcciones, o lo aprueba.
+              </div>
+              <div style={{ fontSize: letraChica, fontWeight: 700, color: gris, letterSpacing: 0.4, margin: "14px 0 6px" }}>QUIÉN REVISA</div>
+              {predicacion.pastores.length ? (
+                <div style={{ fontSize: nuevo ? 15 : 13.5, color: "var(--wf-text)", lineHeight: 1.5 }}>{predicacion.pastores.map((p) => p.nombre).join(", ")}</div>
+              ) : (
+                <div style={{ fontSize: nuevo ? 14.5 : 13, color: "var(--wf-text-2)", lineHeight: 1.5 }}>Nadie todavía. En Miembros, dale el rol <b>Pastor</b> a quien revisa los bosquejos.</div>
+              )}
+              {onGoToUsuarios && (
+                <button type="button" onClick={onGoToUsuarios} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10, background: "var(--wf-hover)", border: "none", borderRadius: 12, padding: "9px 12px", fontSize: 13.5, fontWeight: 700, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit" }}>
+                  <Users size={15} /> Ir a Miembros y roles
+                </button>
+              )}
+            </div>
+            <button type="button" role="switch" aria-checked={predicacion.revisionObligatoria}
+              onClick={async () => {
+                try {
+                  const e = await configurarPredicacion(!predicacion.revisionObligatoria);
+                  if (e) onPredicacion?.(e);
+                  showToast(e?.revisionObligatoria ? "Listo: el bosquejo necesita el visto bueno del pastor." : "Listo: la revisión del pastor queda opcional.", "info");
+                } catch (err) { notifyError("No se pudo guardar", err); }
+              }}
+              style={{ ...tarjeta, display: "flex", alignItems: "center", gap: 12, width: "100%", border: "none", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+              <span style={{ flex: 1 }}>
+                <span style={{ display: "block", fontSize: nuevo ? 15.5 : 14, fontWeight: 700, color: "var(--wf-text)" }}>El visto bueno del pastor es obligatorio</span>
+                <span style={{ display: "block", fontSize: letraChica, color: gris, lineHeight: 1.45, marginTop: 2 }}>{predicacion.revisionObligatoria ? "Sin el visto bueno, el bosquejo no se puede enviar a Multimedia." : "Apagado: mandarlo al pastor es opcional."}</span>
+              </span>
+              <span style={{ width: 44, height: 26, borderRadius: 13, background: predicacion.revisionObligatoria ? "#1F8A73" : "var(--wf-border)", position: "relative", flexShrink: 0, transition: "background .15s" }}>
+                <span style={{ position: "absolute", top: 3, left: predicacion.revisionObligatoria ? 21 : 3, width: 20, height: 20, borderRadius: 10, background: "#fff", transition: "left .15s" }} />
+              </span>
+            </button>
+          </>
+        )}
         {seccion === "ayuda" && (
           <>
           {onVerTutorial && <NavRow icon={Sparkles} label="Ver el tutorial de nuevo" onClick={onVerTutorial} right={chevron} />}
@@ -584,6 +624,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
         {realIsAdmin && <FilaAjuste icon={Users} color="#2F5FA8" label="Miembros y roles" sub="Invitar, permisos y estado" onClick={onGoToUsuarios} />}
         <FilaAjuste icon={Tv} color="#C23B32" label="Proyección y pantallas" sub={realIsAdmin ? "Pantallas y TV · Letra y versículos" : "Proyección · Escenario"} onClick={() => setSeccion("proyeccion")} />
         {realIsAdmin && <FilaAjuste icon={Palette} color="#B15EA0" label="Identidad y horario" sub={["Logo y colores", zonaIglesia ? etiquetaZona(zonaIglesia) : ""].filter(Boolean).join(" · ")} onClick={() => setSeccion("identidad")} />}
+        {realIsAdmin && predicacion && <FilaAjuste icon={ClipboardCheck} color="#1F8A73" label="Predicación" sub={predicacion.pastores.length ? `Revisa: ${predicacion.pastores.map((p) => p.nombre.split(" ")[0]).join(", ")}${predicacion.revisionObligatoria ? " · obligatorio" : ""}` : "Revisión del pastor"} onClick={() => setSeccion("predicacion")} />}
         {realIsAdmin && <FilaAjuste icon={Crown} color="#E8821E" label="Plan" sub={[textoPlan, textoBeneficio].filter(Boolean).join(" · ")} onClick={abrirPlanes} />}
       </GrupoAjustes>
 
