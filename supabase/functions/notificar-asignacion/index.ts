@@ -246,13 +246,13 @@ Deno.serve(async (req: Request) => {
     // "Bosquejo listo" (2026-11-01): el predicador acaba de enviar su bosquejo y se le avisa a Multimedia.
     // Lo puede pedir el predicador asignado aunque no pueda asignar gente; los destinatarios los decide el
     // servidor (nunca el que llama), así nadie puede usar esto para mandar avisos a quien quiera.
-    // Revisión del pastor (2026-12-25): la puede pedir quien mandó o revisó el bosquejo, aunque no pueda asignar gente.
-    if (body.accion === "bosquejo_revision") {
-      return await avisarRevisionBosquejo(admin, caller.id, callerRow.iglesia_id, String(body.bloque_id || ""));
-    }
     if (body.accion === "bosquejo_enviado") {
       const pasa = body.pasa === "predicador" || body.pasa === "multimedia" ? body.pasa : null;
       return await avisarBosquejoEnviado(admin, caller.id, callerRow.iglesia_id, String(body.bloque_id || ""), puedeAsignar, pasa);
+    }
+    // Revisión del pastor (2026-12-25): la puede pedir quien mandó o revisó el bosquejo, aunque no pueda asignar gente.
+    if (body.accion === "bosquejo_revision") {
+      return await avisarRevisionBosquejo(admin, caller.id, callerRow.iglesia_id, String(body.bloque_id || ""));
     }
 
     if (!puedeAsignar) return json({ error: "No tienes permiso para avisar asignaciones." }, 403);
