@@ -63,6 +63,7 @@ async function avisarBosquejoEnviado(
   iglesiaId: string,
   bloqueId: string,
   puedeAsignar: boolean,
+  pasa: string | null = null,
 ) {
   if (!bloqueId) return json({ error: "Falta bloque_id." }, 400);
   const { data: bloque } = await admin.from("items_servicio").select("id, evento_id, tipo, titulo, estructura, iglesia_id").eq("id", bloqueId).maybeSingle();
@@ -98,7 +99,12 @@ async function avisarBosquejoEnviado(
   destinatarios = [...new Set(destinatarios)].filter((id) => id !== callerId);
 
   const titulo = `Bosquejo listo: ${bosquejo.titulo}`;
-  const cuerpo = `${quien?.nombre || "El predicador"} envió su bosquejo para "${evento?.titulo || "el culto"}". Las diapositivas ya están en el Setlist.`;
+  const nombre = quien?.nombre || "El predicador";
+  // Quién pasa las diapositivas (2026-12-25): lo eligió al enviarlo. Es solo para el texto del aviso; lo que la
+  // consola obedece sale de las diapositivas mismas (estructura.pasa).
+  const quienPasa = pasa === "predicador" ? ` Las pasará ${nombre} desde su celular; tú también puedes moverlas si hace falta.`
+    : pasa === "multimedia" ? " Tú pasas las diapositivas desde la consola." : "";
+  const cuerpo = `${nombre} envió su bosquejo para "${evento?.titulo || "el culto"}". Las diapositivas ya están en el Setlist.${quienPasa}`;
   for (const usuarioId of destinatarios) {
     const { error } = await admin.from("notificaciones").insert({ usuario_id: usuarioId, tipo: "general", titulo, cuerpo, evento_id: bloque.evento_id, iglesia_id: iglesiaId });
     if (!error) await enviarPush(admin, usuarioId, { title: titulo, body: cuerpo });
@@ -181,7 +187,8 @@ Deno.serve(async (req: Request) => {
     // Lo puede pedir el predicador asignado aunque no pueda asignar gente; los destinatarios los decide el
     // servidor (nunca el que llama), así nadie puede usar esto para mandar avisos a quien quiera.
     if (body.accion === "bosquejo_enviado") {
-      return await avisarBosquejoEnviado(admin, caller.id, callerRow.iglesia_id, String(body.bloque_id || ""), puedeAsignar);
+      const pasa = body.pasa === "predicador" || body.pasa === "multimedia" ? body.pasa : null;
+      return await avisarBosquejoEnviado(admin, caller.id, callerRow.iglesia_id, String(body.bloque_id || ""), puedeAsignar, pasa);
     }
 
     if (!puedeAsignar) return json({ error: "No tienes permiso para avisar asignaciones." }, 403);

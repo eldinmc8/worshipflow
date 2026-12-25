@@ -1,6 +1,6 @@
 // Eventos: calendario y lista, detalle del evento y su Setlist (bloques, encargados, equipo de alabanza, bosquejo). Separadas de PrototipoWorshipFlow.jsx el 2026-11-02 sin cambiar el código.
 import ConPlan from "../components/ConPlan.jsx";
-import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, History } from "lucide-react";
+import { Pencil, Check, Mic2, ChevronRight, Sparkles, FolderOpen, ExternalLink, ListMusic, Plus, Radio, MapPin, Users, Music, ArrowLeft, Trash2, Bell, X, Eye, EyeOff, Download, Play, GraduationCap, Star, MoreHorizontal, BookOpen, Type, PenTool, FileUp, Search, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Paperclip, Copy, Timer, CalendarRange, Volume2, ListOrdered, UserPlus, History, Smartphone, MonitorPlay } from "lucide-react";
 import OrdenCancionEvento from "../components/OrdenCancionEvento.jsx";
 import CopiarDeOtroCulto from "../components/CopiarDeOtroCulto.jsx";
 import { arreglosAnteriores, arreglosPorCancion, fechaCorta } from "../lib/copiarCantos.js";
@@ -156,7 +156,18 @@ function EtiquetaBosquejoListo({ cambios = false }) {
   );
 }
 
-function BotonBosquejo({ bosquejo, onAbrir, grande = false }) {
+// Quién pasa las diapositivas del sermón (2026-12-25, ver quienPasaDelOrden en lib/bosquejos.js).
+function EtiquetaQuienPasa({ pasa }) {
+  if (pasa !== "predicador" && pasa !== "multimedia") return null;
+  const delPredicador = pasa === "predicador";
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, borderRadius: 20, padding: "3px 9px", marginLeft: 6, background: "rgba(86,97,179,0.12)", color: "#5661B3", whiteSpace: "nowrap" }}>
+      {delPredicador ? <Smartphone size={11} /> : <MonitorPlay size={11} />} {delPredicador ? "Las pasa el predicador" : "Las pasa Multimedia"}
+    </span>
+  );
+}
+
+function BotonBosquejo({ bosquejo, onAbrir, grande = false, pasa = null }) {
   const nuevo = useAspectoNuevo();
   const tiene = !!(bosquejo && bosquejo.titulo);
   if (nuevo) {
@@ -166,7 +177,7 @@ function BotonBosquejo({ bosquejo, onAbrir, grande = false }) {
         <span aria-hidden="true" className="wf-icono" style={{ "--c": "var(--wf-brand-accent)" }}><Mic2 size={20} /></span>
         <span className="wf-fila-textos">
           <span className="wf-fila-titulo" style={{ display: "block" }}>{tiene ? bosquejo.titulo : "Agregar bosquejo"}</span>
-          <span className="wf-fila-sub" style={{ display: "block" }}>{!tiene ? "Escribe tu mensaje y sus puntos" : enviado ? <EtiquetaBosquejoListo cambios={bosquejoTieneCambiosSinEnviar(bosquejo)} /> : "Borrador · toca para seguir"}</span>
+          <span className="wf-fila-sub" style={{ display: "block" }}>{!tiene ? "Escribe tu mensaje y sus puntos" : enviado ? <><EtiquetaBosquejoListo cambios={bosquejoTieneCambiosSinEnviar(bosquejo)} /><EtiquetaQuienPasa pasa={pasa} /></> : "Borrador · toca para seguir"}</span>
         </span>
         {tiene ? <ChevronRight size={20} color="var(--wf-faint)" style={{ flexShrink: 0, marginRight: 6 }} /> : <Plus size={21} color="var(--wf-brand-accent)" style={{ flexShrink: 0, marginRight: 8 }} />}
       </button>
@@ -186,7 +197,7 @@ function BotonBosquejo({ bosquejo, onAbrir, grande = false }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{bosquejo.titulo}</div>
         <div style={{ marginTop: 3 }}>
-          {enviado ? <EtiquetaBosquejoListo cambios={bosquejoTieneCambiosSinEnviar(bosquejo)} />
+          {enviado ? <><EtiquetaBosquejoListo cambios={bosquejoTieneCambiosSinEnviar(bosquejo)} /><EtiquetaQuienPasa pasa={pasa} /></>
             : <span style={{ fontSize: 11.5, color: "var(--wf-muted)" }}>Borrador · toca para seguir</span>}
         </div>
       </div>
@@ -213,7 +224,7 @@ function RestrictedGroupPanel({ blocks, worshipRoles, ministries, event, bosquej
             <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--wf-muted)", fontSize: 11, fontWeight: 700, letterSpacing: 0.6, marginBottom: 10 }}><Sparkles size={13} color="#5661B3" /> TU PRIVILEGIO EN ESTE EVENTO</div>
             <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 20, fontWeight: 600, marginBottom: 4 }}>{block.title}</div>
             {block.description && <div style={{ fontSize: 13, color: "var(--wf-text-2)", marginBottom: 16 }}>{block.description}</div>}
-            {bosquejoInfo?.puede(block) && <BotonBosquejo bosquejo={bosquejoInfo.bosquejos[block.id]} onAbrir={() => bosquejoInfo.abrir(block.id)} grande />}
+            {bosquejoInfo?.puede(block) && <BotonBosquejo bosquejo={bosquejoInfo.bosquejos[block.id]} pasa={bosquejoInfo.quienPasa?.(block.id)} onAbrir={() => bosquejoInfo.abrir(block.id)} grande />}
             {linkedMinistry && currentPlan?.detail && (
               <div style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "10px 12px", marginBottom: 14 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 4 }}>PLANIFICACIÓN DE ESTA SEMANA</div>
@@ -1905,12 +1916,12 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                   </div>
                 </div>
                 {bosquejoInfo?.puede(item) && (
-                  <div style={{ marginTop: 10 }}><BotonBosquejo bosquejo={bosquejoInfo.bosquejos[item.id]} onAbrir={() => bosquejoInfo.abrir(item.id)} /></div>
+                  <div style={{ marginTop: 10 }}><BotonBosquejo bosquejo={bosquejoInfo.bosquejos[item.id]} pasa={bosquejoInfo.quienPasa?.(item.id)} onAbrir={() => bosquejoInfo.abrir(item.id)} /></div>
                 )}
                 {!bosquejoInfo?.puede(item) && esBloquePredicacion(item) && bosquejoInfo?.bosquejos[item.id]?.enviadoAt && (
                   bosquejoInfo?.puedeVer?.(item)
-                    ? <div style={{ marginTop: 10 }}><BotonBosquejo bosquejo={bosquejoInfo.bosquejos[item.id]} onAbrir={() => bosquejoInfo.abrir(item.id)} /></div>
-                    : <div style={{ marginTop: 8 }}><EtiquetaBosquejoListo /></div>
+                    ? <div style={{ marginTop: 10 }}><BotonBosquejo bosquejo={bosquejoInfo.bosquejos[item.id]} pasa={bosquejoInfo.quienPasa?.(item.id)} onAbrir={() => bosquejoInfo.abrir(item.id)} /></div>
+                    : <div style={{ marginTop: 8 }}><EtiquetaBosquejoListo /><EtiquetaQuienPasa pasa={bosquejoInfo.quienPasa?.(item.id)} /></div>
                 )}
 
                 {enChico && (() => {

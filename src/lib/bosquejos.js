@@ -16,6 +16,37 @@ export function bosquejoVacio() {
   return { titulo: "", citaBase: null, ideaCentral: "", mostrarIdea: false, puntos: [], conclusiones: [], enviadoAt: null, updatedAt: null };
 }
 
+// ---------- ¿Quién pasa las diapositivas del sermón? (pedido de Eldin, 2026-12-25) ----------
+// Al enviar el bosquejo, quien predica elige si él mismo pasa sus diapositivas desde el celular (Modo
+// Predicar) o si las pasa Multimedia. Antes no quedaba acordado y los dos podían mover la pantalla a la vez.
+// Viaja en cada diapositiva del bosquejo (item.bosquejoPasa → items_servicio.estructura.pasa, ver
+// marcaBosquejo en eventos.js), sin cambio de base: así lo leen la consola, el celular del predicador y el
+// Setlist. null = bosquejo enviado antes de esto: como siempre, los dos pueden pasarlas.
+export const QUIEN_PASA = ["predicador", "multimedia"];
+export const quienPasaValido = (v) => (QUIEN_PASA.includes(v) ? v : null);
+
+export function quienPasaDelOrden(orden, bloqueId) {
+  if (!bloqueId) return null;
+  return quienPasaValido((orden || []).find((it) => it.bosquejoDe === bloqueId && it.bosquejoPasa)?.bosquejoPasa);
+}
+
+// Cambia quién pasa las diapositivas de un bosquejo ya enviado (el predicador en Revisar, o Multimedia desde la
+// consola). No modifica `orden`.
+export function ponerQuienPasa(orden, bloqueId, pasa) {
+  const valor = quienPasaValido(pasa);
+  if (!valor) return orden;
+  return (orden || []).map((it) => (it.bosquejoDe === bloqueId && it.bosquejoPasa !== valor ? { ...it, bosquejoPasa: valor } : it));
+}
+
+// Lo último que eligió esta persona en este equipo, para proponerlo en su próximo bosquejo.
+const CLAVE_QUIEN_PASA = "wf_bosquejo_quien_pasa";
+export function quienPasaRecordado() {
+  try { return quienPasaValido(localStorage.getItem(CLAVE_QUIEN_PASA)); } catch { return null; }
+}
+export function recordarQuienPasa(pasa) {
+  try { if (quienPasaValido(pasa)) localStorage.setItem(CLAVE_QUIEN_PASA, pasa); } catch { /* sin almacenamiento */ }
+}
+
 export function nuevoPunto(id = crypto.randomUUID()) {
   return { id, titulo: "", nota: "", versiculos: [], subpuntos: [] };
 }
@@ -171,6 +202,13 @@ function textoAItem(titulo, subtitulo, bloqueId, nuevoId, punto = null, marcas =
 // La nota de cada punto y las ideas de cada subpunto son solo para el predicador: nunca se proyectan.
 export function bosquejoAItems(bosquejo, bloqueId, nuevoId = () => crypto.randomUUID()) {
   if (!bosquejoListoParaEnviar(bosquejo)) return [];
+  const items = armarItemsBosquejo(bosquejo, bloqueId, nuevoId);
+  // Quién pasa las diapositivas (2026-12-25): va en todas, así no se pierde si Multimedia borra alguna.
+  const pasa = quienPasaValido(bosquejo.pasa);
+  return pasa ? items.map((it) => ({ ...it, bosquejoPasa: pasa })) : items;
+}
+
+function armarItemsBosquejo(bosquejo, bloqueId, nuevoId) {
   const items = [textoAItem(bosquejo.titulo.trim(), bosquejo.citaBase?.ref || "", bloqueId, nuevoId)];
   const versiculos = (v, ...extra) => { if (v?.text) versiculosSueltos(v).forEach((x) => items.push(versiculoAItem(x, bloqueId, nuevoId, ...extra))); };
   versiculos(bosquejo.citaBase);

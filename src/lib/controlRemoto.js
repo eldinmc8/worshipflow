@@ -149,6 +149,9 @@ export function resolverComando(cmd, { slides = [], activeIdx = 0, adHoc = null,
     if (cmd.accion !== "siguiente" && cmd.accion !== "anterior") return { tipo: "ignorar", motivo: "el predicador solo avanza o retrocede" };
     if (adHoc || fijada) return { tipo: "ignorar", motivo: "Multimedia tiene otra cosa al aire" };
     if (!delBosquejo(serviceOrder, slides[activeIdx], cmd.bloque_id)) return { tipo: "ignorar", motivo: "no está al aire su bosquejo" };
+    // Se acordó que las pasa Multimedia (2026-12-25, ver quienPasaDelOrden en bosquejos.js): el celular del
+    // predicador ya no muestra los botones, y si alguno llega igual (el celular no se había enterado), no mueve nada.
+    if (itemDeDiapositiva(serviceOrder, slides[activeIdx])?.bosquejoPasa === "multimedia") return { tipo: "ignorar", motivo: "las diapositivas las pasa Multimedia" };
     const dir = cmd.accion === "siguiente" ? 1 : -1;
     // Dentro de una diapositiva diseñada con pasos "al clic", la consola revela el paso aunque la
     // siguiente diapositiva no sea del bosquejo: eso lo decide la consola (avanzar).

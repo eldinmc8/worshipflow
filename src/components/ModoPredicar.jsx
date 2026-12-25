@@ -42,7 +42,10 @@ function tituloPaso(paso, b) {
 // control (2026-11-13): { bloqueId } si quien predica puede pasar SUS diapositivas desde aquí (control
 // remoto, ver lib/controlRemoto.js); { bloqueId: null } para Multimedia; null = sin control. Con `ejecutar` (2026-12-22)
 // este mismo equipo lleva el culto y los botones hacen el cambio aquí mismo.
-export default function ModoPredicar({ bosquejo, serviceOrder = [], bloqueId, enVivo = false, slideAlAire = null, control = null, sinControl = null, onClose }) {
+// pasa (2026-12-25, ver quienPasaDelOrden en lib/bosquejos.js): "predicador" = se acordó que quien predica pasa sus
+// diapositivas: con su bosquejo al aire, el botón grande de abajo (y las flechas o un control de presentación) mueven
+// la pantalla, y sus notas lo siguen solas. "multimedia" o null: los botones de abajo solo pasan sus notas.
+export default function ModoPredicar({ bosquejo, serviceOrder = [], bloqueId, enVivo = false, slideAlAire = null, control = null, sinControl = null, pasa = null, onClose }) {
   useCerrarConAtras(true, onClose); // atrás del teléfono cierra esta ventana (ver lib/atras.js)
   const b = bosquejo || {};
   const pasos = useMemo(() => pasosPredicar(b), [b]);
@@ -86,12 +89,18 @@ export default function ModoPredicar({ bosquejo, serviceOrder = [], bloqueId, en
     return () => { vivo = false; document.removeEventListener("visibilitychange", alVolver); lock?.release?.().catch?.(() => {}); };
   }, []);
 
-  // Flechas del teclado o un control de presentación (que envía flechas / PageUp-PageDown).
+  // Quien predica pasa la pantalla desde aquí (se acordó así al enviar el bosquejo) y su bosquejo ya está al aire.
+  const pasoLaPantalla = enVivo && !!control && pasa === "predicador" && alAire >= 0;
+  // Flechas del teclado o un control de presentación (que envía flechas / PageUp-PageDown). Si quien predica pasa la
+  // pantalla, mueven la pantalla (las notas siguen solas); si no, solo sus notas.
   const ir = (n) => { if (n < 0 || n >= pasos.length) return; setIndice(n); if (enVivo && n !== alAire) setSiguiendo(false); };
   useEffect(() => {
     const tecla = (e) => {
-      if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); ir(indice + 1); }
-      else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); ir(indice - 1); }
+      const adelante = ["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key);
+      const atras = ["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key);
+      if ((adelante || atras) && pasoLaPantalla) { e.preventDefault(); if (!mandando) mandarPantalla(adelante ? "siguiente" : "anterior"); }
+      else if (adelante) { e.preventDefault(); ir(indice + 1); }
+      else if (atras) { e.preventDefault(); ir(indice - 1); }
       else if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", tecla);
@@ -195,7 +204,7 @@ export default function ModoPredicar({ bosquejo, serviceOrder = [], bloqueId, en
         <div style={{ padding: "0 14px 8px" }}>
           {siguiendo || indice === alAire ? (
             <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#fff", background: alAire >= 0 ? ROJO : "rgba(255,255,255,0.1)", borderRadius: 20, padding: "5px 11px" }}>
-              <Radio size={13} /> {alAire >= 0 ? "En vivo · siguiendo a Multimedia" : "En vivo · tu bosquejo aún no está al aire"}
+              <Radio size={13} /> {alAire < 0 ? "En vivo · tu bosquejo aún no está al aire" : pasoLaPantalla ? "En vivo · tus notas siguen la pantalla" : "En vivo · siguiendo a Multimedia"}
             </div>
           ) : alAire >= 0 ? (
             <button type="button" onClick={() => { setSiguiendo(true); setIndice(alAire); }} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#0E1116", background: NARANJA, border: "none", borderRadius: 20, padding: "6px 12px", cursor: "pointer", fontFamily: "inherit" }}>
@@ -224,8 +233,19 @@ export default function ModoPredicar({ bosquejo, serviceOrder = [], bloqueId, en
         <div style={{ maxWidth: 720, margin: "0 auto" }}>{cuerpo}</div>
       </div>
 
+      {/* Se acordó que quien predica pasa la pantalla (2026-12-25): los botones de abajo la mueven. */}
+      {enVivo && control && pasa === "predicador" && (
+        <div style={{ padding: "8px 14px 0", background: "rgba(255,255,255,0.03)" }}>
+          <div style={{ fontSize: 12, color: alAire >= 0 ? "#F6B26B" : GRIS, display: "flex", alignItems: "flex-start", gap: 6 }}>
+            <Monitor size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+            {alAire >= 0 ? "Tú pasas tus diapositivas: los botones de abajo cambian la pantalla y tus notas te siguen." : "Cuando tu bosquejo salga en pantalla, los botones de abajo pasarán tus diapositivas."}
+          </div>
+          {errorControl && <div role="alert" style={{ fontSize: 12, color: "#FF8A80", marginTop: 6 }}>{errorControl}</div>}
+        </div>
+      )}
+
       {/* Control remoto: pasar las diapositivas de su bosquejo en la pantalla grande */}
-      {enVivo && control && (
+      {enVivo && control && pasa !== "predicador" && (
         <div style={{ padding: "8px 14px 0", background: "rgba(255,255,255,0.03)" }}>
           {alAire >= 0 ? (
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -246,17 +266,35 @@ export default function ModoPredicar({ bosquejo, serviceOrder = [], bloqueId, en
         <div role="note" style={{ padding: "8px 14px 0", fontSize: 12, color: GRIS, display: "flex", alignItems: "flex-start", gap: 6, background: "rgba(255,255,255,0.03)" }}><Monitor size={14} style={{ flexShrink: 0, marginTop: 1 }} /> {sinControl}</div>
       )}
 
-      {/* Barra de abajo */}
+      {/* Barra de abajo: si quien predica pasa la pantalla y su bosquejo está al aire, mueve la pantalla (sus notas lo
+          siguen solas; tocar los lados del texto o la barra de arriba todavía deja hojear las notas sin moverla). */}
       <div style={{ display: "flex", gap: 8, padding: "10px 14px calc(12px + env(safe-area-inset-bottom))", background: "rgba(255,255,255,0.03)" }}>
-        <button type="button" onClick={() => ir(indice - 1)} disabled={indice === 0} aria-label="Paso anterior"
-          style={{ ...botonBarra, background: "rgba(255,255,255,0.08)", color: "#E8ECF2", opacity: indice === 0 ? 0.35 : 1, minWidth: 64 }}>
-          <ChevronLeft size={18} />
-        </button>
-        <button type="button" onClick={() => ir(indice + 1)} disabled={!siguiente} aria-label="Paso siguiente"
-          style={{ ...botonBarra, flex: 1, background: siguiente ? NARANJA : "rgba(255,255,255,0.08)", color: siguiente ? "#0E1116" : GRIS, minWidth: 0 }}>
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{siguiente ? `Siguiente: ${tituloPaso(siguiente, b)}` : "Fin del bosquejo"}</span>
-          {siguiente && <ChevronRight size={18} style={{ flexShrink: 0 }} />}
-        </button>
+        {pasoLaPantalla ? (
+          <>
+            <button type="button" onClick={() => mandarPantalla("anterior")} disabled={!!mandando} aria-label="Diapositiva anterior en la pantalla"
+              style={{ ...botonBarra, background: "rgba(255,255,255,0.08)", color: "#E8ECF2", minWidth: 64 }}>
+              <ChevronLeft size={18} />
+            </button>
+            <button type="button" onClick={() => mandarPantalla("siguiente")} disabled={!!mandando} aria-label="Diapositiva siguiente en la pantalla"
+              style={{ ...botonBarra, flex: 1, background: NARANJA, color: "#0E1116", minWidth: 0, opacity: mandando ? 0.7 : 1 }}>
+              <Monitor size={17} style={{ flexShrink: 0 }} />
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Siguiente en la pantalla</span>
+              <ChevronRight size={18} style={{ flexShrink: 0 }} />
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => ir(indice - 1)} disabled={indice === 0} aria-label="Paso anterior"
+              style={{ ...botonBarra, background: "rgba(255,255,255,0.08)", color: "#E8ECF2", opacity: indice === 0 ? 0.35 : 1, minWidth: 64 }}>
+              <ChevronLeft size={18} />
+            </button>
+            <button type="button" onClick={() => ir(indice + 1)} disabled={!siguiente} aria-label="Paso siguiente"
+              style={{ ...botonBarra, flex: 1, background: siguiente ? NARANJA : "rgba(255,255,255,0.08)", color: siguiente ? "#0E1116" : GRIS, minWidth: 0 }}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{siguiente ? `Siguiente: ${tituloPaso(siguiente, b)}` : "Fin del bosquejo"}</span>
+              {siguiente && <ChevronRight size={18} style={{ flexShrink: 0 }} />}
+            </button>
+          </>
+        )}
       </div>
     </div>,
     document.body

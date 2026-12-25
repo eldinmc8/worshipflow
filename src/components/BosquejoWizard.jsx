@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Mic2, BookOpen, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Plus, Trash2, Check, Send, Eye, EyeOff, Lock, Presentation } from "lucide-react";
+import { X, Mic2, BookOpen, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Plus, Trash2, Check, Send, Eye, EyeOff, Lock, Presentation, Smartphone, Monitor } from "lucide-react";
 import ModoPredicar from "./ModoPredicar.jsx";
-import { bosquejoVacio, nuevoPunto, nuevoSubpunto, letraSubpunto, bosquejoListoParaEnviar, bosquejoAItems } from "../lib/bosquejos.js";
+import { bosquejoVacio, nuevoPunto, nuevoSubpunto, letraSubpunto, bosquejoListoParaEnviar, bosquejoAItems, quienPasaValido, quienPasaRecordado, recordarQuienPasa } from "../lib/bosquejos.js";
 
 import { useCerrarConAtras } from "../lib/atras.js";
 // Asistente paso a paso para que el predicador arme su bosquejo (pedido de Eldin, 2026-11-01):
@@ -46,8 +46,18 @@ function TarjetaVersiculo({ v, onQuitar, compacta = false }) {
 
 // soloLectura (2026-11-06): lo abre alguien que no es el predicador (Supervisor, Multimedia, un rol con
 // "ver_diapositivas") solo para leer el bosquejo ya enviado — llega siempre junto con bloqueado.
-export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bloqueado = false, soloLectura = false, onEliminar = null, vivo = null, onGuardar, onEnviar, onClose, BibliaSelector }) {
+// Quién pasa las diapositivas (2026-12-25, ver quienPasaDelOrden en lib/bosquejos.js): quienPasa = lo que ya tienen sus
+// diapositivas en el Setlist (null si no se ha enviado, o si se envió antes de esto); soyPredicador cambia el "Yo" de las
+// opciones; onCambiarQuienPasa(pasa) lo cambia en el Setlist de una vez cuando el bosquejo ya estaba enviado.
+export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bloqueado = false, soloLectura = false, onEliminar = null, vivo = null, quienPasa = null, soyPredicador = true, onCambiarQuienPasa = null, onGuardar, onEnviar, onClose, BibliaSelector }) {
   const [b, setB] = useState(() => ({ ...bosquejoVacio(), ...(inicial || {}) }));
+  const [pasa, setPasa] = useState(() => quienPasaValido(quienPasa) || quienPasaRecordado() || "multimedia");
+  const elegirPasa = (valor) => {
+    if (bloqueado || valor === pasa) return;
+    setPasa(valor);
+    recordarQuienPasa(valor);
+    if (b.enviadoAt && onCambiarQuienPasa) onCambiarQuienPasa(valor);
+  };
   // Ya enviado antes → abre directo en "Revisar"; si no, en el primer paso.
   const [paso, setPaso] = useState(() => (inicial?.enviadoAt ? 4 : 0));
   const [estado, setEstado] = useState("guardado"); // guardado · sin-guardar · guardando · error
@@ -110,7 +120,8 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
     if (!bosquejoListoParaEnviar(b) || bloqueado) return;
     setEnviando(true);
     try {
-      const enviado = await onEnviar(b);
+      recordarQuienPasa(pasa);
+      const enviado = await onEnviar({ ...b, pasa });
       ultimoGuardado.current = JSON.stringify(b);
       setB((x) => ({ ...x, ...(enviado || {}) }));
       setEstado("guardado");
@@ -129,6 +140,42 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
     : "Borrador guardado ✓";
 
   const diapositivas = bosquejoAItems(b, "vista", (() => { let n = 0; return () => `v${++n}`; })());
+
+  // ¿Quién pasa las diapositivas en la pantalla? (2026-12-25). Bloqueado (en vivo, o solo para leer) se ve lo que de
+  // verdad tienen sus diapositivas; si se envió antes de esto y nadie eligió, no se muestra.
+  const pasaVisto = bloqueado ? quienPasaValido(quienPasa) : pasa;
+  const OPCIONES_PASA = [
+    { valor: "predicador", Icon: Smartphone, titulo: soyPredicador ? "Yo, desde mi celular" : "Quien predica, desde su celular",
+      detalle: soyPredicador ? "En el Modo Predicar, un botón grande pasa tus diapositivas y tus notas te siguen." : "Con el Modo Predicar. Multimedia lo ve en la consola y puede ayudar si hace falta." },
+    { valor: "multimedia", Icon: Monitor, titulo: "Multimedia",
+      detalle: soyPredicador ? "Tú solo predicas. En el Modo Predicar, tus notas siguen lo que sale en pantalla." : "Desde la consola, como siempre." },
+  ];
+  const selectorQuienPasa = pasaVisto ? (
+    <>
+      <div style={{ ...etiqueta, marginTop: 18 }}>¿QUIÉN PASA LAS DIAPOSITIVAS EN LA PANTALLA?</div>
+      <div role="radiogroup" aria-label="Quién pasa las diapositivas en la pantalla" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {OPCIONES_PASA.map(({ valor, Icon, titulo, detalle }) => {
+          const elegida = pasaVisto === valor;
+          return (
+            <button key={valor} type="button" role="radio" aria-checked={elegida} disabled={bloqueado} onClick={() => elegirPasa(valor)}
+              style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "var(--wf-card)", boxShadow: sombra, border: `2px solid ${elegida ? NARANJA : "transparent"}`, borderRadius: 14, padding: "10px 12px", cursor: bloqueado ? "default" : "pointer", fontFamily: "inherit", opacity: bloqueado && !elegida ? 0.55 : 1 }}>
+              <span style={{ width: 34, height: 34, borderRadius: 12, background: elegida ? "rgba(232,130,30,0.14)" : "var(--wf-hover)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <Icon size={17} color={elegida ? NARANJA : "var(--wf-muted)"} />
+              </span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: "var(--wf-text)" }}>{titulo}</span>
+                <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)", lineHeight: 1.4 }}>{detalle}</span>
+              </span>
+              <span aria-hidden style={{ width: 20, height: 20, borderRadius: 10, border: `2px solid ${elegida ? NARANJA : "var(--wf-border)"}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                {elegida && <span style={{ width: 10, height: 10, borderRadius: 5, background: NARANJA }} />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {!bloqueado && b.enviadoAt && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 6 }}>Ya lo enviaste: si cambias esto, Multimedia lo ve de una vez, sin volver a enviarlo.</div>}
+    </>
+  ) : null;
 
   // ---------- Contenido de cada paso ----------
   let cuerpo;
@@ -380,6 +427,7 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
             </div>
           ))}
         </div>
+        {selectorQuienPasa}
       </>
     );
   }
@@ -454,7 +502,7 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
       </div>
       {predicando && (
         <ModoPredicar bosquejo={b} serviceOrder={vivo?.serviceOrder || []} bloqueId={vivo?.bloqueId} enVivo={!!vivo?.enVivo}
-          slideAlAire={vivo?.slideAlAire || null} control={vivo?.control || null} sinControl={vivo?.sinControl || null} onClose={() => setPredicando(false)} />
+          slideAlAire={vivo?.slideAlAire || null} control={vivo?.control || null} sinControl={vivo?.sinControl || null} pasa={quienPasaValido(quienPasa)} onClose={() => setPredicando(false)} />
       )}
     </div>,
     document.body

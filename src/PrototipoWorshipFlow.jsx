@@ -22,7 +22,7 @@ import { palabrasPorParteSegun, expandirVersiculosLargos, reorganizarLetra } fro
 import { insertarCancion, insertarEnBloque } from "./lib/ordenCulto.js";
 import { puntosDeBosquejo } from "./lib/importarPresentacion.js";
 import { estiloDeBiblia } from "./lib/estiloBiblia.js";
-import { esBloquePredicacion, guardarBosquejo, aplicarBosquejoAlOrden, bosquejoAItems, eliminarBosquejo, quitarBosquejoDelOrden, completarVersosBosquejo, subtituloProyectable, copiarBosquejosAEvento } from "./lib/bosquejos.js";
+import { esBloquePredicacion, guardarBosquejo, aplicarBosquejoAlOrden, bosquejoAItems, eliminarBosquejo, quitarBosquejoDelOrden, completarVersosBosquejo, subtituloProyectable, copiarBosquejosAEvento, quienPasaDelOrden, ponerQuienPasa, quienPasaValido } from "./lib/bosquejos.js";
 import { animacionEfectiva, estiloDeParte } from "./lib/animacionCancion.js";
 import { reproducirAudio, bajarAudio, detenerAudio, estadoAudio, tieneAudio } from "./lib/audioCulto.js";
 import { pistaDeCancion, normalizarPista, itemDeDiapositivaCancion, clavePista } from "./lib/pistaCancion.js";
@@ -1967,6 +1967,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // ---- Bosquejo del predicador (2026-11-01): quien está asignado a un bloque de Predicación (o quien
   // edita el Setlist) lo arma paso a paso; al enviarlo se vuelve diapositivas del Setlist (ver bosquejos.js).
   const puedeBosquejo = (block) => esBloquePredicacion(block) && (puedeEditarSetlistEvento || (block.encargados || []).some((m) => m.usuarioId === myUserId));
+  // ¿Soy yo quien predica en este bloque? (está asignado ahí con su cuenta)
+  const soyPredicadorDelBloque = (block) => !!block && (block.encargados || []).some((m) => m.usuarioId === userId);
   // ---- Diapositivas del Setlist (pedido de Eldin, 2026-11-06): las slides y el bosquejo no son para
   // todos. Las ven Administrador, Supervisor, quien edita el Setlist, un rol con "ver_diapositivas" y,
   // en cada evento, quien está asignado al bloque de Multimedia o al de Predicación. Un músico no.
@@ -2002,10 +2004,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       const guardado = await guardarBosquejo(eventoId, bloqueId, b, { enviado: true });
       ponerBosquejoLocal(eventoId, bloqueId, guardado);
       updateOrder((o) => aplicarBosquejoAlOrden(o, bloqueId, bosquejoAItems(b, bloqueId, nextId)));
-      // Aviso a Multimedia (los destinatarios los decide el servidor). Si falla, el bosquejo ya quedó enviado igual.
-      callUsersFunction("notificar-asignacion", { accion: "bosquejo_enviado", bloque_id: bloqueId })
+      // Aviso a Multimedia (los destinatarios los decide el servidor), con quién pasa las diapositivas (2026-12-25). Si
+      // falla, el bosquejo ya quedó enviado igual.
+      const pasa = quienPasaValido(b.pasa);
+      callUsersFunction("notificar-asignacion", { accion: "bosquejo_enviado", bloque_id: bloqueId, ...(pasa ? { pasa } : {}) })
         .catch((e) => console.warn("No se pudo avisar a Multimedia del bosquejo:", e.message));
-      showToast("Bosquejo enviado. Multimedia ya tiene tus diapositivas.", "info");
+      showToast(pasa === "predicador" ? "Bosquejo enviado. Multimedia ya tiene tus diapositivas y sabe que tú las pasas." : "Bosquejo enviado. Multimedia ya tiene tus diapositivas.", "info");
       return guardado;
     } catch (err) {
       notifyError("No se pudo enviar el bosquejo", err);
@@ -2035,7 +2039,15 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       notifyError("No se pudo eliminar el bosquejo", err);
     }
   };
-  const bosquejoInfo = { puede: puedeBosquejo, puedeVer: puedeVerBosquejo, abrir: setBosquejoAbierto, bosquejos: selectedEvent?.bosquejos || {} };
+  // Quién pasa las diapositivas de un bosquejo ya enviado (2026-12-25): lo cambia quien predica en Revisar, sin volver a
+  // enviarlo. Sus diapositivas del Setlist llevan la marca (ver ponerQuienPasa en bosquejos.js).
+  const cambiarQuienPasa = (pasa) => {
+    const bloqueId = bosquejoAbierto;
+    if (!bloqueId || !quienPasaValido(pasa)) return;
+    updateOrder((o) => ponerQuienPasa(o, bloqueId, pasa));
+    showToast(pasa === "predicador" ? "Listo: tú pasas tus diapositivas. Multimedia ya lo ve." : "Listo: tus diapositivas las pasa Multimedia.", "info");
+  };
+  const bosquejoInfo = { puede: puedeBosquejo, puedeVer: puedeVerBosquejo, abrir: setBosquejoAbierto, bosquejos: selectedEvent?.bosquejos || {}, quienPasa: (bloqueId) => quienPasaDelOrden(selectedEvent?.serviceOrder, bloqueId) };
 
   // ---- Estilo en vivo de la proyección: declarado más arriba (antes de `slides`), porque el tamaño de
   // letra decide en cuántas partes se dividen los versículos largos ----
@@ -3703,12 +3715,18 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             // Control remoto desde el Modo Predicar: el predicador asignado manda con su bloque (la base solo
             // le deja avanzar/retroceder); Multimedia, sin bloque. Si este mismo equipo lleva el culto (2026-12-22: quien
             // predica puede llevarlo desde su teléfono), los botones hacen el cambio aquí mismo.
+            // Si al enviarlo se acordó que las pasa Multimedia (2026-12-25), quien predica no tiene botones de Pantalla.
             control: liveEventId !== selectedEvent.id ? null
               : llevoLaTransmision ? { bloqueId: null, ejecutar: ejecutarOrden }
-              : (bloqueBosquejo.encargados || []).some((m) => m.usuarioId === userId) ? { bloqueId: bloqueBosquejo.id } : canControlLive ? { bloqueId: null } : null,
+              : soyPredicadorDelBloque(bloqueBosquejo) ? (quienPasaDelOrden(selectedEvent.serviceOrder, bloqueBosquejo.id) === "multimedia" ? null : { bloqueId: bloqueBosquejo.id })
+              : canControlLive ? { bloqueId: null } : null,
             // Si no hay botones de Pantalla, se dice por qué (2026-11-13: no salían y no se sabía la razón).
-            sinControl: liveEventId === selectedEvent.id ? "Para pasar tus diapositivas desde aquí, pide que te asignen como encargado del bloque de Predicación." : null,
+            sinControl: liveEventId !== selectedEvent.id ? null
+              : soyPredicadorDelBloque(bloqueBosquejo) ? "Se acordó que tus diapositivas las pasa Multimedia. Tus notas siguen solas lo que sale en pantalla."
+              : "Para pasar tus diapositivas desde aquí, pide que te asignen como encargado del bloque de Predicación.",
           }}
+          quienPasa={quienPasaDelOrden(selectedEvent.serviceOrder, bloqueBosquejo.id)} soyPredicador={soyPredicadorDelBloque(bloqueBosquejo)}
+          onCambiarQuienPasa={cambiarQuienPasa}
           onGuardar={guardarBorradorBosquejo} onEnviar={enviarBosquejo}
           onClose={() => setBosquejoAbierto(null)}
           BibliaSelector={BibleBrowserBody}
@@ -3866,6 +3884,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             onDisenarNueva={enPractica ? undefined : (despuesDe, diseno) => abrirEditorNuevo("vivo", despuesDe, diseno || null)}
             onMoverDiapositiva={moverDiapositivaEnVivo} onQuitarDiapositivaGrupo={quitarDiapositivaEnVivo}
             onReordenarEnGrupo={(itemId, desde, hacia) => cambiarOrdenEnVivo((o) => reordenarEnGrupo(o, itemId, desde, hacia))}
+            onQuienPasa={enPractica ? null : (bloqueId, pasa) => {
+              // Multimedia cambia quién pasa las diapositivas del sermón (2026-12-25): se guarda en sus diapositivas y el
+              // celular del predicador se entera solo (muestra u oculta sus botones de pantalla).
+              cambiarOrdenEnVivo((o) => ponerQuienPasa(o, bloqueId, pasa));
+              showToast(pasa === "multimedia" ? "Listo: tú pasas las diapositivas del sermón." : "Listo: el predicador pasa sus diapositivas desde su celular.", "info");
+            }}
           />
         </div>
       )}

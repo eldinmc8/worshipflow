@@ -120,6 +120,8 @@ function filaAItemServicio(filaOriginal, encargadosPorItem) {
     if (row.estructura.punto) base.bosquejoPunto = row.estructura.punto;
     if (row.estructura.sub) base.bosquejoSub = row.estructura.sub; // subpunto A, B… (2026-11-06)
     if (row.estructura.conclusion) base.bosquejoConclusion = row.estructura.conclusion;
+    // Quién pasa las diapositivas del sermón (2026-12-25, ver quienPasaDelOrden en bosquejos.js).
+    if (row.estructura.pasa === "predicador" || row.estructura.pasa === "multimedia") base.bosquejoPasa = row.estructura.pasa;
   }
   if (row.tipo === "biblia") return { ...base, type: "biblia", reference: row.referencia, version: row.version_biblia, text: row.texto_biblia, bookId: row.libro_id || undefined, bookName: row.libro_nombre || undefined, chapter: row.capitulo || undefined, verseStart: row.versiculo_inicio || undefined, verseEnd: row.versiculo_fin || undefined, ...(Array.isArray(row.estructura?.versos) && row.estructura.versos.length > 1 ? { versos: row.estructura.versos } : {}) };
   // Diapositivas con diseño (presentación agrupada o editada en el editor): viven en estructura.diapositivas.
@@ -134,6 +136,7 @@ function marcaBosquejo(item) {
     ...(item.bosquejoPunto ? { punto: item.bosquejoPunto } : {}),
     ...(item.bosquejoSub ? { sub: item.bosquejoSub } : {}),
     ...(item.bosquejoConclusion ? { conclusion: item.bosquejoConclusion } : {}),
+    ...(item.bosquejoPasa === "predicador" || item.bosquejoPasa === "multimedia" ? { pasa: item.bosquejoPasa } : {}),
   };
 }
 

@@ -3,7 +3,7 @@ import ConPlan, { AvisoPlan } from "../components/ConPlan.jsx";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { Bell, Pause, Square, Volume2, VolumeX, Speaker } from "lucide-react";
-import { Music, Search, Image as ImgIcon, ChevronLeft, ChevronRight, MonitorOff, Radio, BookOpen, Type, PenTool, FileUp, Plus, Pencil, MoreHorizontal, Trash2, GraduationCap, Pin, MessageSquare, AlertTriangle, PinOff, ListMusic, Palette, Play, SkipBack, SkipForward, X, Sparkles, Tv, EyeOff, Eye, ArrowRightLeft, CopyPlus, Ungroup, Timer, RotateCcw, Megaphone, MonitorPlay } from "lucide-react";
+import { Music, Search, Image as ImgIcon, ChevronLeft, ChevronRight, MonitorOff, Radio, BookOpen, Type, PenTool, FileUp, Plus, Pencil, MoreHorizontal, Trash2, GraduationCap, Pin, MessageSquare, AlertTriangle, PinOff, ListMusic, Palette, Play, SkipBack, SkipForward, X, Sparkles, Tv, EyeOff, Eye, ArrowRightLeft, CopyPlus, Ungroup, Timer, RotateCcw, Megaphone, MonitorPlay, Smartphone } from "lucide-react";
 import { acordeEn, escalaPagina } from "../lib/preferencias.js";
 import { loadCache, saveCache } from "../lib/offlineCache.js";
 import { escucharProyeccion } from "../lib/liveSession.js";
@@ -186,7 +186,7 @@ export function ControlesVideo({ control, estado, onAccion, url = "", grande = f
 
 // ---------------- CONTROL MULTIMEDIA (EN VIVO) ----------------
 
-export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, serviceOrder = [], isFreeSession, library, slides, activeIdx, adHocIdx, goto, gotoPlanSlide, blanked, setBlanked, current, next, onEnd, canEnd, liveOwner, liveStyle: estiloCompleto, setLiveStyle: setEstiloCompleto, isCompact, adHoc, onExitAdHoc, onStartAdHocBible, onStartAdHocSong, onStartAdHocVideo, onStartAdHocCuenta = null, onReiniciarCuenta = null, eventoInfo = null, onOpenPublicScreen, onNavigateBibleVerse, onAddLiveSlide, onEditLiveSlide, onRemoveLiveSlide, onEditSongSlide, onAddSongSlide, onRearmarSeccion, onAgregarCancion, onReordenarOrden, onQuitarDelOrden, onInsertarItems, myIglesiaId , palabrasPorParte = 40, onAbrirEditor, onDisenarNueva, onMoverDiapositiva, onQuitarDiapositivaGrupo, onReordenarEnGrupo, enPractica = false, onAyuda, ocultos = null, onOcultar, onMostrarOcultos, fijada = null, onFijar, onSoltar, eventoId = null, iglesiaNombre = "", usuarioId = null, pasoDiseno = 0, setPasoDiseno = () => {}, onEditarLetraCompleta, mensajeEscenario = "", onMensajeEscenario = null, iglesiaSlug = null, temporizador = null, onTemporizador = null, autoTemporizador = null, onAutoTemporizador = null, controlVideo = null, estadoVideo = null, onControlVideo = null, onGuardarPista = null, sinMando = null }) {
+export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, serviceOrder = [], isFreeSession, library, slides, activeIdx, adHocIdx, goto, gotoPlanSlide, blanked, setBlanked, current, next, onEnd, canEnd, liveOwner, liveStyle: estiloCompleto, setLiveStyle: setEstiloCompleto, isCompact, adHoc, onExitAdHoc, onStartAdHocBible, onStartAdHocSong, onStartAdHocVideo, onStartAdHocCuenta = null, onReiniciarCuenta = null, eventoInfo = null, onOpenPublicScreen, onNavigateBibleVerse, onAddLiveSlide, onEditLiveSlide, onRemoveLiveSlide, onEditSongSlide, onAddSongSlide, onRearmarSeccion, onAgregarCancion, onReordenarOrden, onQuitarDelOrden, onInsertarItems, myIglesiaId , palabrasPorParte = 40, onAbrirEditor, onDisenarNueva, onMoverDiapositiva, onQuitarDiapositivaGrupo, onReordenarEnGrupo, enPractica = false, onAyuda, ocultos = null, onOcultar, onMostrarOcultos, fijada = null, onFijar, onSoltar, eventoId = null, iglesiaNombre = "", usuarioId = null, pasoDiseno = 0, setPasoDiseno = () => {}, onEditarLetraCompleta, mensajeEscenario = "", onMensajeEscenario = null, iglesiaSlug = null, temporizador = null, onTemporizador = null, autoTemporizador = null, onAutoTemporizador = null, controlVideo = null, estadoVideo = null, onControlVideo = null, onGuardarPista = null, sinMando = null, onQuienPasa = null }) {
   const nuevo = useAspectoNuevo(); // aspecto nuevo (2026-12-23): sin encabezado ni cinta, nombres completos y miniaturas limpias
   // Riel de íconos a la izquierda (estilo Proyektor): qué panel se muestra en la columna principal.
   // "transmision" es el que ya existía (grid de diapositivas); "biblia" y "estilo" antes eran cajones
@@ -548,6 +548,23 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
   });
   // Con la pantalla fijada, "al aire" es la diapositiva fijada (no a donde se mueva el operador).
   const itemAlAire = fijada ? itemDeDiapositiva(fijada) : adHoc ? null : itemDeDiapositiva(current);
+  // ¿Quién pasa las diapositivas del sermón? (2026-12-25, ver quienPasaDelOrden en lib/bosquejos.js). Al enviar su
+  // bosquejo, quien predica elige si las pasa él desde su celular o Multimedia; aquí se ve y se puede cambiar.
+  const nombrePredicador = (bloqueId) => {
+    const encargados = serviceOrder.find((it) => it.id === bloqueId)?.encargados || [];
+    const quien = encargados.find((m) => m.usuarioId) || encargados[0];
+    return String(quien?.n || "").trim().split(/\s+/)[0] || "";
+  };
+  const quienPasaBloque = (bloqueId) => serviceOrder.find((it) => it.bosquejoDe === bloqueId && it.bosquejoPasa)?.bosquejoPasa || null;
+  const sermonQuePasaElPredicador = !sinMando && !adHoc && itemAlAire?.bosquejoDe && itemAlAire.bosquejoPasa === "predicador" ? itemAlAire.bosquejoDe : null;
+  const cambiarQuienPasa = async (bloqueId, pasa) => {
+    if (!onQuienPasa) return;
+    const nombre = nombrePredicador(bloqueId) || "quien predica";
+    const ok = pasa === "multimedia"
+      ? await confirmDialog(`¿Pasas tú las diapositivas del sermón? ${nombre} ya no podrá moverlas desde su celular.`, { textoConfirmar: "Las paso yo" })
+      : await confirmDialog(`¿Que ${nombre} pase sus diapositivas desde su celular? Tú también podrás moverlas si hace falta.`, { textoConfirmar: `Que las pase ${nombre}` });
+    if (ok) onQuienPasa(bloqueId, pasa);
+  };
   const alAire = fijada || current;
   // ---- Editar el orden del culto desde la consola, igual que el Setlist (ver agregarCancionEnVivo y
   // compañía en el componente principal: lo que está al aire no se mueve al reordenar) ----
@@ -1176,6 +1193,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
   const franjasDeEstado = (
     <>
       {sinMando && franja("#2F5FA8", "#fff", <Eye size={17} />, <>{sinMando.quien ? `${sinMando.quien} está transmitiendo desde otro equipo` : "Otro equipo está transmitiendo este culto"} · aquí solo lo ves, lo que toques no cambia la pantalla</>, botonFranja("Tomar el control aquí", sinMando.onTomar))}
+      {sermonQuePasaElPredicador && franja("#16324F", "#fff", <Smartphone size={17} />, <>{nombrePredicador(sermonQuePasaElPredicador) || "Quien predica"} pasa sus diapositivas desde su celular · tú también puedes moverlas si hace falta</>, onQuienPasa ? botonFranja("Las paso yo", () => cambiarQuienPasa(sermonQuePasaElPredicador, "multimedia")) : null)}
       {enPractica && franja("#1F8A73", "#fff", <GraduationCap size={17} />, <>MODO PRÁCTICA · nada de esto sale en la pantalla de la iglesia. Toca, avanza y equivócate tranquilo.</>, botonFranja("Salir de la práctica", onEnd))}
       {fijada && franja("#7B3FA0", "#fff", <Pin size={17} />, <>Pantalla FIJADA en "{fijada.type === "cancion" ? `${fijada.songTitle} · ${fijada.blockLabel}` : fijada.type === "biblia" ? fijada.reference : fijada.nombre || fijada.title || "Diapositiva"}" · puedes tocar y moverte, nada sale en la pantalla</>, botonFranja("Soltar y proyectar lo que veo", onSoltar))}
       {avisoCong && segAviso > 0 && franja("#16324F", "#fff", <Megaphone size={17} />, <>En el PROYECTOR: «{avisoCong.texto}» · se quita en {segAviso} s</>, botonFranja("Quitar ya", () => quitarAviso()))}
@@ -1582,6 +1600,20 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
                   <ListMusic size={13} color={vacio ? "var(--wf-faint)" : "#5661B3"} />
                   <span style={{ flex: 1, minWidth: 0, fontSize: nuevo ? 13.5 : 12, fontWeight: vacio ? 600 : nuevo ? 800 : 700, color: vacio ? "var(--wf-muted)" : nuevo ? "var(--wf-heading)" : "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.title || "Bloque"}</span>
                   {cuantos > 0 && <span style={{ fontSize: 10.5, color: "#5661B3", fontWeight: 700 }}>{cuantos}</span>}
+                  {quienPasaBloque(it.id) && (() => {
+                    // Quién pasa las diapositivas del sermón (2026-12-25): se ve aquí y se cambia con un toque (pregunta antes).
+                    const delPredicador = quienPasaBloque(it.id) === "predicador";
+                    const nombre = nombrePredicador(it.id);
+                    const sePuede = !!onQuienPasa && !sinMando;
+                    return (
+                      <button type="button" disabled={!sePuede} onClick={(e) => { e.stopPropagation(); cambiarQuienPasa(it.id, delPredicador ? "multimedia" : "predicador"); }}
+                        title={delPredicador ? `${nombre || "Quien predica"} pasa sus diapositivas desde su celular.${sePuede ? " Toca para pasarlas tú." : ""}` : `Las diapositivas del sermón las pasas tú.${sePuede ? ` Toca para que las pase ${nombre || "quien predica"}.` : ""}`}
+                        aria-label={delPredicador ? `Las pasa ${nombre || "quien predica"} desde su celular` : "Las diapositivas del sermón las pasas tú"}
+                        style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 700, color: delPredicador ? "#B4620F" : "#5661B3", background: delPredicador ? "rgba(232,130,30,0.14)" : "rgba(86,97,179,0.10)", border: "none", borderRadius: 8, padding: "2px 6px", cursor: sePuede ? "pointer" : "default", flexShrink: 0, fontFamily: "inherit", maxWidth: 110, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
+                        {delPredicador ? <Smartphone size={11} style={{ flexShrink: 0 }} /> : <MonitorPlay size={11} style={{ flexShrink: 0 }} />} {delPredicador ? nombre || "Predicador" : "Tú"}
+                      </button>
+                    );
+                  })()}
                   {vacio && <span style={{ fontSize: 10, color: "var(--wf-faint)" }}>vacío</span>}
                   {vacio && (
                     <button onClick={(e) => { e.stopPropagation(); setDestinoConsola(it.id); setShowAgregarConsola(true); }} title={`Agregar algo a "${it.title || "Bloque"}"`} aria-label={`Agregar a ${it.title || "Bloque"}`} style={{ ...iconGhost, padding: 2, color: "var(--wf-brand-accent)", flexShrink: 0 }}><Plus size={14} /></button>
