@@ -3,6 +3,11 @@ import { ChevronUp, ChevronDown, Trash2, Plus, Music, BookOpen, Type, Timer, Lis
 import AsistentePasos, { EncabezadoPaso, Pildora, botonPie } from "./AsistentePasos.jsx";
 import { Field, inputStyle, ModalShell, primaryBtn, BorrarBusqueda } from "../pantallas/compartido.jsx";
 import { BibleModal } from "../pantallas/biblia.jsx";
+import { ElegirRepertorio } from "./Repertorios.jsx";
+import { AvisoPlan } from "./ConPlan.jsx";
+import { itemDeRepertorio } from "../lib/repertorios.js";
+import { resumenOrden as resumenPartes } from "../lib/ordenEvento.js";
+import { acordeEn } from "../lib/preferencias.js";
 import { buscarCanciones } from "../lib/busqueda.js";
 import { ordenarPor } from "../lib/orden.js";
 import { tituloAutomatico, formatHora } from "../lib/dates.js";
@@ -15,12 +20,14 @@ import { SUGERENCIAS_MOMENTOS, armarOrdenDelCulto, resumenOrden } from "../lib/a
 //   Momentos → Contenido → Encargados → Listo.
 // En el celular, el contenido es solo canciones: cuenta regresiva, versículos y diapositivas se ponen
 // desde la computadora (regla del producto: las diapositivas no se editan en el celular).
+// Contenido → "Repertorio" (2026-12-26, pedido de una iglesia): mete los cantos de un repertorio en ese
+// momento, en su orden y con su tono y sus partes. Es una copia: el repertorio no cambia.
 const campo = { ...inputStyle, fontSize: 16, minHeight: 44 };
 const tarjeta = { background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: 12 };
 let semilla = 0;
 const idLocal = () => `m${Date.now().toString(36)}${(semilla++).toString(36)}`;
 
-export default function AsistenteEvento({ modo, plantillas = [], library = [], usuarios = [], ministerios = [], todosLosGrupos = null, puedeGeneral = true, ministerioInicial = null, isCompact = false, onCrear, onPublicarVarias, onCerrar }) {
+export default function AsistenteEvento({ modo, plantillas = [], library = [], usuarios = [], ministerios = [], todosLosGrupos = null, puedeGeneral = true, ministerioInicial = null, isCompact = false, repertorios = [], repertoriosBloqueados = false, onCrear, onPublicarVarias, onCerrar }) {
   const esPlantilla = modo === "plantilla";
   const [paso, setPaso] = useState(0);
   const [tipo, setTipo] = useState(esPlantilla ? "especial" : (plantillas.length ? null : "especial")); // "plantilla" | "especial"
@@ -29,6 +36,7 @@ export default function AsistenteEvento({ modo, plantillas = [], library = [], u
   const [momentos, setMomentos] = useState([]);
   const [cuenta, setCuenta] = useState(null); // null | "hora" | minutos
   const [eligiendoCancion, setEligiendoCancion] = useState(null); // id del momento
+  const [eligiendoRepertorio, setEligiendoRepertorio] = useState(null); // id del momento
   const [eligiendoVersiculo, setEligiendoVersiculo] = useState(null);
   const [escribiendoTexto, setEscribiendoTexto] = useState(null); // { id, texto }
   const [guardando, setGuardando] = useState(false);
@@ -57,6 +65,10 @@ export default function AsistenteEvento({ modo, plantillas = [], library = [], u
   });
   const quitarMomento = (id) => setMomentos((ms) => ms.filter((m) => m.id !== id));
   const agregarContenido = (id, item) => cambiarMomento(id, (m) => ({ ...m, contenido: [...m.contenido, item] }));
+  const agregarRepertorio = (id, ids, rep) => cambiarMomento(id, (m) => ({
+    ...m,
+    contenido: [...m.contenido, ...ids.map((songId) => ({ type: "cancion", songId, structure: library.find((s) => s.id === songId)?.defaultStructure, ...itemDeRepertorio(rep, songId) }))],
+  }));
   const quitarContenido = (id, idx) => cambiarMomento(id, (m) => ({ ...m, contenido: m.contenido.filter((_, i) => i !== idx) }));
   const alternarEncargado = (id, u) => cambiarMomento(id, (m) => ({
     ...m,
@@ -64,6 +76,14 @@ export default function AsistenteEvento({ modo, plantillas = [], library = [], u
   }));
   const momentosValidos = momentos.filter((m) => m.title.trim());
   const nombreDe = (c) => (c.type === "cancion" ? (library.find((s) => s.id === c.songId)?.title || "Canción") : c.type === "biblia" ? c.reference : c.title);
+
+  // Lo propio que trae una canción del repertorio: "Tono A · Orden especial: C · V1 · C".
+  const detalleDe = (c) => {
+    if (c.type !== "cancion") return "";
+    const song = library.find((s) => s.id === c.songId);
+    const partes = song && c.ordenEvento ? resumenPartes(song, c, library) : "";
+    return [c.keyOverride && `Tono ${acordeEn(c.keyOverride)}`, partes && `Orden especial: ${partes}`].filter(Boolean).join(" · ");
+  };
 
   // ---- validación por paso ----
   const faltaDatos = !datos.title.trim() ? (esPlantilla ? "Falta el nombre" : "Falta el título") : (!esPlantilla && !datos.date ? "Falta la fecha" : "");
@@ -212,12 +232,16 @@ export default function AsistenteEvento({ modo, plantillas = [], library = [], u
                 {m.contenido.map((c, idx) => (
                   <div key={idx} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderTop: "1px solid var(--wf-divider)" }}>
                     {c.type === "cancion" ? <Music size={15} color="var(--wf-brand-accent)" /> : c.type === "biblia" ? <BookOpen size={15} color="#2F5FA8" /> : <Type size={15} color="#B15EA0" />}
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nombreDe(c)}</span>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {nombreDe(c)}
+                      {detalleDe(c) && <span style={{ display: "block", fontSize: 12, color: "#1F8A73", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis" }}>{detalleDe(c)}</span>}
+                    </span>
                     <button type="button" aria-label="Quitar" onClick={() => quitarContenido(m.id, idx)} style={iconoBtn(false)}><X size={16} /></button>
                   </div>
                 ))}
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
                   <Pildora activo={false} onClick={() => setEligiendoCancion(m.id)}><Music size={13}/> Canción</Pildora>
+                  {repertorios.length > 0 && <Pildora activo={false} onClick={() => setEligiendoRepertorio(m.id)}><ListMusic size={13}/> Repertorio</Pildora>}
                   {!isCompact && <Pildora activo={false} onClick={() => setEligiendoVersiculo(m.id)}><BookOpen size={13}/> Versículo</Pildora>}
                   {!isCompact && <Pildora activo={false} onClick={() => setEscribiendoTexto({ id: m.id, texto: "" })}><Type size={13}/> Texto</Pildora>}
                 </div>
@@ -275,6 +299,10 @@ export default function AsistenteEvento({ modo, plantillas = [], library = [], u
       {ultimoEsCrear && <p style={{ fontSize: 12.5, color: "var(--wf-muted)", marginTop: 16 }}>Al crear el evento se copia el orden del culto, los encargados y los recordatorios de la plantilla.</p>}
 
       {eligiendoCancion && <ElegirCancion canciones={cancionesOrden} onCerrar={() => setEligiendoCancion(null)} onElegir={(s) => { agregarContenido(eligiendoCancion, { type: "cancion", songId: s.id, structure: s.defaultStructure }); setEligiendoCancion(null); }} />}
+      {eligiendoRepertorio && (repertoriosBloqueados
+        ? <AvisoPlan funcion="repertorios" onCerrar={() => setEligiendoRepertorio(null)} />
+        : <ElegirRepertorio repertorios={repertorios} library={library} destino={esPlantilla ? "esta plantilla" : "este culto"} onCerrar={() => setEligiendoRepertorio(null)}
+            onAgregar={(ids, rep) => { agregarRepertorio(eligiendoRepertorio, ids, rep); setEligiendoRepertorio(null); }} />)}
       {eligiendoVersiculo && <BibleModal onClose={() => setEligiendoVersiculo(null)} submitLabel="Agregar" onAdd={(b) => { agregarContenido(eligiendoVersiculo, { type: "biblia", reference: b.ref, version: b.version, text: b.text, bookId: b.bookId, bookName: b.bookName, chapter: b.chapter, verseStart: b.verseStart, verseEnd: b.verseEnd, ...(b.versos?.length > 1 ? { versos: b.versos } : {}) }); setEligiendoVersiculo(null); }} />}
       {escribiendoTexto && (
         <ModalShell title="Diapositiva de texto" icon={Type} color="#B15EA0" onClose={() => setEscribiendoTexto(null)}>

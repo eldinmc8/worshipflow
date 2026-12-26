@@ -321,7 +321,7 @@ function EtiquetasInvitados({ ev, ministries, claro = false }) {
   );
 }
 
-export function EventList({ events, plantillas, isAdminViewer, liveEventId, liveLibre, onSelect, onCreate, onPublicarVarias = null, canStartLive, onStartFree, library, myUserId, ministries = [], gruposQueLidero = new Set(), usuarios = [], isCompact = false, ayudante = null }) {
+export function EventList({ events, plantillas, isAdminViewer, liveEventId, liveLibre, onSelect, onCreate, onPublicarVarias = null, canStartLive, onStartFree, library, myUserId, ministries = [], gruposQueLidero = new Set(), usuarios = [], isCompact = false, ayudante = null, repertorios = [], repertoriosBloqueados = false }) {
   const [viewMode, setViewMode] = useSubpantalla("eventos", "eventos"); // "plantillas": atrás regresa a los eventos
   const [publicarDe, setPublicarDe] = useState(null); // plantilla abierta en "Publicar en varias fechas"
   const nuevo = useAspectoNuevo();
@@ -445,7 +445,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
       onVerEventos={() => { setPublicarDe(null); setViewMode("eventos"); }} />
   );
   const asistentePlantilla = step && (
-    <AsistenteEvento modo="plantilla" library={library} usuarios={usuarios} isCompact={isCompact}
+    <AsistenteEvento modo="plantilla" library={library} usuarios={usuarios} isCompact={isCompact} repertorios={repertorios} repertoriosBloqueados={repertoriosBloqueados}
       onCrear={onCreate} onCerrar={() => setStep(null)}
       onPublicarVarias={onPublicarVarias ? (pl) => { setStep(null); setPublicarDe(pl); } : null} />
   );
@@ -682,7 +682,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
       )}
 
       {step && (
-        <AsistenteEvento modo="evento" plantillas={plantillas} library={library} usuarios={usuarios} isCompact={isCompact}
+        <AsistenteEvento modo="evento" plantillas={plantillas} library={library} usuarios={usuarios} isCompact={isCompact} repertorios={repertorios} repertoriosBloqueados={repertoriosBloqueados}
           ministerios={ministeriosParaCrear} todosLosGrupos={ministries} puedeGeneral={isAdminViewer} ministerioInicial={ministerioInicial}
           onCrear={onCreate} onCerrar={() => setStep(null)} />
       )}

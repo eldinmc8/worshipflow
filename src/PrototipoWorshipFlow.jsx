@@ -277,8 +277,8 @@ export function buildSlides(serviceOrder, library) {
 // (items_servicio.id es su propia primary key). Los encargados se copian con la misma gente pero
 // confirmación reiniciada a "pendiente" — es una semana distinta, hay que reconfirmar a cada quien.
 function cloneServiceOrder(order, { conOrdenDelCulto = false } = {}) {
-  // Plantillas: el orden de una canción "solo para este culto" no pasa al culto nuevo (ordenEvento fuera).
-  // Duplicar un evento (conOrdenDelCulto) sí lo conserva: es la misma semana con los mismos cambios.
+  // El orden especial de una canción (ordenEvento) se conserva al duplicar un evento y, desde 2026-12-26, al
+  // crear desde una plantilla (conOrdenDelCulto): una plantilla puede traer un repertorio con sus partes.
   return order.map((original) => {
     const { ordenEvento: _orden, ...sinOrden } = original;
     const item = conOrdenDelCulto ? original : sinOrden;
@@ -1507,7 +1507,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const createEvent = ({ templateId, title, dateLabel = "", date, hora, location, esPlantilla, ministryId = null, ministeriosInvitados = [], serviceOrder = null, copiaFiel = false, templateObj = null }, { abrir = true } = {}) => {
     const template = templateObj || events.find((e) => e.id === templateId);
     const ordenArmado = serviceOrder ? serviceOrder.map((it) => (it.type === "seccion" && !it.ministryId ? { ...it, ministryId: ministerioParaBloque(it.title) } : it)) : null;
-    const ordenClonado = template ? cloneServiceOrder(template.serviceOrder, { conOrdenDelCulto: copiaFiel }) : [];
+    const ordenClonado = template ? cloneServiceOrder(template.serviceOrder, { conOrdenDelCulto: copiaFiel || !!template.esPlantilla }) : [];
     const mapaIds = copiaFiel && template ? mapaIdsCopia(template.serviceOrder, ordenClonado) : {};
     const bosquejosCopia = copiaFiel && template ? bosquejosDeCopia(template.bosquejos, mapaIds) : {};
     const newEvent = {
@@ -1570,7 +1570,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       title, dateLabel: dateLabel || "", date, hora: hora || null, location: location || "Por definir",
       openPositions: template.openPositions || 0,
       cover: template.cover || DEFAULT_COVERS[(events.length + i) % DEFAULT_COVERS.length],
-      serviceOrder: cloneServiceOrder(template.serviceOrder || []),
+      serviceOrder: cloneServiceOrder(template.serviceOrder || [], { conOrdenDelCulto: !!template.esPlantilla }),
       worshipRoles: cloneWorshipRoles(template.worshipRoles || []),
       reminders: cloneRecordatorios(template.reminders),
       vistas: [],
@@ -1744,7 +1744,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const myIglesiaId = perfil?.iglesia_id;
   // Repertorios: se cargan al saber la iglesia y otra vez al entrar a Canciones (por si otro los cambió).
   useEffect(() => { if (myIglesiaId) recargarRepertorios(); }, [myIglesiaId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (myIglesiaId && tab === "canciones" && !openSong) recargarRepertorios(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (myIglesiaId && (tab === "canciones" || tab === "eventos") && !openSong) recargarRepertorios(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   // Enlace ?repertorio=<id>: ir a Canciones con ese repertorio abierto y limpiar la dirección.
   useEffect(() => {
     if (!repertorioEnlaceRef.current) return;
@@ -3732,7 +3732,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {tab === "eventos" && !selectedEvent && (
-        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={(id) => abrirCon({ selectedEventId: id }, () => setSelectedEventId(id))} onCreate={createEvent} onPublicarVarias={createEventsBatch} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={iniciarLibre} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} ayudante={barraAyudante} />
+        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={(id) => abrirCon({ selectedEventId: id }, () => setSelectedEventId(id))} onCreate={createEvent} onPublicarVarias={createEventsBatch} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={iniciarLibre} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} ayudante={barraAyudante} repertorios={repertorios} repertoriosBloqueados={!tiene(planIglesia, "repertorios")} />
       )}
 
       {tab === "eventos" && selectedEvent && !openSong && (

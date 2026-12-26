@@ -328,7 +328,7 @@ function CompartirRepertorio({ rep, onCerrar }) {
 }
 
 // "Agregar repertorio" en el setlist de un culto: elegir uno, quitar la marca de los que no van, agregar.
-export function ElegirRepertorio({ repertorios, library, onCerrar, onAgregar }) {
+export function ElegirRepertorio({ repertorios, library, destino = "este culto", onCerrar, onAgregar }) {
   const [rep, setRep] = useState(null);
   const [desmarcadas, setDesmarcadas] = useState(() => new Set());
   const canciones = rep ? cancionesDeRepertorio(rep, library) : [];
@@ -338,7 +338,7 @@ export function ElegirRepertorio({ repertorios, library, onCerrar, onAgregar }) 
     <ModalShell alto title={rep ? "Elige las canciones" : "Agregar repertorio"} icon={ListMusic} color={VERDE} onClose={onCerrar}>
       {!rep && (
         <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", margin: "0 -4px", padding: "0 4px" }}>
-          <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 8 }}>Elige un repertorio. Sus canciones entran a este culto de un solo.</div>
+          <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 8 }}>Elige un repertorio. Sus canciones entran a {destino} de un solo.</div>
           {repertorios.map((r) => {
             const n = cancionesDeRepertorio(r, library).length;
             return (
@@ -382,7 +382,7 @@ export function ElegirRepertorio({ repertorios, library, onCerrar, onAgregar }) 
             })}
           </div>
           <button onClick={() => onAgregar(elegidas.map((s) => s.id), rep)} disabled={!elegidas.length} style={{ ...primaryBtn, marginTop: 10, flexShrink: 0, opacity: elegidas.length ? 1 : 0.5 }}>
-            {elegidas.length ? `Agregar ${nCanciones(elegidas.length)} a este culto` : "Marca al menos una canción"}
+            {elegidas.length ? `Agregar ${nCanciones(elegidas.length)} a ${destino}` : "Marca al menos una canción"}
           </button>
         </>
       )}

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
 import AsistenteEvento from "../components/AsistenteEvento.jsx";
 
+vi.mock("../lib/supabaseClient.js", () => ({ supabase: {}, invocarFuncion: vi.fn() }));
 afterEach(cleanup);
 const library = [{ id: "s2", title: "Way Maker", artist: "Sinach", key: "E" }, { id: "s1", title: "Al que está sentado", artist: "Unknown", key: "G" }];
 const usuarios = [{ id: "u1", nombre: "Ana" }, { id: "u2", nombre: "Beto" }];
@@ -67,5 +68,51 @@ describe("AsistenteEvento", () => {
   it("evento especial: tiene los pasos de momentos, contenido y encargados", () => {
     render(<AsistenteEvento modo="evento" plantillas={[]} library={library} usuarios={usuarios} onCrear={vi.fn()} onCerrar={() => {}} />);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["1¿Cómo?", "2Datos", "3Momentos", "4Contenido", "5Encargados", "6Listo"]);
+  });
+
+  describe("Repertorio en el paso Contenido", () => {
+    const canciones = [
+      { id: "s1", title: "Al que está sentado", key: "G", defaultStructure: ["v1", "c"], blocks: { v1: { label: "Estrofa 1", badge: "V1", lines: ["a"] }, c: { label: "Coro", badge: "C", lines: ["b"] } } },
+      { id: "s2", title: "Way Maker", key: "E", defaultStructure: ["v1"], blocks: { v1: { label: "Estrofa 1", badge: "V1", lines: ["a"] } } },
+      { id: "s3", title: "Digno", key: "C", defaultStructure: ["v1"], blocks: { v1: { label: "Estrofa 1", badge: "V1", lines: ["a"] } } },
+    ];
+    const repertorios = [{ id: "r1", nombre: "Lista 1", canciones: ["s2", { id: "s1", tono: "A", orden: ["c", "v1", "c"] }, "s3"] }];
+    const hastaContenido = (props) => {
+      render(<AsistenteEvento modo="evento" plantillas={[]} library={canciones} usuarios={usuarios} onCerrar={() => {}} {...props} />);
+      siguiente();
+      fireEvent.change(document.querySelector('input[type="date"]'), { target: { value: "2026-12-27" } });
+      siguiente();
+      fireEvent.click(screen.getByRole("button", { name: /Bienvenida/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Alabanza/ }));
+      siguiente();
+    };
+
+    it.each([false, true])("mete los cantos en ese momento con su orden, tono y partes, sin tocar el repertorio (celular: %s)", async (isCompact) => {
+      const antes = JSON.stringify(repertorios);
+      const onCrear = vi.fn(async (d) => d);
+      hastaContenido({ repertorios, isCompact, onCrear });
+      fireEvent.click(screen.getAllByRole("button", { name: "Repertorio" })[1]);
+      fireEvent.click(screen.getByText("Lista 1"));
+      fireEvent.click(screen.getByText("Digno")); // no va
+      fireEvent.click(screen.getByRole("button", { name: /Agregar 2 canciones a este culto/ }));
+      expect(screen.getByText("Tono A · Orden especial: C · V1 · C")).toBeTruthy();
+      siguiente(); siguiente();
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Crear evento/ })); });
+      const orden = onCrear.mock.calls[0][0].serviceOrder;
+      expect(orden.map((o) => o.title || o.songId)).toEqual(["Bienvenida", "Alabanza", "s2", "s1"]);
+      expect(orden[3]).toMatchObject({ type: "cancion", keyOverride: "A", ordenEvento: ["c", "v1", "c"], structure: ["v1", "c"] });
+      expect(orden[2].keyOverride).toBeUndefined();
+      expect(JSON.stringify(repertorios)).toBe(antes);
+    });
+
+    it("sin repertorios no sale el botón; si el plan no lo trae, explica el plan", () => {
+      hastaContenido({ onCrear: vi.fn() });
+      expect(screen.queryByRole("button", { name: "Repertorio" })).toBeNull();
+      cleanup();
+      hastaContenido({ repertorios, repertoriosBloqueados: true, onCrear: vi.fn() });
+      fireEvent.click(screen.getAllByRole("button", { name: "Repertorio" })[0]);
+      expect(screen.getByRole("button", { name: "Ver planes" })).toBeTruthy();
+      expect(screen.queryByText("Lista 1")).toBeNull();
+    });
   });
 });
