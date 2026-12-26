@@ -45,6 +45,22 @@ export function alCambiarPantallaCompleta(cb, doc = typeof document !== "undefin
   return () => { doc.removeEventListener("fullscreenchange", cb); doc.removeEventListener("webkitfullscreenchange", cb); };
 }
 
+// Lo mismo, pero contando también la ventana entera en pantalla completa (F11 o la extensión de WorshipFlow): ahí no hay
+// fullscreenElement (2026-12-26). Solo para la proyección que abre la consola en la misma computadora: el navegador de un
+// Smart TV podría decir que está completo con su barra a la vista, y entonces nadie le pediría tocar la pantalla.
+const modoCompleto = (doc) => { try { return doc.defaultView?.matchMedia?.("(display-mode: fullscreen)") || null; } catch { return null; } };
+
+export function ventanaCompleta(doc = typeof document !== "undefined" ? document : null) {
+  return estaEnPantallaCompleta(doc) || !!(doc && modoCompleto(doc)?.matches);
+}
+
+export function alCambiarVentanaCompleta(cb, doc = typeof document !== "undefined" ? document : null) {
+  const dejar = alCambiarPantallaCompleta(cb, doc);
+  const modo = doc && modoCompleto(doc);
+  modo?.addEventListener?.("change", cb);
+  return () => { dejar(); modo?.removeEventListener?.("change", cb); };
+}
+
 // iPhone/iPod (el iPad moderno se presenta como Mac con pantalla táctil y sí soporta el prefijo).
 export function esIphone(nav = typeof navigator !== "undefined" ? navigator : null) {
   return /iPhone|iPod/i.test(nav?.userAgent || "");

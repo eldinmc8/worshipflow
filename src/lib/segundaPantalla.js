@@ -33,6 +33,15 @@ export function medidasVentana(pantalla) {
   return { x, y, ancho, alto, features: `left=${x},top=${y},width=${ancho},height=${alto}` };
 }
 
+// ¿La ventana ya está en esa pantalla? (Para no moverla si está bien puesta: moverla la saca de pantalla completa.)
+export function estaEnPantalla(ventana, pantalla) {
+  try {
+    const x = ventana.screenX - pantalla.left;
+    const y = ventana.screenY - pantalla.top;
+    return x >= 0 && y >= 0 && x < pantalla.width && y < pantalla.height;
+  } catch { return false; }
+}
+
 // Mensaje claro según por qué no se pudo (en vez de "conecta una segunda pantalla" para todo).
 // extendido: window.screen.isExtended (true si el sistema sí tiene más de una pantalla en modo Extender).
 export function motivoSinSegundaPantalla({ soportado = true, permisoDenegado = false, extendido = null } = {}) {

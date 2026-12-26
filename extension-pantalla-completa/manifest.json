@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "WorshipFlow: proyección en pantalla completa",
+  "short_name": "WorshipFlow",
+  "version": "1.0.0",
+  "description": "Al darle «Proyectar este culto», la proyección sale sola en pantalla completa en el proyector. Un solo clic.",
+  "icons": { "16": "iconos/16.png", "32": "iconos/32.png", "48": "iconos/48.png", "128": "iconos/128.png" },
+  "content_scripts": [
+    { "matches": ["https://app.worshipflowapp.com/*"], "js": ["proyeccion.js"], "run_at": "document_start" }
+  ],
+  "background": { "service_worker": "fondo.js" }
+}
