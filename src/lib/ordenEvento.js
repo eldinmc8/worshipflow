@@ -6,6 +6,7 @@
 // Una parte de otra canción se guarda como una clave especial "otra~<idCanción>~<claveParte>": no se
 // copia la letra, se toma de esa canción cada vez (si alguien la corrige, aquí sale corregida).
 import { semitoneShift, transposeLine } from "./musicTheory.js";
+import { limpiarParaProyectar } from "./textoCancion.js";
 import { leerClaveCambio, bloqueCambioEvento, cambiosPorPosicion, semitonosCambio, tonoMas } from "./cambioTono.js";
 
 const PREFIJO = "otra~";
@@ -93,6 +94,19 @@ export function resumenOrden(song, item, library) {
     const corto = b.badge || b.label || k;
     return b.origen ? `${corto} (${b.origen.titulo})` : corto;
   }).join(" · ");
+}
+
+// Renglones de una parte para reconocerla al ordenar: la letra que se proyecta; si no tiene, la que está
+// con los acordes; y si es instrumental, solo sus acordes (`soloAcordes`, en notación americana).
+export function contenidoDeParte(song, clave) {
+  const b = song?.blocks?.[clave];
+  const deLetra = (song?.letra?.[clave] || []).flat().map((l) => String(l || "").trim()).filter(Boolean);
+  if (deLetra.length) return { lineas: deLetra, soloAcordes: false };
+  const conAcordes = (b?.lines || []).map((l) => String(l || ""));
+  const letra = conAcordes.map(limpiarParaProyectar).filter(Boolean);
+  if (letra.length) return { lineas: letra, soloAcordes: false };
+  const acordes = conAcordes.map((l) => [...l.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1])).filter((a) => a.length);
+  return { lineas: acordes, soloAcordes: acordes.length > 0 };
 }
 
 // ---- Cambios al orden (para la ventana "Orden para este culto") ----
