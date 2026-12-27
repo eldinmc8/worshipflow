@@ -1653,7 +1653,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
   // Avisa al contenedor si hay cambios sin guardar y le deja a mano el borrador actual (ver la
   // confirmación de "atrás" en PrototipoWorshipFlow).
   useEffect(() => {
-    if (draftGetterRef) draftGetterRef.current = () => draft;
+    if (draftGetterRef) { draftGetterRef.current = () => draft; draftGetterRef.current.alAbrir = () => (song ? JSON.parse(initialSnapshotRef.current) : null); }
     if (onDirtyChange) onDirtyChange(JSON.stringify(draft) !== initialSnapshotRef.current);
     return () => { if (onDirtyChange) onDirtyChange(false); if (draftGetterRef) draftGetterRef.current = null; };
   });
@@ -1666,7 +1666,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
     if (isSaving || !canSave) return;
     setIsSaving(true);
     const final = draft.artist.trim() ? draft : { ...draft, artist: "Unknown" };
-    Promise.resolve(onSave(final)).catch(() => {}).finally(() => setIsSaving(false));
+    Promise.resolve(onSave(final, song ? JSON.parse(initialSnapshotRef.current) : null)).catch(() => {}).finally(() => setIsSaving(false));
   };
 
   const irA = (paso) => {

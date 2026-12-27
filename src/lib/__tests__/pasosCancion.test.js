@@ -71,9 +71,9 @@ describe("Letra", () => {
     expect(c.letra[k]).toEqual([["uno", "dos"], ["tres"]]);
   });
 
-  it("cambiar la letra conserva los acordes de las palabras que no cambiaron", () => {
+  it("cambiar la letra conserva los acordes (también el de una palabra cambiada, 2026-12-27)", () => {
     const nuevas = pasarAcordes(["[G]Santo es el [D]Señor", "[Em]Digno de [C]honor"], ["Santo es el Señor", "Digno de gloria"]);
-    expect(nuevas).toEqual(["[G]Santo es el [D]Señor", "[Em]Digno de gloria"]);
+    expect(nuevas).toEqual(["[G]Santo es el [D]Señor", "[Em]Digno de [C]gloria"]);
   });
 
   it("los renglones de solo acordes se quedan en su lugar", () => {
@@ -91,6 +91,25 @@ describe("Letra", () => {
   it("partes únicas: en el orden en que se cantan", () => {
     let c = agregarParte(agregarParte(agregarParte(vacia(), "coro"), "estrofa"), "coro");
     expect(partesUnicas(c).map((k) => c.blocks[k].label)).toEqual(["Coro", "Estrofa 1"]);
+  });
+});
+
+describe("Corregir la letra no se lleva los acordes", () => {
+  const base = ["No hay otro ami[G]go como Cri[D]sto", "Dilo tan só[A]lo a é[D]l"];
+  const cancion = () => ({ blocks: { a: { lines: base } }, letra: { a: [["No hay otro amigo como Cristo", "Dilo tan sólo a él"]] } });
+  const teclear = (textos) => textos.reduce((c, t) => escribirLetraParte(c, "a", t, true, base), cancion()).blocks.a.lines;
+  it("borrar una letra y volver a escribirla", () => {
+    expect(teclear(["No hay otro amigo como Crist\nDilo tan sólo a él", "No hay otro amigo como\nDilo tan sólo a él", "No hay otro amigo como Cristo\nDilo tan sólo a él"])).toEqual(base);
+  });
+  it("borrar todo y volver a pegar", () => {
+    expect(teclear(["", "No hay otro amigo como Cristo\nDilo tan sólo a él"])).toEqual(base);
+  });
+  it("una palabra corregida o cambiada conserva su acorde", () => {
+    expect(teclear(["No hay otro amigos como Cristos\nDilo tan sólo a ti"])).toEqual(["No hay otro ami[G]gos como Cri[D]stos", "Dilo tan só[A]lo a t[D]i"]);
+    expect(pasarAcordes(["por s[G]u amor"], ["por el gran amor"]).join(" ")).toContain("[G]");
+  });
+  it("letra totalmente distinta: no se riegan acordes viejos", () => {
+    expect(pasarAcordes(["C[G]risto vive hoy p[D]ara siempre"], ["Mundo bello lleno luz fuego"]).join(" ")).not.toContain("[");
   });
 });
 

@@ -1415,7 +1415,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     const r = textoALetra(texto, base);
     const cambiaronPartes = JSON.stringify(Object.keys(r.blocks)) !== JSON.stringify(Object.keys(song.blocks || {})) || JSON.stringify(r.defaultStructure) !== JSON.stringify(song.defaultStructure || []);
     if (cambiaronPartes || JSON.stringify(r.blocks) !== JSON.stringify(song.blocks)) {
-      persistSongDraft({ ...song, blocks: r.blocks, letra: r.letra, defaultStructure: r.defaultStructure }).catch((e) => notifyError("No se pudo guardar la letra", e));
+      persistSongDraft({ ...song, blocks: r.blocks, letra: r.letra, defaultStructure: r.defaultStructure }, song).catch((e) => notifyError("No se pudo guardar la letra", e));
     } else {
       cambiarLetraEnVivo(songId, () => r.letra, "No se pudo guardar la letra");
     }
@@ -1446,10 +1446,10 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     setLibrary((lib) => lib.map((s) => (s.id === songId ? { ...s, pista: limpia } : s)));
     updateCancion(songId, { pista: limpia }).catch((e) => notifyError("No se pudo guardar el cambio de la pista", e));
   };
-  const persistSongDraft = (draft) => {
+  const persistSongDraft = (draft, alAbrir = null) => {
     const existeEnDb = library.some((s) => s.id === draft.id);
     pendingSavesRef.current++;
-    return guardarCancionDesdeEditor(draft, existeEnDb, userId).then((idReal) => {
+    return guardarCancionDesdeEditor(draft, existeEnDb, userId, alAbrir).then((idReal) => {
       const guardado = { ...draft, id: idReal };
       setLibrary((lib) => (existeEnDb ? lib.map((s) => (s.id === draft.id ? guardado : s)) : [...lib, guardado]));
       return idReal;
@@ -1460,11 +1460,11 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const crearCancionEnSetlist = (draft) => persistSongDraft(draft)
     .then((idReal) => { addSong(idReal, { ...draft, id: idReal }); return idReal; })
     .catch((e) => { notifyError("No se pudo guardar la canción", e); throw e; });
-  const saveSong = (draft) => {
+  const saveSong = (draft, alAbrir = null) => {
     // Abierta con "Editar" desde el setlist (Eldin, 2026-12-12): al guardar se regresa al setlist (la
     // entrada anterior del historial), igual que la flecha de atrás, en vez de quedarse en la biblioteca.
     const desdeSetlist = !!openSong?.desdeSetlist;
-    return persistSongDraft(draft)
+    return persistSongDraft(draft, alAbrir)
       .then((idReal) => {
         if (desdeSetlist) { songEditDirtyRef.current = false; recienGuardadaRef.current = true; window.history.back(); return; }
         setOpenSong({ id: idReal, mode: "view" });
@@ -2900,7 +2900,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         if (draft) {
           const existeEnDb = libraryRef.current.some((s) => s.id === draft.id);
           pendingSavesRef.current++;
-          guardarCancionDesdeEditor(draft, existeEnDb, userIdRef.current)
+          guardarCancionDesdeEditor(draft, existeEnDb, userIdRef.current, songDraftGetterRef.current?.alAbrir?.())
             .then((idReal) => {
               const guardado = { ...draft, id: idReal };
               setLibrary((lib) => (existeEnDb ? lib.map((s) => (s.id === draft.id ? guardado : s)) : [...lib, guardado]));

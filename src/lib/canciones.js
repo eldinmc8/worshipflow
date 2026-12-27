@@ -63,20 +63,35 @@ export async function deleteCanciones(ids) {
   }
 }
 
-// Reemplaza por completo las secciones/estructura/diapositivas de una canción con las que se
-// traen del editor — más simple y confiable que calcular diffs, y el volumen por canción es chico.
-export async function guardarSecciones(cancionId, secciones) {
-  const { error: delErr } = await supabase.from("secciones_cancion").delete().eq("cancion_id", cancionId);
-  if (delErr) throw delErr;
-  if (secciones.length === 0) return;
+// Guarda las partes de una canción (letra con acordes). Primero escribe y DESPUÉS borra las que ya no
+// están (2026-12-27): antes borraba todo y volvía a insertar, y si el internet se cortaba en medio la
+// canción se quedaba sin acordes. contenidoAlAbrir ({ clave: texto }) = cómo estaba cada parte al abrir
+// el editor: una parte que esta persona no tocó conserva lo que haya en la base, para no pisar los
+// acordes que alguien más puso mientras tanto.
+export async function guardarSecciones(cancionId, secciones, contenidoAlAbrir = null) {
+  const { data: actuales, error: leerErr } = await supabase.from("secciones_cancion").select("id, clave, contenido").eq("cancion_id", cancionId);
+  if (leerErr) throw leerErr;
+  const enBase = new Map((actuales || []).map((s) => [s.clave, s]));
   // "orden" (2026-11-05): el orden de las partes que se elige en Contenido. Si la base todavía no tiene la
   // columna (falta el SQL), se guarda como antes, sin ella.
-  const filas = secciones.map((s, i) => ({ ...s, cancion_id: cancionId, orden: i }));
-  let { error } = await supabase.from("secciones_cancion").insert(filas);
-  if (error && /orden/.test(error.message || "") && (error.code === "PGRST204" || error.code === "42703")) {
-    ({ error } = await supabase.from("secciones_cancion").insert(filas.map(({ orden: _o, ...resto }) => resto)));
+  const filas = secciones.map((s, i) => {
+    const sinTocar = contenidoAlAbrir && enBase.has(s.clave) && contenidoAlAbrir[s.clave] === s.contenido;
+    return { ...s, ...(sinTocar ? { contenido: enBase.get(s.clave).contenido } : {}), cancion_id: cancionId, orden: i };
+  });
+  if (filas.length) {
+    const escribir = (f) => supabase.from("secciones_cancion").upsert(f, { onConflict: "cancion_id,clave" });
+    let { error } = await escribir(filas);
+    if (error && /orden/.test(error.message || "") && (error.code === "PGRST204" || error.code === "42703")) {
+      ({ error } = await escribir(filas.map(({ orden: _o, ...resto }) => resto)));
+    }
+    if (error) throw error;
   }
-  if (error) throw error;
+  const quedan = new Set(secciones.map((s) => s.clave));
+  const sobran = (actuales || []).filter((s) => !quedan.has(s.clave)).map((s) => s.id);
+  if (sobran.length) {
+    const { error } = await supabase.from("secciones_cancion").delete().in("id", sobran);
+    if (error) throw error;
+  }
 }
 
 export async function guardarEstructura(cancionId, estructura) {
@@ -181,9 +196,9 @@ export async function listCancionesCompletas() {
   if (filas.length === 0) return [];
   const [seccionesRes, estructuraRes, diapositivasRes, conAdjuntos] = await Promise.all([
     // Por páginas (ver traerTodas): diapositivas_letra pasa de 1000 filas muy rápido.
-    // Sin .order() a propósito: esta tabla no tiene columna de orden y el orden de las secciones en el
-    // editor es el de inserción — ordenar por id (uuid al azar) las revolvería.
-    traerTodas(() => supabase.from("secciones_cancion").select("*")),
+    // Con orden total (2026-12-27): sin él, en una iglesia con más de 1000 partes la base podía repetir
+    // unas y saltarse otras entre página y página, y esas partes salían sin letra ni acordes.
+    traerTodas(() => supabase.from("secciones_cancion").select("*").order("orden", { ascending: true }).order("id")),
     traerTodas(() => supabase.from("estructura_cancion").select("*").order("orden", { ascending: true }).order("id")),
     traerTodas(() => supabase.from("diapositivas_letra").select("*").order("orden", { ascending: true }).order("id")),
     cancionesConAdjuntos(), // nunca falla: si algo sale mal, simplemente no se marca el clip
@@ -218,7 +233,8 @@ function agruparEstructura(flat) {
 
 // Guarda una canción completa desde el formato en memoria del editor del prototipo — crea o
 // actualiza según ya exista o no en la biblioteca cargada — y devuelve el id real en Supabase.
-export async function guardarCancionDesdeEditor(draft, existeEnDb, userId) {
+// alAbrir (opcional): la canción como estaba al abrir el editor (ver guardarSecciones).
+export async function guardarCancionDesdeEditor(draft, existeEnDb, userId, alAbrir = null) {
   const datosBase = {
     titulo: draft.title, artista: draft.artist || null, tonalidad: draft.key,
     tempo: draft.tempo ? Number(draft.tempo) : null, compas: draft.compas || null, temas: draft.themes || null,
@@ -238,12 +254,13 @@ export async function guardarCancionDesdeEditor(draft, existeEnDb, userId) {
   const secciones = Object.entries(draft.blocks).map(([clave, b]) => ({
     clave, etiqueta: b.label, distintivo: b.badge, compases: b.bars || 8, contenido: (b.lines || []).join("\n"),
   }));
+  const contenidoAlAbrir = alAbrir ? Object.fromEntries(Object.entries(alAbrir.blocks || {}).map(([clave, b]) => [clave, (b.lines || []).join("\n")])) : null;
   const estructura = agruparEstructura(draft.defaultStructure);
   const diapositivas = [];
   Object.entries(draft.letra || {}).forEach(([clave, slides]) => {
     (slides || []).forEach((lines) => diapositivas.push({ seccion_clave: clave, orden_en_seccion: 0, texto: (lines || []).join("\n") }));
   });
-  await guardarSecciones(id, secciones);
+  await guardarSecciones(id, secciones, contenidoAlAbrir);
   await guardarEstructura(id, estructura);
   await guardarDiapositivas(id, diapositivas);
   return id;

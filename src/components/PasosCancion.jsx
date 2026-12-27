@@ -213,10 +213,12 @@ export function PasoLetra({ cancion, setCancion, colorDe, onIrAEstructura }) {
   const orden = ordenDe(cancion);
   // Se decide una vez al abrir el paso (no a cada tecla) qué partes llevan su letra también a los acordes.
   const [vaConLetra] = useState(() => Object.fromEntries(partes.map((k) => [k, contenidoVaConLetra(cancion, k)])));
+  // Los acordes como estaban al abrir el paso (ver escribirLetraParte).
+  const [acordesAlAbrir] = useState(() => Object.fromEntries(partes.map((k) => [k, cancion.blocks[k].lines])));
   const [textos, setTextos] = useState(() => Object.fromEntries(partes.map((k) => [k, textoDeParte(cancion, k)])));
   const escribir = (k, t) => {
     setTextos((x) => ({ ...x, [k]: t }));
-    setCancion((c) => escribirLetraParte(c, k, t, vaConLetra[k] !== false));
+    setCancion((c) => escribirLetraParte(c, k, t, vaConLetra[k] !== false, acordesAlAbrir[k]));
   };
   if (partes.length === 0) {
     return (

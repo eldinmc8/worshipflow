@@ -2,11 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 
 const insertados = [];
 let faltaColumna = false;
+let enBase = [];
+let falla = null;
+const pasos = [];
 vi.mock("../supabaseClient.js", () => ({
   supabase: {
     from: () => ({
-      delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
-      insert: (filas) => {
+      select: () => ({ eq: () => Promise.resolve({ data: enBase, error: null }) }),
+      delete: () => ({ in: (_c, ids) => { pasos.push(["borrar", ids]); return Promise.resolve({ error: null }); } }),
+      upsert: (filas) => {
+        if (falla) return Promise.resolve({ error: falla });
+        pasos.push(["guardar"]);
         if (faltaColumna && filas.some((f) => "orden" in f)) return Promise.resolve({ error: { code: "PGRST204", message: "Could not find the 'orden' column of 'secciones_cancion'" } });
         insertados.push(filas);
         return Promise.resolve({ error: null });
@@ -47,5 +53,25 @@ describe("partes de la canción en el orden en que se canta", () => {
     faltaColumna = true;
     await guardarSecciones("s1", [{ clave: "intro" }]);
     expect(insertados.at(-1)).toEqual([{ clave: "intro", cancion_id: "s1" }]);
+  });
+
+  it("si el guardado falla no se borra nada; si sale bien, solo se borran las partes que ya no están", async () => {
+    const { guardarSecciones } = await import("../canciones.js");
+    faltaColumna = false;
+    enBase = [{ id: "1", clave: "v1", contenido: "[G]Hola" }, { id: "2", clave: "c", contenido: "[D]Coro" }];
+    pasos.length = 0;
+    falla = { message: "sin internet" };
+    await expect(guardarSecciones("s1", [{ clave: "v1", contenido: "[G]Hola" }])).rejects.toBeTruthy();
+    expect(pasos).toEqual([]);
+    falla = null;
+    await guardarSecciones("s1", [{ clave: "v1", contenido: "[G]Hola" }]);
+    expect(pasos).toEqual([["guardar"], ["borrar", ["2"]]]);
+  });
+
+  it("una parte que no se tocó conserva los acordes que otra persona puso mientras tanto", async () => {
+    const { guardarSecciones } = await import("../canciones.js");
+    enBase = [{ id: "1", clave: "v1", contenido: "[G]Hola" }, { id: "2", clave: "c", contenido: "Coro" }];
+    await guardarSecciones("s1", [{ clave: "v1", contenido: "Hola" }, { clave: "c", contenido: "[D]Coro" }], { v1: "Hola", c: "Coro" });
+    expect(insertados.at(-1).map((f) => f.contenido)).toEqual(["[G]Hola", "[D]Coro"]);
   });
 });
