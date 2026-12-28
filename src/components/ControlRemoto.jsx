@@ -40,7 +40,7 @@ const enUnRenglon = (r) => (r?.lineas || []).slice(0, 2).join(" / ") || nombreDe
 //  * "practica": igual que "llevo", pero nada sale en ninguna pantalla.
 // Arriba se ve la diapositiva de verdad (oscura, estilo escenario: es lo que se proyecta).
 export default function ControlRemoto({
-  modo = "remoto", evento, slideAlAire, slideEnGrande = null, onEstadoVideo = null, negro = false, siguiente = null, hayMas = true, hayAntes = true,
+  modo = "remoto", evento, slideAlAire, slideEnGrande = null, marcaPractica = false, onEstadoVideo = null, negro = false, siguiente = null, hayMas = true, hayAntes = true,
   slides = SIN_ORDEN, library = SIN_ORDEN, liveStyle = null, hayPantalla = null, suelto = null, video = null, sonido = null, aviso = null, enGrande: enGrandeFuera = null, onEnGrande = null,
   onCerrar, onOrden = null, onTerminar = null, onPantallas = null, onTomarControl = null, onProyectarDeVerdad = null, onVolverAlOrden = null, onCancion = null,
 }) {
@@ -341,7 +341,7 @@ export default function ControlRemoto({
       ))}
       {!panel && mando}
       {listo && enGrande && slideAlAire && (
-        <ProyeccionEnGrande slide={slideEnGrande || slideAlAire} negro={negro} liveStyle={estilo} onAvanzar={pasar} onEstadoVideo={onEstadoVideo} onCerrar={() => setEnGrande(false)} />
+        <ProyeccionEnGrande slide={slideEnGrande || slideAlAire} negro={negro} liveStyle={estilo} marcaPractica={marcaPractica} onAvanzar={pasar} onEstadoVideo={onEstadoVideo} onCerrar={() => setEnGrande(false)} />
       )}
     </div>,
     document.body

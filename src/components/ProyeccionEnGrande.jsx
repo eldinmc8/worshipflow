@@ -4,6 +4,7 @@ import { RotateCw, X } from "lucide-react";
 import { ProjectionPanel } from "../pantallas/proyeccion.jsx";
 import { useCerrarConAtras } from "../lib/atras.js";
 import { gestoDeLado, useConsulta } from "../lib/pantallaTelefono.js";
+import MarcaPractica from "./MarcaPractica.jsx";
 
 const AVISO_MS = 4500;
 const ZONA_SALIR = 64; // tocar aquí arriba vuelve a mostrar la X, no pasa la diapositiva
@@ -12,7 +13,7 @@ const ZONA_SALIR = 64; // tocar aquí arriba vuelve a mostrar la X, no pasa la d
 // para dos cosas: practicar, y proyectar duplicando el teléfono en la tele (AirPlay en iPhone, Smart View o Transmitir
 // en Android), sin número ni instalar nada en la tele. Tocar pasa a la siguiente (a la izquierda, la anterior). Los
 // botones se quitan solos: si se está duplicando, la congregación no debe verlos.
-export default function ProyeccionEnGrande({ slide, negro = false, liveStyle, onAvanzar, onEstadoVideo = null, onCerrar }) {
+export default function ProyeccionEnGrande({ slide, negro = false, liveStyle, marcaPractica = false, onAvanzar, onEstadoVideo = null, onCerrar }) {
   useCerrarConAtras(true, onCerrar);
   const dePie = useConsulta("(orientation: portrait)");
   const [conBotones, setConBotones] = useState(true);
@@ -63,6 +64,7 @@ export default function ProyeccionEnGrande({ slide, negro = false, liveStyle, on
       onPointerDown={(e) => { toque.current = { x: e.clientX, y: e.clientY }; }} onPointerUp={(e) => alSoltar(e.clientX, e.clientY)} onPointerCancel={() => { toque.current = null; }}>
       <div style={{ position: "relative", display: "flex", ...(dePie ? { width: "100%", aspectRatio: "16/9" } : { width: "100%", height: "100%" }) }}>
         <ProjectionPanel slide={slide} blanked={negro} split={false} liveStyle={liveStyle} onEstadoVideo={onEstadoVideo} />
+        {marcaPractica && <MarcaPractica fija={false} />}
       </div>
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: conBotones ? 1 : 0, transition: "opacity .5s" }}>
         <button type="button" onClick={onCerrar} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} aria-label="Salir de la pantalla en grande"

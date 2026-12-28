@@ -9,7 +9,7 @@ describe("enlace de pago", () => {
     const url = enlacePago({ plan: "crecimiento", anual: true, iglesiaId: IGLESIA, correo: "pastor@iglesia.org" });
     expect(url.startsWith(`${URL_PAGO}?`)).toBe(true);
     expect(leerPedidoPago(new URL(url).search)).toEqual({
-      plan: "crecimiento", periodo: "anual", iglesia: IGLESIA, precio: precioPaddle("crecimiento", "anual"), correo: "pastor@iglesia.org", beneficio: false, codigo: "",
+      plan: "crecimiento", periodo: "anual", iglesia: IGLESIA, precio: precioPaddle("crecimiento", "anual"), version: 1, correo: "pastor@iglesia.org", beneficio: false, codigo: "",
     });
   });
   it("pone solo el código de descuento del enlace, sin mezclarlo con un beneficio", () => {

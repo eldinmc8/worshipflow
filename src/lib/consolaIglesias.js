@@ -1,7 +1,7 @@
 // Las cuentas de la consola de iglesias (Eldin, 2026-12-28), sin pantalla ni base de datos: en qué va la suscripción de cada
 // iglesia, cuánto entra, qué cobros vienen y a quién hay que atender hoy. La pantalla está en components/consola/ y lo que
 // lee de la base, en consolaDatos.js. Solo números y fechas de cada iglesia, nunca su contenido.
-import { PLANES } from "./planesDatos.js";
+import { planesDe } from "./planesDatos.js";
 import { beneficioPorGrupo, estadoBeneficio, ofertaCorta } from "./beneficios.js";
 import { diasDesde, estadoSalud, haceCuanto, ultimaActividad } from "./saludIglesia.js";
 import { URL_APP, enlacePago } from "./paddle.js";
@@ -30,7 +30,10 @@ export const ESTADOS = {
 
 const ms = (f) => { const t = f ? new Date(f).getTime() : NaN; return Number.isFinite(t) ? t : null; };
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-export const planDe = (id) => PLANES.find((p) => p.id === id) || PLANES[0];
+// Precios según los planes de cada iglesia (planes_version: 1 las de antes del 2026-12-28, 2 las nuevas). Sin el dato,
+// los de siempre (resumen_plataforma todavía no lo manda: todas las de hoy son versión 1).
+const versionDe = (r) => Number(r?.planes_version) || 1;
+export const planDe = (id, version = 1) => planesDe(version).find((p) => p.id === id) || planesDe(version)[0];
 
 /* ---------------- Fechas y dinero ---------------- */
 export const dinero = (n) => `$${(Number(n) || 0).toFixed(2)}`;
@@ -83,7 +86,7 @@ export function precioEn(r, cuando = Date.now()) {
   const especial = r.beneficio_activado_en && beneficioPorGrupo(r.grupo_beneficio) && r.plan === "iglesia" && r.plan_periodo !== "anual";
   const hasta = ms(r.beneficio_precio_hasta);
   if (especial && (hasta == null || cuando < hasta - 2 * DIA)) return PRECIO_ESPECIAL;
-  const p = planDe(r.plan);
+  const p = planDe(r.plan, versionDe(r));
   return r.plan_periodo === "anual" ? p.precioAnual : p.precio;
 }
 export const cadaCuanto = (r) => (r.plan_periodo === "anual" ? "año" : "mes");
@@ -126,7 +129,7 @@ export function fasesBeneficio(r, ahora = Date.now()) {
   const fases = [];
   if (b.mesesGratis && gratis) fases.push({ titulo: "Gratis", detalle: `hasta el ${fechaLarga(gratis, ahora)}`, fin: gratis });
   fases.push({ titulo: `${dinero(PRECIO_ESPECIAL)} al mes`, detalle: precio ? `hasta el ${fechaLarga(precio, ahora)}` : "para siempre", fin: precio });
-  if (precio) fases.push({ titulo: `${dinero(planDe("iglesia").precio)} al mes`, detalle: "después", fin: null });
+  if (precio) fases.push({ titulo: `${dinero(planDe("iglesia", versionDe(r)).precio)} al mes`, detalle: "después", fin: null });
   const actual = fases.findIndex((f) => !f.fin || ahora < f.fin);
   return fases.map((f, i) => ({ titulo: f.titulo, detalle: f.detalle, actual: i === actual, hecha: i < actual }));
 }
@@ -142,7 +145,7 @@ export function resumenSuscripcion(r, ahora = Date.now()) {
   if (e === "fallo") return ["No pasó el cobro", vigente(r, ahora) && vence ? `Paddle lo vuelve a intentar. Si no pasa, queda en Gratis el ${vence}` : "Ya quedó en Gratis. Si paga, su plan regresa solo"];
   if (e === "prueba") { const d = diasPara(r.plan_vence ?? ahora, ahora); return [d === 0 ? "Su prueba termina hoy" : d === 1 ? "Su prueba termina mañana" : `Quedan ${d} días de prueba`, vence ? `Sin tarjeta. El ${vence} pasa a Gratis` : "Sin tarjeta"]; }
   if (e === "beneficio") return [`${ofertaCorta(beneficioPorGrupo(r.grupo_beneficio))} sin activar`, r.beneficio_plazo_hasta ? `Puede activarlo hasta el ${fechaLarga(r.beneficio_plazo_hasta, ahora)} a las ${hora(r.beneficio_plazo_hasta)}` : "Puede activarlo cuando quiera"];
-  if (e === "mano") return [`Plan ${planDe(r.plan).nombre}`, vence ? `Lo activaste tú, hasta el ${vence}` : "Lo activaste tú, sin fecha de fin"];
+  if (e === "mano") return [`Plan ${planDe(r.plan, versionDe(r)).nombre}`, vence ? `Lo activaste tú, hasta el ${vence}` : "Lo activaste tú, sin fecha de fin"];
   if (e === "pausada") return ["Pausada", "Nadie de esta iglesia puede entrar"];
   // Gratis: por qué quedó ahí.
   if (r.pago_estado === "canceled") return ["Plan Gratis", vence ? `Canceló su plan el ${vence}` : "Canceló su plan"];
@@ -159,7 +162,7 @@ export function detalleEstado(r, ahora = Date.now()) {
   if (e === "seva") return `Canceló · termina el ${fechaLarga(finDelPeriodo(r) ?? ahora, ahora)}`;
   if (e === "prueba" && r.plan_vence) { const d = diasPara(r.plan_vence, ahora); return `En prueba · ${d === 0 ? "termina hoy" : d === 1 ? "queda 1 día" : `quedan ${d} días`}`; }
   if (e === "beneficio" && r.beneficio_plazo_hasta) return `Beneficio sin activar · vence ${enDias(diasPara(r.beneficio_plazo_hasta, ahora))}`;
-  if (e === "mano") return `Plan ${planDe(r.plan).nombre}, activado a mano`;
+  if (e === "mano") return `Plan ${planDe(r.plan, versionDe(r)).nombre}, activado a mano`;
   return ESTADOS[e].nombre;
 }
 
@@ -274,17 +277,17 @@ export function mensajeSugerido(r, ahora = Date.now()) {
 export function enlaceDeCobro(r, { plan = "iglesia", anual = false, cupon = null } = {}, ahora = Date.now()) {
   if (tieneSuscripcion(r, ahora)) return ENLACE_TU_PLAN;
   if (beneficioDe(r, ahora) === "disponible") return enlacePago({ beneficio: true, iglesiaId: r.id });
-  const enlace = enlacePago({ plan, anual, iglesiaId: r.id });
+  const enlace = enlacePago({ plan, anual, iglesiaId: r.id, version: versionDe(r) });
   return cupon?.codigo ? `${enlace}&codigo=${encodeURIComponent(cupon.codigo)}` : enlace;
 }
 // Lo que va a pagar quien abra ese enlace (vacío si es "Tu plan": ahí elige).
 export function precioDelEnlace(r, { plan = "iglesia", anual = false, cupon = null } = {}, ahora = Date.now()) {
   if (tieneSuscripcion(r, ahora)) return "";
   const b = beneficioDe(r, ahora) === "disponible" ? beneficioPorGrupo(r.grupo_beneficio) : null;
-  const normal = `${dinero(planDe("iglesia").precio)} al mes`, especial = `${dinero(PRECIO_ESPECIAL)} al mes`;
+  const normal = `${dinero(planDe("iglesia", versionDe(r)).precio)} al mes`, especial = `${dinero(PRECIO_ESPECIAL)} al mes`;
   if (b && !b.mesesGratis) return `${especial} por ${b.mesesPrecio} meses, luego ${normal}`;
   if (b) return b.mesesPrecio == null ? `${ofertaCorta(b)}, luego ${especial}` : `${ofertaCorta(b)}, ${b.mesesPrecio} meses a ${especial} y luego ${normal}`;
-  const p = planDe(plan);
+  const p = planDe(plan, versionDe(r));
   const precio = anual ? `${dinero(p.precioAnual)} al año` : `${dinero(p.precio)} al mes`;
   return cupon?.codigo ? `${precio}, con ${resumenCupon(cupon)}` : precio;
 }
@@ -293,7 +296,7 @@ export function mensajeDeCobro(n, r, elegido, ahora = Date.now()) {
   if (r.pago_estado === "past_due") return MENSAJES.find((m) => m.id === "fallo").texto(n, r);
   if (tieneSuscripcion(r, ahora)) return `${hola(n)} Aquí ves el plan de "${r.nombre}" y puedes cambiarlo o cambiar tu tarjeta:\n${enlace}\nCualquier duda, aquí estoy.`;
   if (beneficioDe(r, ahora) === "disponible") return `${hola(n)} Con este enlace activas el beneficio de "${r.nombre}" (${precioDelEnlace(r, elegido, ahora)}):\n${enlace}\nSe activa al momento. Cualquier duda, aquí estoy.`;
-  return `${hola(n)} Con este enlace activas el plan ${planDe(elegido?.plan || "iglesia").nombre} de "${r.nombre}" (${precioDelEnlace(r, elegido, ahora)}):\n${enlace}\nSe paga con tarjeta y se activa al momento. Cualquier duda, aquí estoy.`;
+  return `${hola(n)} Con este enlace activas el plan ${planDe(elegido?.plan || "iglesia", versionDe(r)).nombre} de "${r.nombre}" (${precioDelEnlace(r, elegido, ahora)}):\n${enlace}\nSe paga con tarjeta y se activa al momento. Cualquier duda, aquí estoy.`;
 }
 
 /* ---------------- Cambios que se hacen a mano ---------------- */

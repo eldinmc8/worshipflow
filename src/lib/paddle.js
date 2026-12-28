@@ -28,14 +28,27 @@ const PRECIOS_LIVE = {
   crecimiento: { mensual: "pri_01m7p5198wc2nrbcpp3c72hnxt", anual: "pri_01m7p52nepd48n18gcm3wm8bnt" },
   iglesia: { mensual: "pri_01m7p57kacjcsmn0db54164mr6", anual: "pri_01m7p58m4pvxf9cvxd5kgabzs7", prueba: "pri_01m7pbervbwqyafheyppmyn6pk" },
 };
-export const preciosPaddle = (token = PADDLE_TOKEN) => (entornoPaddle(token) === "sandbox" ? PRECIOS_SANDBOX : PRECIOS_LIVE);
+// Planes nuevos (versión 2, iglesias creadas desde el 2026-12-28): Crecimiento $24.99 / $249 y Iglesia $39.99 / $399.
+// Ministerio sigue en $9.99 / $99 y usa el mismo precio de siempre. Los precios nuevos se crean en Paddle y su id
+// ("pri_...") va aquí y en supabase/functions/paddle-webhook/logica.ts (PRECIOS_REALES_V2; una prueba revisa que
+// coincidan). Mientras falte un id, ese plan no se puede pagar con tarjeta en la versión 2 (sale "Quiero este plan").
+// Creados en Paddle el 2026-12-28 (sin prueba), en los mismos productos de Crecimiento e Iglesia.
+const PRECIOS_LIVE_V2 = {
+  ministerio: PRECIOS_LIVE.ministerio,
+  crecimiento: { mensual: "pri_01maxjp7cdj495qh575hy5q4xy", anual: "pri_01maxjp7fcy08npfwb31rv85rd" },
+  iglesia: { mensual: "pri_01maxjp7jnsvs15xs29h2ztxf0", anual: "pri_01maxjp7nq9s4esg52fpfhxsxh" },
+};
+export const PRECIOS_LIVE_NUEVOS = PRECIOS_LIVE_V2;
+export const preciosPaddle = (token = PADDLE_TOKEN, version = 1) => (entornoPaddle(token) === "sandbox" ? PRECIOS_SANDBOX : Number(version) >= 2 ? PRECIOS_LIVE_V2 : PRECIOS_LIVE);
 export const PRECIOS_PADDLE = preciosPaddle();
 export const DIAS_PRUEBA_TARJETA = 30;
 
-export const precioPaddle = (plan, periodo, token = PADDLE_TOKEN) => {
-  const id = preciosPaddle(token)[plan]?.[periodo] ?? null;
+export const precioPaddle = (plan, periodo, token = PADDLE_TOKEN, version = 1) => {
+  const id = preciosPaddle(token, version)[plan]?.[periodo] ?? null;
   return id && id.startsWith("pri_") ? id : null;
 };
+// ¿Ya están en Paddle los precios de ese plan en esa versión? (si no, la app no ofrece "Pagar con tarjeta")
+export const pagoConTarjetaListo = (plan, version = 1, token = PADDLE_TOKEN) => !!precioPaddle(plan, "mensual", token, version) && !!precioPaddle(plan, "anual", token, version);
 // ¿Se puede ofrecer el mes gratis con tarjeta? (hace falta el precio con trial configurado en Paddle)
 export const pruebaConTarjetaLista = (token = PADDLE_TOKEN) => pagosConfigurados(token) && !!precioPaddle("iglesia", "prueba", token);
 
@@ -43,8 +56,10 @@ export const URL_PAGO = "https://worshipflowapp.com/web/pagar";
 export const URL_APP = "https://app.worshipflowapp.com/";
 
 // beneficio = true: el enlace es para activar el beneficio de lanzamiento del grupo (ver beneficios.js).
-export function enlacePago({ plan, anual, prueba = false, beneficio = false, iglesiaId, correo }) {
+// version: la de los planes de la iglesia (mi_plan().version); con 2 se cobran los precios nuevos.
+export function enlacePago({ plan, anual, prueba = false, beneficio = false, iglesiaId, correo, version }) {
   const p = new URLSearchParams({ plan: prueba || beneficio ? "iglesia" : plan, periodo: prueba ? "prueba" : anual ? "anual" : "mensual", iglesia: iglesiaId || "" });
+  if (!prueba && !beneficio && Number(version) >= 2) p.set("v", "2");
   if (correo) p.set("correo", correo);
   if (beneficio) p.set("beneficio", "1");
   return `${URL_PAGO}?${p.toString()}`;
@@ -56,13 +71,14 @@ export function leerPedidoPago(search) {
   const plan = p.get("plan");
   const periodo = p.get("periodo");
   const iglesia = p.get("iglesia") || "";
-  const precio = precioPaddle(plan, periodo);
+  const version = p.get("v") === "2" ? 2 : 1;
+  const precio = precioPaddle(plan, periodo, PADDLE_TOKEN, version);
   if (!precio || !/^[0-9a-f-]{36}$/i.test(iglesia)) return null;
   const correo = p.get("correo") || "";
   // Código de descuento de una iglesia específica (2026-12-28): ?codigo=ABC. El código se crea en Paddle, limitado a su
   // precio y número de usos; aquí solo se pone solo en el pago para que la iglesia no tenga que escribirlo.
   const codigo = (p.get("codigo") || "").toUpperCase();
-  return { plan, periodo, iglesia, precio, correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ? correo : "", beneficio: p.get("beneficio") === "1", codigo: /^[A-Z0-9]{3,32}$/.test(codigo) ? codigo : "" };
+  return { plan, periodo, iglesia, precio, version, correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ? correo : "", beneficio: p.get("beneficio") === "1", codigo: /^[A-Z0-9]{3,32}$/.test(codigo) ? codigo : "" };
 }
 
 // Beneficio de lanzamiento por grupo (2026-11-23): la página de pago (sin sesión) pregunta a la base si esa iglesia

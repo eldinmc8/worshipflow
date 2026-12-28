@@ -3,8 +3,8 @@
 // publicar, para dejar escrito en el HTML (sin JavaScript) el título, la descripción, los datos para Google
 // (JSON-LD) y un resumen de la página. Muchos robots de IA no ejecutan JavaScript: sin esto veían una página vacía.
 //
-// Todo lo que se diga aquí tiene que ser cierto en la app (revisado 2026-11-24): la prueba es de 14 días del plan
-// Iglesia, sin tarjeta, solo para iglesias nuevas (2026-12-07); el celular controla y, desde 2026-12-22, también puede llevar el culto
+// Todo lo que se diga aquí tiene que ser cierto en la app (revisado 2026-11-24): ya NO hay prueba gratis para iglesias
+// nuevas (2026-12-28; el plan Gratis tiene 2 días en vivo al mes y práctica libre con marca de agua); el celular controla y, desde 2026-12-22, también puede llevar el culto
 // sin computadora, pero la letra se ve en una pantalla con navegador (Smart TV, computadora) o duplicando el teléfono en la tele, no
 // "en cualquier tele con un botón"; no hay app en las tiendas (es app web); no se anuncian versiones de la Biblia con licencia en los titulares; nada de testimonios
 // inventados.
@@ -27,7 +27,7 @@ export const REDES = [
 // Rutas de la página para el mapa del sitio y la dirección "oficial" (canonical) de cada una.
 export const RUTAS_SITIO = { "/web": "/", "/web/precios": "/web/precios", "/web/tutoriales": "/web/tutoriales", "/web/terminos": "/web/terminos", "/web/privacidad": "/web/privacidad", "/web/reembolsos": "/web/reembolsos" };
 export const DESCRIPCIONES_RUTA = {
-  "/web/precios": "Planes de WorshipFlow: Gratis para siempre sin tarjeta, Ministerio $9.99, Crecimiento $19.99 e Iglesia $29.99 al mes. Prueba de 14 días del plan Iglesia sin tarjeta y reembolso en 14 días.",
+  "/web/precios": "Planes de WorshipFlow: Gratis para siempre sin tarjeta, Ministerio $9.99, Crecimiento $24.99 e Iglesia $39.99 al mes. Reembolso completo en 14 días.",
   "/web/tutoriales": "Tutoriales en video de WorshipFlow: crear tu iglesia, instalar la app, armar el setlist, guía para el músico, multimedia y el culto en vivo. Videos de 1 minuto, en español.",
   "/web/terminos": "Términos del servicio de WorshipFlow.",
   "/web/privacidad": "Política de privacidad de WorshipFlow.",
@@ -51,13 +51,14 @@ const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "
 export const fechaComentario = (f) => { const [a, m] = f.split("-").map(Number); return `${MESES[m - 1]} de ${a}`; };
 
 export const PREGUNTAS = [
-  ["¿Puedo usar WorshipFlow gratis y sin tarjeta?", "Sí. El plan Gratis es para siempre y no pide tarjeta: proyección en vivo de letras, la Biblia y diapositivas de texto, control desde el celular, eventos y setlist, con hasta 5 miembros y 20 canciones. Desde el plan Ministerio las canciones son ilimitadas."],
+  ["¿Puedo usar WorshipFlow gratis y sin tarjeta?", "Sí. El plan Gratis es para siempre y no pide tarjeta: proyección en vivo de letras, la Biblia y diapositivas de texto, control desde el celular, eventos y setlist, con hasta 3 miembros, 20 canciones y 2 días en vivo al mes. Para ensayar, el modo práctica no tiene límite (la pantalla lleva la marca \"Modo práctica\"). Desde el plan Ministerio las canciones y los días en vivo son ilimitados."],
   ["¿Necesito instalar algo o una computadora potente?", "No hay que instalar programas. WorshipFlow funciona en el navegador del celular, tablet o computadora, y se puede instalar como app desde el mismo navegador. Para proyectar basta una computadora sencilla conectada al proyector o la TV. Y si no tienes computadora, tu celular lleva el culto en una Smart TV con navegador de internet: la conectas con un número y pasas las diapositivas desde tu mano."],
-  ["¿Sirve para una iglesia con muchos servidores y áreas?", "Sí. Cada área (alabanza, multimedia, ujieres, limpieza, niños…) es un grupo con su líder, sus roles y confirmaciones. El plan Crecimiento admite hasta 50 miembros con cuenta y 6 grupos; el plan Iglesia, miembros y grupos ilimitados."],
+  ["¿Sirve para una iglesia con muchos servidores y áreas?", "Sí. Cada área (alabanza, multimedia, ujieres, limpieza, niños…) es un grupo con su líder, sus roles y confirmaciones. El plan Crecimiento admite hasta 30 miembros con cuenta y 6 grupos; el plan Iglesia, miembros y grupos ilimitados."],
   ["¿Puedo poner las letras en mi transmisión de YouTube o Facebook con OBS?", "Sí, desde el plan Ministerio. En Pantallas y TV → Transmisión (OBS) copias un enlace aparte que muestra solo la letra con fondo transparente, y lo agregas en OBS como fuente de navegador. En Estilo → Transmisión (OBS) eliges el tamaño, si va abajo o arriba, y si lleva franja o solo letra. La pantalla del templo no cambia."],
   ["¿Qué pasa si el internet de la iglesia falla o es lento?", "Con internet preparas el culto y el celular controla la proyección. Antes del culto, la computadora que proyecta puede guardar todo con Ajustes → Usar sin conexión (canciones, próximos eventos, fondos de imagen y la Biblia). Si el proyector o la TV están conectados por cable HDMI a esa computadora, la proyección sigue aunque se caiga el internet. Los videos de fondo y las pantallas en otros equipos sí necesitan internet."],
   ["¿Qué cuenta como miembro?", "Cada persona de tu equipo con su propia cuenta. La congregación, las pantallas y las TV conectadas no cuentan."],
-  ["¿Hay prueba gratis?", "Sí. Cada iglesia nueva empieza con 14 días gratis del plan Iglesia completo, sin tarjeta. Al terminar, la iglesia pasa sola al plan Gratis sin perder nada, y puedes elegir un plan de pago cuando quieras."],
+  ["¿Qué es un día en vivo?", "Un día en que transmites tu culto a la pantalla (proyector, TV u OBS) por 15 minutos o más. Si ese día tienes varios cultos, cuenta como uno solo, y entrar a explorar la consola no cuenta. El plan Gratis trae 2 días en vivo al mes; los planes de pago, sin límite."],
+  ["¿Hay prueba gratis?", "No hace falta: el plan Gratis es para siempre y te deja transmitir 2 días al mes y practicar sin límite. Cuando tu equipo esté listo, eliges un plan de pago y cancelas cuando quieras, con 14 días para pedir el reembolso completo."],
   ["¿Cómo pago?", "Con tarjeta, directo y de forma segura. El cobro lo procesa Paddle.com, nuestro revendedor oficial, que te envía el recibo por correo. Nunca vemos ni guardamos los datos de tu tarjeta."],
   ["¿Puedo cancelar cuando quiera?", "Sí. Cancelas desde la app (Tu plan → Administrar mi suscripción) o desde el enlace del recibo de Paddle, y no se te vuelve a cobrar. Además, tienes 14 días después de cualquier pago para pedir el reembolso completo."],
   ["¿Puedo cambiar de plan?", "Sí, cuando quieras. Si bajas de plan no se borra nada: lo que pase del límite queda guardado, solo no se puede agregar más."],
@@ -158,7 +159,7 @@ export function resumenParaRobots() {
       <ul>${planes}</ul>
       <h2>Pagos seguros con Paddle.com</h2>
       <p>${esc(RESPALDO_PADDLE)}</p>
-      <p>Prueba gratis de 14 días del plan Iglesia para cada iglesia nueva, sin tarjeta; al terminar pasa sola al plan Gratis. Pagos procesados por Paddle.com. Reembolso completo dentro de los 14 días siguientes a cualquier pago.</p>
+      <p>Plan Gratis para siempre, sin tarjeta, con 2 días en vivo al mes y práctica sin límite. Pagos procesados por Paddle.com. Reembolso completo dentro de los 14 días siguientes a cualquier pago.</p>
       <h2>Preguntas frecuentes</h2>
       ${preguntas}
       <p><a href="/web/precios">Precios</a> · <a href="/web/terminos">Términos</a> · <a href="/web/privacidad">Privacidad</a> · <a href="/web/reembolsos">Reembolsos</a> · <a href="mailto:${esc(CORREO_SOPORTE)}">Correo</a> · <a href="https://wa.me/${WHATSAPP_SOPORTE}">WhatsApp</a> · ${REDES.map((r) => `<a href="${esc(r.url)}">${esc(r.nombre)}</a>`).join(" · ")}</p>

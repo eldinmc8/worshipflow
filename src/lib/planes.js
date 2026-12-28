@@ -7,10 +7,11 @@ import { cargarReto } from "./retoDiciembre.js";
 
 // Los planes y el cuadro comparativo viven en planesDatos.js (sin Supabase) para que la página web los use
 // también al publicar (vite.config.js arma con ellos el texto para Google).
-import { PLANES } from "./planesDatos.js";
-export { PLANES, COMPARATIVO } from "./planesDatos.js";
+import { PLANES, planesDe } from "./planesDatos.js";
+export { PLANES, PLANES_V1, COMPARATIVO, planesDe } from "./planesDatos.js";
 
-export const planPorId = (id) => PLANES.find((p) => p.id === id) || PLANES[0];
+// version: la de la iglesia (mi_plan().version). Las iglesias de antes del 2026-12-28 ven sus precios de siempre.
+export const planPorId = (id, version) => planesDe(version).find((p) => p.id === id) || PLANES[0];
 
 // ---- Plan de MI iglesia: un solo pedido compartido por toda la app ----
 let actual = null; // resultado de mi_plan(), o null mientras carga / si falla
@@ -93,13 +94,19 @@ export const FUNCIONES_PLAN = {
   // Finanzas (Eldin, 2026-12-16): por ahora solo prendido en su iglesia (finanzas_config.activo).
   finanzas: { plan: "crecimiento", nombre: "Finanzas de la iglesia (ofrendas, gastos, recibos y reportes)" },
 };
+// Planes nuevos (versión 2, iglesias creadas desde el 2026-12-28): lo que cambia de plan frente a la versión 1.
+// Las plantillas de eventos (Crecimiento) y los demás límites viven en la base (wf_limites_plan con versión).
+export const CAMBIOS_FUNCIONES_V2 = {
+  finanzas: { plan: "iglesia", nombre: FUNCIONES_PLAN.finanzas.nombre },
+};
+export const funcionesDe = (plan) => (Number(plan?.version) >= 2 ? { ...FUNCIONES_PLAN, ...CAMBIOS_FUNCIONES_V2 } : FUNCIONES_PLAN);
 // ¿El plan incluye esta función? Mientras no se sabe el plan, sí (no se traba un culto por la red).
 export function tiene(plan, funcion) {
   if (!plan?.plan) return true;
-  const req = FUNCIONES_PLAN[funcion]?.plan;
+  const req = funcionesDe(plan)[funcion]?.plan;
   return !req || (NIVEL[plan.plan] ?? 0) >= NIVEL[req];
 }
-export const nombrePlanRequerido = (funcion) => planPorId(FUNCIONES_PLAN[funcion]?.plan).nombre;
+export const nombrePlanRequerido = (funcion, plan) => planPorId(funcionesDe(plan)[funcion]?.plan, plan?.version).nombre;
 // Compatibilidad: letras animadas y fondos en movimiento.
 export const estilosAvanzados = (plan) => tiene(plan, "estilos_animados");
 // Plan Gratis: 3 letras animadas básicas de fábrica (Eldin, 2026-11-26; antes 5), sin crear ni usar las de la galería.
