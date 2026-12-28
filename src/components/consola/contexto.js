@@ -17,7 +17,10 @@ export const ROL = { admin: "Administrador", multimedia: "Multimedia", musico: "
 
 export const correoPara = (correo, asunto, texto) => `mailto:${correo}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto)}`;
 
+// Los avisos de la consola van de uno en uno: al marcar varios "Listo" seguidos no se amontonan.
+export const avisar = (texto, tipo, accion) => showToast(texto, tipo, accion, "consola");
+
 // Copia y avisa. Hay teléfonos que no dejan copiar si pasó un momento desde el toque: se dice en vez de callarlo.
 export async function copiar(texto, aviso, siNo = "No se pudo copiar. Tócalo otra vez.") {
-  try { await navigator.clipboard.writeText(texto); showToast(aviso); return true; } catch { showToast(siNo, "error"); return false; }
+  try { await navigator.clipboard.writeText(texto); avisar(aviso); return true; } catch { avisar(siNo, "error"); return false; }
 }

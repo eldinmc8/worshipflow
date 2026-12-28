@@ -163,7 +163,7 @@ export function Suscritas() {
       {filas.map((r) => (
         <button key={r.id} type="button" className="co-renglon" data-pieza={`ig-${r.id}`} onClick={() => abrir(r.id, filas.map((x) => x.id))}>
           <Escudo r={r} tam={42} /><span><b>{r.nombre}</b><small>{LINEA[e](r)}</small></span>
-          <em className="co-monto">{dinero(precioEn(r, (e === "meses" && finDelPeriodo(r)) || undefined))}<small>al {cadaCuanto(r)}</small></em>
+          {r.plan !== "gratis" && <em className="co-monto">{dinero(precioEn(r, (e === "meses" && finDelPeriodo(r)) || undefined))}<small>al {cadaCuanto(r)}</small></em>}
         </button>
       ))}
     </section>

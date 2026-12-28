@@ -21,7 +21,7 @@
 .co-titulo { animation: wf-titulo .42s var(--wf-curva) backwards; }
 .co-titulo h1 { margin-top: 22px; font-size: 34px; font-weight: 800; letter-spacing: -.038em; line-height: 1.06; text-wrap: balance; }
 .co-titulo p { margin-top: 7px; font-size: 16px; color: var(--wf-muted); }
-.co-cifras { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr) minmax(0, .92fr); gap: 9px; margin-top: 20px; }
+.co-cifras { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 1.16fr) minmax(min-content, .92fr); gap: 9px; margin-top: 20px; }
 .co-cifras button { display: flex; flex-direction: column; justify-content: flex-start; min-height: 90px; padding: 13px 12px 12px 14px; border: none; border-radius: 20px; background: color-mix(in srgb, var(--wf-brand-primary) 34%, rgba(255,255,255,.17)); color: inherit; text-align: left; }
 .co-cifras b { font-size: 24px; font-weight: 800; letter-spacing: -.035em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .co-cifras small { margin-top: 3px; font-size: 13.5px; line-height: 1.25; color: color-mix(in srgb, var(--wf-on-brand-primary) 86%, transparent); }
@@ -59,7 +59,7 @@
 [data-aspecto] .co-naranja { background: var(--wf-brand-accent); color: var(--wf-on-brand-accent); }
 [data-aspecto] .co-listo { border: 2px solid var(--wf-border); background: transparent; color: var(--wf-muted); }
 @media (hover: hover) { [data-aspecto] .co-listo:hover { border-color: #1F8A73; background: #1F8A73; color: #fff; } }
-.co-opinion-hoy p { margin: 7px 0 5px; font-size: 16px; line-height: 1.45; } .co-opinion-hoy small, .co-opinion small { font-size: 14px; color: var(--wf-muted); }
+.co-opinion-hoy p { margin: 7px 0 5px; font-size: 16px; line-height: 1.45; } .co-opinion-hoy small, .co-opinion small { display: block; font-size: 14px; line-height: 1.45; color: var(--wf-muted); }
 .co-estrellas { display: inline-flex; gap: 2px; color: #E8A21E; vertical-align: -2px; }
 .co-nada { padding: 34px 22px; text-align: center; } .co-nada b { display: block; margin-top: 10px; font-size: 18px; } .co-nada p { margin-top: 4px; color: var(--wf-muted); }
 
@@ -166,6 +166,9 @@
 .co-nav em { position: absolute; top: 2px; left: calc(50% + 6px); box-shadow: 0 0 0 2.5px var(--wf-brand-primary); display: flex; align-items: center; justify-content: center; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 11px; background: var(--wf-brand-accent); color: var(--wf-on-brand-accent); font-size: 13px; font-style: normal; font-weight: 800; }
 
 /* ---------- Teléfonos angostos ---------- */
+/* Muy angosto: un teléfono de 320 px, o uno mediano con la letra en "Grande" (el zoom no cambia las media queries). */
+.co-cabeza-cuerpo, .co-vivas { container-type: inline-size; } @container (max-width: 290px) { .co-cifras { gap: 5px; } .co-cifras button { padding: 12px 7px 11px 8px; } .co-cifras b { font-size: 21px; } .co-cifras small { font-size: 12.5px; letter-spacing: -.02em; } .co-vivas em { max-width: 4.4em; text-align: right; line-height: 1.25; } }
+@container (max-width: 262px) { .co-cifras { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 374px) { .co-cifras { gap: 7px; } .co-cifras button { padding: 12px 6px 11px 11px; } .co-cifras b { font-size: 22px; } .co-cifras small { font-size: 13px; letter-spacing: -.015em; } .co-rapidas { gap: 7px; } }
 
 /* ---------- Tableta y computadora ---------- */

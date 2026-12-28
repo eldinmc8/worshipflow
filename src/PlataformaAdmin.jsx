@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Church, CreditCard, LayoutGrid, ListChecks, RefreshCw, WifiOff } from "lucide-react";
 import "./components/consola/consola.css";
 import BurbujaNav from "./components/BurbujaNav.jsx";
-import { Consola, copiar, useMarco } from "./components/consola/contexto.js";
+import { Consola, avisar, copiar, useMarco } from "./components/consola/contexto.js";
 import { Ficha } from "./components/consola/ficha.jsx";
 import { HojaBorrar, HojaCodigo, HojaDias, HojaMensaje, HojaPago, HojaPersona, HojaPlan } from "./components/consola/hojas.jsx";
 import { Cobros, Hoy, Iglesias, Mas, Reparto, Suscritas } from "./components/consola/pantallas.jsx";
@@ -21,12 +21,13 @@ import { conMovimiento } from "./lib/movimiento.js";
 import { revisarOpinion } from "./lib/opiniones.js";
 import { ordenarPor } from "./lib/orden.js";
 import { validarPassword } from "./lib/passwordSegura.js";
-import { notifyError, showToast } from "./lib/toast.js";
+import { notifyError } from "./lib/toast.js";
 
 const PESTANAS = [["hoy", "Hoy", ListChecks], ["iglesias", "Iglesias", Church], ["suscripciones", "Suscripciones", CreditCard], ["mas", "Más", LayoutGrid]];
 const donde = (tab) => PESTANAS.findIndex((p) => p[0] === tab);
 const VIEJO = 10 * 60000; // si se dejó abierta más de esto, al volver se pone al día sola
 const alInicio = () => window.scrollTo(0, 0);
+const dineroCorto = (n) => (n >= 1000 ? `$${Math.round(n).toLocaleString("en-US")}` : dinero(n)); // sin centavos cuando ya no caben
 
 export default function PlataformaAdmin({ onExit }) {
   const marco = useMarco();
@@ -43,7 +44,7 @@ export default function PlataformaAdmin({ onExit }) {
   const ultima = useRef(0);
 
   /* ---------------- Cargar ---------------- */
-  const cargar = useCallback(async (avisar = false) => {
+  const cargar = useCallback(async (aMano = false) => {
     const mio = ++turno.current;
     setCargando(true);
     try {
@@ -51,11 +52,11 @@ export default function PlataformaAdmin({ onExit }) {
       if (mio !== turno.current) return;
       setDatos(d); setFalla(false);
       ultima.current = Date.now();
-      if (avisar) showToast("Datos al día.");
+      if (aMano) avisar("Datos al día.");
     } catch (e) {
       if (mio !== turno.current) return;
       setFalla(true);
-      if (avisar) notifyError("No se pudieron traer las iglesias", e); else console.error("Consola de iglesias", e);
+      if (aMano) notifyError("No se pudieron traer las iglesias", e); else console.error("Consola de iglesias", e);
     } finally { setCargando(false); }
   }, []);
   useEffect(() => {
@@ -97,7 +98,7 @@ export default function PlataformaAdmin({ onExit }) {
     const antes = Object.fromEntries(Object.keys(cambios).map((k) => [k, de[k] ?? null]));
     ponerIglesia(de.id, cambios);
     try { await guardar(de.id, cambios); } catch (e) { ponerIglesia(de.id, antes); notifyError("No se pudo guardar el cambio", e); return; }
-    showToast(texto, "info", { label: "Deshacer", onClick: async () => {
+    avisar(texto, "info", { label: "Deshacer", onClick: async () => {
       ponerIglesia(de.id, antes);
       try { await regresar(de.id, antes); } catch (e) { ponerIglesia(de.id, cambios); notifyError("No se pudo deshacer", e); }
     } });
@@ -108,7 +109,7 @@ export default function PlataformaAdmin({ onExit }) {
     const v = await promptDialog(`¿Cuántos pedidos al día puede hacerle «${de.nombre}» al asistente? Ahora son ${de.limite_asistente}.`, { titulo: "Tope del asistente", textoConfirmar: "Guardar", valorInicial: String(de.limite_asistente) });
     if (v == null || v.trim() === "") return;
     const n = Number(v);
-    if (!Number.isInteger(n) || n < 0 || n > 1000) { showToast("Escribe un número entre 0 y 1000.", "error"); return; }
+    if (!Number.isInteger(n) || n < 0 || n > 1000) { avisar("Escribe un número entre 0 y 1000.", "error"); return; }
     if (n !== de.limite_asistente) cambiar(de, { limite_asistente: n }, `${de.nombre} puede hacer ${plural(n, "pedido", "pedidos")} al día.`, { guardar: (id, c) => base.cambiarLimite(id, c.limite_asistente) });
   };
   const pausar = async (de) => {
@@ -118,7 +119,7 @@ export default function PlataformaAdmin({ onExit }) {
   };
   const cerrarEnVivo = async (de) => {
     if (!(await confirmDialog(`¿Cerrar lo que «${de.nombre}» tiene en vivo? Su pantalla se queda sin letra. Úsalo solo si ellos no pudieron terminarlo.`, { textoConfirmar: "Cerrar" }))) return;
-    try { await base.cerrarEnVivo(de.id); ponerIglesia(de.id, { en_vivo: null, en_vivo_ahora: false }); showToast(`${de.nombre} ya no está en vivo.`); } catch (e) { notifyError("No se pudo cerrar", e); }
+    try { await base.cerrarEnVivo(de.id); ponerIglesia(de.id, { en_vivo: null, en_vivo_ahora: false }); avisar(`${de.nombre} ya no está en vivo.`); } catch (e) { notifyError("No se pudo cerrar", e); }
   };
   // Devuelve true si se borró (la ventana se cierra sola al irse la iglesia).
   const borrar = async (de, confirmacion) => {
@@ -126,9 +127,9 @@ export default function PlataformaAdmin({ onExit }) {
       const res = await base.borrarIglesia(de.id, confirmacion);
       setHoja(null); setAbierta(null);
       ponerDatos((d) => ({ iglesias: d.iglesias.filter((x) => x.id !== de.id) }));
-      showToast(`Se borró «${res.nombre}»${res.usuarios ? ` junto con ${plural(res.usuarios, "cuenta", "cuentas")}` : ""}.`);
+      avisar(`Se borró «${res.nombre}»${res.usuarios ? ` junto con ${plural(res.usuarios, "cuenta", "cuentas")}` : ""}.`);
       return true;
-    } catch (e) { showToast(e.message, "error"); return false; }
+    } catch (e) { avisar(e.message, "error"); return false; }
   };
 
   /* ---------------- Personas ---------------- */
@@ -136,20 +137,20 @@ export default function PlataformaAdmin({ onExit }) {
     const password = await promptDialog(`Nueva contraseña para ${p.nombre} (mínimo 8 caracteres, con letras y números):`, { esPassword: true, textoConfirmar: "Guardar" });
     if (!password) return;
     const mal = validarPassword(password);
-    if (mal) { showToast(mal, "error"); return; }
-    try { await base.ponerPassword(p.id, password); showToast(`Contraseña de ${p.nombre} cambiada. Pásasela por un medio seguro.`); } catch (e) { showToast(e.message, "error"); }
+    if (mal) { avisar(mal, "error"); return; }
+    try { await base.ponerPassword(p.id, password); avisar(`Contraseña de ${p.nombre} cambiada. Pásasela por un medio seguro.`); } catch (e) { avisar(e.message, "error"); }
   };
   const corregirCorreo = async (de, p) => {
     const escrito = await promptDialog(`Correo nuevo para ${p.nombre}. Hoy es ${p.correo}. Desde que lo guardes, solo podrá entrar con el correo nuevo y su misma contraseña.`, { textoConfirmar: "Cambiar correo" });
     const correo = (escrito || "").trim().toLowerCase();
     if (!correo) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { showToast("Ese correo no parece válido.", "error"); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { avisar("Ese correo no parece válido.", "error"); return; }
     try {
       await base.corregirCorreo(p.id, correo);
       const con = (x) => (x?.id === p.id ? { ...x, correo } : x);
       ponerIglesia(de.id, { equipo: de.equipo.map(con), admin: con(de.admin) });
-      showToast(`El correo de ${p.nombre} ahora es ${correo}.`);
-    } catch (e) { showToast(e.message, "error"); }
+      avisar(`El correo de ${p.nombre} ahora es ${correo}.`);
+    } catch (e) { avisar(e.message, "error"); }
   };
 
   /* ---------------- Hoy, notas, opiniones e invitaciones ---------------- */
@@ -159,7 +160,7 @@ export default function PlataformaAdmin({ onExit }) {
       base.marcarListo(clave, en).catch((e) => notifyError("No se pudo guardar", e));
     };
     poner(Date.now());
-    showToast(`Listo con ${nombre}.`, "info", { label: "Deshacer", onClick: () => poner(null) });
+    avisar(`Listo con ${nombre}.`, "info", { label: "Deshacer", onClick: () => poner(null) });
   };
   const opinar = async (o, estado) => {
     const poner = async (nuevo, antes) => {
@@ -167,7 +168,7 @@ export default function PlataformaAdmin({ onExit }) {
       ver(nuevo);
       try { await revisarOpinion(o.id, nuevo); return true; } catch (e) { ver(antes); notifyError("No se pudo cambiar la opinión", e); return false; }
     };
-    if (await poner(estado, o.estado)) showToast(estado === "aprobada" ? "Ya sale en la página web." : "Escondida: no sale en la página web.", "info", { label: "Deshacer", onClick: () => poner(o.estado, estado) });
+    if (await poner(estado, o.estado)) avisar(estado === "aprobada" ? "Ya sale en la página web." : "Escondida: no sale en la página web.", "info", { label: "Deshacer", onClick: () => poner(o.estado, estado) });
   };
   const anotar = async (de, texto) => {
     try { const n = await base.guardarNota(de.id, texto); ponerDatos((d) => ({ notas: [n, ...(d.notas || [])] })); return true; } catch (e) { notifyError("No se pudo guardar la nota", e); return false; }
@@ -175,7 +176,7 @@ export default function PlataformaAdmin({ onExit }) {
   const quitarNota = async (n) => {
     try { await base.borrarNota(n.id); } catch (e) { notifyError("No se pudo borrar la nota", e); return; }
     ponerDatos((d) => ({ notas: d.notas.filter((x) => x.id !== n.id) }));
-    showToast("Nota borrada.", "info", { label: "Deshacer", onClick: async () => {
+    avisar("Nota borrada.", "info", { label: "Deshacer", onClick: async () => {
       try { const otra = await base.guardarNota(n.iglesia_id, n.texto, n.creada_en); ponerDatos((d) => ({ notas: [...d.notas, otra].sort((a, b) => new Date(b.creada_en) - new Date(a.creada_en)) })); } catch (e) { notifyError("No se pudo deshacer", e); }
     } });
   };
@@ -194,7 +195,7 @@ export default function PlataformaAdmin({ onExit }) {
       : `¿Borrar la invitación ${c.nota ? `de «${c.nota}»` : c.codigo}? Su enlace dejará de funcionar.`, { textoConfirmar: "Borrar", danger: true }))) return;
     try { await base.borrarCodigo(c.codigo); } catch (e) { notifyError("No se pudo borrar", e); return; }
     ponerDatos((d) => ({ codigos: d.codigos.filter((x) => x.codigo !== c.codigo) }));
-    alBorrar(); showToast("Invitación borrada.");
+    alBorrar(); avisar("Invitación borrada.");
   };
 
   /* ---------------- Lo que se ve ---------------- */
@@ -245,7 +246,7 @@ export default function PlataformaAdmin({ onExit }) {
                 {datos && (tab === "hoy" || pc) && (
                   <div className="co-cifras">
                     <button type="button" onClick={() => irA("iglesias", { filtro: "activas", busqueda: "" })}><b><Cuenta valor={cuentas.activas} /></b><small>{cuentas.activas === 1 ? "suscripción activa" : "suscripciones activas"}</small></button>
-                    <button type="button" onClick={() => irA("suscripciones")}><b><Cuenta valor={cuentas.mes} formato={dinero} /></b><small>entran al mes</small></button>
+                    <button type="button" onClick={() => irA("suscripciones")}><b><Cuenta valor={cuentas.mes} formato={dineroCorto} /></b><small>entran al mes</small></button>
                     <button type="button" onClick={() => irA("iglesias", { filtro: "prueba", busqueda: "" })}><b><Cuenta valor={cuentas.prueba} /></b><small>en prueba</small></button>
                   </div>
                 )}

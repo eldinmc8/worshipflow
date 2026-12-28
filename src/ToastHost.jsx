@@ -20,7 +20,7 @@ export default function ToastHost() {
   const nuevo = useAspectoNuevo();
 
   useEffect(() => subscribeToast((toast) => {
-    setToasts((ts) => [...ts, toast]);
+    setToasts((ts) => [...ts.filter((t) => !toast.clave || t.clave !== toast.clave), toast]);
     const duracion = toast.accion ? 7000 : toast.type === "offline" ? 7000 : 5000;
     setTimeout(() => setToasts((ts) => ts.filter((t) => t.id !== toast.id)), duracion);
   }), []);
