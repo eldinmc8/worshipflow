@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { enlacePago, leerPedidoPago, entornoPaddle, pagosConfigurados, precioPaddle, URL_PAGO } from "../lib/paddle.js";
+import { opcionesCheckout, enlacePago, leerPedidoPago, entornoPaddle, pagosConfigurados, precioPaddle, URL_PAGO } from "../lib/paddle.js";
 
 // Pago con Paddle (2026-11-13): el enlace de la app lleva a worshipflowapp.com/web/pagar con datos válidos.
 const IGLESIA = "3f2b6c1e-8d4a-4b9e-9f1a-2c3d4e5f6a7b";
@@ -9,8 +9,16 @@ describe("enlace de pago", () => {
     const url = enlacePago({ plan: "crecimiento", anual: true, iglesiaId: IGLESIA, correo: "pastor@iglesia.org" });
     expect(url.startsWith(`${URL_PAGO}?`)).toBe(true);
     expect(leerPedidoPago(new URL(url).search)).toEqual({
-      plan: "crecimiento", periodo: "anual", iglesia: IGLESIA, precio: precioPaddle("crecimiento", "anual"), correo: "pastor@iglesia.org", beneficio: false,
+      plan: "crecimiento", periodo: "anual", iglesia: IGLESIA, precio: precioPaddle("crecimiento", "anual"), correo: "pastor@iglesia.org", beneficio: false, codigo: "",
     });
+  });
+  it("pone solo el código de descuento del enlace, sin mezclarlo con un beneficio", () => {
+    const base = `?plan=iglesia&periodo=mensual&iglesia=${IGLESIA}`;
+    const pedido = leerPedidoPago(`${base}&codigo=mifamilia`);
+    expect(opcionesCheckout(pedido).discountCode).toBe("MIFAMILIA");
+    expect(opcionesCheckout(pedido, "fase_1")).not.toHaveProperty("discountCode");
+    expect(leerPedidoPago(`${base}&codigo=a%20b`).codigo).toBe("");
+    expect(opcionesCheckout(leerPedidoPago(base))).not.toHaveProperty("discountCode");
   });
   it("rechaza plan, periodo o iglesia inválidos, y descarta un correo mal escrito", () => {
     expect(leerPedidoPago(`?plan=gratis&periodo=mensual&iglesia=${IGLESIA}`)).toBeNull();

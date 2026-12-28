@@ -59,7 +59,10 @@ export function leerPedidoPago(search) {
   const precio = precioPaddle(plan, periodo);
   if (!precio || !/^[0-9a-f-]{36}$/i.test(iglesia)) return null;
   const correo = p.get("correo") || "";
-  return { plan, periodo, iglesia, precio, correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ? correo : "", beneficio: p.get("beneficio") === "1" };
+  // Código de descuento de una iglesia específica (2026-12-28): ?codigo=ABC. El código se crea en Paddle, limitado a su
+  // precio y número de usos; aquí solo se pone solo en el pago para que la iglesia no tenga que escribirlo.
+  const codigo = (p.get("codigo") || "").toUpperCase();
+  return { plan, periodo, iglesia, precio, correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ? correo : "", beneficio: p.get("beneficio") === "1", codigo: /^[A-Z0-9]{3,32}$/.test(codigo) ? codigo : "" };
 }
 
 // Beneficio de lanzamiento por grupo (2026-11-23): la página de pago (sin sesión) pregunta a la base si esa iglesia
@@ -92,7 +95,7 @@ export function opcionesCheckout(pedido, grupo = null) {
   const b = beneficioPorGrupo(grupo);
   return {
     items: [{ priceId: b ? b.precio : pedido.precio, quantity: 1 }],
-    ...(b ? { discountId: b.descuento } : {}),
+    ...(b ? { discountId: b.descuento } : pedido.codigo ? { discountCode: pedido.codigo } : {}),
     ...(pedido.correo ? { customer: { email: pedido.correo } } : {}),
     customData: b ? { iglesia_id: pedido.iglesia, beneficio: grupo } : { iglesia_id: pedido.iglesia },
     settings: { displayMode: "overlay", locale: "es", theme: "light", allowLogout: !pedido.correo },

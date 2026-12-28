@@ -868,7 +868,7 @@ function PagarConPaddle() {
           {prueba ? (
             <p>¡Listo! Empezó tu <strong>mes gratis del plan {plan.nombre}</strong>. En unos segundos tu iglesia ya lo tiene activo; si la app ya estaba abierta, ciérrala y vuelve a abrirla. Al terminar el mes se cobran ${plan.precio} al mes, salvo que canceles antes desde <strong>Tu plan → Administrar mi suscripción</strong>.</p>
           ) : (
-            <p>Recibimos tu pago del plan <strong>{plan.nombre}</strong> ({precio}). En unos segundos tu iglesia ya tiene el plan activo; si la app ya estaba abierta, ciérrala y vuelve a abrirla.</p>
+            <p>Recibimos tu pago del plan <strong>{plan.nombre}</strong> ({pedido.codigo ? "con tu descuento" : precio}). En unos segundos tu iglesia ya tiene el plan activo; si la app ya estaba abierta, ciérrala y vuelve a abrirla.</p>
           )}
           <p>Paddle te mandó el recibo por correo. Desde ese correo también puedes cancelar o pedir un reembolso.</p>
           <p><Boton href={URL_APP} mismaPestana>Volver a WorshipFlow</Boton></p>
@@ -876,6 +876,7 @@ function PagarConPaddle() {
       ) : (
         <>
           <p>Plan <strong>{plan.nombre}</strong> · {precio}. El pago lo procesa <strong>Paddle.com</strong>, nuestro revendedor oficial, de forma segura.</p>
+          {pedido.codigo && <p>Tu código de descuento <strong>{pedido.codigo}</strong> ya va puesto: el precio con descuento lo ves en la ventana de pago, antes de poner tu tarjeta.</p>}
           {prueba && <p>Hoy no se te cobra nada: pedimos tu tarjeta para que, al terminar el mes, la suscripción siga sin interrupciones. Si cancelas antes de que termine, no se te cobra.</p>}
           {error && <p style={{ color: "#C23B32" }}>{error}</p>}
           <p style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
