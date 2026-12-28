@@ -110,7 +110,7 @@ describe("registro abierto", () => {
     expect(crear.getAttribute("href")).toMatch(/[?&]crear-iglesia$/);
     expect(container.textContent).not.toMatch(/Pedir mi código/);
     expect(container.textContent).not.toMatch(/30 días gratis (del|el) plan Iglesia/);
-    expect(container.textContent).toMatch(/14 días gratis del plan Iglesia completo, sin tarjeta/);
+    expect(container.textContent).toMatch(/Empieza gratis, sin tarjeta: 2 días en vivo al mes/);
   });
 });
 
@@ -146,7 +146,7 @@ describe("cuenta regresiva del lanzamiento", () => {
   it("antes del lanzamiento los precios se ven completos pero sin botones de pago", () => {
     antes();
     const { container } = abrir("/web/precios");
-    expect(container.textContent).toMatch(/\$29\.99/);
+    expect(container.textContent).toMatch(/\$39\.99/);
     expect(screen.queryAllByText("Elegir plan").length).toBe(0);
     expect([...container.querySelectorAll("a")].some((a) => /planes=1|crear-iglesia/.test(a.getAttribute("href") || ""))).toBe(false);
   });

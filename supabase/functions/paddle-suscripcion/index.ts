@@ -1,5 +1,5 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { PRECIOS_PRUEBA, PRECIO_PRUEBA_REAL, precios } from "../paddle-webhook/logica.ts";
+import { PRECIOS_PRUEBA, PRECIOS_REALES_V2, PRECIO_PRUEBA_REAL, precios } from "../paddle-webhook/logica.ts";
 
 // Suscripción de Paddle desde la app (pedido de Eldin, 2026-11-13), para que una iglesia que ya paga con
 // tarjeta no tenga que escribir por WhatsApp:
@@ -19,10 +19,14 @@ function json(payload: unknown, status = 200) {
 }
 
 // Precio de Paddle para un plan y periodo (los de prueba más los reales que vengan en PADDLE_PRECIOS).
-function precioDe(plan: string, periodo: string): string | null {
+// Iglesias con los planes nuevos (planes_version 2, 2026-12-28): Crecimiento e Iglesia con los precios nuevos.
+function precioDe(plan: string, periodo: string, version = 1): string | null {
   const mapa = precios(Deno.env.get("PADDLE_PRECIOS"));
   const real = (Deno.env.get("PADDLE_API_KEY") ?? "").startsWith("pdl_live_");
-  const candidatos = Object.entries(mapa).filter(([id, p]) => p.plan === plan && p.periodo === periodo && id !== PRECIO_PRUEBA_REAL && (real ? !(id in PRECIOS_PRUEBA) : id in PRECIOS_PRUEBA));
+  if (real && version >= 2 && plan !== "ministerio") {
+    return Object.entries(PRECIOS_REALES_V2).find(([, p]) => p.plan === plan && p.periodo === periodo)?.[0] ?? null;
+  }
+  const candidatos = Object.entries(mapa).filter(([id, p]) => p.plan === plan && p.periodo === periodo && id !== PRECIO_PRUEBA_REAL && !(id in PRECIOS_REALES_V2) && (real ? !(id in PRECIOS_PRUEBA) : id in PRECIOS_PRUEBA));
   return candidatos[0]?.[0] ?? null;
 }
 
@@ -55,7 +59,7 @@ Deno.serve(async (req: Request) => {
   const { data: yo } = await admin.from("usuarios").select("rol, iglesia_id").eq("id", user.id).maybeSingle();
   if (!yo?.iglesia_id || yo.rol !== "admin") return json({ error: "Solo un administrador de la iglesia puede manejar el plan." }, 403);
   const { data: ig } = await admin.from("iglesias")
-    .select("paddle_suscripcion_id, cliente_pago_id, pago_estado, plan_vence").eq("id", yo.iglesia_id).maybeSingle();
+    .select("*").eq("id", yo.iglesia_id).maybeSingle();
   const viva = ig?.paddle_suscripcion_id && ["active", "trialing", "past_due", "cancela_al_final"].includes(ig.pago_estado ?? "")
     && (!ig.plan_vence || new Date(ig.plan_vence) >= new Date());
   let cuerpo: { accion?: string; plan?: string; periodo?: string } = {};
@@ -71,7 +75,7 @@ Deno.serve(async (req: Request) => {
       return json({ url: s?.urls?.general?.overview });
     }
 
-    const precio = precioDe(cuerpo.plan ?? "", cuerpo.periodo ?? "");
+    const precio = precioDe(cuerpo.plan ?? "", cuerpo.periodo ?? "", Number(ig?.planes_version ?? 1));
     if (!precio) return json({ error: "Plan o periodo no válido." }, 400);
     const cambio = { items: [{ price_id: precio, quantity: 1 }], proration_billing_mode: "prorated_immediately" };
 

@@ -4,6 +4,8 @@ import { levantarBaseDePrueba, actuarComo } from "./pgliteHarness.js";
 // Prueba la migración 20261115000000_planes_suscripcion.sql: Gratis (5 miembros, 20 canciones desde 2026-11-13,
 // 1 ministerio, sin plantillas, asistente 5/día), Ministerio (20 miembros, 3 ministerios, 30/día),
 // Iglesia (ilimitado, 100/día), prueba de 14 días para iglesias nuevas, y plan vencido = Gratis.
+// Desde el 2026-12-28 esto es la versión 1 de los planes: la tienen las iglesias creadas antes (planes_version = 1),
+// por eso IG se crea aquí como una de esas. La versión 2 (iglesias nuevas) se prueba en planes2027.test.js.
 const IG = "11111111-1111-1111-1111-1111111111e1";
 const IG_VIEJA = "11111111-1111-1111-1111-1111111111e2";
 const ADMIN = "a5000000-0000-0000-0000-000000000001";
@@ -26,11 +28,12 @@ const ponerPlan = async (plan, vence = null) => {
 };
 
 beforeAll(async () => {
-  db = await levantarBaseDePrueba();
+  db = await levantarBaseDePrueba({ planesDeHoy: true });
   // IG_VIEJA simula una iglesia que ya existía antes de los planes (fundadora, sin vencimiento).
   await db.exec(`
-    insert into public.iglesias (id, nombre, slug) values ('${IG}', 'Nueva', 'planes-nueva');
-    insert into public.iglesias (id, nombre, slug, plan, plan_vence, en_prueba) values ('${IG_VIEJA}', 'Vieja', 'planes-vieja', 'iglesia', null, false);
+    insert into public.iglesias (id, nombre, slug, plan, plan_vence, en_prueba, prueba_usada, planes_version)
+      values ('${IG}', 'Nueva', 'planes-nueva', 'iglesia', now() + interval '14 days', true, false, 1);
+    insert into public.iglesias (id, nombre, slug, plan, plan_vence, en_prueba, planes_version) values ('${IG_VIEJA}', 'Vieja', 'planes-vieja', 'iglesia', null, false, 1);
     insert into auth.users (id, email) values ('${ADMIN}', 'admin@x.com'), ('${ELDIN}', 'eldin@x.com');
     insert into public.usuarios (id, email, nombre, rol, iglesia_id) values
       ('${ADMIN}', 'admin@x.com', 'Admin', 'admin', '${IG}'), ('${ELDIN}', 'eldin@x.com', 'Eldin', 'admin', '${IG_VIEJA}');
@@ -146,7 +149,7 @@ describe("planes de suscripción", () => {
     expect(vieja).toMatchObject({ plan: "iglesia", plan_vence: null });
   });
 
-  it("un código entregado antes de los planes da plan fundador; uno nuevo da la prueba", async () => {
+  it("un código entregado antes de los planes da plan fundador; uno nuevo ya no da prueba (2026-12-28)", async () => {
     await comoServidor();
     // El código viejo se simula marcándolo como lo hace la migración.
     await sql("insert into public.codigos_invitacion (codigo, plan_fundadora) values ('viejo0000001', true), ('nuevo0000001', false)");
@@ -154,8 +157,7 @@ describe("planes de suscripción", () => {
     await sql("update public.codigos_invitacion set usado_at = now(), iglesia_id = '11111111-1111-1111-1111-1111111111e3' where codigo = 'viejo0000001'");
     await sql("update public.codigos_invitacion set usado_at = now(), iglesia_id = '11111111-1111-1111-1111-1111111111e4' where codigo = 'nuevo0000001'");
     const r = (await sql("select slug, plan, plan_vence, en_prueba from public.iglesias where slug in ('cod-viejo', 'cod-nuevo') order by slug")).rows;
-    expect(r[0]).toMatchObject({ slug: "cod-nuevo", plan: "iglesia", en_prueba: true });
-    expect(r[0].plan_vence).not.toBeNull();
+    expect(r[0]).toMatchObject({ slug: "cod-nuevo", plan: "gratis", en_prueba: false, plan_vence: null });
     expect(r[1]).toMatchObject({ slug: "cod-viejo", plan: "iglesia", plan_vence: null, en_prueba: false });
   });
 

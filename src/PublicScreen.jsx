@@ -9,6 +9,7 @@ import EnlaceVencido from "./components/EnlaceVencido.jsx";
 import { soportaPantallaCompleta, estaEnPantallaCompleta, pedirPantallaCompleta, salirDePantallaCompleta, alCambiarPantallaCompleta, esFuenteDeTransmision } from "./lib/pantallaCompleta.js";
 import AvisoIphone from "./components/AvisoIphone.jsx";
 import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
+import MarcaPractica from "./components/MarcaPractica.jsx";
 
 const CURSOR_IDLE_MS = 3000;
 // El aviso de "Toca la pantalla para ponerla completa" se quita solo a los pocos segundos (2026-11-15): si
@@ -150,6 +151,7 @@ export default function PublicScreen() {
           style={{ position: "fixed", top: 10, right: 10, width: 30, height: 30, borderRadius: "50%", background: "rgba(255,255,255,0.12)", border: "none", color: "rgba(255,255,255,0.55)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 1000 }}
         ><X size={15} /></button>
       )}
+      {!vencido && fila?.practica && <MarcaPractica />}
       <AvisoIphone />
       {/* Aviso de pantalla completa (2026-11-15): antes era un cuadro oscuro que TAPABA toda la
           proyección hasta que alguien diera clic. En OBS (fuente "Navegador") nadie puede dar clic y la

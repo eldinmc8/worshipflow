@@ -26,13 +26,21 @@ export const PRECIOS_REALES: Record<string, { plan: string; periodo: string }> =
   pri_01m7p57kacjcsmn0db54164mr6: { plan: "iglesia", periodo: "mensual" },
   pri_01m7p58m4pvxf9cvxd5kgabzs7: { plan: "iglesia", periodo: "anual" },
 };
+// Planes nuevos (versión 2, iglesias creadas desde el 2026-12-28): Crecimiento $24.99 / $249 e Iglesia $39.99 / $399.
+// Ministerio usa el mismo precio de siempre. Los mismos ids van en src/lib/paddle.js (PRECIOS_LIVE_V2).
+export const PRECIOS_REALES_V2: Record<string, { plan: string; periodo: string }> = {
+  // "pri_...": { plan: "crecimiento", periodo: "mensual" },
+  // "pri_...": { plan: "crecimiento", periodo: "anual" },
+  // "pri_...": { plan: "iglesia", periodo: "mensual" },
+  // "pri_...": { plan: "iglesia", periodo: "anual" },
+};
 // Iglesia mensual con 1 mes gratis (trial). Cuenta como Iglesia mensual, pero nunca se usa para cambiar de plan.
 export const PRECIO_PRUEBA_REAL = "pri_01m7pbervbwqyafheyppmyn6pk";
 const PLANES_VALIDOS = new Set(["ministerio", "crecimiento", "iglesia"]);
 
 // Los precios de los beneficios por grupo (beneficio.ts) también son plan Iglesia; su periodo sale del ciclo de cobro.
 export function precios(extra?: string | null): Record<string, { plan: string; periodo: string | null }> {
-  const base = { ...PRECIOS_PRUEBA, ...PRECIOS_REALES, ...PRECIOS_BENEFICIO, [PRECIO_PRUEBA_REAL]: { plan: "iglesia", periodo: "mensual" } };
+  const base = { ...PRECIOS_PRUEBA, ...PRECIOS_REALES, ...PRECIOS_REALES_V2, ...PRECIOS_BENEFICIO, [PRECIO_PRUEBA_REAL]: { plan: "iglesia", periodo: "mensual" } };
   try {
     return { ...base, ...JSON.parse(extra || "{}") };
   } catch {

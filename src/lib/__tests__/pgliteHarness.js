@@ -33,7 +33,10 @@ function limpiarSql(sql) {
 // contra una copia a mano que podría quedar desactualizada en silencio. Stub mínimo de lo que Supabase
 // provee y las migraciones dan por hecho: esquema auth con una tabla users y auth.uid()/auth.role()
 // leyendo variables de sesión, los roles anon/authenticated, y la publicación supabase_realtime vacía.
-export async function levantarBaseDePrueba() {
+// planesDeHoy = false (lo normal): las iglesias que crean las pruebas nacen como antes del 2026-12-28 (plan Iglesia en
+// prueba, planes versión 1, sin límites que estorben), porque esas pruebas revisan permisos y no planes. Las pruebas
+// de los planes nuevos (iglesias nuevas sin prueba, versión 2) piden { planesDeHoy: true }.
+export async function levantarBaseDePrueba({ planesDeHoy = false } = {}) {
   const db = new PGlite();
 
   await db.exec(`
@@ -71,6 +74,15 @@ export async function levantarBaseDePrueba() {
     grant select, insert, update, delete on all tables in schema public to anon, authenticated;
     grant usage, select on all sequences in schema public to anon, authenticated;
   `);
+  if (!planesDeHoy) {
+    await db.exec(`
+      alter table public.iglesias alter column plan set default 'iglesia';
+      alter table public.iglesias alter column plan_vence set default (now() + interval '14 days');
+      alter table public.iglesias alter column en_prueba set default true;
+      alter table public.iglesias alter column prueba_usada set default false;
+      alter table public.iglesias alter column planes_version set default 1;
+    `);
+  }
   return db;
 }
 

@@ -12,7 +12,7 @@ import { Analytics } from "@vercel/analytics/react";
 import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
 import CarruselPortada from "./CarruselPortada.jsx";
 import ComentariosUsuarios from "./components/ComentariosUsuarios.jsx";
-import { PLANES, COMPARATIVO } from "./lib/planesDatos.js";
+import { PLANES, COMPARATIVO, planesDe } from "./lib/planesDatos.js";
 import { PREGUNTAS, REDES, CONFIANZA, RESPALDO_PADDLE, DOMINIO, RUTAS_SITIO, TITULO_SITIO, DESCRIPCION_SITIO, DESCRIPCIONES_RUTA } from "./lib/sitioWebDatos.js";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "./lib/soporte.js";
 import { direccionApp } from "./lib/portada.js";
@@ -155,7 +155,7 @@ function BarraAviso() {
   const { lanzado, dias, horas, minutos } = useEstadoLanzamiento();
   return (
     <div style={{ background: OSCURO, color: "#fff", padding: "10px 16px", textAlign: "center", fontSize: 12.5, fontWeight: 500, lineHeight: 1.5 }}>
-      {!lanzado ? <>Lanzamiento oficial en {dias} {dias === 1 ? "día" : "días"}, {horas} h y {minutos} min.{" "}</> : <>Cada iglesia nueva tiene 14 días gratis del plan Iglesia completo, sin tarjeta.{" "}</>}
+      {!lanzado ? <>Lanzamiento oficial en {dias} {dias === 1 ? "día" : "días"}, {horas} h y {minutos} min.{" "}</> : <>Empieza gratis, sin tarjeta: 2 días en vivo al mes y práctica sin límite.{" "}</>}
       <Enlace ruta="/web/precios" style={{ color: NARANJA, fontWeight: 700 }}>Ver planes →</Enlace>
     </div>
   );
@@ -398,7 +398,7 @@ function Inicio() {
           <PreguntasFrecuentes />
         </section>
 
-        <LlamadoFinal titulo="Empieza gratis." texto="Crea tu iglesia en minutos y usa 14 días el plan Iglesia completo, sin tarjeta." />
+        <LlamadoFinal titulo="Empieza gratis." texto="Crea tu iglesia en minutos, sin tarjeta. El plan Gratis es para siempre." />
       </main>
       <Pie />
     </>
@@ -573,13 +573,13 @@ function Precios() {
         <section style={{ ...contenedor, paddingBottom: 16 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 16, alignItems: "stretch" }}>
             {PLANES.map((p) => {
-              const destacado = p.id === "ministerio";
+              const destacado = !!p.destacado; // Crecimiento, "Más popular" (Eldin, 2026-12-28)
               const gratis = p.precio === 0;
               return (
                 <div key={p.id} style={{ border: destacado ? `2px solid ${NARANJA}` : `1px solid ${LINEA}`, borderRadius: 16, padding: destacado ? 25 : 26, display: "flex", flexDirection: "column", gap: 10, background: "#fff" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 24 }}>
                     <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em", color: TINTA }}>{p.nombre}</span>
-                    {destacado && <span style={{ fontSize: 11, fontWeight: 700, color: SOBRE_NARANJA, background: NARANJA, borderRadius: 6, padding: "3px 8px" }}>Recomendado</span>}
+                    {destacado && <span style={{ fontSize: 11, fontWeight: 700, color: SOBRE_NARANJA, background: NARANJA, borderRadius: 6, padding: "3px 8px" }}>{p.destacado}</span>}
                   </div>
                   <span style={{ fontSize: 14, color: SUAVE, lineHeight: 1.45, minHeight: 40 }}>{p.resumen}</span>
                   <div style={{ display: "flex", alignItems: "baseline", gap: 6, paddingTop: 6 }}>
@@ -626,7 +626,7 @@ function Precios() {
           <PreguntasFrecuentes />
         </section>
 
-        <LlamadoFinal gris titulo="Prueba el plan Iglesia 14 días." texto="Sin tarjeta. Al terminar pasas solo al plan Gratis, sin perder nada." />
+        <LlamadoFinal gris titulo="Empieza con el plan Gratis." texto="Sin tarjeta. Transmite 2 días al mes, practica sin límite y sube de plan cuando tu equipo esté listo." />
       </main>
       <Pie />
     </>
@@ -646,7 +646,7 @@ function Comparativo() {
           <tr>
             <th scope="col" style={{ ...primera, fontWeight: 600, fontSize: 12, color: SUAVE, textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: `1px solid ${LINEA}` }}>Función</th>
             {PLANES.map((p) => (
-              <th key={p.id} scope="col" style={{ ...celda, borderBottom: `1px solid ${LINEA}`, background: p.id === "ministerio" ? "#FAFBFD" : undefined, boxShadow: p.id === "ministerio" ? `inset 0 2px 0 ${NARANJA}` : undefined }}>
+              <th key={p.id} scope="col" style={{ ...celda, borderBottom: `1px solid ${LINEA}`, background: p.destacado ? "#FAFBFD" : undefined, boxShadow: p.destacado ? `inset 0 2px 0 ${NARANJA}` : undefined }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: TINTA }}>{p.nombre}</div>
                 <div style={{ fontSize: 13, fontWeight: 500, color: SUAVE, marginTop: 2 }}>{p.precio === 0 ? "$0" : `${precioTexto(p.precio)}/mes`}</div>
               </th>
@@ -663,7 +663,7 @@ function Comparativo() {
             ...filas.map(([nombre, ...vals]) => (
               <tr key={nombre}>
                 <td style={primera}>{nombre}</td>
-                {vals.map((v, i) => <td key={i} style={{ ...celda, background: PLANES[i].id === "ministerio" ? "#FAFBFD" : undefined }}>{valor(v)}</td>)}
+                {vals.map((v, i) => <td key={i} style={{ ...celda, background: PLANES[i].destacado ? "#FAFBFD" : undefined }}>{valor(v)}</td>)}
               </tr>
             )),
           ])}
@@ -698,8 +698,8 @@ function Terminos() {
       <H>Planes y pagos</H>
       <p>Nuestro proceso de compra lo realiza nuestro revendedor en línea, <strong>Paddle.com</strong>. Paddle.com es el comerciante registrado (Merchant of Record) de todos nuestros pedidos: cobra los pagos, emite los recibos, calcula y entrega los impuestos que correspondan, y atiende las consultas sobre cobros y las devoluciones. Al comprar un plan también aceptas los <a href="https://www.paddle.com/legal/checkout-buyer-terms" target="_blank" rel="noopener" style={{ color: TINTA, textDecoration: "underline" }}>términos para compradores de Paddle</a>.</p>
       <p>WorshipFlow ofrece un plan Gratis y planes de pago (Ministerio, Crecimiento e Iglesia) con los límites y precios publicados en la página de <Enlace ruta="/web/precios" style={{ color: TINTA, textDecoration: "underline" }}>precios</Enlace>. Los planes de pago son suscripciones que se cobran por adelantado y se renuevan solas, de forma mensual o anual, en dólares estadounidenses, hasta que las canceles. Si un plan de pago vence o no se renueva, la iglesia pasa al plan Gratis: no se borra ningún dato, pero no se puede agregar más de lo que permite ese plan. Podemos cambiar los precios avisando con al menos 30 días de anticipación; el cambio aplica a partir de la siguiente renovación.</p>
-      <H>Prueba gratis</H>
-      <p>Cada iglesia nueva empieza con 14 días del plan Iglesia sin costo y sin registrar una tarjeta. Al terminar la prueba, la iglesia pasa sola al plan Gratis: no se cobra nada ni se borra ningún dato. Para seguir con un plan de pago hay que elegirlo y pagarlo.</p>
+      <H>Plan Gratis</H>
+      <p>Cada iglesia nueva empieza en el plan Gratis, sin costo y sin registrar una tarjeta. El plan Gratis incluye 2 días en vivo al mes (un día cuenta cuando la iglesia transmite a una pantalla 15 minutos o más) y un modo práctica sin límite, que muestra la marca "Modo práctica" en la pantalla. Las iglesias que recibieron una prueba gratis antes del 28 de diciembre de 2026 la conservan hasta su fecha; al terminar pasan solas al plan Gratis, sin cobro y sin perder datos. Para usar un plan de pago hay que elegirlo y pagarlo.</p>
       <H>Cancelación y reembolsos</H>
       <p>Puedes cancelar cuando quieras desde la app, desde el enlace del recibo de Paddle o escribiéndonos; el plan sigue activo hasta el final del periodo pagado y no se te vuelve a cobrar. Puedes pedir el reembolso completo de cualquier pago dentro de los 14 días siguientes, como explica nuestra <Enlace ruta="/web/reembolsos" style={{ color: TINTA, textDecoration: "underline" }}>política de reembolsos</Enlace>.</p>
       <H>Uso aceptable</H>
@@ -775,7 +775,7 @@ function PagarConPaddle() {
   const [error, setError] = useState("");
   // Beneficio de lanzamiento (2026-11-23): undefined = todavía preguntando; null = sin beneficio; o el grupo.
   const [grupo, setGrupo] = useState(undefined);
-  const plan = pedido ? PLANES.find((p) => p.id === pedido.plan) : null;
+  const plan = pedido ? planesDe(pedido.version).find((p) => p.id === pedido.plan) : null;
   const beneficio = beneficioPorGrupo(grupo);
 
   const abrir = (g = grupo) => {

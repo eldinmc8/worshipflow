@@ -113,7 +113,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
             <CampoWhatsapp pais={paisTel} onPais={setPaisManual} numero={telefono} onNumero={setTelefono} estiloCampo={inputStyle} estiloLabel={labelStyle} />
             <CodigoDelEnlace codigo={codigo} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigo(""); setError(""); }} />
             {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas con 14 días gratis del plan Iglesia completo, sin tarjeta. Después pasas solo al plan Gratis.</div>
+            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas en el plan Gratis, sin tarjeta: 2 días en vivo al mes y práctica sin límite. Subes de plan cuando quieras.</div>
             <button type="submit" disabled={cargando} style={{ ...primaryBtn, opacity: cargando ? 0.6 : 1 }}>{cargando ? "Creando…" : "Crear mi iglesia"}</button>
             <button type="button" onClick={() => (abrirCrear ? salir() : setModo("elegir"))} style={enlaceBtn}>{abrirCrear ? "Cancelar" : "Volver"}</button>
           </form>

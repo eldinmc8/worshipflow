@@ -7,12 +7,12 @@
 import { useEffect, useState } from "react";
 import { Crown, Check } from "lucide-react";
 import { ModalShell } from "../pantallas/compartido.jsx";
-import { PLANES, planPorId, usePlan, recargarPlan, diasRestantes, onAbrirPlanes } from "../lib/planes.js";
+import { planesDe, planPorId, usePlan, recargarPlan, diasRestantes, onAbrirPlanes } from "../lib/planes.js";
 import { WHATSAPP_SOPORTE } from "../lib/soporte.js";
 import { supabase, callUsersFunction } from "../lib/supabaseClient.js";
 import { confirmDialog } from "../lib/confirm.js";
 import { showToast } from "../lib/toast.js";
-import { pagosConfigurados, PAGOS_SOLO_SUPER_ADMIN, enlacePago } from "../lib/paddle.js";
+import { pagosConfigurados, PAGOS_SOLO_SUPER_ADMIN, enlacePago, pagoConTarjetaListo } from "../lib/paddle.js";
 import { TarjetaBeneficio } from "./BeneficioPlan.jsx";
 
 function Medidor({ label, usados, limite }) {
@@ -91,7 +91,9 @@ export function PlanesModal({ onClose, teamName }) {
       setOcupado(false);
     }
   };
-  const actual = planPorId(plan?.plan);
+  const actual = planPorId(plan?.plan, plan?.version);
+  // Iglesias creadas desde el 2026-12-28 ven los planes nuevos; las de antes, sus planes y precios de siempre.
+  const planes = planesDe(plan?.version);
   const dias = diasRestantes(plan?.vence);
   const enPrueba = !!plan?.en_prueba;
 
@@ -125,14 +127,15 @@ export function PlanesModal({ onClose, teamName }) {
               {!enPrueba && plan.vence && !plan.vencido && <span style={{ fontSize: 11, color: "var(--wf-muted)" }}>Hasta {new Date(plan.vence).toLocaleDateString()}</span>}
             </div>
             {plan.prueba_terminada && (
-              <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>Terminó tu prueba de 14 días del plan Iglesia. Estás en Gratis y todo sigue guardado; elige un plan para volver a usarlo todo.</div>
+              <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>Terminó tu prueba gratis del plan Iglesia. Estás en Gratis y todo sigue guardado; elige un plan para volver a usarlo todo.</div>
             )}
             {plan.vencido && !pagoAtrasado && !plan.prueba_terminada && plan.plan_contratado !== "gratis" && (
               <div style={{ fontSize: 12, color: "#C23B32", marginBottom: 10 }}>Tu plan {planPorId(plan.plan_contratado).nombre} venció. Tus datos siguen guardados; renueva para volver a usar todo.</div>
             )}
             <Medidor label="Miembros" usados={plan.uso?.miembros ?? 0} limite={plan.limites?.miembros} />
             <Medidor label="Canciones" usados={plan.uso?.canciones ?? 0} limite={plan.limites?.canciones} />
-            <Medidor label="Ministerios" usados={plan.uso?.ministerios ?? 0} limite={plan.limites?.ministerios} />
+            <Medidor label={Number(plan.version) >= 2 ? "Grupos" : "Ministerios"} usados={plan.uso?.ministerios ?? 0} limite={plan.limites?.ministerios} />
+            {plan.dias_en_vivo?.limite != null && <Medidor label="Días en vivo este mes" usados={plan.dias_en_vivo.usados ?? 0} limite={plan.dias_en_vivo.limite} />}
           </div>
         )}
 
@@ -144,13 +147,17 @@ export function PlanesModal({ onClose, teamName }) {
           ))}
         </div>
 
-        {PLANES.map((p) => {
+        {planes.map((p) => {
           // Con suscripción, el mismo plan en otro periodo (mensual ↔ anual) también se puede cambiar.
           const esActual = p.id === actual.id && !enPrueba && (!conSuscripcion || plan?.periodo === periodoSel);
+          const conTarjeta = puedePagar && pagoConTarjetaListo(p.id, plan?.version);
           return (
             <div key={p.id} style={{ background: "var(--wf-card)", boxShadow: esActual ? `0 0 0 2px ${p.color}` : "0 3px 14px rgba(22,50,79,0.09)", borderRadius: 16, padding: 14, marginBottom: 10 }}>
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-                <span style={{ fontSize: 15, fontWeight: 700, color: p.color }}>{p.nombre}</span>
+                <span style={{ fontSize: 15, fontWeight: 700, color: p.color }}>
+                  {p.nombre}
+                  {p.destacado && <span style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 700, background: p.color, color: "#fff", borderRadius: 10, padding: "2px 8px", verticalAlign: "middle" }}>{p.destacado}</span>}
+                </span>
                 <span style={{ fontSize: 18, fontWeight: 700 }}>
                   {p.precio === 0 ? "$0" : anual ? `$${p.precioAnual}` : `$${p.precio}`}
                   <span style={{ fontSize: 11, fontWeight: 500, color: "var(--wf-muted)" }}>{p.precio === 0 ? "" : anual ? " /año" : " /mes"}</span>
@@ -170,13 +177,13 @@ export function PlanesModal({ onClose, teamName }) {
                 </button>
               ) : p.precio > 0 ? (
                 <>
-                  {puedePagar && (
-                    <a href={enlacePago({ plan: p.id, anual, iglesiaId: plan.iglesia_id, correo })} style={{ display: "block", textAlign: "center", textDecoration: "none", marginTop: 10, width: "100%", boxSizing: "border-box", borderRadius: 12, padding: "9px 10px", fontSize: 13, fontWeight: 700, background: p.color, color: "#fff" }}>
+                  {conTarjeta && (
+                    <a href={enlacePago({ plan: p.id, anual, iglesiaId: plan.iglesia_id, correo, version: plan.version })} style={{ display: "block", textAlign: "center", textDecoration: "none", marginTop: 10, width: "100%", boxSizing: "border-box", borderRadius: 12, padding: "9px 10px", fontSize: 13, fontWeight: 700, background: p.color, color: "#fff" }}>
                       Pagar con tarjeta
                     </a>
                   )}
-                  <button onClick={() => pedir(p)} style={{ marginTop: puedePagar ? 6 : 10, width: "100%", border: "none", borderRadius: 12, padding: "9px 10px", fontSize: 13, fontWeight: 700, cursor: "pointer", background: puedePagar ? "transparent" : p.color, color: puedePagar ? p.color : "#fff" }}>
-                    {puedePagar ? "Prefiero pagar por transferencia" : "Quiero este plan"}
+                  <button onClick={() => pedir(p)} style={{ marginTop: conTarjeta ? 6 : 10, width: "100%", border: "none", borderRadius: 12, padding: "9px 10px", fontSize: 13, fontWeight: 700, cursor: "pointer", background: conTarjeta ? "transparent" : p.color, color: conTarjeta ? p.color : "#fff" }}>
+                    {conTarjeta ? "Prefiero pagar por transferencia" : "Quiero este plan"}
                   </button>
                 </>
               ) : null}

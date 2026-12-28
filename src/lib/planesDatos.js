@@ -1,6 +1,32 @@
 // Planes y cuadro comparativo, sin dependencias (ni Supabase ni React): los usan la app, la página web y
 // vite.config.js (datos para Google al publicar). Los límites reales están en la base; ver planes.js.
+// Planes para iglesias NUEVAS (Eldin, 2026-12-28: planes_version 2, sin prueba gratis). Las iglesias que ya existían
+// siguen con PLANES_V1 (sus límites y precios de siempre, ver planesDe). La página web muestra solo estos.
 export const PLANES = [
+  {
+    id: "gratis", nombre: "Gratis", precio: 0, precioAnual: 0, color: "#5661B3",
+    resumen: "Para conocer WorshipFlow y probarlo en tu iglesia",
+    incluye: ["Hasta 3 miembros", "1 grupo", "Hasta 20 canciones", "2 días en vivo al mes", "Modo práctica sin límite para ensayar (con marca de agua)", "Asistente: 5 preguntas al día", "Eventos, setlist, roles, confirmaciones y recordatorios", "Biblia en 5 versiones", "Buscar e importar canciones, también desde PDF u otros programas", "Proyección en vivo y TV, con control desde el celular", "Acordes y cambio de tono", "6 diseños básicos, 3 letras animadas, temas y tipos de letra", "Te ayudamos a cargar tus primeras canciones", "Soporte por correo"],
+  },
+  {
+    id: "ministerio", nombre: "Ministerio", precio: 9.99, precioAnual: 99, color: "#1F8A73",
+    resumen: "Para una iglesia pequeña con su equipo de alabanza y multimedia",
+    incluye: ["Todo lo del plan Gratis", "Hasta 10 miembros", "2 grupos", "Canciones y días en vivo sin límite", "Asistente: 30 preguntas al día", "Pantalla de escenario y letras para OBS", "Modo Músico, material de la canción y repertorios para ensayar", "Botones de un toque, música y diapositivas con audio", "Usar sin conexión", "Todos los diseños, letras animadas y fondos en movimiento", "Soporte por correo y WhatsApp"],
+  },
+  {
+    id: "crecimiento", nombre: "Crecimiento", precio: 24.99, precioAnual: 249, color: "#2F5FA8", destacado: "Más popular",
+    resumen: "Para una iglesia con varios cultos, grupos y predicadores",
+    incluye: ["Todo lo del plan Ministerio", "Hasta 30 miembros", "6 grupos", "Asistente: 60 preguntas al día", "Plantillas de eventos", "Importar PowerPoint y PDF al culto", "Bosquejo del predicador y Modo Predicar", "Logo y colores de tu iglesia", "Imagen o video propio de fondo", "Crear letras animadas propias"],
+  },
+  {
+    id: "iglesia", nombre: "Iglesia", precio: 39.99, precioAnual: 399, color: "#E8821E",
+    resumen: "Toda la iglesia, organizada y sin límites",
+    incluye: ["Todo lo del plan Crecimiento", "Miembros y grupos ilimitados", "Asistente: 100 preguntas al día", "Roles y permisos personalizados", "Finanzas de la iglesia (ofrendas, gastos y recibos)", "Una llamada para configurarte la app", "Te ayudamos a cargar todas tus canciones", "Soporte prioritario por WhatsApp"],
+  },
+];
+
+// Planes de siempre (antes del 2026-12-28), para las iglesias creadas antes: no cambian ni de límites ni de precio.
+export const PLANES_V1 = [
   {
     id: "gratis", nombre: "Gratis", precio: 0, precioAnual: 0, color: "#5661B3",
     resumen: "Para empezar a proyectar el domingo",
@@ -23,23 +49,31 @@ export const PLANES = [
   },
 ];
 
+// Los planes que ve una iglesia según su versión (mi_plan().version). Sin versión (página web, sin sesión): los nuevos.
+export const planesDe = (version) => (version != null && Number(version) < 2 ? PLANES_V1 : PLANES);
+
+
 // Cuadro comparativo (página de precios). Valor por plan: true/false o un texto.
 export const COMPARATIVO = [
   { grupo: "Equipo", filas: [
-    ["Miembros con cuenta", "5", "20", "50", "Ilimitados"],
-    ["Ministerios", "1", "3", "6", "Ilimitados"],
+    ["Miembros con cuenta", "3", "10", "30", "Ilimitados"],
+    ["Grupos (ministerios)", "1", "2", "6", "Ilimitados"],
     ["Roles, confirmaciones y recordatorios", true, true, true, true],
     ["Roles y permisos personalizados", false, false, false, true],
+    ["Finanzas de la iglesia", false, false, false, true],
   ] },
   { grupo: "Canciones y culto", filas: [
     ["Canciones", "20", "Ilimitadas", "Ilimitadas", "Ilimitadas"],
+    ["Días en vivo (transmitir el culto)", "2 al mes", "Sin límite", "Sin límite", "Sin límite"],
+    ["Modo práctica para ensayar (con marca de agua)", true, true, true, true],
     ["Eventos y setlist", true, true, true, true],
-    ["Plantillas de eventos", false, true, true, true],
+    ["Plantillas de eventos", false, false, true, true],
     ["Biblia (RVR1960, NVI, TLA, DHH, NTV)", true, true, true, true],
-    ["Importar PowerPoint y PDF al culto", false, false, true, true],
     ["Buscar canciones en internet (letra y acordes)", true, true, true, true],
     ["Importar canciones de otros programas (Holyrics, ProPresenter, OpenLP…) o PDF", true, true, true, true],
+    ["Importar PowerPoint y PDF al culto", false, false, true, true],
     ["Bosquejo del predicador y Modo Predicar", false, false, true, true],
+    ["Asistente (preguntas al día)", "5", "30", "60", "100"],
   ] },
   { grupo: "Proyección", filas: [
     ["Proyección en vivo y TV", true, true, true, true],
@@ -58,13 +92,14 @@ export const COMPARATIVO = [
     ["Logo y colores de tu iglesia", false, false, true, true],
   ] },
   { grupo: "Músicos", filas: [
-    ["Acordes y transporte de tono", true, true, true, true],
+    ["Acordes y cambio de tono", true, true, true, true],
     ["Modo Músico: auto-avance, tap tempo y dirigir", false, true, true, true],
     ["Material de la canción (tutoriales, partituras y fotos)", false, true, true, true],
     ["Repertorios de canciones para ensayar (sin evento)", false, true, true, true],
   ] },
   { grupo: "Extras", filas: [
     ["Te ayudamos a cargar tus canciones", "Las primeras", "Las primeras", "Las primeras", "Todas"],
+    ["Llamada para configurarte la app", false, false, false, true],
     ["Soporte", "Correo", "Correo y WhatsApp", "Correo y WhatsApp", "Prioritario por WhatsApp"],
   ] },
 ];

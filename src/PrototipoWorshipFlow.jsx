@@ -86,6 +86,8 @@ import { ReproductorAudio } from "./components/BotonesRapidos.jsx";
 import { useHayPantalla } from "./lib/pantallaTelefono.js";
 import { esAvisoDeFinanzas, estadoFinanzas } from "./lib/finanzas.js";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
+import { tieneLimiteDias, baseConPractica, consultarDiasEnVivo, decidirInicio } from "./lib/diasEnVivo.js";
+import VentanaDiasEnVivo from "./components/VentanaDiasEnVivo.jsx";
 import { BarraPrueba, PastillaPrueba } from "./components/PruebaPlan.jsx";
 import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio } from "./lib/suscribirse.js";
 import VentanaBeneficio from "./components/VentanaBeneficio.jsx";
@@ -586,6 +588,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // en vivo — nada sale a la pantalla de la iglesia, no se escribe nada en Supabase y los cambios al
   // orden quedan solo en esta copia. Para que alguien nuevo aprenda sin miedo antes del culto.
   const [practica, setPractica] = useState(null); // null | { eventId, title, serviceOrder }
+  // Transmisión de verdad en modo práctica (planes nuevos, 2026-12-28): sale a las pantallas con la marca de agua y no
+  // gasta días en vivo. Refleja la fila de la base (que la pone sola si ya no quedan días). No es la práctica de arriba,
+  // que no sale a ninguna pantalla.
+  const [practicaEnVivo, setPracticaEnVivo] = useState(false);
+  const [preguntaDias, setPreguntaDias] = useState(null); // { dias, resolve } mientras se pregunta culto o ensayo
+  const eligioPracticaRef = useRef(false);
   const enPractica = !!practica;
   // El control del teléfono (ControlRemoto.jsx): para mover lo que transmite otro equipo, para llevar el culto desde
   // este teléfono o para practicar. En la computadora ese lugar es la consola (pestaña En vivo).
@@ -1284,9 +1292,28 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (eventId) { setSelectedEventId(eventId); setTab("eventos"); } else setTab("eventos");
   };
   const avisoPractica = (que) => showToast(`En la práctica no se ${que}. Sal de la práctica para hacerlo de verdad.`);
+  // Plan Gratis de los planes nuevos (2 días en vivo al mes): antes de transmitir se pregunta si es culto o ensayo.
+  // Devuelve "culto", "practica" o null (no empezar). Sin límite, o si hoy ya contó como día en vivo, no pregunta.
+  const preguntarModoEnVivo = async () => {
+    if (!tieneLimiteDias(planIglesia)) return "culto";
+    const dias = await consultarDiasEnVivo();
+    if (decidirInicio(dias) === "culto") return "culto";
+    const modo = await new Promise((resolve) => setPreguntaDias({ dias, resolve }));
+    setPreguntaDias(null);
+    if (modo === "planes") { setTab("ajustes"); abrirPlanes(); return null; }
+    return modo;
+  };
+  const empezarConModo = (modo) => {
+    eligioPracticaRef.current = modo === "practica";
+    setPracticaEnVivo(modo === "practica");
+    if (modo === "practica") showToast("Modo práctica: la pantalla sale con la marca de agua y no gasta tus días en vivo.", "info");
+  };
   // Devuelve true si de verdad empezó (la persona pudo decir que no a reemplazar lo que ya estaba en vivo).
   const startEvent = async (eventId) => {
     if (!(await confirmReplaceLive(eventId))) return false;
+    const modo = await preguntarModoEnVivo();
+    if (!modo) return false;
+    empezarConModo(modo);
     setPractica(null);
     inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo()); retomarSlideRef.current = null;
     setLiveEventId(eventId); setLiveLibre(false); setLiveOwnerId(userId); setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); resetMusicoLive();
@@ -1299,6 +1326,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // video) o de diapositivas agregadas a mano (ver libreServiceOrder) — nunca de un setlist real.
   const startFreeEvent = async (inicial) => {
     if (!(await confirmReplaceLive(null))) return false;
+    const modo = await preguntarModoEnVivo();
+    if (!modo) return false;
+    empezarConModo(modo);
     setPractica(null);
     inicioPropioRef.current = Date.now(); setEquipoEnVivo(idEquipo()); retomarSlideRef.current = null;
     setLiveEventId(null); setLiveLibre(true); setLiveOwnerId(userId); setActiveIdx(0); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); setLibreServiceOrder(Array.isArray(inicial) ? inicial : []); resetMusicoLive();
@@ -1328,6 +1358,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   };
   const endEvent = () => {
     setEquipoEnVivo(null);
+    setPracticaEnVivo(false); eligioPracticaRef.current = false;
     setLiveEventId(null); setLiveLibre(false); setLiveOwnerId(null); setBlanked(false); setFijada(null); setAdHoc(null); setAdHocIdx(0); setLibreServiceOrder([]);
     if (!enTelefono) setTab("eventos"); // en el teléfono solo se cierra el control y se queda donde estaba
     // También por el canal local: si no hay internet, la pantalla de esta computadora igual se apaga.
@@ -2153,6 +2184,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [mensajeEscenario, setMensajeEscenario] = useState("");
   const [inicioVivo, setInicioVivo] = useState(null);
   const llevoLaTransmision = !practica && !!(liveEventId || liveLibre) && esteEquipo;
+  // Si la base puso la transmisión en práctica sin que se eligiera (ya no quedaban días en vivo), se avisa una vez.
+  useEffect(() => {
+    if (practicaEnVivo && llevoLaTransmision && !eligioPracticaRef.current) {
+      eligioPracticaRef.current = true;
+      showToast("Ya usaste tus días en vivo de este mes: la pantalla sale en modo práctica, con marca de agua.", "info");
+    }
+  }, [practicaEnVivo, llevoLaTransmision]); // eslint-disable-line react-hooks/exhaustive-deps
   // Otra computadora lleva el culto y esta consola solo mira (2026-12-22, ver "Otro equipo transmite" más abajo).
   const otroEquipoLleva = soloMiraLaConsola({ practica, hayEnVivo: !!(liveEventId || liveLibre), esteEquipo });
   const soloMirando = !isCompact && otroEquipoLleva;
@@ -2317,7 +2355,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     // temporizador, reloj del culto— viaja en estilo_en_vivo.escenarioSinDiapositiva; antes se perdía y
     // el mensaje de Multimedia no llegaba a la pantalla de escenario (2026-11-22). Igual el equipo que transmite.
     const estiloFila = alAire ? liveStyle : { ...liveStyle, ...(escenario ? { escenarioSinDiapositiva: escenario } : {}), equipoSinDiapositiva: idEquipo() };
-    const fila = { evento_id: liveEventId, liderado_por: userId, slide_actual: alAire ? { ...alAire, ...(escenario ? { escenario } : {}), equipo: idEquipo() } : null, blanked, estilo_en_vivo: estiloFila, ad_hoc_label: adHoc?.label || null, libre: liveLibre };
+    const fila = { evento_id: liveEventId, liderado_por: userId, slide_actual: alAire ? { ...alAire, ...(escenario ? { escenario } : {}), equipo: idEquipo() } : null, blanked, estilo_en_vivo: estiloFila, ad_hoc_label: adHoc?.label || null, libre: liveLibre,
+      // Modo práctica (2026-12-28): solo si la base ya tiene la columna (si no, el envío fallaría).
+      ...(baseConPractica(planIglesia) ? { practica: practicaEnVivo } : {}) };
     // Se manda por las dos vías a la vez: BroadcastChannel llega al instante si la pantalla de
     // proyección está en la MISMA computadora (caso típico: TV por HDMI como segunda pantalla) — así el
     // cambio de diapositiva no depende del internet del lugar, igual que un presentador local. Supabase
@@ -2336,7 +2376,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       .catch((e) => { if (esFalloDeConexion(e) || e?.sinSesion) sincroPendienteRef.current = true; else notifyError("No se pudo actualizar la proyección", e); })
       .finally(() => { enviosEnCursoRef.current--; });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, blanked, liveStyle, liveEventId, liveLibre, liveOwnerId, adHoc, userId, myIglesiaId, practica, fijada, escenarioClave, codigoPantalla, controlVideo, esteEquipo, datosListos, poniendoseAlDia]);
+  }, [current, blanked, liveStyle, liveEventId, liveLibre, liveOwnerId, adHoc, userId, myIglesiaId, practica, fijada, escenarioClave, codigoPantalla, controlVideo, esteEquipo, datosListos, poniendoseAlDia, practicaEnVivo]);
   // Quien ya no transmite no le contesta a una pantalla recién abierta con lo suyo, que quedó viejo.
   useEffect(() => { if (!llevoLaTransmision) filaAlAireRef.current = null; }, [llevoLaTransmision]);
   // Código vigente de las pantallas: al abrir la app y cada vez que empieza una transmisión (al terminar
@@ -2382,6 +2422,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     setSlideAlAireRemoto(fila.slide_actual || null);
     setNegroRemoto(!!fila.blanked);
     setEtiquetaRemota(fila.ad_hoc_label || null);
+    setPracticaEnVivo(!!fila.practica);
     ponerEquipoDeSesion(fila);
     // Solo si lo cambió OTRO dispositivo: quien transmite ya tiene su estilo, y adoptar su propio eco
     // volvería a disparar el envío de la sesión. (Otro dispositivo puede ser de la misma persona.)
@@ -2432,6 +2473,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         setSlideAlAireRemoto(fila?.slide_actual || null);
         setNegroRemoto(!!fila?.blanked);
         setEtiquetaRemota(fila?.ad_hoc_label || null);
+        setPracticaEnVivo(!!fila?.practica);
         ponerEquipoDeSesion(fila);
         adoptarEstiloGuardado(fila?.estilo_en_vivo);
       })
@@ -2638,7 +2680,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         modo={practica ? "practica" : remoto ? "remoto" : "llevo"} evento={liveEvent} slideAlAire={alAire} negro={remoto ? negroRemoto : blanked}
         siguiente={next || null} hayMas={hay(1)} hayAntes={hay(-1)} slides={slides} library={library} liveStyle={liveStyle}
         suelto={adHoc?.label || null} hayPantalla={hayPantalla} aviso={avisoRemoto ? `${avisoRemoto.nombre} · ${TEXTO_ACCION[avisoRemoto.accion]}` : null}
-        enGrande={controlEnGrande} onEnGrande={setControlEnGrande} slideEnGrande={enGrande}
+        enGrande={controlEnGrande} onEnGrande={setControlEnGrande} slideEnGrande={enGrande} marcaPractica={!practica && practicaEnVivo}
         onEstadoVideo={remoto ? null : (e) => setEstadoVideoPantalla({ ...e, recibido: Date.now() })}
         video={!remoto && controlVideo ? <ControlesVideo grande control={controlVideo} estado={estadoVideoPantalla} onAccion={controlarVideo} url={alAire?.videoUrl || ""} /> : null}
         sonido={remoto ? null : <>
@@ -3463,7 +3505,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
             {liveEvent && (
               <button onClick={verEnVivo} aria-label={enPractica ? "Volver a la práctica" : "Ir al culto en vivo"} style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: 20, padding: isCompact ? "0 13px" : "4px 10px", height: isCompact ? 40 : undefined, cursor: "pointer", fontFamily: "inherit" }}>
                 <span className="live-dot" style={{ width: 7, height: 7, borderRadius: "50%", background: enPractica ? "#5CD6A9" : "#F0704A" }} />
-                <span style={{ fontSize: isCompact ? 12.5 : 11, fontWeight: 700, color: enPractica ? "#C9F2E4" : "#FFD9C7" }}>{enPractica ? "PRÁCTICA" : "EN VIVO"}</span>
+                <span style={{ fontSize: isCompact ? 12.5 : 11, fontWeight: 700, color: enPractica || practicaEnVivo ? "#C9F2E4" : "#FFD9C7" }}>{enPractica ? "PRÁCTICA" : practicaEnVivo ? "MODO PRÁCTICA" : "EN VIVO"}</span>
               </button>
             )}
             {isCompact && !liveEvent && !verBarraBeneficio && <PastillaPrueba />}
@@ -3511,6 +3553,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         </div>
       )}
 
+      {preguntaDias && <VentanaDiasEnVivo dias={preguntaDias.dias} onElegir={(modo) => preguntaDias.resolve(modo)} />}
       {showNotifications && (
         <ModalShell title="Notificaciones" icon={Bell} color="var(--wf-brand-accent)" onClose={() => setShowNotifications(false)}>
           {unreadCount > 0 && (

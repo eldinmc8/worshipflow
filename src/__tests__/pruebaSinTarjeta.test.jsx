@@ -6,10 +6,10 @@ import { textoDiasPrueba, textoBarraPrueba } from "../components/PruebaPlan.jsx"
 import { PREGUNTAS as PREGUNTAS_FRECUENTES } from "../lib/sitioWebDatos.js";
 
 describe("prueba de 14 días sin tarjeta", () => {
-  it("crear-iglesia arranca en plan Iglesia con 14 días y sin la prueba con tarjeta", () => {
+  it("crear-iglesia ya no da prueba: arranca en Gratis (planes nuevos, 2026-12-28)", () => {
     const src = readFileSync("supabase/functions/crear-iglesia/index.ts", "utf8");
-    expect(src).toMatch(/const DIAS_PRUEBA = 14;/);
-    expect(src).toMatch(/plan: "iglesia", plan_vence: new Date\(Date\.now\(\) \+ DIAS_PRUEBA \* 86400000\)\.toISOString\(\), en_prueba: true, prueba_usada: true/);
+    expect(src).not.toMatch(/DIAS_PRUEBA/);
+    expect(src).toMatch(/plan: "gratis", plan_vence: null, en_prueba: false, prueba_usada: true/);
   });
 
   it("dice bien los días que quedan", () => {
@@ -21,11 +21,12 @@ describe("prueba de 14 días sin tarjeta", () => {
     expect(textoBarraPrueba(0)).toBe("Tu prueba gratis vence hoy");
   });
 
-  it("la página web ya no promete 30 días con tarjeta", () => {
+  it("la página web ya no promete ninguna prueba gratis", () => {
     const textos = [readFileSync("src/SitioWeb.jsx", "utf8"), readFileSync("src/lib/sitioWebDatos.js", "utf8"), JSON.stringify(PREGUNTAS_FRECUENTES ?? "")].join("\n");
     expect(textos).not.toMatch(/30 días (gratis )?el plan Iglesia/);
     expect(textos).not.toMatch(/registrando una tarjeta/);
-    expect(textos).toMatch(/14 días/);
+    expect(textos).not.toMatch(/14 días (gratis )?(del|el) plan Iglesia/);
+    expect(textos).not.toMatch(/[Pp]rueba gratis de 14 días/);
   });
 });
 

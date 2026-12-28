@@ -61,8 +61,8 @@ function zonaValida(zona: unknown): zona is string {
   }
 }
 
-// Días de prueba del plan Iglesia para cada iglesia nueva (Eldin, 2026-12-07: 14 días, sin tarjeta).
-const DIAS_PRUEBA = 14;
+// Sin prueba gratis (Eldin, 2026-12-28): cada iglesia nueva arranca en el plan Gratis de los planes nuevos
+// (planes_version = 2 por defecto en la base, migración 20261228000000_planes_2027.sql). Antes: 14 días del plan Iglesia.
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -74,8 +74,8 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
 
-    // Registro abierto (pedido de Eldin, 2026-11-18): cualquiera puede crear su iglesia; arranca con 14 días del
-    // plan Iglesia sin tarjeta (2026-12-07) y luego pasa a Gratis. El código de invitación es OPCIONAL: si viene
+    // Registro abierto (pedido de Eldin, 2026-11-18): cualquiera puede crear su iglesia; arranca en el plan
+    // Gratis (sin prueba desde 2026-12-28). El código de invitación es OPCIONAL: si viene
     // (enlace de la consola, ?crear-iglesia&codigo=...), se valida y se gasta igual que antes, y el trigger
     // fundadora_por_codigo deja a las Fundadoras en Iglesia sin vencimiento. Un código mal escrito sí se
     // rechaza (para que nadie pierda su beneficio sin darse cuenta).
@@ -153,13 +153,12 @@ Deno.serve(async (req: Request) => {
       const slug = intento === 0 ? base : `${base}-${intento + 1}`;
       const { data, error } = await admin
         .from("iglesias")
-        // Prueba sin tarjeta (Eldin, 2026-12-07): arranca con DIAS_PRUEBA días del plan Iglesia y al vencer
-        // plan_vence pasa sola a Gratis (wf_plan_efectivo), sin borrar nada. Ya no se ofrece el mes con tarjeta
-        // (prueba_usada = true). Si el código es de Fundadora, el trigger fundadora_por_codigo la pasa a Iglesia
+        // Sin prueba (Eldin, 2026-12-28): arranca en Gratis, sin vencimiento. prueba_usada = true para que no se ofrezca
+        // ninguna prueba después. Si el código es de Fundadora, el trigger fundadora_por_codigo la pasa a Iglesia
         // sin vencimiento justo después.
         .insert({
           nombre: iglesiaNombre, slug, zona_horaria: zonaHoraria,
-          plan: "iglesia", plan_vence: new Date(Date.now() + DIAS_PRUEBA * 86400000).toISOString(), en_prueba: true, prueba_usada: true,
+          plan: "gratis", plan_vence: null, en_prueba: false, prueba_usada: true,
         })
         .select("id").single();
       if (!error) { iglesia = data; break; }
