@@ -26,6 +26,8 @@ describe("correo de bienvenida", () => {
     expect(cuadroPlan({ plan: "iglesia", enPrueba: true, planVence: new Date(ahora + 14 * 86400000).toISOString() }, ahora).titulo).toBe("Tienes 14 días del plan Iglesia completo, gratis");
     expect(cuadroPlan({ plan: "iglesia", enPrueba: true, planVence: new Date(ahora + 14 * 86400000).toISOString(), grupoBeneficio: "fase_1", beneficioPlazoHasta: "2099-01-01" }, ahora).enlace[0]).toContain("?suscribirse");
     expect(cuadroPlan({ plan: "gratis" }, ahora).texto).not.toMatch(/tarjeta/);
+    expect(cuadroPlan({ plan: "gratis" }, ahora).texto).toMatch(/5 miembros/);
+    expect(cuadroPlan({ plan: "gratis", version: 2 }, ahora).texto).toMatch(/3 miembros y 2 días en vivo/);
     expect(cuadroPlan({ plan: "gratis", grupoBeneficio: "fase_1", beneficioPlazoHasta: "2027-01-01" }, ahora).enlace[0]).toContain("?suscribirse");
     expect(cuadroPlan({ plan: "gratis", grupoBeneficio: "fase_1", beneficioPlazoHasta: "2026-11-01" }, ahora).titulo).toMatch(/plan Gratis/);
     expect(cuadroPlan({ plan: "gratis", grupoBeneficio: "fase_1", beneficioActivadoEn: "2026-11-20" }, ahora).titulo).toMatch(/plan Gratis/);
