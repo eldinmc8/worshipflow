@@ -123,6 +123,17 @@ describe("cobros", () => {
     expect(correo).not.toContain("/web/pagar");
   });
 
+  it("tampoco al copiar el enlace, ni si paga bien o ya canceló y termina su mes", async () => {
+    Object.assign(base.tablas.iglesias.find((i) => i.id === "ig-7"), { plan: "iglesia", pago_estado: "cancela_al_final", plan_vence: en(9) });
+    await abrirConsola(); tocar("Iglesias");
+    for (const nombre of ["Iglesia Cobro", "Iglesia Dormida", "Iglesia Viva"]) {
+      copiado.mockClear();
+      tocar(new RegExp(nombre)); tocar("Su plan"); tocar("Copiar");
+      await waitFor(() => expect(copiado).toHaveBeenCalledWith("https://app.worshipflowapp.com/?planes=1"));
+      tocar("Volver");
+    }
+  });
+
   it("a quien tiene un beneficio le manda ese beneficio, por WhatsApp si dejó su número", async () => {
     await abrirConsola();
     tocar("Enlace de pago", within(seccion("Se les vence el beneficio")));
