@@ -213,7 +213,7 @@ export default function PlataformaAdmin({ onExit }) {
     hoy: [porAtender ? <><Cuenta valor={porAtender} /> por atender</> : "Todo al día", hoy],
     iglesias: [plural(lista.length, "iglesia", "iglesias"), `${cuentas.semana} ${cuentas.real ? "la abrieron" : "entraron"} esta semana`],
     suscripciones: pc ? ["Suscripciones", "Quién paga, cuánto y cuándo"] : [<><Cuenta valor={cuentas.activas} /> {cuentas.activas === 1 ? "suscripción activa" : "suscripciones activas"}</>, `Entran ${dinero(cuentas.mes)} al mes`],
-    mas: ["Más", "Invitaciones, opiniones y correos"],
+    mas: ["Más", "Invitaciones, cupones, opiniones y correos"],
   }[tab];
 
   const cerrarHoja = () => setHoja(null);

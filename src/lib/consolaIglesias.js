@@ -6,6 +6,7 @@ import { beneficioPorGrupo, estadoBeneficio, ofertaCorta } from "./beneficios.js
 import { diasDesde, estadoSalud, haceCuanto, ultimaActividad } from "./saludIglesia.js";
 import { URL_APP, enlacePago } from "./paddle.js";
 import { compararTexto } from "./orden.js";
+import { resumenCupon } from "../../supabase/functions/_shared/cupones.js";
 
 export const DIA = 86400000;
 const GRACIA_DIAS = 3; // el aviso de Paddle deja el plan 3 días más allá del cobro (GRACIA_DIAS en paddle-webhook/logica.ts)
@@ -269,20 +270,23 @@ export function mensajeSugerido(r, ahora = Date.now()) {
 
 // El enlace que le toca: con suscripción viva, "Tu plan" dentro de la app; con beneficio guardado, el que lo activa; si no,
 // el pago del plan elegido.
-export function enlaceDeCobro(r, { plan = "iglesia", anual = false } = {}, ahora = Date.now()) {
+// `cupon` (opcional, solo con el pago normal): el enlace lleva su código puesto (?codigo=, ver leerPedidoPago).
+export function enlaceDeCobro(r, { plan = "iglesia", anual = false, cupon = null } = {}, ahora = Date.now()) {
   if (tieneSuscripcion(r, ahora)) return ENLACE_TU_PLAN;
   if (beneficioDe(r, ahora) === "disponible") return enlacePago({ beneficio: true, iglesiaId: r.id });
-  return enlacePago({ plan, anual, iglesiaId: r.id });
+  const enlace = enlacePago({ plan, anual, iglesiaId: r.id });
+  return cupon?.codigo ? `${enlace}&codigo=${encodeURIComponent(cupon.codigo)}` : enlace;
 }
 // Lo que va a pagar quien abra ese enlace (vacío si es "Tu plan": ahí elige).
-export function precioDelEnlace(r, { plan = "iglesia", anual = false } = {}, ahora = Date.now()) {
+export function precioDelEnlace(r, { plan = "iglesia", anual = false, cupon = null } = {}, ahora = Date.now()) {
   if (tieneSuscripcion(r, ahora)) return "";
   const b = beneficioDe(r, ahora) === "disponible" ? beneficioPorGrupo(r.grupo_beneficio) : null;
   const normal = `${dinero(planDe("iglesia").precio)} al mes`, especial = `${dinero(PRECIO_ESPECIAL)} al mes`;
   if (b && !b.mesesGratis) return `${especial} por ${b.mesesPrecio} meses, luego ${normal}`;
   if (b) return b.mesesPrecio == null ? `${ofertaCorta(b)}, luego ${especial}` : `${ofertaCorta(b)}, ${b.mesesPrecio} meses a ${especial} y luego ${normal}`;
   const p = planDe(plan);
-  return anual ? `${dinero(p.precioAnual)} al año` : `${dinero(p.precio)} al mes`;
+  const precio = anual ? `${dinero(p.precioAnual)} al año` : `${dinero(p.precio)} al mes`;
+  return cupon?.codigo ? `${precio}, con ${resumenCupon(cupon)}` : precio;
 }
 export function mensajeDeCobro(n, r, elegido, ahora = Date.now()) {
   const enlace = enlaceDeCobro(r, elegido, ahora);

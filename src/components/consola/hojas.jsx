@@ -7,6 +7,7 @@ import { estadoCodigo } from "../../lib/codigosInvitacion.js";
 import { enlaceDelCodigo } from "../../lib/consolaDatos.js";
 import { DIA, alargar, beneficioDe, diasPara, dinero, enDias, enlaceDeCobro, estadoSuscripcion, fechaDia, fechaLarga, mensajeDeCobro, mensajesPara, planDe, planQueAlarga, plural, precioDelEnlace, primerNombre, queAlargar, tieneSuscripcion } from "../../lib/consolaIglesias.js";
 import { ROL, copiar, correoPara, useConsola } from "./contexto.js";
+import { descuentoCorto, sirvePara, textoPagos, useCupones } from "../../lib/cupones.js";
 import { Cara, Escudo, Ventana } from "./piezas.jsx";
 
 const Opciones = ({ lista, valor, onCambiar, etiqueta }) => (
@@ -69,8 +70,11 @@ export function HojaPago({ r, onCerrar }) {
   const { abrirHoja } = useConsola();
   const [plan, setPlan] = useState(r.plan && r.plan !== "gratis" ? r.plan : "iglesia");
   const [anual, setAnual] = useState(false);
+  const [cupon, setCupon] = useState(null);
   const conSuscripcion = tieneSuscripcion(r), conBeneficio = !conSuscripcion && beneficioDe(r) === "disponible";
-  const elegido = { plan, anual }, fallo = r.pago_estado === "past_due";
+  // Un cupón que no sirve para el plan o periodo elegido se suelta solo.
+  const cuponVale = cupon && sirvePara(cupon, plan, anual ? "anual" : "mensual") ? cupon : null;
+  const elegido = { plan, anual, cupon: cuponVale }, fallo = r.pago_estado === "past_due";
   return (
     <Ventana title={conSuscripcion ? (fallo ? "Enlace para arreglar su pago" : "Enlace a su plan") : conBeneficio ? "Enlace para activar su beneficio" : "Enlace de pago"} icon={Link2} color="#2F5FA8" onClose={onCerrar}>
       {conSuscripcion
@@ -89,12 +93,34 @@ export function HojaPago({ r, onCerrar }) {
           </div>
         </>
       )}
+      {!conSuscripcion && !conBeneficio && <ElegirCupon plan={plan} periodo={anual ? "anual" : "mensual"} elegido={cuponVale} onElegir={setCupon} />}
       {!conSuscripcion && <div className="co-resultado"><span>Va a pagar</span><b>{precioDelEnlace(r, elegido)}</b></div>}
       <div className="co-dos">
         <button type="button" className="wf-principal" onClick={() => (r.admin ? abrirHoja({ tipo: "mensaje", r, pago: elegido, porCorreo: !r.admin.telefono }) : copiar(enlaceDeCobro(r, elegido), "Enlace copiado."))}>{r.admin?.telefono ? <MessageCircle size={19} /> : <Mail size={19} />} Mandarlo</button>
         <button type="button" className="wf-pastilla co-alta" onClick={() => { copiar(enlaceDeCobro(r, elegido), "Enlace copiado."); onCerrar(); }}><Copy size={18} /> Copiar</button>
       </div>
     </Ventana>
+  );
+}
+
+// Un cupón de descuento en el enlace de pago (cupones.jsx). La lista se pide solo si se toca "Con cupón".
+function ElegirCupon({ plan, periodo, elegido, onElegir }) {
+  const [abierto, setAbierto] = useState(false);
+  if (!abierto) return <button type="button" className="wf-pastilla co-ancho" style={{ marginTop: 12 }} onClick={() => setAbierto(true)}>Con cupón de descuento</button>;
+  return <ListaCupones plan={plan} periodo={periodo} elegido={elegido} onElegir={onElegir} />;
+}
+function ListaCupones({ plan, periodo, elegido, onElegir }) {
+  const { cupones, error } = useCupones();
+  if (error) return <p className="co-resto" role="alert">{error}</p>;
+  if (!cupones) return <p className="co-resto" role="status">Trayendo los cupones…</p>;
+  const sirven = cupones.filter((c) => sirvePara(c, plan, periodo));
+  if (!sirven.length) return <p className="co-resto">No hay cupones activos para este plan. Créalos en Más → Cupones de descuento.</p>;
+  return (
+    <>
+      <div className="co-sub">Cupón</div>
+      <Opciones etiqueta="Cupón" lista={[{ id: null, nombre: "Sin cupón" }, ...sirven.map((c) => ({ id: c.id, nombre: `${c.codigo} · ${descuentoCorto(c)}` }))]} valor={elegido?.id ?? null} onCambiar={(id) => onElegir(sirven.find((c) => c.id === id) || null)} />
+      {elegido && <p className="co-resto">{descuentoCorto(elegido)} {textoPagos(elegido.pagos)}.</p>}
+    </>
   );
 }
 

@@ -23,6 +23,11 @@ export function crearBase({ conSql = true } = {}) {
       persona("ana", "ig-1", "Ana Ruiz", "admin", { created_at: hace(20) }), persona("juan", "ig-1", "Juan Peralta", "admin"), persona("beto", "ig-1", "Beto Cruz", "miembro"),
       persona("rut", "ig-2", "Rut Gil", "admin"), persona("sara", "ig-3", "Sara Paz", "admin"), persona("leo", "ig-4", "Leo Díaz", "admin"), persona("eva", "ig-5", "Eva Sol", "admin"), persona("nora", "ig-6", "Nora Luz", "admin"), persona("omar", "ig-7", "Omar Vega", "admin"),
     ],
+    cupones: [
+      { id: "dsc_1", codigo: "ESPECIAL3", estado: "active", tipo: "monto", valor: 20, moneda: "USD", pagos: 3, usos: null, usados: 2, vence: null, nota: "Plan Iglesia, 3 meses a $9.99", planes: [{ plan: "iglesia", periodo: "mensual" }], otros: false },
+      { id: "dsc_2", codigo: "PAUTA25", estado: "active", tipo: "porcentaje", valor: 25, moneda: null, pagos: 1, usos: 50, usados: 7, vence: en(20), nota: "", planes: [{ plan: "ministerio", periodo: null }, { plan: "crecimiento", periodo: null }], otros: false },
+      { id: "dsc_3", codigo: "VIEJO10", estado: "archived", tipo: "porcentaje", valor: 10, moneda: null, pagos: null, usos: null, usados: 1, vence: null, nota: "", planes: [], otros: false },
+    ],
     contactos_whatsapp: [{ usuario_id: "ana", telefono: "+50255510001" }, { usuario_id: "sara", telefono: "+50255510003" }],
     codigos_invitacion: [
       { codigo: "abc123def456", nota: "Iglesia Betel, invitada en la conferencia de líderes", creado_at: hace(1), vence_at: en(29), usado_at: null, iglesia_id: null, plan_fundadora: false },
@@ -74,12 +79,26 @@ export function crearBase({ conSql = true } = {}) {
     return { data: null, error: null };
   };
   base.funcion = async (nombre, d) => {
+    if (nombre === "paddle-cupones") return cupones(d);
     base.cambios.push({ funcion: nombre, ...d });
     if (falla(nombre)) throw new Error("No se pudo. Intenta de nuevo.");
     if (nombre !== "eliminar-iglesia") return {};
     const i = tablas.iglesias.find((x) => x.id === d.iglesia_id), usuarios = tablas.usuarios.filter((u) => u.iglesia_id === i.id).length;
     tablas.iglesias = tablas.iglesias.filter((x) => x !== i);
     return { nombre: i.nombre, usuarios };
+  };
+  // Cupones de descuento (Edge Function paddle-cupones): leer la lista no cuenta como cambio.
+  const cupones = async (d) => {
+    if (falla("paddle-cupones")) throw new Error("La llave de Paddle del servidor no tiene permiso para descuentos.");
+    if (d.accion === "listar") return { cupones: tablas.cupones.map((c) => ({ ...c })) };
+    base.cambios.push({ funcion: "paddle-cupones", ...d });
+    if (d.accion === "crear") {
+      const c = d.cupon, nuevo = { id: `dsc_nuevo${++numero}`, codigo: c.codigo, estado: "active", tipo: c.tipo, valor: c.valor, moneda: c.tipo === "monto" ? "USD" : null, pagos: c.pagos, usos: c.usos, usados: 0, vence: c.vence ? `${c.vence}T23:59:59.000Z` : null, nota: c.nota, planes: c.planes.map((plan) => ({ plan, periodo: null })), otros: false };
+      tablas.cupones.push(nuevo); return { cupon: { ...nuevo } };
+    }
+    const c = tablas.cupones.find((x) => x.id === d.id);
+    c.estado = d.accion === "desactivar" ? "archived" : "active";
+    return { cupon: { ...c } };
   };
   return base;
 }
