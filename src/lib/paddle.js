@@ -32,10 +32,11 @@ const PRECIOS_LIVE = {
 // Ministerio sigue en $9.99 / $99 y usa el mismo precio de siempre. Los precios nuevos se crean en Paddle y su id
 // ("pri_...") va aquí y en supabase/functions/paddle-webhook/logica.ts (PRECIOS_REALES_V2; una prueba revisa que
 // coincidan). Mientras falte un id, ese plan no se puede pagar con tarjeta en la versión 2 (sale "Quiero este plan").
+// Creados en Paddle el 2026-12-28 (sin prueba), en los mismos productos de Crecimiento e Iglesia.
 const PRECIOS_LIVE_V2 = {
   ministerio: PRECIOS_LIVE.ministerio,
-  crecimiento: { mensual: "", anual: "" },
-  iglesia: { mensual: "", anual: "" },
+  crecimiento: { mensual: "pri_01maxjp7cdj495qh575hy5q4xy", anual: "pri_01maxjp7fcy08npfwb31rv85rd" },
+  iglesia: { mensual: "pri_01maxjp7jnsvs15xs29h2ztxf0", anual: "pri_01maxjp7nq9s4esg52fpfhxsxh" },
 };
 export const PRECIOS_LIVE_NUEVOS = PRECIOS_LIVE_V2;
 export const preciosPaddle = (token = PADDLE_TOKEN, version = 1) => (entornoPaddle(token) === "sandbox" ? PRECIOS_SANDBOX : Number(version) >= 2 ? PRECIOS_LIVE_V2 : PRECIOS_LIVE);

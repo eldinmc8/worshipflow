@@ -29,10 +29,10 @@ export const PRECIOS_REALES: Record<string, { plan: string; periodo: string }> =
 // Planes nuevos (versión 2, iglesias creadas desde el 2026-12-28): Crecimiento $24.99 / $249 e Iglesia $39.99 / $399.
 // Ministerio usa el mismo precio de siempre. Los mismos ids van en src/lib/paddle.js (PRECIOS_LIVE_V2).
 export const PRECIOS_REALES_V2: Record<string, { plan: string; periodo: string }> = {
-  // "pri_...": { plan: "crecimiento", periodo: "mensual" },
-  // "pri_...": { plan: "crecimiento", periodo: "anual" },
-  // "pri_...": { plan: "iglesia", periodo: "mensual" },
-  // "pri_...": { plan: "iglesia", periodo: "anual" },
+  pri_01maxjp7cdj495qh575hy5q4xy: { plan: "crecimiento", periodo: "mensual" },
+  pri_01maxjp7fcy08npfwb31rv85rd: { plan: "crecimiento", periodo: "anual" },
+  pri_01maxjp7jnsvs15xs29h2ztxf0: { plan: "iglesia", periodo: "mensual" },
+  pri_01maxjp7nq9s4esg52fpfhxsxh: { plan: "iglesia", periodo: "anual" },
 };
 // Iglesia mensual con 1 mes gratis (trial). Cuenta como Iglesia mensual, pero nunca se usa para cambiar de plan.
 export const PRECIO_PRUEBA_REAL = "pri_01m7pbervbwqyafheyppmyn6pk";

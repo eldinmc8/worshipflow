@@ -50,6 +50,9 @@ describe("pago con los precios nuevos", () => {
   it("Ministerio sigue con el mismo precio de Paddle; los ids nuevos coinciden con el aviso de Paddle", () => {
     expect(PRECIOS_LIVE_NUEVOS.ministerio.mensual).toBe(precioPaddle("ministerio", "mensual", PADDLE_TOKEN, 1));
     expect(pagoConTarjetaListo("ministerio", 2)).toBe(true);
+    expect(pagoConTarjetaListo("crecimiento", 2)).toBe(true);
+    expect(pagoConTarjetaListo("iglesia", 2)).toBe(true);
+    expect(Object.keys(PRECIOS_REALES_V2)).toHaveLength(4);
     for (const plan of ["crecimiento", "iglesia"]) {
       for (const periodo of ["mensual", "anual"]) {
         const id = PRECIOS_LIVE_NUEVOS[plan][periodo];
