@@ -4,7 +4,8 @@ import { cuerpoPaddle, desdePaddle, errorDelCupon } from "../_shared/cupones.js"
 
 // Cupones de descuento de Paddle desde la consola (Eldin, 2026-12-28). SOLO el super admin. La llave de Paddle
 // (secreto PADDLE_API_KEY, la misma de paddle-suscripcion) nunca sale del servidor.
-// - accion "listar"                  → { cupones } (solo descuentos CON código; los de lanzamiento no salen)
+// - accion "listar"                  → { cupones } (solo descuentos CON código; los de lanzamiento no salen). Paddle no deja
+//   filtrar por "used": los agotados llegan con su estado igual.
 // - accion "crear" { cupon }         → { cupon } (ver errorDelCupon en _shared/cupones.js)
 // - accion "desactivar" | "activar" { id } → { cupon }. Nunca toca un descuento sin código.
 // La llave necesita en Paddle el permiso de descuentos (Discounts: read y write), además de los que ya tenía.
@@ -29,7 +30,9 @@ async function paddle(metodo: string, ruta: string, cuerpo?: unknown) {
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
   });
   const datos = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ErrorPaddle(datos?.error?.detail || `Paddle respondió ${res.status}`, res.status, datos?.error?.code);
+  // Paddle pone el detalle útil en errors[] ("status: filtering status by 'used' not allowed"), no en detail.
+  const campo = datos?.error?.errors?.[0];
+  if (!res.ok) throw new ErrorPaddle([datos?.error?.detail || `Paddle respondió ${res.status}`, campo && `${campo.field}: ${campo.message}`].filter(Boolean).join(" "), res.status, datos?.error?.code);
   return datos.data;
 }
 
@@ -71,7 +74,7 @@ Deno.serve(async (req: Request) => {
     const ver = (d: unknown) => desdePaddle(d, { productos: cat.productoAPlan, precios: cat.precios });
 
     if (cuerpo.accion === "listar") {
-      const lista = await paddle("GET", "/discounts?status=active,archived,expired,used&per_page=200&order_by=id[DESC]");
+      const lista = await paddle("GET", "/discounts?status=active,archived,expired&per_page=200&order_by=id[DESC]");
       return json({ cupones: (lista as Array<{ code: string | null }>).filter((d) => d.code).map(ver) });
     }
 
