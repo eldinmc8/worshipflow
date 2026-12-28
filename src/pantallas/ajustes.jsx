@@ -122,7 +122,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
     setScreensBusy(true);
     try {
       await window.getScreenDetails();
-      showToast(`Listo — con el proyector/monitor conectado, "${nombreBotonIniciar()}" debería abrir la proyección sola en pantalla completa ahí.`, "info");
+      showToast(`Listo. Con el proyector conectado, "${nombreBotonIniciar()}" abre la proyección ahí sola. Dale doble clic y sale en pantalla completa de una vez.`, "info");
     } catch {
       showToast("No se concedió el permiso. Intenta de nuevo y acepta el permiso de \"administrar ventanas en varias pantallas\" que pida el navegador.");
     } finally {
@@ -452,7 +452,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
                 right={screensBusy ? null : chevron}
               />
               <div style={{ fontSize: letraChica, color: gris, margin: "-4px 4px 10px", lineHeight: 1.4 }}>
-                Hazlo una vez, con el proyector/monitor ya conectado — así "{nombreBotonIniciar()}" abre la proyección en pantalla completa ahí solo.
+                Hazlo una vez, con el proyector o monitor ya conectado: así "{nombreBotonIniciar()}" abre la proyección ahí sola. Con doble clic sale en pantalla completa de una vez.
               </div>
             </>
           )}

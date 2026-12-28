@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import { levantarBaseDePrueba, actuarComo } from "./pgliteHarness.js";
 
-// Planes nuevos (Eldin, 2026-12-28, migración 20261228000000_planes_2027.sql): solo para iglesias NUEVAS
+// Planes nuevos (Eldin, 2026-12-28, migración 20261228000100_planes_2027.sql): solo para iglesias NUEVAS
 // (planes_version 2). Las que ya existían quedan exactamente igual (versión 1).
 const NUEVA = "22222222-2222-2222-2222-2222222222a1";
 const VIEJA = "22222222-2222-2222-2222-2222222222a2";

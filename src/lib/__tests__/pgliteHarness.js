@@ -45,6 +45,7 @@ export async function levantarBaseDePrueba({ planesDeHoy = false } = {}) {
     create role service_role;
     create schema auth;
     create table auth.users (id uuid primary key, email text, last_sign_in_at timestamptz);
+    create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null, created_at timestamptz default now(), updated_at timestamptz default now(), refreshed_at timestamp without time zone, not_after timestamptz);
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('test.uid', true), '')::uuid
     $$;

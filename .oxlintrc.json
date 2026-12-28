@@ -33,6 +33,14 @@
     },
     {
       "files": [
+        "extension-pantalla-completa/**"
+      ],
+      "env": {
+        "webextensions": true
+      }
+    },
+    {
+      "files": [
         "src/sw.js"
       ],
       "env": {

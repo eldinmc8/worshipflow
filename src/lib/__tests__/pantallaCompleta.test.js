@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { soportaPantallaCompleta, pedirPantallaCompleta, estaEnPantallaCompleta, esIphone } from "../pantallaCompleta.js";
+import { soportaPantallaCompleta, pedirPantallaCompleta, estaEnPantallaCompleta, ventanaCompleta, alCambiarVentanaCompleta, esIphone } from "../pantallaCompleta.js";
 
 describe("pantalla completa", () => {
   it("iPhone (sin requestFullscreen): no la soporta y pedirla no falla", async () => {
@@ -38,5 +38,30 @@ describe("proyección dentro de un programa de transmisión", () => {
     expect(esFuenteDeTransmision({ navigator: { userAgent: chrome + " OBS/31.0.0" }, location: { search: "" } })).toBe(true);
     expect(esFuenteDeTransmision({ obsstudio: {}, navigator: { userAgent: chrome }, location: { search: "" } })).toBe(true);
     expect(esFuenteDeTransmision({ navigator: { userAgent: chrome }, location: { search: "?obs=1" } })).toBe(true);
+  });
+});
+
+describe("la ventana entera en pantalla completa (F11 o la extensión de WorshipFlow)", () => {
+  const conModo = (modo) => Object.assign(new EventTarget(), { fullscreenElement: null, defaultView: { matchMedia: (q) => (q === "(display-mode: fullscreen)" ? modo : null) } });
+  it("cuenta para la proyección de la consola, y para las demás pantallas todo sigue igual (un Smart TV puede decir que sí con su barra a la vista)", () => {
+    const doc = conModo({ matches: true });
+    expect(ventanaCompleta(doc)).toBe(true);
+    expect(estaEnPantallaCompleta(doc)).toBe(false);
+    expect(ventanaCompleta(conModo({ matches: false }))).toBe(false);
+    expect(ventanaCompleta({ fullscreenElement: {} })).toBe(true); // navegador sin matchMedia
+    expect(ventanaCompleta(null)).toBe(false);
+  });
+  it("avisa cuando entra o sale, y se puede dejar de escuchar", () => {
+    const modo = Object.assign(new EventTarget(), { matches: false });
+    const doc = conModo(modo);
+    const cb = vi.fn();
+    const dejar = alCambiarVentanaCompleta(cb, doc);
+    modo.dispatchEvent(new Event("change"));
+    doc.dispatchEvent(new Event("fullscreenchange"));
+    expect(cb).toHaveBeenCalledTimes(2);
+    dejar();
+    modo.dispatchEvent(new Event("change"));
+    doc.dispatchEvent(new Event("fullscreenchange"));
+    expect(cb).toHaveBeenCalledTimes(2);
   });
 });

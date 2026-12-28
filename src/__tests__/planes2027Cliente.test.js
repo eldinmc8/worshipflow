@@ -90,3 +90,14 @@ describe("días en vivo", () => {
     expect(cuandoVuelven(new Date(2027, 0, 5))).toBe("el 1 de febrero");
   });
 });
+
+describe("consola: cada iglesia con los precios de su versión", async () => {
+  const { planDe, enlaceDeCobro } = await import("../lib/consolaIglesias.js");
+  it("las de antes con los precios de siempre; las nuevas con los nuevos y su enlace con v=2", () => {
+    expect(planDe("iglesia").precio).toBe(29.99);
+    expect(planDe("iglesia", 2).precio).toBe(39.99);
+    const nueva = { id: IGLESIA, planes_version: 2, plan: "gratis" };
+    expect(new URL(enlaceDeCobro(nueva, { plan: "crecimiento" })).searchParams.get("v")).toBe("2");
+    expect(new URL(enlaceDeCobro({ id: IGLESIA, plan: "gratis" }, { plan: "crecimiento" })).searchParams.get("v")).toBeNull();
+  });
+});

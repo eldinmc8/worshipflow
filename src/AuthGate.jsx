@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { supabase, callUsersFunction } from "./lib/supabaseClient.js";
 import { esFalloDeConexion } from "./lib/toast.js";
@@ -16,7 +16,6 @@ import { planDeQuienEntro } from "./lib/planes.js";
 import MedidorPassword from "./MedidorPassword.jsx";
 import UsersAdmin from "./UsersAdmin.jsx";
 import RolesAdmin from "./RolesAdmin.jsx";
-import PlataformaAdmin from "./PlataformaAdmin.jsx";
 import PrototipoWorshipFlow from "./PrototipoWorshipFlow.jsx";
 import GenericMark from "./GenericMark.jsx";
 import MarkCircle from "./MarkCircle.jsx";
@@ -28,6 +27,7 @@ import Cargando from "./components/Cargando.jsx";
 import PuertaNueva from "./components/PuertaNueva.jsx";
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { bienvenida, recordarApertura } from "./lib/apertura.js";
+const PlataformaAdmin = lazy(() => import("./PlataformaAdmin.jsx")); // la consola de iglesias va en su propio archivo: solo la abre el super admin
 // Puerta de acceso real: exige sesión de Supabase antes de mostrar la app. La app en sí ya es el
 // prototipo completo (Canciones, Eventos, En vivo, Ministerios...), pero ahora leyendo y guardando
 // en Supabase de verdad en vez de datos de ejemplo en memoria — ver src/lib/canciones.js y
@@ -420,7 +420,7 @@ export default function AuthGate() {
   ) : view === "roles" && esAdmin ? (
     <RolesAdmin onExit={() => window.history.back()} />
   ) : view === "plataforma" && esSuperAdmin ? (
-    <PlataformaAdmin onExit={() => window.history.back()} />
+    <Suspense fallback={<Cargando style={{ padding: 40, textAlign: "center", color: "var(--wf-muted)" }} />}><PlataformaAdmin onExit={() => window.history.back()} /></Suspense>
   ) : null;
   const irAPantallaAdmin = (screen, nuevaView) => {
     scrollAppRef.current = window.scrollY;

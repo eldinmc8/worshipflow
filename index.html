@@ -28,21 +28,34 @@
       })();
     </script>
     <style>[data-app] [data-resumen-robots]{display:none}</style>
-    <!-- Proyección en pantalla completa sin tocar la segunda pantalla (2026-11-08). La consola le pasa
-         su permiso de pantalla completa a esta ventana (ver src/lib/delegarPantallaCompleta.js), pero solo
-         dentro de ~5 s del clic: por eso este aviso de "lista" va aquí, antes de que cargue la app, y no
-         dentro de React. Solo en la ventana de proyección abierta desde la consola. -->
+    <!-- Proyección en pantalla completa sin tocar la segunda pantalla (2026-11-08, rehecho el 2026-12-26: ver
+         src/lib/delegarPantallaCompleta.js). Va aquí, antes de que cargue la app, para entrar apenas se pueda. Solo en la
+         ventana de proyección abierta desde la consola. Hasta que entra la PRIMERA vez sirven: el permiso automático de
+         esta computadora (si lo tiene), el clic que le pasa la consola, o una tecla o un clic en esta misma ventana.
+         Después ya no la vuelve a pedir sola: el 2026-10-04 saltaba al frente y tapaba el "elegir archivo" de la consola. -->
     <script>
       (function () {
         try {
           if (!/[?&]screen=publico(&|$)/.test(location.search) || !window.opener) return;
-          window.addEventListener("message", function (e) {
-            if (e.origin !== location.origin || !e.data || e.data.wf !== "wf-pantalla-completa") return;
+          var entro = false;
+          var pedir = function () {
             var el = document.documentElement;
             var p = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null;
             if (p && p.catch) p.catch(function () {});
+          };
+          var alTocar = function (e) {
+            if (entro || window.matchMedia("(display-mode: fullscreen)").matches) return;
+            if (e.type === "keydown" && (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Escape|Tab|Shift|Control|Alt|Meta)$/.test(e.key))) return;
+            pedir();
+          };
+          document.addEventListener("fullscreenchange", function () { entro = true; });
+          window.addEventListener("pointerdown", alTocar);
+          window.addEventListener("keydown", alTocar);
+          window.addEventListener("message", function (e) {
+            if (e.origin === location.origin && e.data && e.data.wf === "wf-pantalla-completa") pedir();
           });
           window.opener.postMessage({ wf: "wf-proyeccion-lista" }, location.origin);
+          pedir();
         } catch (e) { /* sin consola que la abrió: queda el aviso de siempre */ }
       })();
     </script>

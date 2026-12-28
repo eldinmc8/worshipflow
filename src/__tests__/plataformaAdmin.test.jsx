@@ -1,157 +1,367 @@
 // @vitest-environment jsdom
 import React from "react"; // eslint-disable-line no-unused-vars
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { crearBase, en, hace } from "./apoyo/baseConsola.js";
 
-const hace = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
-const RESUMEN = [
-  { id: "ig-1", nombre: "Iglesia Viva", activa: true, creada: hace(60), usuarios: 8, usuarios_activos: 8, usuarios_nuevos_30d: 2, ultimo_ingreso: hace(1), nunca_entraron: 0, ingresaron_7d: 5, canciones: 40, canciones_propias: 35, canciones_nuevas_7d: 3, canciones_nuevas_30d: 6, ultima_cancion: hace(2), eventos: 9, eventos_proximos: 2, eventos_creados_30d: 4, plantillas: 1, proximo_evento: { titulo: "Culto dominical", fecha: hace(-3).slice(0, 10) }, ultimo_evento: hace(4).slice(0, 10), ultimo_evento_creado: hace(3), ministerios: 3, ultima_transmision: hace(4), transmisiones_30d: 4, en_vivo_ahora: false, bosquejos_30d: 2, asistente_30d: 12, limite_asistente: 30 },
-  { id: "ig-2", nombre: "Iglesia Dormida", activa: true, creada: hace(45), usuarios: 1, usuarios_activos: 1, usuarios_nuevos_30d: 0, ultimo_ingreso: hace(30), nunca_entraron: 0, ingresaron_7d: 0, canciones: 5, canciones_propias: 0, canciones_nuevas_7d: 0, canciones_nuevas_30d: 0, ultima_cancion: null, eventos: 0, eventos_proximos: 0, eventos_creados_30d: 0, plantillas: 0, proximo_evento: null, ultimo_evento: null, ultimo_evento_creado: null, ministerios: 0, ultima_transmision: null, transmisiones_30d: 0, en_vivo_ahora: false, bosquejos_30d: 0, asistente_30d: 0, limite_asistente: 30 },
-  { id: "ig-3", nombre: "Iglesia En Vivo", activa: true, creada: hace(90), usuarios: 6, usuarios_activos: 6, usuarios_nuevos_30d: 0, ultimo_ingreso: hace(0), nunca_entraron: 0, ingresaron_7d: 4, canciones: 30, canciones_propias: 25, canciones_nuevas_7d: 0, canciones_nuevas_30d: 2, ultima_cancion: hace(3), eventos: 6, eventos_proximos: 1, eventos_creados_30d: 1, plantillas: 0, proximo_evento: { titulo: "Culto de prueba", fecha: hace(0).slice(0, 10) }, ultimo_evento: null, ultimo_evento_creado: hace(1), ministerios: 2, ultima_transmision: hace(0), transmisiones_30d: 9, en_vivo_ahora: true, bosquejos_30d: 1, asistente_30d: 5, limite_asistente: 30, plan_efectivo: "ministerio", en_prueba: false },
-];
-const borrados = [];
-const consulta = (data) => { const q = { select: () => q, order: () => q, eq: (k, v) => { if (q.borrando) borrados.push(v); return q; }, is: () => q, delete: () => { q.borrando = true; return q; }, maybeSingle: () => Promise.resolve({ data, error: null }), then: (fn) => Promise.resolve({ data, error: null }).then(fn) }; return q; };
-const CODIGOS = [
-  { codigo: "abc123def456", nota: "Iglesia Betel — pastor Juan Pérez, invitada en la conferencia de líderes de Guatemala para probar la app con su equipo de alabanza", creado_at: hace(1), vence_at: hace(-29), usado_at: null, iglesia_id: null },
-  { codigo: "0f0f0f0f0f0f", nota: "Iglesia Sion", creado_at: hace(28), vence_at: hace(-2), usado_at: null, iglesia_id: null },
-  { codigo: "999999999999", nota: null, creado_at: hace(9), vence_at: hace(-21), usado_at: hace(5), iglesia_id: "ig-1" },
-  { codigo: "777777777777", nota: "Iglesia Olvidada", creado_at: hace(40), vence_at: hace(10), usado_at: null, iglesia_id: null },
-];
-const rpc = vi.fn((nombre) => {
-  if (nombre === "resumen_plataforma") return Promise.resolve({ data: RESUMEN, error: null });
-  if (nombre === "en_vivo_plataforma") return Promise.resolve({ data: [{ iglesia_id: "ig-3", nombre: "Iglesia En Vivo", evento_titulo: "Culto de prueba", evento_fecha: hace(0).slice(0, 10), libre: false, desde: new Date(Date.now() - 25 * 60000).toISOString(), actualizado: hace(0) }], error: null });
-  if (nombre === "usuarios_iglesia_plataforma") return Promise.resolve({ data: [{ id: "u1", nombre: "Pastor Juan", email: "juan@x.com", rol: "admin", ultimo_ingreso: hace(30) }], error: null });
-  return Promise.resolve({ data: null, error: null });
-});
-const USUARIOS = [{ id: "u1", nombre: "Pastor Juan", email: "juan@x.com", rol: "admin", iglesia_id: "ig-1" }, { id: "u2", nombre: "Ana", email: "ana@x.com", rol: "miembro", iglesia_id: "ig-1" }];
-const callUsersFunction = vi.fn(async () => ({ success: true, nombre: "Iglesia Dormida", usuarios: 1 }));
-vi.mock("../lib/supabaseClient.js", () => ({
-  supabase: { rpc, from: (t) => consulta(t === "codigos_invitacion" ? CODIGOS : t === "usuarios" ? USUARIOS : []) },
-  callUsersFunction,
-}));
-const dialogos = { confirmar: true, escribir: null };
-vi.mock("../lib/confirm.js", () => ({ confirmDialog: vi.fn(async () => dialogos.confirmar), promptDialog: vi.fn(async () => dialogos.escribir) }));
-afterEach(() => { cleanup(); borrados.length = 0; callUsersFunction.mockClear(); });
+// La consola de iglesias completa, con una base de mentira (apoyo/baseConsola.js).
+let base;
+vi.mock("../lib/supabaseClient.js", () => ({ supabase: { from: (t) => base.from(t), rpc: (n, p) => base.rpc(n, p) }, callUsersFunction: (n, d) => base.funcion(n, d) }));
+const dialogos = { confirmar: true, escribir: null, preguntas: [] };
+vi.mock("../lib/confirm.js", () => ({ confirmDialog: vi.fn(async (t) => { dialogos.preguntas.push(t); return dialogos.confirmar; }), promptDialog: vi.fn(async (t) => { dialogos.preguntas.push(t); return dialogos.escribir; }) }));
 const { default: PlataformaAdmin } = await import("../PlataformaAdmin.jsx");
+const { default: ToastHost } = await import("../ToastHost.jsx");
+const { _reiniciarAtras } = await import("../lib/atras.js");
 
-describe("consola de iglesias", () => {
-  it("muestra primero las iglesias que necesitan atención, con sus avisos", async () => {
-    render(<PlataformaAdmin onExit={() => {}} />);
-    expect(await screen.findByText("Iglesia Dormida")).toBeTruthy();
-    // En "Necesitan atención" no aparece la que va bien.
+const copiado = vi.fn(async () => {});
+beforeEach(() => {
+  base = crearBase(); localStorage.clear(); _reiniciarAtras(); copiado.mockClear();
+  Object.assign(dialogos, { confirmar: true, escribir: null, preguntas: [] });
+  window.scrollTo = vi.fn(); Object.defineProperty(navigator, "clipboard", { value: { writeText: copiado }, configurable: true });
+});
+afterEach(cleanup);
+
+const boton = (name, en = screen) => en.getByRole("button", { name });
+const tocar = (name, en) => fireEvent.click(boton(name, en));
+const abrirConsola = async (props) => { render(<><ToastHost /><PlataformaAdmin onExit={() => {}} {...props} /></>); await screen.findByRole("navigation", { name: "Consola" }); await waitFor(() => expect(screen.queryByRole("status", { name: "Cargando" })).toBeNull()); };
+const seccion = (name) => screen.getByRole("region", { name });
+const abrirIglesia = async (nombre) => { await abrirConsola(); tocar("Iglesias"); tocar(new RegExp(nombre)); await screen.findByRole("heading", { level: 1, name: nombre }); };
+const fila = (id) => base.tablas.iglesias.find((i) => i.id === id);
+const enlace = (name) => decodeURIComponent(screen.getByRole("link", { name }).getAttribute("href"));
+
+describe("Hoy", () => {
+  it("dice qué hay que atender y por qué, con lo más urgente primero", async () => {
+    await abrirConsola();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent.trim())).toEqual(["1 iglesia en vivo", "No pasó el cobro", "Se les vence el beneficio", "Se les acaba la prueba", "Opiniones por aprobar"]);
+    expect(within(seccion("No pasó el cobro")).getByText("$29.99 al mes, falló hace 3 días")).toBeTruthy();
+    expect(within(seccion("Se les vence el beneficio")).getByText("6 meses gratis sin activar")).toBeTruthy();
+    expect(within(seccion("Se les acaba la prueba")).getByText("Termina mañana")).toBeTruthy();
+    expect(within(seccion("En vivo ahora")).getByText("Culto de prueba")).toBeTruthy();
+    expect(within(seccion("En vivo ahora")).getByText("hace 25 min")).toBeTruthy();
+    // Ni la que va bien, ni la que ya dejó vencer su beneficio: Eldin decidió no dar prórroga (2026-12-28).
     expect(screen.queryByText("Iglesia Viva")).toBeNull();
-    expect(screen.getByText(/Nadie entra desde hace 4 semanas/)).toBeTruthy();
-    expect(screen.getByText("No tiene eventos próximos")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Todas/ }));
-    expect(screen.getByText("Iglesia Viva")).toBeTruthy();
-    expect(screen.getByText("+3 esta semana")).toBeTruthy();
+    expect(screen.queryByText("Iglesia Vencida")).toBeNull();
+    expect(screen.queryByText(/prórroga/i)).toBeNull();
   });
 
-  it("muestra varios códigos de invitación pendientes a la vez, cada uno de un solo uso y con vencimiento", async () => {
-    render(<PlataformaAdmin onExit={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ver y gestionar códigos" })); expect(await screen.findByText("abc123def456")).toBeTruthy();
-    expect(screen.getByText("0f0f0f0f0f0f")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /Copiar enlace/ })).toHaveLength(2);
-    expect(screen.getByText(/una sola iglesia/)).toBeTruthy();
-    expect(screen.getByText("vence en 29 días")).toBeTruthy();
-    expect(screen.getByText("vence en 2 días")).toBeTruthy();
-    // Los usados quedan aparte, con la iglesia que lo usó.
-    expect(screen.queryByText("999999999999")).toBeNull();
-    expect(screen.queryByText("777777777777")).toBeNull();
-    // Los vencidos sin usar ya no se muestran en la consola (Eldin, 2026-12-05).
-    fireEvent.click(screen.getByRole("button", { name: /Ver códigos usados \(1\)/ }));
-    expect(screen.getByText(/por Iglesia Viva/)).toBeTruthy();
-    expect(screen.queryByText(/sin usarse/)).toBeNull();
-    expect(screen.queryByText("777777777777")).toBeNull();
+  it("«Listo» la quita, queda guardado y se puede deshacer", async () => {
+    await abrirConsola();
+    tocar("Listo, ya atendí a Iglesia Cobro");
+    expect(screen.queryByText("Iglesia Cobro")).toBeNull();
+    await waitFor(() => expect(base.tablas.consola_atendidos).toHaveLength(1));
+    tocar("Deshacer");
+    expect(screen.getByText("Iglesia Cobro")).toBeTruthy();
+    await waitFor(() => expect(base.tablas.consola_atendidos).toHaveLength(0));
   });
 
-  it("abre el perfil de una iglesia con primeros pasos, actividad y su equipo", async () => {
-    render(<PlataformaAdmin onExit={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ver perfil de Iglesia Dormida" }));
-    expect(screen.getByText("Primeros pasos")).toBeTruthy();
-    expect(screen.getByText("0 de 6")).toBeTruthy();
-    expect(await screen.findByText(/Pastor Juan/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Nueva contraseña/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Tope del asistente: 30\/día/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Todas las iglesias/ }));
-    expect(await screen.findByText("Iglesia Dormida")).toBeTruthy();
+  it("al marcar varias seguidas los avisos no se amontonan", async () => {
+    await abrirConsola();
+    tocar("Listo, ya atendí a Iglesia Cobro"); tocar("Listo, ya atendí a Iglesia Prueba");
+    expect(screen.queryByText("Listo con Iglesia Cobro.")).toBeNull();
+    expect(screen.getByText("Listo con Iglesia Prueba.")).toBeTruthy();
   });
 
-  it("códigos: 'Ver detalles' muestra todo sin recortes (nota completa, iglesia, correo del admin, fechas)", async () => {
-    render(<PlataformaAdmin onExit={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ver y gestionar códigos" })); fireEvent.click(await screen.findByRole("button", { name: "Ver detalles del código abc123def456" }));
-    const modal = screen.getByRole("dialog", { name: "Detalles del código abc123def456" });
-    expect(modal.textContent).toContain("Iglesia Betel — pastor Juan Pérez, invitada en la conferencia de líderes de Guatemala para probar la app con su equipo de alabanza");
-    expect(modal.textContent).toContain("Disponible");
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
-    expect(screen.queryByRole("dialog", { name: "Detalles del código abc123def456" })).toBeNull();
-    // Uno usado: iglesia que lo usó, correo de su administrador y fecha de canje.
-    fireEvent.click(screen.getByRole("button", { name: /Ver códigos usados/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Ver detalles del código 999999999999" }));
-    const usado = screen.getByRole("dialog", { name: "Detalles del código 999999999999" });
-    expect(usado.textContent).toContain("Usado");
-    expect(usado.textContent).toContain("Iglesia Viva");
-    expect(usado.textContent).toContain("juan@x.com");
-    expect(usado.textContent).not.toContain("ana@x.com"); // solo administradores
+  it("con todo atendido lo dice", async () => {
+    base.tablas.iglesias = base.tablas.iglesias.filter((i) => ["ig-1", "ig-7"].includes(i.id)); base.tablas.opiniones = []; base.tablas.sesiones_en_vivo = [];
+    await abrirConsola();
+    expect(screen.getByText("Todo atendido")).toBeTruthy();
   });
 
-  it("códigos: borrar pide confirmación, lo quita de Supabase y de la lista al instante", async () => {
-    render(<PlataformaAdmin onExit={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ver y gestionar códigos" })); fireEvent.click(await screen.findByRole("button", { name: "Borrar código 0f0f0f0f0f0f" }));
-    await screen.findByText("abc123def456");
-    await new Promise((r) => setTimeout(r, 0));
-    expect(borrados).toEqual(["0f0f0f0f0f0f"]);
-    expect(screen.queryByText("0f0f0f0f0f0f")).toBeNull();
-    expect(screen.getByText("abc123def456")).toBeTruthy();
+  it("sin el SQL nuevo todo sigue andando: «Listo» se guarda en el equipo y no salen notas", async () => {
+    base = crearBase({ conSql: false });
+    await abrirConsola();
+    tocar("Listo, ya atendí a Iglesia Cobro");
+    await waitFor(() => expect(localStorage.getItem("wf_consola_atendidos")).toMatch(/fallo:ig-2/));
+    cleanup(); _reiniciarAtras(); await abrirConsola();
+    expect(screen.queryByText("Iglesia Cobro")).toBeNull();
+    tocar("Iglesias"); tocar(/Iglesia Viva/);
+    expect(await screen.findByText(/entraron esta semana/)).toBeTruthy();
+    expect(screen.queryByText("Mis notas")).toBeNull();
+  });
+});
+
+describe("dar más días", () => {
+  it("alarga la prueba, sale de Hoy y «Deshacer» la deja como estaba", async () => {
+    await abrirConsola();
+    const antes = fila("ig-4").plan_vence;
+    tocar("Más días"); tocar(/\+14/); tocar("Dar 14 días más");
+    await waitFor(() => expect(fila("ig-4").plan_vence).not.toBe(antes));
+    expect(new Date(fila("ig-4").plan_vence).toDateString()).toBe(new Date(en(15)).toDateString());
+    expect(fila("ig-4")).toMatchObject({ en_prueba: true, plan: "iglesia" });
+    await waitFor(() => expect(screen.queryByText("Iglesia Prueba")).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(fila("ig-4").plan_vence).toBe(antes));
+    expect(screen.getByText("Iglesia Prueba")).toBeTruthy();
   });
 
-  it("códigos: si se cancela la confirmación no se borra nada", async () => {
-    dialogos.confirmar = false;
-    render(<PlataformaAdmin onExit={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ver y gestionar códigos" })); fireEvent.click(await screen.findByRole("button", { name: "Borrar código 0f0f0f0f0f0f" }));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(borrados).toEqual([]);
-    expect(screen.getByText("0f0f0f0f0f0f")).toBeTruthy();
-    dialogos.confirmar = true;
+  it("si no se pudo guardar, avisa y se ve como estaba", async () => {
+    await abrirConsola();
+    base.fallar = "update";
+    tocar("Más días"); tocar("Dar 7 días más");
+    expect(await screen.findByText(/No se pudo guardar el cambio/)).toBeTruthy();
+    expect(screen.getByText("Iglesia Prueba")).toBeTruthy();
   });
 
-  it("códigos: el buscador filtra por código, por nombre y por iglesia (también los usados)", async () => {
-    render(<PlataformaAdmin onExit={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ver y gestionar códigos" })); const buscar = await screen.findByLabelText("Buscar códigos");
-    fireEvent.change(buscar, { target: { value: "sion" } });
-    expect(screen.getByText("0f0f0f0f0f0f")).toBeTruthy();
-    expect(screen.queryByText("abc123def456")).toBeNull();
-    fireEvent.change(buscar, { target: { value: "abc123" } });
-    expect(screen.getByText("abc123def456")).toBeTruthy();
-    expect(screen.queryByText("0f0f0f0f0f0f")).toBeNull();
-    fireEvent.change(buscar, { target: { value: "iglesia viva" } });
-    expect(screen.getByText("999999999999")).toBeTruthy(); // usado por Iglesia Viva: aparece sin abrir "Ver usados"
-    expect(screen.getByText("Ningún código disponible coincide con la búsqueda.")).toBeTruthy();
+  it("a la que le falló el cobro y ya quedó en Gratis, los días le devuelven el plan", async () => {
+    Object.assign(fila("ig-2"), { plan: "gratis", plan_vence: null, grupo_beneficio: "fase_1", beneficio_activado_en: hace(200) });
+    await abrirIglesia("Iglesia Cobro");
+    tocar(/Dar más días/);
+    expect(screen.getByText("Tendrá el plan Iglesia hasta el")).toBeTruthy();
+    tocar("Dar 7 días más");
+    await waitFor(() => expect(fila("ig-2").plan).toBe("iglesia"));
+    expect(new Date(fila("ig-2").plan_vence).toDateString()).toBe(new Date(en(7)).toDateString());
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(fila("ig-2")).toMatchObject({ plan: "gratis", plan_vence: null }));
   });
 
-  it("en vivo: dice qué iglesias transmiten, con su evento y desde cuándo, y tiene su filtro", async () => {
-    render(<PlataformaAdmin onExit={() => {}} />);
-    expect(await screen.findByText("En vivo ahora · 1")).toBeTruthy();
-    expect(screen.getByText(/Culto de prueba/)).toBeTruthy();
-    expect(screen.getByText("hace 25 min")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^En vivo \d/ }));
-    expect(screen.getByRole("button", { name: "Ver perfil de Iglesia En Vivo" })).toBeTruthy();
-    expect(screen.queryByText("Iglesia Viva")).toBeNull();
+  it("la prórroga del beneficio está en la ficha, para usarla cuando él quiera", async () => {
+    await abrirIglesia("Iglesia Vencida");
+    tocar(/Dar prórroga/); tocar("Dar 7 días más");
+    await waitFor(() => expect(new Date(fila("ig-6").beneficio_plazo_hasta).toDateString()).toBe(new Date(en(7)).toDateString()));
+    expect(fila("ig-6").plan_vence).toBe(fila("ig-6").beneficio_plazo_hasta);
+  });
+});
+
+describe("cobros", () => {
+  it("a quien ya tiene suscripción nunca le manda un pago nuevo: le manda «Tu plan»", async () => {
+    await abrirConsola();
+    tocar("Enlace de pago", within(seccion("No pasó el cobro")));
+    expect(screen.getByText(/Un enlace de pago nuevo le cobraría dos veces/)).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Plan" })).toBeNull();
+    tocar("Mandarlo");
+    const correo = enlace("Abrir mi correo");
+    expect(correo).toMatch(/^mailto:rut@ejemplo\.com/);
+    expect(correo).toContain("app.worshipflowapp.com/?planes=1");
+    expect(correo).not.toContain("/web/pagar");
   });
 
-  it("borrar iglesia: hay que escribir el nombre exacto; si no coincide no se llama al servidor", async () => {
+  it("tampoco al copiar el enlace, ni si paga bien o ya canceló y termina su mes", async () => {
+    Object.assign(base.tablas.iglesias.find((i) => i.id === "ig-7"), { plan: "iglesia", pago_estado: "cancela_al_final", plan_vence: en(9) });
+    await abrirConsola(); tocar("Iglesias");
+    for (const nombre of ["Iglesia Cobro", "Iglesia Dormida", "Iglesia Viva"]) {
+      copiado.mockClear();
+      tocar(new RegExp(nombre)); tocar("Su plan"); tocar("Copiar");
+      await waitFor(() => expect(copiado).toHaveBeenCalledWith("https://app.worshipflowapp.com/?planes=1"));
+      tocar("Volver");
+    }
+  });
+
+  it("a quien tiene un beneficio le manda ese beneficio, por WhatsApp si dejó su número", async () => {
+    await abrirConsola();
+    tocar("Enlace de pago", within(seccion("Se les vence el beneficio")));
+    expect(screen.getByText("6 meses gratis, luego $9.99 al mes")).toBeTruthy();
+    tocar("Copiar");
+    await waitFor(() => expect(copiado).toHaveBeenCalledWith(expect.stringMatching(/\/web\/pagar\?.*iglesia=ig-3.*beneficio=1/)));
+    tocar("Enlace de pago", within(seccion("Se les vence el beneficio"))); tocar("Mandarlo");
+    expect(enlace("Abrir WhatsApp")).toMatch(/50255510003/);
+  });
+
+  it("a las demás les arma el plan que se elija", async () => {
+    await abrirIglesia("Iglesia Dormida");
+    tocar("Mandar enlace de pago"); tocar(/Crecimiento/); fireEvent.click(screen.getByRole("tab", { name: "Cada año" }));
+    tocar("Copiar");
+    await waitFor(() => expect(copiado).toHaveBeenCalledWith(expect.stringMatching(/plan=crecimiento&periodo=anual&iglesia=ig-7/)));
+  });
+
+  it("Suscripciones: quién paga, cuánto y cuándo", async () => {
+    await abrirConsola();
+    tocar("Suscripciones");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/1 suscripción activa/);
+    expect(within(seccion("Pagan")).getByText(/Cobra el/)).toBeTruthy();
+    expect(within(seccion("No pasó el cobro")).getByText("Falló hace 3 días")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Plan Gratis/ })); // "Cómo están" lleva a la lista ya filtrada
+    expect(screen.getByRole("button", { name: /^Gratis/, pressed: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Iglesia Vencida/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Iglesia Viva/ })).toBeNull();
+  });
+});
+
+describe("una iglesia", () => {
+  it("se busca por nombre, persona, correo o teléfono", async () => {
+    await abrirConsola(); tocar("Iglesias");
+    for (const [q, cuantas] of [["ana ruiz", 1], ["55510003", 1], ["JUAN@", 1], ["iglesia", 7], ["zzz", 0]]) {
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: q } });
+      await waitFor(() => expect(screen.getByText(cuantas === 1 ? "1 iglesia" : `${cuantas} iglesias`, { selector: "[role=status]" })).toBeTruthy());
+    }
+    expect(screen.getByText("No encontré ninguna")).toBeTruthy();
+  });
+
+  it("muestra su plan, cómo la usan, su equipo por orden alfabético y sus primeros pasos", async () => {
+    await abrirIglesia("Iglesia Viva");
+    expect(within(seccion("Su suscripción")).getByText("$29.99 al mes")).toBeTruthy();
+    const equipo = within(seccion("Equipo"));
+    await equipo.findByText("Miembro, todavía no entra");
+    expect(equipo.getAllByRole("button").map((b) => b.querySelector("b").textContent)).toEqual(["Ana Ruiz", "Beto Cruz", "Juan Peralta"]);
+    expect(equipo.getAllByText("Administrador, la abrió ayer")).toHaveLength(2);
+    tocar("Ver todos los números");
+    expect(screen.getByText(/Culto dominical/)).toBeTruthy();
+    tocar("Volver"); tocar(/Iglesia Dormida/);
+    expect(await screen.findByText("Primeros pasos: 0 de 6")).toBeTruthy();
+  });
+
+  it("escribe a quien administra desde hace más tiempo, y si hay uno con WhatsApp, a ese", async () => {
+    await abrirIglesia("Iglesia Viva");
+    tocar("WhatsApp");
+    expect(screen.getByRole("dialog").textContent).toMatch(/Ana Ruiz\+502 5551 0001/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Mensaje" }), { target: { value: "Hola Ana" } });
+    expect(enlace("Abrir WhatsApp")).toMatch(/wa\.me\/50255510001\?text=Hola Ana$/);
+  });
+
+  it("cambia el plan con su nota, y deshacer regresa todo", async () => {
+    await abrirIglesia("Iglesia Prueba");
+    const antes = { ...fila("ig-4") };
+    tocar(/Cambiar el plan/); fireEvent.click(screen.getByRole("radio", { name: /Ministerio/ })); tocar("Sin fecha");
+    fireEvent.change(screen.getByLabelText(/Nota/), { target: { value: " Apoya la obra " } }); tocar("Poner plan Ministerio");
+    await waitFor(() => expect(fila("ig-4")).toMatchObject({ plan: "ministerio", plan_vence: null, plan_nota: "Apoya la obra", en_prueba: false }));
+    expect(await screen.findByText(/Nota del plan: Apoya la obra/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(fila("ig-4")).toEqual(antes));
+  });
+
+  it("guarda, borra y recupera notas", async () => {
+    await abrirIglesia("Iglesia Viva");
+    fireEvent.change(screen.getByLabelText("Escribir una nota"), { target: { value: "Quiere el plan anual" } }); tocar("Guardar");
+    expect(await screen.findByText("Quiere el plan anual")).toBeTruthy();
+    expect(base.tablas.consola_notas[0]).toMatchObject({ iglesia_id: "ig-1", texto: "Quiere el plan anual" });
+    tocar("Borrar la nota"); await waitFor(() => expect(screen.queryByText("Quiere el plan anual")).toBeNull());
+    tocar("Deshacer"); expect(await screen.findByText("Quiere el plan anual")).toBeTruthy();
+  });
+
+  it("tope del asistente: solo de 0 a 1000", async () => {
+    await abrirIglesia("Iglesia Viva");
+    dialogos.escribir = "5000"; tocar(/Tope del asistente/);
+    expect(await screen.findByText("Escribe un número entre 0 y 1000.")).toBeTruthy();
+    expect(base.cambios).toHaveLength(0);
+    dialogos.escribir = "80"; tocar(/Tope del asistente/);
+    await waitFor(() => expect(fila("ig-1").limite_asistente_diario).toBe(80));
+    expect(screen.getByText("80 pedidos al día")).toBeTruthy();
+  });
+
+  it("pausar pregunta antes; reactivar no", async () => {
+    await abrirIglesia("Iglesia Viva");
+    dialogos.confirmar = false; tocar(/Pausar la iglesia/); await waitFor(() => expect(dialogos.preguntas).toHaveLength(1));
+    expect(fila("ig-1").activa).toBe(true);
+    dialogos.confirmar = true; tocar(/Pausar la iglesia/); await waitFor(() => expect(fila("ig-1").activa).toBe(false));
+    tocar(/Volver a activar/); await waitFor(() => expect(fila("ig-1").activa).toBe(true));
+    expect(dialogos.preguntas).toHaveLength(2);
+  });
+
+  it("cierra lo que quedó en vivo", async () => {
+    await abrirIglesia("Iglesia Transmite");
+    tocar(/Cerrar lo que quedó en vivo/);
+    await waitFor(() => expect(base.tablas.sesiones_en_vivo[0].evento_id).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Cerrar lo que quedó en vivo/)).toBeNull());
+  });
+
+  it("borrar: pide el nombre exacto, avisa si falla y al lograrlo la quita", async () => {
+    await abrirIglesia("Iglesia Viva");
+    tocar(/Borrar la iglesia/);
+    expect(screen.getByText(/borrar la iglesia no detiene los cobros/)).toBeTruthy(); // paga con tarjeta
+    const nombre = screen.getByLabelText(/Escribe el nombre completo/);
+    fireEvent.change(nombre, { target: { value: "iglesia viva" } }); expect(boton("Borrar para siempre").disabled).toBe(true);
+    fireEvent.change(nombre, { target: { value: "Iglesia Viva " } }); base.fallar = "eliminar-iglesia"; tocar("Borrar para siempre");
+    expect(await screen.findByText("No se pudo. Intenta de nuevo.")).toBeTruthy();
+    base.fallar = null; tocar("Borrar para siempre");
+    expect(await screen.findByText("Se borró «Iglesia Viva» junto con 3 cuentas.")).toBeTruthy();
+    expect(base.cambios.at(-1)).toEqual({ funcion: "eliminar-iglesia", iglesia_id: "ig-1", confirmacion: "Iglesia Viva" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Iglesia Viva/ })).toBeNull();
+  });
+
+  it("a una persona le pone contraseña o le corrige el correo", async () => {
+    await abrirIglesia("Iglesia Viva");
+    dialogos.escribir = "corta"; tocar(/Juan Peralta/); tocar(/contraseña nueva/);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Juan Peralta/ })).toBeTruthy());
+    expect(base.cambios).toHaveLength(0);
+    dialogos.escribir = "Alabanza2027"; tocar(/Juan Peralta/); tocar(/contraseña nueva/);
+    await waitFor(() => expect(base.cambios).toEqual([{ funcion: "reiniciar-password", id: "juan", password: "Alabanza2027" }]));
+    dialogos.escribir = "sin arroba"; tocar(/Juan Peralta/); tocar(/Corregir su correo/);
+    expect(await screen.findByText("Ese correo no parece válido.")).toBeTruthy();
+    dialogos.escribir = " Juan.Nuevo@Ejemplo.com "; tocar(/Juan Peralta/); tocar(/Corregir su correo/);
+    await waitFor(() => expect(base.cambios.at(-1)).toEqual({ funcion: "cambiar-correo", id: "juan", email: "juan.nuevo@ejemplo.com" }));
+    tocar(/Juan Peralta/); expect(screen.getByText("juan.nuevo@ejemplo.com")).toBeTruthy();
+  });
+});
+
+describe("invitaciones y opiniones", () => {
+  const abrirMas = async () => { await abrirConsola(); tocar("Más"); };
+
+  it("muestra las que faltan por usar con su vencimiento; las vencidas sin usar no", async () => {
+    await abrirMas();
+    const caja = within(seccion("Invitar iglesias"));
+    expect(caja.getByText("Sin usar, vence en 29 días")).toBeTruthy();
+    expect(caja.getByText("Sin usar, vence en 2 días")).toBeTruthy();
+    expect(caja.queryByText("Iglesia Olvidada")).toBeNull();
+    tocar("Copiar el enlace de Iglesia Sion");
+    await waitFor(() => expect(copiado).toHaveBeenCalledWith(expect.stringContaining("?crear-iglesia&codigo=0f0f0f0f0f0f")));
+    tocar(/Ver las usadas/); expect(caja.queryByText("Iglesia Olvidada")).toBeNull();
+  });
+
+  it("crear una deja su enlace copiado", async () => {
+    await abrirMas();
+    fireEvent.change(screen.getByLabelText("¿Para quién es?"), { target: { value: "Iglesia del norte" } }); tocar("Crear");
+    expect(await screen.findByText("Iglesia del norte")).toBeTruthy();
+    expect(copiado).toHaveBeenCalledWith(expect.stringMatching(/\?crear-iglesia&codigo=[0-9a-f]{12}$/));
+    expect(screen.getByLabelText("¿Para quién es?").value).toBe("");
+  });
+
+  it("las usadas se buscan por código, nota, iglesia o correo, y dicen quién la usó", async () => {
+    await abrirMas(); tocar(/Ver las usadas/);
+    const buscar = (value) => fireEvent.change(screen.getByLabelText("Buscar invitación"), { target: { value } });
+    for (const q of ["9999", "encuentro", "iglesia viva", "juan@ejemplo"]) { buscar(q); expect(screen.getByRole("button", { name: /Iglesia Viva/ })).toBeTruthy(); expect(screen.queryByRole("button", { name: /Iglesia borrada/ })).toBeNull(); }
+    buscar("8888"); expect(screen.getByRole("button", { name: /Iglesia borrada/ })).toBeTruthy();
+    buscar(""); tocar(/Iglesia Viva/);
+    const detalle = screen.getByRole("dialog").textContent;
+    expect(detalle).toContain("ana@ejemplo.com, juan@ejemplo.com"); // solo quienes administran
+    expect(detalle).not.toContain("beto@ejemplo.com");
+    expect(detalle).toContain("Fundadora");
+  });
+
+  it("borrar una pregunta antes; si se cancela, no pasa nada", async () => {
+    await abrirMas(); tocar(/Iglesia Sion Sin usar/);
+    dialogos.confirmar = false; tocar("Borrar la invitación"); await waitFor(() => expect(dialogos.preguntas).toHaveLength(1));
+    expect(base.cambios).toHaveLength(0);
+    dialogos.confirmar = true; tocar("Borrar la invitación");
+    await waitFor(() => expect(screen.queryByText("Iglesia Sion")).toBeNull());
+    expect(base.cambios).toEqual([{ tabla: "codigos_invitacion", accion: "delete", datos: null, codigo: "0f0f0f0f0f0f" }]);
+  });
+
+  it("solo se puede aprobar la opinión de quien dio permiso", async () => {
+    await abrirMas();
+    const caja = within(seccion("Opiniones"));
+    expect(caja.getAllByRole("button", { name: "Aprobar" })).toHaveLength(1);
+    expect(caja.getByText("Para mejorar")).toBeTruthy();
+    tocar("Aprobar", caja);
+    await waitFor(() => expect(base.tablas.opiniones[0].estado).toBe("aprobada"));
+    expect(caja.getByText("En la página web")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(base.tablas.opiniones[0].estado).toBe("pendiente"));
+  });
+});
+
+describe("abrir y salir", () => {
+  it("sin internet lo dice y deja intentar de nuevo", async () => {
+    const callar = vi.spyOn(console, "error").mockImplementation(() => {});
+    base.fallar = "todo";
     render(<PlataformaAdmin onExit={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ver perfil de Iglesia Dormida" }));
-    dialogos.escribir = "Iglesia Equivocada";
-    fireEvent.click(screen.getByRole("button", { name: /Borrar iglesia/ }));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(callUsersFunction).not.toHaveBeenCalled();
-    dialogos.escribir = "Iglesia Dormida";
-    fireEvent.click(screen.getByRole("button", { name: /Borrar iglesia/ }));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(callUsersFunction).toHaveBeenCalledWith("eliminar-iglesia", { iglesia_id: "ig-2", confirmacion: "Iglesia Dormida" });
-    // Vuelve a la lista de iglesias.
-    expect(await screen.findByText("Invitar iglesias nuevas")).toBeTruthy();
-    dialogos.escribir = null;
+    expect(await screen.findByText("No se pudieron traer las iglesias")).toBeTruthy();
+    base.fallar = null; tocar("Intentar de nuevo");
+    expect(await screen.findByText("Iglesia Cobro")).toBeTruthy();
+    callar.mockRestore();
+  });
+
+  it("si solo faltan las opiniones o los teléfonos, lo demás se ve igual", async () => {
+    base.fallar = "contactos_whatsapp";
+    await abrirConsola();
+    expect(screen.getByText("Iglesia Cobro")).toBeTruthy();
+  });
+
+  it("la flecha sale de la consola una sola vez, también desde otra pestaña", async () => {
+    const onExit = vi.fn();
+    await abrirConsola({ onExit });
+    tocar("Suscripciones"); tocar("Salir de la consola");
+    await waitFor(() => expect(onExit).toHaveBeenCalledTimes(1));
+    await new Promise((s) => setTimeout(s, 60));
+    expect(onExit).toHaveBeenCalledTimes(1);
   });
 });

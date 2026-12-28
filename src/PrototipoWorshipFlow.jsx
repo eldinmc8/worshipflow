@@ -6,7 +6,9 @@ import { lazy, useState, useEffect, useRef, useMemo, Suspense } from "react";
 import { flushSync } from "react-dom";
 import { esGrupoDiapositivas, slidesDeGrupo, itemConDiapositivas, tituloBase, diapositivasDeItem, nuevaDiapositiva, moverDiapositiva, quitarDiapositiva as quitarDiapositivaDeGrupo, reordenarEnGrupo } from "./lib/diapositivas.js";
 import { usePreferencias } from "./lib/preferencias.js";
-import { delegarPantallaCompleta, esperarListaYDelegar } from "./lib/delegarPantallaCompleta.js";
+import { acompanarPantallaCompleta, entraSola, recordarEntraSola } from "./lib/delegarPantallaCompleta.js";
+import { estaEnPantallaCompleta, ventanaCompleta } from "./lib/pantallaCompleta.js";
+import FaltaUnClic from "./components/FaltaUnClic.jsx";
 import { pausarActualizacion } from "./lib/pausaActualizacion.js";
 import { supabase, callUsersFunction } from "./lib/supabaseClient.js";
 import { personasDePlantilla, resumenRango } from "./lib/publicarVarias.js";
@@ -36,7 +38,7 @@ import { FinanzasVerComo } from "./components/TesoreroGrupo.jsx";
 import AgregarCancionRapido from "./components/AgregarCancionRapido.jsx";
 import { insertarDespues } from "./lib/agregarRapido.js";
 import { escucharEstadoVideo } from "./lib/liveSession.js";
-import { elegirOtraPantalla, medidasVentana, motivoSinSegundaPantalla } from "./lib/segundaPantalla.js";
+import { elegirOtraPantalla, estaEnPantalla, medidasVentana, motivoSinSegundaPantalla } from "./lib/segundaPantalla.js";
 import { controlInicial, aplicarAccion } from "./lib/videoControl.js";
 import { esVideoSolo } from "./lib/videoEnlace.js";
 import { broadcastLiveSession, enviarAPantallas, clearLiveSession, obtenerCodigoPantalla, updateLiveSession, responderPedidosDeEstado, getLiveSession, subscribeLiveSession, pedirCerrarProyeccion } from "./lib/liveSession.js";
@@ -1137,8 +1139,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const PROYECCION_WINDOW_FEATURES = "toolbar=no,menubar=no,location=no,status=no,directories=no,scrollbars=no";
   // Se guarda apenas se detectan las pantallas (ver useEffect más abajo) para que, al hacer clic en
   // "Iniciar evento"/"Reabrir proyección", window.open ocurra en el mismo tick del clic sin esperar un
-  // permiso async de por medio — así el navegador sigue viendo la ventana como abierta por gesto del
-  // usuario y le permite pedir pantalla completa sola, sin que el operador tenga que darle un clic extra.
+  // permiso async de por medio — así el navegador ve la ventana como abierta por la persona y no la bloquea.
   const screenDetailsRef = useRef(null);
   const proyeccionRef = useRef(null); // la ventana de proyección abierta desde esta consola
   useEffect(() => {
@@ -1161,6 +1162,27 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     document.addEventListener("pointerdown", reintentar, { once: true });
     return () => document.removeEventListener("pointerdown", reintentar);
   }, []);
+  // La proyección que se acaba de abrir todavía no está en pantalla completa: la consola pide el clic que falta y se lo
+  // pasa (components/FaltaUnClic.jsx, lib/delegarPantallaCompleta.js). null = nada que pedir.
+  const [faltaUnClic, setFaltaUnClic] = useState(null); // { demora, intentos, vez }
+  const acompananteRef = useRef(null);
+  const dejarDeAcompanar = () => { acompananteRef.current?.soltar(); acompananteRef.current = null; setFaltaUnClic(null); };
+  const acompanarProyeccion = (ventana, { yaAbierta = false } = {}) => {
+    acompananteRef.current?.soltar();
+    // Ya abierta: este mismo clic se le pasa y entra en un instante; solo si no entra se pide otro. Recién abierta: se pide
+    // casi de una vez (se deja pasar el segundo clic de un doble clic), salvo que en esta computadora entre sola.
+    setFaltaUnClic({ demora: yaAbierta ? 900 : entraSola() ? 2500 : 450, intentos: 0, vez: Date.now() });
+    acompananteRef.current = acompanarPantallaCompleta(ventana, {
+      origen: window.location.origin,
+      yaLista: yaAbierta && ventana.document?.readyState !== "loading",
+      alIntentar: (intentos) => setFaltaUnClic((f) => f && { ...f, intentos }),
+      alTerminar: ({ como, sola }) => {
+        if (!yaAbierta && como === "completa") recordarEntraSola(sola);
+        setFaltaUnClic(null);
+      },
+    });
+  };
+  useEffect(() => () => acompananteRef.current?.soltar(), []);
   // Abre la proyección en el segundo monitor (ver lib/segundaPantalla.js, arreglo del 2026-11-08).
   // Devuelve true si la abrió. pantalla = la de destino (elegirOtraPantalla).
   const openOnOtherScreen = (pantalla) => {
@@ -1168,16 +1190,17 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     // en vivo — ver iglesia_id_por_slug en la migración 20260930000300 y PublicScreen.jsx.
     const url = `${window.location.origin}${window.location.pathname}?screen=publico${myIglesia.slug ? `&igl=${encodeURIComponent(myIglesia.slug)}` : ""}${myIglesiaId ? `&iid=${myIglesiaId}` : ""}${codigoPantalla ? `&k=${encodeURIComponent(codigoPantalla)}` : ""}`;
     const m = medidasVentana(pantalla);
-    const origen = window.location.origin;
-    // Respaldo cuando no entró sola (2026-11-08): si la proyección ya está abierta con lo mismo, tocar
-    // "Abrir proyección" en la CONSOLA la lleva al otro monitor y la pone en pantalla completa sin
-    // recargarla — ya nadie tiene que ir a hacer clic en la pantalla del proyector.
+    // Si la proyección ya está abierta con lo mismo, "Proyección" la trae al frente, la lleva al otro monitor si no está ahí
+    // y la pone en pantalla completa, sin recargarla.
     const abierta = proyeccionRef.current;
     let mismaUrl = false;
     try { mismaUrl = !!abierta && !abierta.closed && abierta.location.href === url; } catch { /* otra página */ }
     if (mismaUrl) {
-      try { abierta.moveTo(m.x, m.y); abierta.resizeTo(m.ancho, m.alto); } catch { /* el navegador no lo deja */ }
-      delegarPantallaCompleta(abierta, origen);
+      const enSuLugar = ventanaCompleta(abierta.document) && estaEnPantalla(abierta, pantalla);
+      if (!enSuLugar) try { abierta.moveTo(m.x, m.y); abierta.resizeTo(m.ancho, m.alto); } catch { /* el navegador no lo deja */ }
+      // focus() la saca de pantalla completa (ver lib/delegarPantallaCompleta.js): se le pasa este clic para que vuelva a
+      // entrar. Con la pantalla completa "de ventana" (extensión, F11) no pasa eso y no hay nada que pedir.
+      if (!enSuLugar || estaEnPantallaCompleta(abierta.document)) acompanarProyeccion(abierta, { yaAbierta: true });
       abierta.focus?.();
       return true;
     }
@@ -1187,33 +1210,10 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       return false;
     }
     proyeccionRef.current = popup;
-    // Pantalla completa SIN tocar el proyector: la consola le pasa a la proyección el permiso del clic
-    // apenas esta avisa que está lista (lib/delegarPantallaCompleta.js + el script de index.html). Si
-    // igual no entró (navegador viejo, computadora muy lenta), se avisa aquí en la consola qué hacer.
-    esperarListaYDelegar(popup, { origen }).then(() => {
-      setTimeout(() => {
-        try {
-          if (popup.closed || popup.document.fullscreenElement || popup.document.webkitFullscreenElement) return;
-          showToast("La proyección se abrió en la otra pantalla, pero sin pantalla completa. Toca «Abrir proyección» aquí en la consola y entra sola.", "info");
-        } catch { /* ventana cerrada */ }
-      }, 1500);
-    });
+    acompanarProyeccion(popup);
     // Si la ventana ya estaba abierta (se reutiliza por su nombre), window.open no la mueve: se lleva al
     // segundo monitor a mano.
     try { popup.moveTo(m.x, m.y); popup.resizeTo(m.ancho, m.alto); } catch { /* el navegador no lo deja: sigue igual */ }
-    // Pantalla completa pedida DESDE ACÁ (con el clic todavía activo) y EN la pantalla de destino: así
-    // queda en el proyector aunque la ventana haya caído en la pantalla de la consola. Sin el parámetro
-    // screen se iba a pantalla completa donde estuviera la ventana. PublicScreen mantiene su propio
-    // botón de respaldo por si el navegador no lo permite.
-    const requestFs = () => {
-      const el = popup.document?.documentElement;
-      if (!el?.requestFullscreen) return;
-      el.requestFullscreen({ screen: pantalla }).catch(() => el.requestFullscreen().catch(() => {}));
-    };
-    try {
-      if (popup.document?.readyState === "complete") requestFs();
-      else popup.addEventListener("load", requestFs, { once: true });
-    } catch { /* ventana de otro origen o cerrada */ }
     popup.focus?.();
     return true;
   };
@@ -1367,6 +1367,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (myIglesiaId) { broadcastLiveSession(myIglesiaId, filaFin); enviarAPantallas(myIglesiaId, codigoPantalla, filaFin); }
     // La ventana de proyección del segundo monitor desaparece sola (pedido de Eldin, 2026-11-08).
     if (myIglesiaId) pedirCerrarProyeccion(myIglesiaId);
+    dejarDeAcompanar();
     try { if (proyeccionRef.current && !proyeccionRef.current.closed) proyeccionRef.current.close(); } catch { /* ya cerrada */ }
     proyeccionRef.current = null;
     // Al cerrar la sesión, la base cambia el código de las pantallas: el enlace de este culto vence.
@@ -3520,6 +3521,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       </div>
 
       {tourActivo && pasosTour && <Tour key={tourActivo} pasos={pasosTour} onTerminar={terminarTour} />}
+      {faltaUnClic && <FaltaUnClic key={faltaUnClic.vez} demora={faltaUnClic.demora} intentos={faltaUnClic.intentos} onSeguirAsi={dejarDeAcompanar} />}
 
       {/* El control del teléfono vive fuera de las pestañas: no se cierra ni se arma de nuevo al cambiar de una a otra. */}
       {controlRemotoAbierto && puedeControlRemoto && controlDelTelefono()}

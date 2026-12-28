@@ -1,5 +1,5 @@
 // Días en vivo del plan Gratis (planes nuevos, Eldin 2026-12-28). La base cuenta y decide (migración
-// 20261228000000_planes_2027.sql, wf_dias_en_vivo / mis_dias_en_vivo): un día cuenta cuando la transmisión de
+// 20261228000100_planes_2027.sql, wf_dias_en_vivo / mis_dias_en_vivo): un día cuenta cuando la transmisión de
 // verdad suma 15 minutos o más, varios cultos el mismo día cuentan como uno y explorar la consola no cuenta. Sin
 // días libres, la base pone sola la transmisión en práctica (marca de agua). Aquí solo se pregunta antes de empezar.
 import { supabase } from "./supabaseClient.js";

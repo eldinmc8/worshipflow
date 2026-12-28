@@ -7,8 +7,9 @@ const listeners = new Set();
 let nextId = 1;
 
 // accion (opcional): { label, onClick } — un botón en el aviso, ej. "Deshacer" al quitar algo.
-export function showToast(message, type = "info", accion = null) {
-  const toast = { id: nextId++, message, type, accion };
+// clave (opcional): un aviso nuevo con la misma clave toma el lugar del anterior, para que no se amontonen.
+export function showToast(message, type = "info", accion = null, clave = null) {
+  const toast = { id: nextId++, message, type, accion, clave };
   listeners.forEach((fn) => fn(toast));
 }
 

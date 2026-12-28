@@ -180,7 +180,7 @@ export default function PantallaOtroEquipo({ iglesiaId, slug: slugInicial, onCer
           </div>
         )}
         <div style={{ fontSize: 11.5, color: "var(--wf-faint)", lineHeight: 1.5 }}>
-          Necesita internet. Puede haber varias pantallas abiertas a la vez. Si la computadora está conectada al TV por cable HDMI, usa mejor "Abrir proyección" en la consola en vivo.
+          Necesita internet. Puede haber varias pantallas abiertas a la vez. Si la computadora está conectada al TV por cable HDMI, usa mejor "Proyección" en la consola en vivo.
         </div>
       </div>
     </div>,

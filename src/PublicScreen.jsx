@@ -6,16 +6,19 @@ import { leerPantallaDeUrl } from "./lib/enlacePantalla.js";
 import { anunciarProyeccion, enviarEstadoVideo, alPedirCerrarProyeccion } from "./lib/liveSession.js";
 import { useSesionPublica } from "./lib/usarSesionPublica.js";
 import EnlaceVencido from "./components/EnlaceVencido.jsx";
-import { soportaPantallaCompleta, estaEnPantallaCompleta, pedirPantallaCompleta, salirDePantallaCompleta, alCambiarPantallaCompleta, esFuenteDeTransmision } from "./lib/pantallaCompleta.js";
+import { soportaPantallaCompleta, estaEnPantallaCompleta, ventanaCompleta, pedirPantallaCompleta, salirDePantallaCompleta, alCambiarPantallaCompleta, alCambiarVentanaCompleta, esFuenteDeTransmision } from "./lib/pantallaCompleta.js";
 import AvisoIphone from "./components/AvisoIphone.jsx";
 import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
 import MarcaPractica from "./components/MarcaPractica.jsx";
+import { reenviarTecla } from "./lib/teclasProyeccion.js";
 
 const CURSOR_IDLE_MS = 3000;
 // El aviso de "Toca la pantalla para ponerla completa" se quita solo a los pocos segundos (2026-11-15): si
 // nadie puede tocar esa pantalla (un programa de transmisión, un TV sin control a mano), la letra no se
 // queda tapada. Queda el botón chico de "Pantalla completa" al mover el mouse.
 const AVISO_SE_QUITA_MS = 8000;
+const AVISO_SALE_MS = 500;
+const AVISO_SALE_CON_CONSOLA_MS = 4000; // el botón chico: para entonces el mouse quieto ya lo esconde
 
 export default function PublicScreen() {
   const [cursorHidden, setCursorHidden] = useState(false);
@@ -33,6 +36,7 @@ export default function PublicScreen() {
   const idleTimerRef = useRef(null);
   // Dentro de OBS (fuente "Navegador") no hay nada que tocar: sin aviso de pantalla completa ni botón de salir.
   const [enTransmision] = useState(() => esFuenteDeTransmision());
+  const [conConsola] = useState(() => { try { return !!window.opener; } catch { return false; } });
 
   // Las letras de los estilos animados se descargan al abrir la proyección, antes de que salga la primera diapositiva.
   useEffect(() => { precargarFuentesAnimacion(); }, []);
@@ -79,22 +83,23 @@ export default function PublicScreen() {
     window.location.href = window.location.origin + "/";
   };
 
-  // Se intenta pantalla completa sola apenas se monta (a veces alcanza a contar como "gesto de usuario"
-  // porque esta ventana se abrió con window.open desde el clic de "Iniciar evento"/"Reabrir proyección",
-  // pero casi siempre el navegador ya perdió ese permiso para cuando esta página termina de cargar). Si
-  // no lo logra, se muestra un botón bien visible que cubre toda la pantalla — un clic ahí SÍ cuenta
-  // como gesto real y el navegador lo permite siempre, sin depender de timing ni del navegador usado.
+  // Se intenta pantalla completa apenas se monta: solo funciona donde el navegador la da sin clic. Abierta desde la
+  // consola, ya la pidió antes el guion de index.html y la consola la acompaña (lib/delegarPantallaCompleta.js). Si no
+  // entró, sale un aviso y un toque aquí sí cuenta siempre.
   // iPhone (2026-11-02): Safari en iPhone no permite pantalla completa para páginas web, así que el aviso
   // de "Toca para pantalla completa" nunca debe salir ahí — antes salía y, como tocarlo no hacía nada, se
   // quedaba tapando la proyección para siempre. Ver lib/pantallaCompleta.js.
   useEffect(() => {
     if (enTransmision || !soportaPantallaCompleta()) return undefined;
+    const completa = conConsola ? ventanaCompleta : estaEnPantallaCompleta;
+    // Abierta por la consola: el clic que falta se pide y se da allá (components/FaltaUnClic.jsx), así que en el proyector
+    // no sale ningún letrero delante de la iglesia; solo queda el botón chico al mover el mouse (2026-12-26).
+    const avisar = () => (conConsola ? setFullscreenDroppedQuietly(true) : setNeedsTapToFullscreen(true));
+    if (completa()) everFullscreenRef.current = true;
     pedirPantallaCompleta();
-    const checkTimer = setTimeout(() => {
-      if (!estaEnPantallaCompleta()) setNeedsTapToFullscreen(true);
-    }, 500);
+    const checkTimer = setTimeout(() => { if (!completa()) avisar(); }, conConsola ? AVISO_SALE_CON_CONSOLA_MS : AVISO_SALE_MS);
     const onFsChange = () => {
-      if (estaEnPantallaCompleta()) {
+      if (completa()) {
         everFullscreenRef.current = true;
         setNeedsTapToFullscreen(false);
         setFullscreenDroppedQuietly(false);
@@ -109,12 +114,24 @@ export default function PublicScreen() {
         // negro y no deja hacer nada". Mejor esperar siempre al clic real en el botón de abajo.
         setFullscreenDroppedQuietly(true);
       } else {
-        setNeedsTapToFullscreen(true);
+        avisar();
       }
     };
-    const dejar = alCambiarPantallaCompleta(onFsChange);
+    const dejar = (conConsola ? alCambiarVentanaCompleta : alCambiarPantallaCompleta)(onFsChange);
     return () => { clearTimeout(checkTimer); dejar(); };
-  }, [enTransmision]);
+  }, [enTransmision, conConsola]);
+
+  // Las teclas de pasar diapositivas se le reenvían a la consola (ver lib/teclasProyeccion.js). Mientras todavía no ha
+  // entrado en pantalla completa, la primera tecla es para eso (guion de index.html) y no pasa nada más.
+  useEffect(() => {
+    if (!conConsola) return undefined;
+    const alTeclear = (e) => {
+      if (!everFullscreenRef.current && !ventanaCompleta()) return;
+      if (reenviarTecla(e, window.opener)) e.preventDefault();
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [conConsola]);
 
   useEffect(() => {
     if (!needsTapToFullscreen) return undefined;
