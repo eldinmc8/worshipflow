@@ -50,18 +50,6 @@ export function enlacePago({ plan, anual, prueba = false, beneficio = false, igl
   return `${URL_PAGO}?${p.toString()}`;
 }
 
-// Códigos nuestros que usan un descuento ya creado en Paddle (Eldin, 2026-12-28: "ya está creado, usemos eso"), cada uno
-// solo para su iglesia. En Paddle ese descuento debe incluir el precio que se paga (Iglesia mensual).
-export const CODIGOS_IGLESIA = {
-  MIFAMILIA: { iglesia: "0844f4e4-a6c4-4f68-a47b-be35ca288fd6", descuento: beneficioPorGrupo("lista_espera").descuento }, // 3 meses a $9.99
-};
-const descuentoDelCodigo = ({ codigo, iglesia }) => {
-  if (!codigo) return {};
-  const propio = Object.prototype.hasOwnProperty.call(CODIGOS_IGLESIA, codigo) ? CODIGOS_IGLESIA[codigo] : null;
-  if (!propio) return { discountCode: codigo };
-  return propio.iglesia === iglesia.toLowerCase() ? { discountId: propio.descuento } : {};
-};
-
 // Lee y valida los datos de la página de pago. null si falta algo o no es válido.
 export function leerPedidoPago(search) {
   const p = new URLSearchParams(search);
@@ -107,7 +95,7 @@ export function opcionesCheckout(pedido, grupo = null) {
   const b = beneficioPorGrupo(grupo);
   return {
     items: [{ priceId: b ? b.precio : pedido.precio, quantity: 1 }],
-    ...(b ? { discountId: b.descuento } : descuentoDelCodigo(pedido)),
+    ...(b ? { discountId: b.descuento } : pedido.codigo ? { discountCode: pedido.codigo } : {}),
     ...(pedido.correo ? { customer: { email: pedido.correo } } : {}),
     customData: b ? { iglesia_id: pedido.iglesia, beneficio: grupo } : { iglesia_id: pedido.iglesia },
     settings: { displayMode: "overlay", locale: "es", theme: "light", allowLogout: !pedido.correo },
