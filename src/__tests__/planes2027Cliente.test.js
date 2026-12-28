@@ -100,4 +100,14 @@ describe("consola: cada iglesia con los precios de su versión", async () => {
     expect(new URL(enlaceDeCobro(nueva, { plan: "crecimiento" })).searchParams.get("v")).toBe("2");
     expect(new URL(enlaceDeCobro({ id: IGLESIA, plan: "gratis" }, { plan: "crecimiento" })).searchParams.get("v")).toBeNull();
   });
+  it("la consola pide planes_version a la base y la deja en cada iglesia", async () => {
+    vi.doMock("../lib/supabaseClient.js", () => ({ supabase: {}, callUsersFunction: () => {} }));
+    const { armarIglesias } = await import("../lib/consolaDatos.js");
+    const fuente = (await import("../lib/consolaDatos.js?raw")).default;
+    expect(fuente).toMatch(/const COLUMNAS = "[^"]*\bplanes_version\b/);
+    const [r] = armarIglesias({ iglesias: [{ id: IGLESIA, nombre: "Nueva", plan: "gratis", planes_version: 2 }] });
+    expect(r.planes_version).toBe(2);
+    expect(planDe(r.plan, r.planes_version).nombre).toBe("Gratis");
+    expect(planDe("crecimiento", r.planes_version).precio).toBe(24.99);
+  });
 });

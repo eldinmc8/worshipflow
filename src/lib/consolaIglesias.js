@@ -30,7 +30,7 @@ export const ESTADOS = {
 const ms = (f) => { const t = f ? new Date(f).getTime() : NaN; return Number.isFinite(t) ? t : null; };
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 // Precios según los planes de cada iglesia (planes_version: 1 las de antes del 2026-12-28, 2 las nuevas). Sin el dato,
-// los de siempre (resumen_plataforma todavía no lo manda: todas las de hoy son versión 1).
+// los de siempre (consolaDatos.js lo lee de la tabla iglesias; todas las de antes del 2026-12-28 son versión 1).
 const versionDe = (r) => Number(r?.planes_version) || 1;
 export const planDe = (id, version = 1) => planesDe(version).find((p) => p.id === id) || planesDe(version)[0];
 

@@ -6,7 +6,7 @@ import { listarOpiniones } from "./opiniones.js";
 import { ordenarPor } from "./orden.js";
 import { DIA, DIAS_ATENDIDO, plano } from "./consolaIglesias.js";
 
-const COLUMNAS = "id, nombre, slug, activa, created_at, logo_url, ayuda_enviada_en, limite_asistente_diario, plan, plan_periodo, plan_vence, plan_nota, en_prueba, prueba_usada, pago_estado, pago_evento_en, grupo_beneficio, beneficio_plazo_hasta, beneficio_activado_en, beneficio_gratis_hasta, beneficio_precio_hasta";
+const COLUMNAS = "id, nombre, slug, activa, created_at, logo_url, ayuda_enviada_en, limite_asistente_diario, plan, plan_periodo, plan_vence, plan_nota, en_prueba, prueba_usada, pago_estado, pago_evento_en, grupo_beneficio, beneficio_plazo_hasta, beneficio_activado_en, beneficio_gratis_hasta, beneficio_precio_hasta, planes_version";
 
 // Junta todo en una fila por iglesia: { ...actividad, ...plan y pago, admin, equipo, en_vivo, buscar }.
 export function armarIglesias({ resumen = [], iglesias = [], usuarios = [], telefonos = [], vivos = [] }) {
