@@ -300,6 +300,8 @@ export function queAlargar(r, ahora = Date.now()) {
   if (["paga", "meses", "seva", "pausada", "beneficio"].includes(e) || (e === "mano" && !r.plan_vence)) return null;
   return e === "prueba" || e === "gratis" ? "prueba" : "plan";
 }
+// El plan que tendrá esos días. Con un beneficio, si el cobro falla Paddle la deja en Gratis de una vez: se le devuelve Iglesia.
+export const planQueAlarga = (r) => (r.plan && r.plan !== "gratis" ? r.plan : "iglesia");
 // La prórroga es aparte: vuelve a abrir (o alarga) el plazo para activar el beneficio que tiene guardado.
 export const puedeProrroga = (r, ahora = Date.now()) => r.activa !== false && ["disponible", "vencido"].includes(beneficioDe(r, ahora)) && !!r.beneficio_plazo_hasta && !tieneSuscripcion(r, ahora);
 
@@ -307,7 +309,7 @@ export const puedeProrroga = (r, ahora = Date.now()) => r.activa !== false && ["
 const finDelDia = (t) => { const d = new Date(t); d.setHours(23, 59, 59, 0); return d.toISOString(); };
 export function alargar(r, dias, { prorroga = false } = {}, ahora = Date.now()) {
   const hasta = finDelDia(Math.max(ahora, ms(prorroga ? r.beneficio_plazo_hasta : r.plan_vence) ?? 0) + dias * DIA);
-  if (!prorroga) return { hasta, cambios: queAlargar(r, ahora) === "prueba" ? { plan: "iglesia", en_prueba: true, plan_vence: hasta } : { plan_vence: hasta } };
+  if (!prorroga) return { hasta, cambios: queAlargar(r, ahora) === "prueba" ? { plan: "iglesia", en_prueba: true, plan_vence: hasta } : { ...(planQueAlarga(r) !== r.plan ? { plan: planQueAlarga(r) } : null), plan_vence: hasta } };
   // Las fundadoras tienen el plan Iglesia abierto mientras lo activan: su plan termina junto con el plazo.
   const juntos = r.plan !== "gratis" && !r.en_prueba && r.plan_vence && Math.abs(ms(r.plan_vence) - ms(r.beneficio_plazo_hasta)) < DIA;
   return { hasta, cambios: { beneficio_plazo_hasta: hasta, ...(juntos ? { plan_vence: hasta } : null) } };

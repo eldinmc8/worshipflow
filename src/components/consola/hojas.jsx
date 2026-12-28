@@ -1,11 +1,11 @@
 // Ventanas de la consola de iglesias: cada acción se explica antes de hacerla.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AtSign, CalendarPlus, Copy, Gift, KeyRound, Link2, Mail, MessageCircle, Ticket, Trash2, UserRound } from "lucide-react";
 import { PLANES } from "../../lib/planesDatos.js";
 import { enlaceWhatsApp, mostrarTelefono } from "../../lib/telefonoWhatsapp.js";
 import { estadoCodigo } from "../../lib/codigosInvitacion.js";
 import { enlaceDelCodigo } from "../../lib/consolaDatos.js";
-import { DIA, alargar, beneficioDe, diasPara, dinero, enDias, enlaceDeCobro, estadoSuscripcion, fechaDia, fechaLarga, mensajeDeCobro, mensajesPara, planDe, plural, precioDelEnlace, primerNombre, queAlargar, tieneSuscripcion } from "../../lib/consolaIglesias.js";
+import { DIA, alargar, beneficioDe, diasPara, dinero, enDias, enlaceDeCobro, estadoSuscripcion, fechaDia, fechaLarga, mensajeDeCobro, mensajesPara, planDe, planQueAlarga, plural, precioDelEnlace, primerNombre, queAlargar, tieneSuscripcion } from "../../lib/consolaIglesias.js";
 import { ROL, copiar, correoPara, useConsola } from "./contexto.js";
 import { Cara, Escudo, Ventana } from "./piezas.jsx";
 
@@ -24,12 +24,15 @@ export function HojaMensaje({ r, persona, porCorreo, pago, onCerrar }) {
   const [cual, setCual] = useState(lista[0].id);
   const [texto, setTexto] = useState(() => lista[0].texto(nombre, r));
   const elegido = lista.find((m) => m.id === cual) || lista[0];
+  // Se cierra un momento después del toque: cerrarla en el acto puede cancelar que se abra el correo.
+  const cierre = useRef(0);
+  useEffect(() => () => clearTimeout(cierre.current), []);
   return (
     <Ventana title={conTel ? "Escribir por WhatsApp" : "Escribir por correo"} icon={conTel ? MessageCircle : Mail} color={conTel ? "#1F8A73" : "#2F5FA8"} onClose={onCerrar}>
       <div className="co-para"><Cara nombre={quien.nombre} /><div><b>{quien.nombre}</b><small>{conTel ? mostrarTelefono(quien.telefono) : quien.correo}</small></div></div>
       <Opciones etiqueta="Mensaje" lista={lista} valor={cual} onCambiar={(id) => { setCual(id); setTexto(lista.find((m) => m.id === id).texto(nombre, r)); }} />
       <textarea aria-label="Mensaje" className="co-texto" rows={7} value={texto} onChange={(e) => setTexto(e.target.value)} />
-      <a className="wf-principal co-ancho" data-verde={conTel ? "" : undefined} onClick={() => setTimeout(onCerrar, 0)}
+      <a className="wf-principal co-ancho" data-verde={conTel ? "" : undefined} onClick={() => { clearTimeout(cierre.current); cierre.current = setTimeout(onCerrar, 600); }}
         {...(conTel ? { href: enlaceWhatsApp(quien.telefono, texto), target: "_blank", rel: "noopener noreferrer" } : { href: correoPara(quien.correo, elegido.asunto, texto) })}>
         {conTel ? <MessageCircle size={20} /> : <Mail size={20} />} {conTel ? "Abrir WhatsApp" : "Abrir mi correo"}
       </a>
@@ -42,12 +45,12 @@ export function HojaDias({ r, prorroga = false, onCerrar }) {
   const { cambiar } = useConsola();
   const [dias, setDias] = useState(7);
   const { hasta, cambios } = alargar(r, dias, { prorroga });
-  const e = estadoSuscripcion(r), esPrueba = queAlargar(r) === "prueba", plan = planDe(r.plan).nombre;
+  const e = estadoSuscripcion(r), esPrueba = queAlargar(r) === "prueba", plan = planDe(esPrueba ? "iglesia" : planQueAlarga(r)).nombre;
   const titulo = prorroga ? "Dar prórroga" : esPrueba ? "Dar días de prueba" : "Dar más días";
   const explica = prorroga ? `El plazo de ${r.nombre} para activar su beneficio ${beneficioDe(r) === "vencido" ? "venció" : "termina"} el ${fechaLarga(r.beneficio_plazo_hasta)}.`
     : e === "prueba" ? `La prueba de ${r.nombre} termina el ${fechaLarga(r.plan_vence)}.`
     : esPrueba ? `${r.nombre} vuelve a tener el plan Iglesia completo por unos días, sin pagar.`
-    : e === "fallo" ? `Mientras arreglan el pago, ${r.nombre} sigue con el plan ${plan}.`
+    : e === "fallo" ? `Mientras arreglan el pago, ${r.nombre} tiene el plan ${plan}.`
     : `El plan ${plan} de ${r.nombre} termina el ${fechaLarga(r.plan_vence)}.`;
   return (
     <Ventana title={titulo} icon={CalendarPlus} color="#E8821E" onClose={onCerrar}>
@@ -55,7 +58,7 @@ export function HojaDias({ r, prorroga = false, onCerrar }) {
       <div className="co-dias" role="group" aria-label="Cuántos días">
         {[3, 7, 14, 30].map((d) => <button key={d} type="button" aria-pressed={dias === d} onClick={() => setDias(d)}><b>+{d}</b><small>días</small></button>)}
       </div>
-      <div className="co-resultado"><span>{prorroga ? "Podrá activarlo hasta el" : `Tendrá el plan ${esPrueba ? "Iglesia" : plan} hasta el`}</span><b>{fechaDia(hasta)}</b></div>
+      <div className="co-resultado"><span>{prorroga ? "Podrá activarlo hasta el" : `Tendrá el plan ${plan} hasta el`}</span><b>{fechaDia(hasta)}</b></div>
       <button type="button" className="wf-principal co-ancho" onClick={() => { onCerrar(); cambiar(r, cambios, `${r.nombre}: ${dias} días más, hasta el ${fechaLarga(hasta)}.`); }}>Dar {dias} días más</button>
     </Ventana>
   );

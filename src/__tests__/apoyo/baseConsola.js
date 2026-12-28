@@ -44,15 +44,15 @@ export function crearBase({ conSql = true } = {}) {
   const SIN_RED = { data: null, error: { message: "Failed to fetch" } };
 
   base.from = (tabla) => {
-    let accion = "select", datos = null, orden = null, rango = null, uno = false; const filtros = [];
+    let accion = "select", datos = null, orden = null, rango = null, desde = null, uno = false; const filtros = [];
     const q = {
-      select: () => q, order: (c, o) => { orden = [c, o?.ascending === false ? -1 : 1]; return q; }, range: (a, b) => { rango = [a, b + 1]; return q; }, eq: (c, v) => { filtros.push([c, v]); return q; }, single: () => { uno = true; return q; },
+      select: () => q, order: (c, o) => { orden = [c, o?.ascending === false ? -1 : 1]; return q; }, range: (a, b) => { rango = [a, b + 1]; return q; }, eq: (c, v) => { filtros.push([c, v]); return q; }, gte: (c, v) => { desde = [c, v]; return q; }, single: () => { uno = true; return q; },
       update: (d) => { accion = "update"; datos = d; return q; }, insert: (d) => { accion = "insert"; datos = d; return q; }, upsert: (d) => { accion = "upsert"; datos = d; return q; }, delete: () => { accion = "delete"; return q; },
       then: (bien, mal) => Promise.resolve().then(() => {
         if (accion !== "select") base.cambios.push({ tabla, accion, datos, ...Object.fromEntries(filtros) });
         if (falla(tabla) || falla(accion)) return SIN_RED;
         if (!conSql && tabla.startsWith("consola_")) return { data: null, error: { code: "PGRST205", message: "No existe la tabla" } };
-        const cumple = (f) => filtros.every(([c, v]) => f[c] === v);
+        const cumple = (f) => filtros.every(([c, v]) => f[c] === v) && (!desde || f[desde[0]] >= desde[1]);
         let data = tablas[tabla].filter(cumple);
         if (accion === "select") { data = data.map((f) => ({ ...f })); if (orden) data.sort((a, b) => (a[orden[0]] < b[orden[0]] ? -1 : 1) * orden[1]); if (rango) data = data.slice(...rango); }
         if (accion === "update") data.forEach((f) => Object.assign(f, datos));

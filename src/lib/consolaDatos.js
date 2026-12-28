@@ -4,7 +4,7 @@ import { supabase, callUsersFunction } from "./supabaseClient.js";
 import { traerTodas } from "./traerTodas.js";
 import { listarOpiniones } from "./opiniones.js";
 import { ordenarPor } from "./orden.js";
-import { plano } from "./consolaIglesias.js";
+import { DIA, DIAS_ATENDIDO, plano } from "./consolaIglesias.js";
 
 const COLUMNAS = "id, nombre, slug, activa, created_at, logo_url, ayuda_enviada_en, limite_asistente_diario, plan, plan_periodo, plan_vence, plan_nota, en_prueba, prueba_usada, pago_estado, pago_evento_en, grupo_beneficio, beneficio_plazo_hasta, beneficio_activado_en, beneficio_gratis_hasta, beneficio_precio_hasta";
 
@@ -44,7 +44,8 @@ const guardarEnEsteEquipo = (m) => { try { if (Object.keys(m).length) localStora
 let conTablas = false;
 
 async function traerAtendidos() {
-  const { data, error } = await supabase.from("consola_atendidos").select("clave, en");
+  // Solo los que todavía cuentan: así no crece con los años.
+  const { data, error } = await supabase.from("consola_atendidos").select("clave, en").gte("en", new Date(Date.now() - DIAS_ATENDIDO * DIA).toISOString());
   conTablas = !error;
   const locales = enEsteEquipo();
   if (error) return locales;
@@ -83,7 +84,7 @@ export async function cargarConsola() {
     traerTodas(() => supabase.from("iglesias").select(COLUMNAS).order("id")),
     traerTodas(() => supabase.from("usuarios").select("id, nombre, email, rol, estado, iglesia_id, created_at").order("id")),
     supabase.rpc("en_vivo_plataforma"),
-    supabase.from("contactos_whatsapp").select("usuario_id, telefono"),
+    traerTodas(() => supabase.from("contactos_whatsapp").select("usuario_id, telefono").order("usuario_id")),
     supabase.from("consola_notas").select("id, iglesia_id, texto, creada_en").order("creada_en", { ascending: false }),
     traerAtendidos(),
     listarOpiniones().catch(() => []),

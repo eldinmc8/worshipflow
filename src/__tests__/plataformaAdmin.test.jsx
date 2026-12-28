@@ -2,7 +2,7 @@
 import React from "react"; // eslint-disable-line no-unused-vars
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { crearBase, en } from "./apoyo/baseConsola.js";
+import { crearBase, en, hace } from "./apoyo/baseConsola.js";
 
 // La consola de iglesias completa, con una base de mentira (apoyo/baseConsola.js).
 let base;
@@ -100,6 +100,18 @@ describe("dar más días", () => {
     tocar("Más días"); tocar("Dar 7 días más");
     expect(await screen.findByText(/No se pudo guardar el cambio/)).toBeTruthy();
     expect(screen.getByText("Iglesia Prueba")).toBeTruthy();
+  });
+
+  it("a la que le falló el cobro y ya quedó en Gratis, los días le devuelven el plan", async () => {
+    Object.assign(fila("ig-2"), { plan: "gratis", plan_vence: null, grupo_beneficio: "fase_1", beneficio_activado_en: hace(200) });
+    await abrirIglesia("Iglesia Cobro");
+    tocar(/Dar más días/);
+    expect(screen.getByText("Tendrá el plan Iglesia hasta el")).toBeTruthy();
+    tocar("Dar 7 días más");
+    await waitFor(() => expect(fila("ig-2").plan).toBe("iglesia"));
+    expect(new Date(fila("ig-2").plan_vence).toDateString()).toBe(new Date(en(7)).toDateString());
+    fireEvent.click(await screen.findByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(fila("ig-2")).toMatchObject({ plan: "gratis", plan_vence: null }));
   });
 
   it("la prórroga del beneficio está en la ficha, para usarla cuando él quiera", async () => {

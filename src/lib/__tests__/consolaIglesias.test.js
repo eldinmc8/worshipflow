@@ -224,6 +224,8 @@ describe("dar más días", () => {
     // Un cobro fallido o un plan puesto a mano conservan su plan: solo se mueve la fecha.
     expect(alargar(ig({ plan: "ministerio", pago_estado: "past_due", pago_evento_en: hace(1), plan_vence: en(6) }), 7, {}, AHORA).cambios).toEqual({ plan_vence: hastaElFinal(en(13)) });
     expect(alargar(ig({ plan: "crecimiento", plan_vence: en(30) }), 7, {}, AHORA).cambios).toEqual({ plan_vence: hastaElFinal(en(37)) });
+    // Le falló el cobro y ya quedó en Gratis: mover solo la fecha no le devolvería nada.
+    expect(alargar(ig({ plan: "gratis", pago_estado: "past_due", pago_evento_en: hace(1), plan_vence: null }), 7, {}, AHORA).cambios).toEqual({ plan: "iglesia", plan_vence: hastaElFinal(en(7)) });
   });
 
   it("no se ofrece cuando Paddle lleva la cuenta o el plan no tiene fin", () => {
