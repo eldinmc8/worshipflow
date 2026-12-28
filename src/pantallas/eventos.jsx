@@ -25,6 +25,7 @@ import { createPortal } from "react-dom";
 import ImportarPresentacion from "../components/ImportarPresentacion.jsx";
 import CuentaRegresivaModal from "../components/CuentaRegresivaModal.jsx";
 import PublicarVariasFechas from "../components/PublicarVariasFechas.jsx";
+import ImportarCalendario from "../components/ImportarCalendario.jsx";
 import AsistenteEvento from "../components/AsistenteEvento.jsx";
 import { SelectEstilo } from "../components/EditorAnimacionCancion.jsx";
 import { ANIMACIONES } from "../components/LetrasAnimadas.jsx";
@@ -41,7 +42,7 @@ import { SongEditor } from "./canciones.jsx";
 import { useCerrarConAtras, useSubpantalla } from "../lib/atras.js";
 import { confirmDialog } from "../lib/confirm.js";
 import { relativa } from "../lib/cambioTono.js";
-import CalendarioEventos from "../components/CalendarioEventos.jsx";
+import CalendarioEventos, { abrirCalendarioEn } from "../components/CalendarioEventos.jsx";
 import { leerVistaEventos, guardarVistaEventos } from "../lib/calendarioEventos.js";
 import { useAspectoNuevo } from "../lib/aspecto.js";
 import PortadaEvento, { AccesosEvento, BotonProyectar } from "../components/PortadaEvento.jsx";
@@ -321,9 +322,10 @@ function EtiquetasInvitados({ ev, ministries, claro = false }) {
   );
 }
 
-export function EventList({ events, plantillas, isAdminViewer, liveEventId, liveLibre, onSelect, onCreate, onPublicarVarias = null, canStartLive, onStartFree, library, myUserId, ministries = [], gruposQueLidero = new Set(), usuarios = [], isCompact = false, ayudante = null, repertorios = [], repertoriosBloqueados = false }) {
+export function EventList({ events, plantillas, isAdminViewer, liveEventId, liveLibre, onSelect, onCreate, onPublicarVarias = null, onImportar = null, importado = null, onDeshacerImportado, onCerrarImportado, canStartLive, onStartFree, library, myUserId, ministries = [], gruposQueLidero = new Set(), usuarios = [], isCompact = false, ayudante = null, repertorios = [], repertoriosBloqueados = false }) {
   const [viewMode, setViewMode] = useSubpantalla("eventos", "eventos"); // "plantillas": atrás regresa a los eventos
   const [publicarDe, setPublicarDe] = useState(null); // plantilla abierta en "Publicar en varias fechas"
+  const [importando, setImportando] = useState(false); // ventana "Importar calendario"
   const nuevo = useAspectoNuevo();
   const [step, setStep] = useState(null); // null | "nuevo": asistente por pasos (Nueva plantilla / Nuevo evento)
   const [ministerioInicial, setMinisterioInicial] = useState(null);
@@ -532,7 +534,10 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
 
   return (
     <div className="screen-enter wf-pantalla" style={{ padding: 20, maxWidth: 720, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
-      <EncabezadoPestana titulo="Eventos" subtitulo="Cultos y actividades de la iglesia" acciones={nuevo ? (isAdminViewer && <button type="button" data-tour="eventos-plantillas" className="wf-pastilla" onClick={() => setViewMode("plantillas")}>Plantillas</button>) : <>
+      <EncabezadoPestana titulo="Eventos" subtitulo="Cultos y actividades de la iglesia" acciones={nuevo ? (isAdminViewer && <>
+          {onImportar && <button type="button" className="wf-pastilla" style={{ padding: "0 13px" }} onClick={() => setImportando(true)} aria-label="Importar calendario" title="Importar calendario (Excel)">Importar</button>}
+          <button type="button" data-tour="eventos-plantillas" className="wf-pastilla" onClick={() => setViewMode("plantillas")}>Plantillas</button>
+        </>) : <>
           {isAdminViewer && <button data-tour="eventos-plantillas" onClick={() => setViewMode("plantillas")} style={ghostToggleBtn}>Plantillas</button>}
           {!esCalendario && <select
             data-tour="eventos-filtro"
@@ -548,6 +553,17 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
       </>} />
 
       {ayudante}
+      {importado && (
+        <div role="status" style={{ display: "flex", alignItems: "center", gap: 10, background: "color-mix(in srgb, #1F8A73 13%, var(--wf-card))", borderRadius: 18, padding: "12px 8px 12px 14px", marginBottom: 14 }}>
+          <Check size={20} color="#1F8A73" strokeWidth={3} style={{ flexShrink: 0 }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 14.5, fontWeight: 700 }}>¡Listo! {importado.ids.length === 1 ? "Se creó 1 evento" : `Se crearon ${importado.ids.length} eventos`}</div>
+            <div style={{ fontSize: 13, color: importado.fallidos ? "#C23B32" : "var(--wf-muted)" }}>{importado.fallidos ? `${importado.fallidos} no se pudieron guardar. Sube el archivo otra vez: los que ya están salen como “Ya existe”.` : "¿Te equivocaste? Puedes deshacerlo."}</div>
+          </div>
+          <button type="button" disabled={!!importado.borrando} onClick={onDeshacerImportado} style={{ background: "none", border: "none", minHeight: 44, padding: "0 6px", fontFamily: "inherit", fontSize: 14, fontWeight: 800, color: "var(--wf-active-text)", cursor: "pointer" }}>{importado.borrando ? "Borrando…" : "Deshacer"}</button>
+          <button type="button" disabled={!!importado.borrando} onClick={onCerrarImportado} aria-label="Cerrar aviso" style={{ ...iconGhost, minWidth: 40, minHeight: 44 }}><X size={18} /></button>
+        </div>
+      )}
       <div role="tablist" aria-label="Cómo ver los eventos" className="wf-segmento" style={{ "--n": 2, "--i": esCalendario ? 1 : 0, display: "flex", background: "var(--wf-hover)", borderRadius: 14, padding: 3, marginBottom: 14 }}>
         {[["lista", "Lista"], ["calendario", "Calendario"]].map(([v, nombre]) => {
           const on = vista === v;
@@ -561,6 +577,9 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
         })}
       </div>
 
+      {!nuevo && isAdminViewer && onImportar && (
+        <button type="button" onClick={() => setImportando(true)} aria-label="Importar calendario" style={{ ...ghostToggleBtn, width: "100%", marginBottom: 14 }}>Importar calendario (Excel)</button>
+      )}
       {nuevo && (!esCalendario || ministeriosConEventos.length > 0) && (
         <div className="wf-filtros">
           {!esCalendario && (
@@ -606,7 +625,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
       )}
 
       {esCalendario ? (
-        <CalendarioEventos events={eventosDelGrupo} ministries={ministries} renderEvento={(ev) => filaEvento(ev, !isUpcoming(ev))} />
+        <CalendarioEventos key={importado?.ids[0] || "mes"} events={eventosDelGrupo} ministries={ministries} renderEvento={(ev) => filaEvento(ev, !isUpcoming(ev))} />
       ) : (<>
       {nuevo && hero && (
         <button type="button" data-tour="eventos-primero" className="wf-proximo wf-luz" data-pieza={`evento-${hero.id}`} onClick={() => onSelect(hero.id)}>
@@ -681,6 +700,19 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
         <BotonAgregar dataTour="eventos-nuevo" onClick={openCreate} etiqueta="Nuevo evento" />
       )}
 
+      {importando && (
+        <ImportarCalendario eventos={events} onCerrar={() => setImportando(false)}
+          onCrear={async (lista, onProgreso) => {
+            const r = await onImportar(lista, onProgreso);
+            if (r.creados) { // se ven de una vez en el calendario, en el mes del primero
+              abrirCalendarioEn(r.eventos[0].date);
+              setMinisterioFiltro("todos");
+              setVista("calendario");
+              setImportando(false);
+            }
+            return r;
+          }} />
+      )}
       {step && (
         <AsistenteEvento modo="evento" plantillas={plantillas} library={library} usuarios={usuarios} isCompact={isCompact} repertorios={repertorios} repertoriosBloqueados={repertoriosBloqueados}
           ministerios={ministeriosParaCrear} todosLosGrupos={ministries} puedeGeneral={isAdminViewer} ministerioInicial={ministerioInicial}

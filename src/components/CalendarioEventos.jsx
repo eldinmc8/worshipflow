@@ -18,6 +18,16 @@ function leerMes(hoy) {
   return { year: hoy.getFullYear(), month: hoy.getMonth() };
 }
 
+// Deja el calendario listo para abrirse en el mes y el día de esa fecha (después de importar un calendario).
+export function abrirCalendarioEn(iso) {
+  const [y, m, d] = String(iso || "").split("-").map(Number);
+  if (!y || !m || !d) return;
+  try {
+    sessionStorage.setItem(CLAVE_MES, JSON.stringify({ year: y, month: m - 1 }));
+    sessionStorage.setItem(CLAVE_MES + "_dia", String(d));
+  } catch { /* nada */ }
+}
+
 export default function CalendarioEventos({ events, ministries = [], renderEvento }) {
   const nuevo = useAspectoNuevo();
   const diaEscrito = (t) => (nuevo ? t : t.toUpperCase());

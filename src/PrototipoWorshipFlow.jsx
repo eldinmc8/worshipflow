@@ -1565,9 +1565,9 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // plantilla le llega UN aviso con todas sus fechas (ver personasDePlantilla).
   // callado: quien la llama avisa a la gente y dice lo que falló (el asistente, ver manosAyudante).
   const createEventsBatch = async (template, { fechas, hora, dateLabel, location }, onProgreso, { callado = false } = {}) => {
-    const nuevos = fechas.map(({ date, title }, i) => ({
+    const nuevos = fechas.map(({ date, title, hora: suHora, location: suLugar }, i) => ({
       id: nextId(),
-      title, dateLabel: dateLabel || "", date, hora: hora || null, location: location || "Por definir",
+      title, dateLabel: dateLabel || "", date, hora: suHora || hora || null, location: suLugar || location || "Por definir",
       openPositions: template.openPositions || 0,
       cover: template.cover || DEFAULT_COVERS[(events.length + i) % DEFAULT_COVERS.length],
       serviceOrder: cloneServiceOrder(template.serviceOrder || [], { conOrdenDelCulto: !!template.esPlantilla }),
@@ -1609,6 +1609,27 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       }));
     }
     return { creados: creados.length, fallidos: fallidos.length, eventos: creados };
+  };
+  // "Importar calendario" (2026-12-27): los eventos de un Excel, cada uno con su hora y su lugar, sin orden
+  // del culto ni encargados (por eso no se avisa a nadie). "Deshacer" borra solo los que se crearon ahí.
+  const [importado, setImportado] = useState(null); // { ids, fallidos, borrando }
+  const importarEventos = async (lista, onProgreso) => {
+    const r = await createEventsBatch({}, { fechas: lista }, onProgreso, { callado: true });
+    if (r.creados) setImportado({ ids: r.eventos.map((e) => e.id), fallidos: r.fallidos });
+    return r;
+  };
+  const deshacerImportado = async () => {
+    const ids = importado?.ids || [];
+    if (!ids.length || importado.borrando) return;
+    if (!(await confirmDialog(`¿Borrar ${ids.length === 1 ? "el evento" : `los ${ids.length} eventos`} que acabas de importar? Si ya les pusiste algo, también se borra.`, { danger: true, textoConfirmar: "Borrar" }))) return;
+    setImportado((i) => ({ ...i, borrando: true }));
+    const cola = [...ids];
+    const quedan = [];
+    const trabajador = async () => { while (cola.length) { const id = cola.shift(); if (eventsRef.current.some((e) => e.id === id) && !(await borrarComoAyudante(id))) quedan.push(id); } };
+    await Promise.all([trabajador(), trabajador(), trabajador()]);
+    if (quedan.length) showToast(`${quedan.length} no se pudieron borrar. Revisa tu conexión e inténtalo de nuevo.`);
+    else showToast("Se borró lo que importaste.");
+    setImportado(quedan.length ? { ids: quedan, fallidos: 0 } : null);
   };
   const deleteEvent = async (event) => {
     if (event.id === liveEventId) { showToast("No puedes eliminar un evento que está en vivo — finalízalo primero."); return; }
@@ -3732,7 +3753,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       )}
 
       {tab === "eventos" && !selectedEvent && (
-        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={(id) => abrirCon({ selectedEventId: id }, () => setSelectedEventId(id))} onCreate={createEvent} onPublicarVarias={createEventsBatch} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={iniciarLibre} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} ayudante={barraAyudante} repertorios={repertorios} repertoriosBloqueados={!tiene(planIglesia, "repertorios")} />
+        <EventList events={realEvents} plantillas={plantillas} isAdminViewer={puedeGestionarEventos} liveEventId={liveEventId} liveLibre={liveLibre} onSelect={(id) => abrirCon({ selectedEventId: id }, () => setSelectedEventId(id))} onCreate={createEvent} onPublicarVarias={createEventsBatch} onImportar={importarEventos} importado={importado} onDeshacerImportado={deshacerImportado} onCerrarImportado={() => setImportado(null)} usuarios={usuariosReales} isCompact={isCompact} canStartLive={canStartLive} onStartFree={iniciarLibre} library={library} myUserId={myUserId} ministries={ministries} gruposQueLidero={gruposQueLideroYo} ayudante={barraAyudante} repertorios={repertorios} repertoriosBloqueados={!tiene(planIglesia, "repertorios")} />
       )}
 
       {tab === "eventos" && selectedEvent && !openSong && (
