@@ -27,6 +27,7 @@ const PESTANAS = [["hoy", "Hoy", ListChecks], ["iglesias", "Iglesias", Church], 
 const donde = (tab) => PESTANAS.findIndex((p) => p[0] === tab);
 const VIEJO = 10 * 60000; // si se dejó abierta más de esto, al volver se pone al día sola
 const alInicio = () => window.scrollTo(0, 0);
+const aLaVista = (el) => { const l = el.getBoundingClientRect(); return l.bottom >= 0 && l.top <= window.innerHeight; };
 const dineroCorto = (n) => (n >= 1000 ? `$${Math.round(n).toLocaleString("en-US")}` : dinero(n)); // sin centavos cuando ya no caben
 
 export default function PlataformaAdmin({ onExit }) {
@@ -39,7 +40,7 @@ export default function PlataformaAdmin({ onExit }) {
   const [vista, setVista] = useState({ filtro: "todas", busqueda: "", orden: "nombre" });
   const [abierta, setAbierta] = useState(null); // { id, secuencia }: la iglesia que se está viendo
   const [hoja, setHoja] = useState(null); // la ventana abierta: { tipo, r, … }
-  const bajado = useRef(0); // hasta dónde se había bajado la lista
+  const regreso = useRef({ y: 0, id: null }); // hasta dónde se había bajado la lista y la última iglesia que se vio
   const turno = useRef(0); // para no pisar un cambio recién hecho con datos que se pidieron antes
   const ultima = useRef(0);
 
@@ -72,19 +73,24 @@ export default function PlataformaAdmin({ onExit }) {
   const r = abierta && porId.get(abierta.id);
 
   /* ---------------- Moverse ---------------- */
-  const irA = (t, v) => conMovimiento(() => { setTab(t); if (v) setVista((x) => ({ ...x, ...v })); if (!pc) setAbierta(null); }, { entrada: donde(t) > donde(tab) ? "der" : "izq", despues: alInicio });
+  const irA = (t, v) => conMovimiento(() => { regreso.current = { y: 0, id: null }; setTab(t); if (v) setVista((x) => ({ ...x, ...v })); if (!pc) setAbierta(null); }, { entrada: donde(t) > donde(tab) ? "der" : "izq", despues: alInicio });
   // Al abrir una iglesia desde el teléfono su tarjeta crece hasta ser la pantalla; `lado` = pasar a la de al lado.
   const abrirRef = useRef(null);
   abrirRef.current = (id, secuencia = orden, lado) => {
     const poner = () => setAbierta({ id, secuencia: secuencia.includes(id) ? secuencia : orden });
     if (pc) { poner(); return; }
-    if (!abierta) bajado.current = window.scrollY;
+    regreso.current = { y: abierta ? regreso.current.y : window.scrollY, id };
     conMovimiento(poner, { entrada: lado || "sube", pieza: lado ? null : `ig-${id}`, despues: alInicio });
   };
   const abrir = useCallback((...a) => abrirRef.current(...a), []);
   const cerrar = () => {
     if (pc || !abierta) { setAbierta(null); return; }
-    conMovimiento(() => setAbierta(null), { entrada: "no", pieza: `ig-${abierta.id}`, despues: () => window.scrollTo(0, bajado.current) });
+    // La lista regresa a donde iba; si con las flechas se pasó a otra iglesia que quedó lejos, a esa.
+    conMovimiento(() => setAbierta(null), { entrada: "no", pieza: `ig-${abierta.id}`, despues: () => {
+      window.scrollTo(0, regreso.current.y);
+      const filas = [...document.querySelectorAll(`[data-pieza="ig-${abierta.id}"]`)];
+      if (!filas.some(aLaVista)) filas[0]?.scrollIntoView({ block: "center" });
+    } });
   };
   useCerrarConAtras(!!r, cerrar);
   // La flecha de arriba sale de la consola aunque se esté en otra pestaña (cada pestaña es una capa de "atrás").
@@ -224,7 +230,7 @@ export default function PlataformaAdmin({ onExit }) {
   ) : (
     <div className="co-pantalla" key={tab}>
       {tab === "hoy" && <Hoy grupos={grupos} />}
-      {tab === "iglesias" && <Iglesias vista={vista} ponerVista={(v) => setVista((x) => ({ ...x, ...v }))} elegida={r ? abierta.id : null} />}
+      {tab === "iglesias" && <Iglesias vista={vista} ponerVista={(v) => setVista((x) => ({ ...x, ...v }))} elegida={r ? abierta.id : null} regreso={regreso.current} />}
       {tab === "suscripciones" && <>{!pc && <Cobros />}<Suscritas />{!pc && <Reparto />}</>}
       {tab === "mas" && <Mas />}
     </div>

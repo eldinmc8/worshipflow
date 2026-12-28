@@ -1,5 +1,5 @@
 // Las cuatro pantallas de la consola de iglesias: Hoy (lo que hay que atender), Iglesias, Suscripciones y Más.
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { ArrowUpDown, Check, ChevronRight, Copy, Mail, MessageCircle, Search, X } from "lucide-react";
 import { Estrellas } from "../BurbujaOpinion.jsx";
 import { codigoCoincide, estadoCodigo } from "../../lib/codigosInvitacion.js";
@@ -87,7 +87,8 @@ export function Hoy({ grupos }) {
 }
 
 /* ---------------- Iglesias ---------------- */
-export function Iglesias({ vista, ponerVista, elegida }) {
+// `regreso` = { y, id }: hasta dónde se iba en la lista y la última iglesia que se vio, para volver ahí mismo.
+export function Iglesias({ vista, ponerVista, elegida, regreso }) {
   const { lista, abrir } = useConsola();
   const { filtro, busqueda, orden } = vista;
   const buscado = useDeferredValue(busqueda); // la letra que se escribe sale de una vez; la lista la alcanza
@@ -96,6 +97,11 @@ export function Iglesias({ vista, ponerVista, elegida }) {
   // Lo que se toca en "Cómo están" puede no ser un filtro de los de siempre (Pausadas, Activadas a mano…).
   const chips = FILTROS.some((f) => f.id === filtro) ? FILTROS : [FILTROS[0], filtroDe(filtro), ...FILTROS.slice(1)];
   const alAbrir = useCallback((id) => abrir(id, visibles.map((x) => x.id)), [abrir, visibles]);
+  // Son cientos: primero se pintan las que caben (o hasta donde se iba) y enseguida las demás, sin trabar el toque. Cada
+  // fila mide más de 100 px con su espacio.
+  const [completa, setCompleta] = useState(false);
+  useEffect(() => { startTransition(() => setCompleta(true)); }, []);
+  const filas = completa ? visibles : visibles.slice(0, Math.max(Math.ceil((regreso.y + window.innerHeight) / 100), visibles.findIndex((x) => x.id === regreso.id)) + 8);
   return (
     <>
       <div className="wf-buscar co-sobre">
@@ -110,7 +116,7 @@ export function Iglesias({ vista, ponerVista, elegida }) {
         <span role="status">{plural(visibles.length, "iglesia", "iglesias")}</span>
         <label className="wf-filtro"><ArrowUpDown size={15} aria-hidden="true" /><select aria-label="Ordenar" value={orden} onChange={(e) => ponerVista({ orden: e.target.value })}>{ORDENES.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select></label>
       </div>
-      <div className="co-filas">{visibles.map((r) => <Fila key={r.id} r={r} elegida={elegida === r.id} onAbrir={alAbrir} />)}</div>
+      <div className="co-filas">{filas.map((r) => <Fila key={r.id} r={r} elegida={elegida === r.id} onAbrir={alAbrir} />)}</div>
       {!visibles.length && <Nada titulo={buscado ? "No encontré ninguna" : "Ninguna por ahora"} texto={filtro !== "todas" ? "Prueba con otro nombre o toca «Todas»." : "Prueba con otro nombre o un correo."} />}
     </>
   );

@@ -155,8 +155,6 @@
 .co-gira { animation: co-gira .9s linear infinite; } @keyframes co-gira { to { transform: rotate(360deg); } }
 .co-huesos { display: grid; gap: 12px; margin-top: 52px; } .co-huesos i { height: 118px; border-radius: 22px; background: var(--wf-card); box-shadow: var(--wf-sombra); animation: co-hueso 1.3s ease-in-out infinite alternate; } .co-huesos i:nth-child(2) { animation-delay: .15s; } .co-huesos i:nth-child(3) { animation-delay: .3s; } .co-huesos i:nth-child(4) { animation-delay: .45s; } @keyframes co-hueso { to { opacity: .5; } }
 .co-izq > .co-nada { margin-top: 52px; }
-/* Son cientos de iglesias: las que no se ven no se dibujan. */
-.co-filas .co-fila { content-visibility: auto; contain-intrinsic-size: auto 104px; }
 
 /* ---------- Barra de abajo (teléfono) ---------- */
 .co-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; justify-content: center; padding: 34px 12px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--wf-bg) 38%, transparent); pointer-events: none; }

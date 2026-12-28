@@ -27,7 +27,7 @@ import Cargando from "./components/Cargando.jsx";
 import PuertaNueva from "./components/PuertaNueva.jsx";
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { bienvenida, recordarApertura } from "./lib/apertura.js";
-const PlataformaAdmin = lazy(() => import("./PlataformaAdmin.jsx")); // la consola de iglesias: solo la descarga el super admin
+const PlataformaAdmin = lazy(() => import("./PlataformaAdmin.jsx")); // la consola de iglesias va en su propio archivo: solo la abre el super admin
 // Puerta de acceso real: exige sesión de Supabase antes de mostrar la app. La app en sí ya es el
 // prototipo completo (Canciones, Eventos, En vivo, Ministerios...), pero ahora leyendo y guardando
 // en Supabase de verdad en vez de datos de ejemplo en memoria — ver src/lib/canciones.js y
