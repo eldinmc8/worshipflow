@@ -8,6 +8,7 @@ import { ESTADOS, FILTROS, ORDENES, cadaCuanto, cobrosPorMes, diasPara, dinero, 
 import { compararTexto } from "../../lib/orden.js";
 import { haceCuanto, haceCuantoVivo } from "../../lib/saludIglesia.js";
 import { copiar, useConsola } from "./contexto.js";
+import { Cupones } from "./cupones.jsx";
 import { Escudo, Fila, Nada } from "./piezas.jsx";
 
 /* ---------------- Hoy ---------------- */
@@ -289,4 +290,4 @@ function Correos() {
   );
 }
 
-export const Mas = () => <><Invitaciones /><Opiniones /><Correos /></>;
+export const Mas = () => <><Invitaciones /><Cupones /><Opiniones /><Correos /></>;

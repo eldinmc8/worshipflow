@@ -12,10 +12,11 @@ vi.mock("../lib/confirm.js", () => ({ confirmDialog: vi.fn(async (t) => { dialog
 const { default: PlataformaAdmin } = await import("../PlataformaAdmin.jsx");
 const { default: ToastHost } = await import("../ToastHost.jsx");
 const { _reiniciarAtras } = await import("../lib/atras.js");
+const { olvidarCupones } = await import("../lib/cupones.js");
 
 const copiado = vi.fn(async () => {});
 beforeEach(() => {
-  base = crearBase(); localStorage.clear(); _reiniciarAtras(); copiado.mockClear();
+  base = crearBase(); localStorage.clear(); _reiniciarAtras(); copiado.mockClear(); olvidarCupones();
   Object.assign(dialogos, { confirmar: true, escribir: null, preguntas: [] });
   window.scrollTo = vi.fn(); Object.defineProperty(navigator, "clipboard", { value: { writeText: copiado }, configurable: true });
 });
@@ -363,5 +364,76 @@ describe("abrir y salir", () => {
     await waitFor(() => expect(onExit).toHaveBeenCalledTimes(1));
     await new Promise((s) => setTimeout(s, 60));
     expect(onExit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("cupones de descuento", () => {
+  const abrirCupones = async () => { await abrirConsola(); tocar("Más"); return within(await screen.findByRole("region", { name: "Cupones de descuento" })); };
+
+  it("muestra los activos con su descuento, planes y uso; los que ya no sirven van aparte", async () => {
+    const caja = await abrirCupones();
+    expect(await caja.findByText("PAUTA25 · 25 %")).toBeTruthy();
+    expect(caja.getByText(/Ministerio y Crecimiento · usado 7 de 50 veces · vence el/)).toBeTruthy();
+    expect(caja.getByText(/Plan Iglesia \(mensual\) · usado 2 veces · sin fecha/)).toBeTruthy();
+    expect(caja.queryByText(/VIEJO10/)).toBeNull();
+    tocar("Copiar el código PAUTA25", caja);
+    await waitFor(() => expect(copiado).toHaveBeenCalledWith("PAUTA25"));
+    tocar(/Ver los que ya no sirven/, caja);
+    expect(caja.getByText("VIEJO10 · 10 %")).toBeTruthy();
+    expect(base.cambios).toEqual([]); // leer la lista no cambia nada
+  });
+
+  it("crear uno revisa los datos y lo manda a Paddle con lo elegido", async () => {
+    const caja = await abrirCupones();
+    await caja.findByText("PAUTA25 · 25 %");
+    tocar("Nuevo cupón", caja);
+    const ventana = within(screen.getByRole("dialog"));
+    tocar("Crear cupón", ventana);
+    expect(ventana.getByRole("alert").textContent).toMatch(/código/);
+    expect(base.cambios).toEqual([]);
+    fireEvent.change(ventana.getByLabelText("Código"), { target: { value: "pauta enero" } });
+    expect(ventana.getByLabelText("Código").value).toBe("PAUTAENERO");
+    fireEvent.change(ventana.getByLabelText("Porcentaje"), { target: { value: "30" } });
+    tocar("Crecimiento", ventana);
+    tocar("3 pagos", ventana); tocar("100", ventana);
+    expect(ventana.getByText("30 % de descuento en los primeros 3 pagos")).toBeTruthy();
+    tocar("Crear cupón", ventana);
+    await waitFor(() => expect(base.cambios).toEqual([{ funcion: "paddle-cupones", accion: "crear", cupon: { codigo: "PAUTAENERO", tipo: "porcentaje", valor: 30, planes: ["iglesia", "crecimiento"], pagos: 3, usos: 100, vence: null, nota: "" } }]));
+    expect(await caja.findByText("PAUTAENERO · 30 %")).toBeTruthy();
+    expect(copiado).toHaveBeenCalledWith("PAUTAENERO");
+  });
+
+  it("desactivar pregunta antes; si se cancela, no pasa nada", async () => {
+    const caja = await abrirCupones();
+    tocar(/PAUTA25 · 25 %/, caja);
+    expect(screen.getByRole("dialog").textContent).toContain("Usado 7 de 50 veces");
+    dialogos.confirmar = false; tocar("Desactivar el cupón"); await waitFor(() => expect(dialogos.preguntas).toHaveLength(1));
+    expect(base.cambios).toEqual([]);
+    dialogos.confirmar = true; tocar("Desactivar el cupón");
+    await waitFor(() => expect(base.cambios).toEqual([{ funcion: "paddle-cupones", accion: "desactivar", id: "dsc_2" }]));
+    await waitFor(() => expect(caja.queryByText("PAUTA25 · 25 %")).toBeNull());
+    tocar(/Ver los que ya no sirven/, caja); tocar(/PAUTA25/, caja); tocar("Volver a activarlo");
+    await waitFor(() => expect(base.cambios.at(-1)).toEqual({ funcion: "paddle-cupones", accion: "activar", id: "dsc_2" }));
+  });
+
+  it("si Paddle no deja, lo dice y se puede reintentar", async () => {
+    base.fallar = "paddle-cupones";
+    const caja = await abrirCupones();
+    expect(await caja.findByText(/no tiene permiso para descuentos/)).toBeTruthy();
+    base.fallar = null; tocar(/Intentar de nuevo/, caja);
+    expect(await caja.findByText("PAUTA25 · 25 %")).toBeTruthy();
+  });
+
+  it("el enlace de pago puede llevar un cupón que sirva para ese plan", async () => {
+    await abrirIglesia("Iglesia Dormida");
+    tocar("Mandar enlace de pago"); tocar(/Crecimiento/);
+    tocar("Con cupón de descuento");
+    const ventana = within(screen.getByRole("dialog"));
+    expect(await ventana.findByRole("button", { name: "PAUTA25 · 25 %" })).toBeTruthy();
+    expect(ventana.queryByRole("button", { name: /ESPECIAL3/ })).toBeNull(); // es solo para Iglesia
+    tocar("PAUTA25 · 25 %", ventana);
+    expect(ventana.getByText(/al mes, con 25 % de descuento solo en el primer pago/)).toBeTruthy();
+    tocar("Copiar", ventana);
+    await waitFor(() => expect(copiado).toHaveBeenCalledWith(expect.stringMatching(/plan=crecimiento&periodo=mensual&iglesia=ig-7&codigo=PAUTA25$/)));
   });
 });
