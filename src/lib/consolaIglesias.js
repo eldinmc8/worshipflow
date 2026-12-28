@@ -28,7 +28,7 @@ export const ESTADOS = {
 };
 
 const ms = (f) => { const t = f ? new Date(f).getTime() : NaN; return Number.isFinite(t) ? t : null; };
-const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 export const planDe = (id) => PLANES.find((p) => p.id === id) || PLANES[0];
 
 /* ---------------- Fechas y dinero ---------------- */
