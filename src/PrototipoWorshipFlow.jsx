@@ -2834,10 +2834,17 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     const previousLeaderId = ministries.find((m) => m.id === id)?.leaderId || null;
     const leaderName = usuariosReales.find((u) => u.id === leaderId)?.nombre || "";
     const ministryName = ministries.find((m) => m.id === id)?.name || "un grupo";
+    const previousLeaderName = ministries.find((m) => m.id === id)?.leaderName || "";
     setMinistries((ms) => ms.map((m) => (m.id === id ? { ...m, leaderId: leaderId || null, leaderName } : m)));
-    actualizarLiderMinisterio(id, leaderId || null).catch((e) => notifyError("No se pudo actualizar el líder", e));
-    if (leaderId) notificarAsignacion(leaderId, { titulo: "Se te ha asignado", cuerpo: `Como líder del grupo "${ministryName}". Podrás asignar encargados en los bloques del Setlist vinculados a este grupo.` });
-    if (previousLeaderId && previousLeaderId !== leaderId) notificarAsignacion(previousLeaderId, { titulo: "Ya no eres líder", cuerpo: `Dejaste de ser líder del grupo "${ministryName}".` });
+    // Los avisos salen solo si la base aceptó el cambio (Eldin, 2026-12-29: un grupo con caja solo cambia de líder por
+    // quien maneja Finanzas; si la base lo rechaza, el líder vuelve a ser el de antes y nadie recibe aviso).
+    actualizarLiderMinisterio(id, leaderId || null).then(() => {
+      if (leaderId) notificarAsignacion(leaderId, { titulo: "Se te ha asignado", cuerpo: `Como líder del grupo "${ministryName}". Podrás asignar encargados en los bloques del Setlist vinculados a este grupo.` });
+      if (previousLeaderId && previousLeaderId !== leaderId) notificarAsignacion(previousLeaderId, { titulo: "Ya no eres líder", cuerpo: `Dejaste de ser líder del grupo "${ministryName}".` });
+    }).catch((e) => {
+      setMinistries((ms) => ms.map((m) => (m.id === id ? { ...m, leaderId: previousLeaderId, leaderName: previousLeaderName } : m)));
+      notifyError("No se pudo actualizar el líder", e);
+    });
   };
   const setMinistryName = (id, name) => {
     setMinistries((ms) => ms.map((m) => (m.id === id ? { ...m, name } : m)));
