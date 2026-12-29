@@ -2,8 +2,9 @@
 //
 // - Al llegar la suscripción creada o activada (o actualizada, de respaldo) de una iglesia con grupo que todavía no lo activó, se guarda
 //   beneficio_activado_en y se calculan beneficio_gratis_hasta y beneficio_precio_hasta.
-// - Si esa suscripción se cancela o el pago falla, la iglesia pasa a Gratis (plan_vence = ahora). Nada se borra y
-//   el beneficio no se puede volver a usar (beneficio_activado_en ya quedó guardado).
+// - Si esa suscripción se cancela, la iglesia pasa a Gratis (plan_vence = ahora). Nada se borra y el beneficio no se
+//   puede volver a usar (beneficio_activado_en ya quedó guardado). Si un cobro falla, tiene los mismos 7 días que las
+//   demás (logica.ts, DIAS_PAGO_FALLIDO; Eldin, 2026-12-29).
 // - Iglesias sin grupo: aquí no pasa nada; siguen con la lógica de siempre (logica.ts).
 //
 // Mismos ids que src/lib/beneficios.js (una prueba revisa que coincidan).
@@ -81,11 +82,12 @@ export function cambiosPorBeneficio(iglesia: IglesiaBeneficio | null, tipo: stri
     return null;
   }
 
-  // 2) Ya activado: si la suscripción del beneficio se cancela o el pago falla, la iglesia pasa a Gratis ya
-  //    (sin los 3 días de gracia). No se borra nada y el beneficio no vuelve a estar disponible.
+  // 2) Ya activado: si la suscripción del beneficio se cancela, la iglesia pasa a Gratis ya (sin los 3 días de
+  //    gracia). No se borra nada y el beneficio no vuelve a estar disponible. Si un cobro falla (past_due) no se hace
+  //    nada aquí: vale la regla de siempre, 7 días desde el cobro (Eldin, 2026-12-29; antes pasaba a Gratis ese mismo día).
   //    Una suscripción normal que la iglesia pague después sigue la lógica de siempre.
   if (!esSuscripcionDelBeneficio(sub, grupo)) return null;
-  if (sub.status === "canceled" || sub.status === "past_due") {
+  if (sub.status === "canceled") {
     return { plan_vence: sub.canceled_at ?? cuando, en_prueba: false };
   }
   return null;

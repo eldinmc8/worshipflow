@@ -117,8 +117,8 @@ describe("webhook: cancelación o pago fallido", () => {
   it("cancelada: Gratis desde ese momento", () => {
     expect(cambiosPorBeneficio(activada, "subscription.canceled", sub({ status: "canceled", canceled_at: CUANDO }), CUANDO)).toEqual({ plan_vence: CUANDO, en_prueba: false });
   });
-  it("pago fallido (past_due): Gratis ya, sin días de gracia", () => {
-    expect(cambiosPorBeneficio(activada, "subscription.past_due", sub({ status: "past_due" }), CUANDO)).toEqual({ plan_vence: CUANDO, en_prueba: false });
+  it("pago fallido (past_due): nada extra, tiene los mismos 7 días que las demás (Eldin, 2026-12-29)", () => {
+    expect(cambiosPorBeneficio(activada, "subscription.past_due", sub({ status: "past_due" }), CUANDO)).toBeNull();
   });
   it("activa normal: nada extra", () => {
     expect(cambiosPorBeneficio(activada, "subscription.updated", sub({ status: "active" }), CUANDO)).toBeNull();
