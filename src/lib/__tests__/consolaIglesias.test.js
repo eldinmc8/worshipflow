@@ -67,7 +67,7 @@ describe("cuánto entra y qué cobros vienen", () => {
     // El cobro del mismo día en que se acaba el precio ya es normal, aunque la hora no coincida.
     expect(precioEn(r, new Date(2027, 2, 20, 9).getTime())).toBe(29.99);
     expect(precioEn(ig({ plan: "iglesia", grupo_beneficio: "fase_1", beneficio_activado_en: hace(10) }), en(4000))).toBe(9.99);
-    expect(precioEn(ig({ plan: "iglesia", plan_periodo: "anual" }), AHORA)).toBe(299);
+    expect(precioEn(ig({ plan: "iglesia", plan_periodo: "anual" }), AHORA)).toBe(299.99);
     // Con el beneficio sin activar no hay precio especial.
     expect(precioEn(ig({ plan: "ministerio", grupo_beneficio: "fase_1" }), AHORA)).toBe(9.99);
     expect(precioEn(ig({ plan: "crecimiento", grupo_beneficio: "fase_1" }), AHORA)).toBe(19.99);
@@ -80,7 +80,7 @@ describe("cuánto entra y qué cobros vienen", () => {
       ig({ plan: "iglesia", pago_estado: "trialing", plan_vence: en(9) }),
       ig({ plan: "iglesia" }),
     ];
-    expect(alMes(lista, AHORA)).toBeCloseTo(29.99 + 99 / 12, 5);
+    expect(alMes(lista, AHORA)).toBeCloseTo(29.99 + 99.99 / 12, 5);
   });
 
   it("reparte los cobros por mes: el 31 cae en el último día de los meses cortos", () => {
@@ -102,7 +102,7 @@ describe("cuánto entra y qué cobros vienen", () => {
     // Un pago anual sale una sola vez, y quien canceló no sale.
     const anual = cobrosPorMes([ig({ plan: "iglesia", plan_periodo: "anual", pago_estado: "active", plan_vence: vence }), ig({ plan: "iglesia", pago_estado: "cancela_al_final", plan_vence: vence })], 6, AHORA);
     expect(anual.map((m) => m.cobros.length)).toEqual([0, 1, 0, 0, 0, 0]);
-    expect(anual[1].ya).toBe(299);
+    expect(anual[1].ya).toBe(299.99);
   });
 
   it("dice en qué parte de su beneficio va", () => {
@@ -192,7 +192,7 @@ describe("enlaces y mensajes", () => {
   it("sin nada de eso, el pago del plan elegido, sin el correo de nadie", () => {
     const enlace = enlaceDeCobro(ig({}), { plan: "ministerio", anual: true }, AHORA);
     expect(enlace).toBe("https://worshipflowapp.com/web/pagar?plan=ministerio&periodo=anual&iglesia=11111111-1111-4111-8111-111111111111");
-    expect(mensajeDeCobro("Ana", ig({}), { plan: "ministerio", anual: true }, AHORA)).toContain('plan Ministerio de "Iglesia de Prueba" ($99.00 al año)');
+    expect(mensajeDeCobro("Ana", ig({}), { plan: "ministerio", anual: true }, AHORA)).toContain('plan Ministerio de "Iglesia de Prueba" ($99.99 al año)');
   });
 
   it("propone el mensaje que toca y esconde los que no aplican", () => {

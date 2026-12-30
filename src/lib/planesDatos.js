@@ -9,7 +9,7 @@ export const PLANES = [
     incluye: ["Hasta 3 miembros", "1 grupo", "Hasta 20 canciones", "2 días en vivo al mes", "Modo práctica sin límite para ensayar (con marca de agua)", "Asistente: 5 preguntas al día", "Eventos, setlist, roles, confirmaciones y recordatorios", "Biblia en 5 versiones", "Buscar e importar canciones, también desde PDF u otros programas", "Proyección en vivo y TV, con control desde el celular", "Acordes y cambio de tono", "6 diseños básicos, 3 letras animadas, temas y tipos de letra", "Te ayudamos a cargar tus primeras canciones", "Soporte por correo"],
   },
   {
-    id: "ministerio", nombre: "Ministerio", precio: 9.99, precioAnual: 99, color: "#1F8A73",
+    id: "ministerio", nombre: "Ministerio", precio: 9.99, precioAnual: 99.99, color: "#1F8A73",
     resumen: "Para una iglesia pequeña con su equipo de alabanza y multimedia",
     incluye: ["Todo lo del plan Gratis", "Hasta 10 miembros", "2 grupos", "Canciones y días en vivo sin límite", "Asistente: 30 preguntas al día", "Pantalla de escenario y letras para OBS", "Modo Músico, material de la canción y repertorios para ensayar", "Botones de un toque, música y diapositivas con audio", "Usar sin conexión", "Todos los diseños, letras animadas y fondos en movimiento", "Soporte por correo y WhatsApp"],
   },
@@ -33,17 +33,17 @@ export const PLANES_V1 = [
     incluye: ["Hasta 5 miembros", "Biblia en todas las versiones", "Eventos y setlist", "Proyección en vivo y TV", "Control remoto desde el celular", "Temas de color y tipos de letra", "3 letras animadas básicas", "Hasta 20 canciones", "Buscar canciones en internet e importarlas de Holyrics, ProPresenter, OpenLP o PDF", "Te ayudamos a cargar tus primeras canciones", "1 ministerio"],
   },
   {
-    id: "ministerio", nombre: "Ministerio", precio: 9.99, precioAnual: 99, color: "#1F8A73",
+    id: "ministerio", nombre: "Ministerio", precio: 9.99, precioAnual: 99.99, color: "#1F8A73",
     resumen: "Para el equipo de alabanza completo",
     incluye: ["Hasta 20 miembros", "Todo lo del plan Gratis", "Canciones ilimitadas", "Modo Músico (acordes, auto-avance, tap tempo)", "Pantalla de escenario y letras para OBS", "Todas las letras animadas y fondos en movimiento", "Galería completa de diseños para diapositivas", "Botones de un solo toque y música en la consola", "Material de la canción (tutoriales y partituras)", "Repertorios para que los músicos ensayen", "Usar sin conexión", "Plantillas de eventos", "Hasta 3 ministerios"],
   },
   {
-    id: "crecimiento", nombre: "Crecimiento", precio: 19.99, precioAnual: 199, color: "#2F5FA8",
+    id: "crecimiento", nombre: "Crecimiento", precio: 19.99, precioAnual: 199.99, color: "#2F5FA8",
     resumen: "Para verse profesional cada domingo",
     incluye: ["Hasta 50 miembros", "Todo lo del plan Ministerio", "Importar PowerPoint y PDF al culto", "Bosquejo del predicador y Modo Predicar", "Logo y colores de tu iglesia", "Imagen o video propio de fondo", "Crear letras animadas propias", "Hasta 6 ministerios"],
   },
   {
-    id: "iglesia", nombre: "Iglesia", precio: 29.99, precioAnual: 299, color: "#E8821E",
+    id: "iglesia", nombre: "Iglesia", precio: 29.99, precioAnual: 299.99, color: "#E8821E",
     resumen: "Toda la iglesia, organizada y sin límites",
     incluye: ["Miembros ilimitados", "Todo lo del plan Crecimiento", "Roles y permisos personalizados", "Te ayudamos a cargar todas tus canciones", "Ministerios ilimitados", "Soporte prioritario por WhatsApp"],
   },

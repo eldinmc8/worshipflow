@@ -29,7 +29,7 @@ const PRECIOS_LIVE = {
   iglesia: { mensual: "pri_01m7p57kacjcsmn0db54164mr6", anual: "pri_01m7p58m4pvxf9cvxd5kgabzs7", prueba: "pri_01m7pbervbwqyafheyppmyn6pk" },
 };
 // Planes nuevos (versión 2, iglesias creadas desde el 2026-12-28): Crecimiento $24.99 / $249 y Iglesia $39.99 / $399.
-// Ministerio sigue en $9.99 / $99 y usa el mismo precio de siempre. Los precios nuevos se crean en Paddle y su id
+// Ministerio sigue en $9.99 / $99.99 (lo que cobra Paddle; la web decía $99 hasta el 2026-12-29) y usa el mismo precio de siempre. Los precios nuevos se crean en Paddle y su id
 // ("pri_...") va aquí y en supabase/functions/paddle-webhook/logica.ts (PRECIOS_REALES_V2; una prueba revisa que
 // coincidan). Mientras falte un id, ese plan no se puede pagar con tarjeta en la versión 2 (sale "Quiero este plan").
 // Creados en Paddle el 2026-12-28 (sin prueba), en los mismos productos de Crecimiento e Iglesia.
