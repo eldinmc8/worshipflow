@@ -269,7 +269,7 @@ const BENEFICIOS = [
     etiqueta: "Un solo setlist",
     titulo: "Lo que el líder arma es lo que se proyecta.",
     texto: "Alabanza y multimedia trabajan con el mismo orden del culto: canciones, versículos, anuncios y bloques. Así todos trabajan con la misma versión.",
-    puntos: ["Cultos desde plantillas en segundos", "Biblia en 5 versiones, lista para proyectar", "Diapositivas, imágenes y videos en el mismo culto"],
+    puntos: ["¿Pidieron otro canto a última hora? Lo sacas de la biblioteca en pleno culto", "Biblia en 5 versiones, lista para proyectar", "Cultos desde plantillas, con diapositivas, imágenes y videos"],
   },
   {
     cual: "control",
@@ -285,6 +285,24 @@ const BENEFICIOS = [
     texto: "Los músicos ven los acordes, cambian el tono con un toque y la canción avanza sola al ritmo del tempo. Y cada quien sabe qué le toca y cuándo.",
     puntos: ["Transporte de tono y auto-avance", "Roles, confirmaciones y recordatorios", "Repertorios para ensayar en la semana"],
   },
+];
+
+const ANTES = [
+  "El setlist llega por WhatsApp, y a veces cambia sin que multimedia se entere.",
+  "Las letras se copian a mano en presentaciones, una por una.",
+  "Los músicos buscan acordes en hojas o en otras apps.",
+  "Nadie está seguro de quién sirve el domingo.",
+];
+const DESPUES = [
+  "Un solo setlist que ven alabanza y multimedia.",
+  "La letra correcta sale en pantalla, lista desde la biblioteca.",
+  "Acordes arriba de la letra, en el tono de cada voz.",
+  "Cada quien ve qué le toca, confirma y recibe recordatorio.",
+];
+const PASOS_CORTOS = [
+  { titulo: "Crea tu iglesia", texto: "En minutos, desde el celular o la computadora. No hay nada que instalar." },
+  { titulo: "Carga tus canciones", texto: "Búscalas con letra y acordes, impórtalas de tu programa de siempre o mándanos tu lista y te ayudamos." },
+  { titulo: "Proyecta el domingo", texto: "Abre la proyección en la computadora o en una Smart TV y pasa las diapositivas desde tu mano." },
 ];
 
 const MAS_FUNCIONES = ["Biblia en 5 versiones", "Pantalla de escenario", "Letras para OBS", "Grupos y roles", "Recordatorios", "Modo Músico", "Funciona en celular, tablet y TV", "Asistente con IA", "Importar canciones", "Sin instalar programas"];
@@ -334,6 +352,10 @@ function Inicio() {
                 <BotonCrear grande ocultarAntes>Crear mi iglesia</BotonCrear>
                 <Boton ruta="/web/precios" tipo="texto" grande>Ver planes desde ${PRECIO_DESDE} →</Boton>
               </div>
+              <p className="lp-sube lp-sube-4" style={{ margin: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 15, fontWeight: 600, color: TINTA }}>
+                <span aria-hidden="true" style={{ display: "inline-flex" }}>{["#16324F", "#E8821E", "#1F8A73"].map((c, i) => <span key={c} style={{ width: 26, height: 26, borderRadius: "50%", background: c, border: "2px solid #fff", marginLeft: i ? -8 : 0 }} />)}</span>
+                {PRUEBA_SOCIAL}
+              </p>
               <FraseConfianza />
             </div>
             <div className="lp-sube lp-sube-3" style={{ flex: "1 1 480px", minWidth: 0 }}>
@@ -346,8 +368,8 @@ function Inicio() {
         {/* 2. Prueba rápida: cuántas iglesias y de dónde */}
         <section style={{ borderTop: `1px solid ${NIEBLA}`, borderBottom: `1px solid ${NIEBLA}`, background: "#fff" }}>
           <div style={{ ...contenedor, padding: "22px 20px", display: "flex", flexWrap: "wrap", gap: "10px 24px", alignItems: "center", justifyContent: "space-between" }}>
-            <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: TINTA }}>{PRUEBA_SOCIAL}</p>
-            <p style={{ margin: 0, fontSize: 13.5, color: SUAVE, lineHeight: 1.6 }}>{PAISES.join(" · ")}</p>
+            <p style={{ margin: 0, fontSize: 13.5, fontWeight: 700, color: SUAVE, letterSpacing: ".02em" }}>IGLESIAS EN</p>
+            <p style={{ margin: 0, flex: "1 1 520px", fontSize: 14, color: TINTA, lineHeight: 1.6 }}>{PAISES.join(" · ")}</p>
           </div>
         </section>
 
@@ -366,6 +388,21 @@ function Inicio() {
                   <span style={{ fontSize: 17, lineHeight: 1.45, color: "#fff" }}>{t}</span>
                 </div>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 3b. Antes y con WorshipFlow: lo que cambia el domingo */}
+        <section style={{ ...contenedor, paddingTop: "clamp(64px, 9vw, 96px)", display: "flex", flexDirection: "column", gap: 28 }}>
+          <h2 style={{ ...h2, textAlign: "center" }}>Lo que cambia el domingo.</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+            <div style={{ border: `1px solid ${LINEA}`, borderRadius: 16, padding: 26, display: "flex", flexDirection: "column", gap: 12 }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: SUAVE }}>Sin WorshipFlow</span>
+              {ANTES.map((x) => <span key={x} style={{ display: "flex", gap: 10, fontSize: 15.5, color: TEXTO, lineHeight: 1.45 }}><X size={18} color="#C23B32" strokeWidth={2.4} style={{ flexShrink: 0, marginTop: 2 }} />{x}</span>)}
+            </div>
+            <div style={{ border: `2px solid ${NARANJA}`, borderRadius: 16, padding: 25, display: "flex", flexDirection: "column", gap: 12, background: "#FFF9F2" }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: "#B4610F" }}>Con WorshipFlow</span>
+              {DESPUES.map((x) => <span key={x} style={{ display: "flex", gap: 10, fontSize: 15.5, color: TINTA, lineHeight: 1.45 }}><Check size={18} color="#1F8A73" strokeWidth={2.6} style={{ flexShrink: 0, marginTop: 2 }} />{x}</span>)}
             </div>
           </div>
         </section>
@@ -403,13 +440,27 @@ function Inicio() {
           <div style={contenedor}><ComentariosUsuarios /></div>
         </section>
 
+        {/* 5b. Empezar es fácil */}
+        <section style={{ ...contenedor, padding: "clamp(64px, 9vw, 96px) 20px 0", display: "flex", flexDirection: "column", gap: 28 }}>
+          <h2 style={{ ...h2, textAlign: "center" }}>Tu primer culto, listo esta semana.</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
+            {PASOS_CORTOS.map((p, i) => (
+              <div key={p.titulo} style={{ background: NIEBLA, borderRadius: 16, padding: 26, display: "flex", flexDirection: "column", gap: 10 }}>
+                <span style={{ width: 34, height: 34, borderRadius: 10, background: NARANJA, color: SOBRE_NARANJA, display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>{i + 1}</span>
+                <span style={{ fontSize: 19, fontWeight: 700, color: TINTA, letterSpacing: "-0.02em" }}>{p.titulo}</span>
+                <span style={{ fontSize: 15, color: SUAVE, lineHeight: 1.5 }}>{p.texto}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <FranjaTutoriales />
 
         {/* 6. Precios resumidos */}
         <section style={{ ...contenedor, padding: "clamp(64px, 9vw, 96px) 20px", display: "flex", flexDirection: "column", gap: 32 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center", textAlign: "center" }}>
             <h2 style={{ ...h2 }}>Un plan para cada iglesia.</h2>
-            <p style={{ margin: 0, fontSize: 17, color: SUAVE }}>Desde ${PRECIO_DESDE} al mes. Cancelas cuando quieras y tienes 14 días para pedir tu reembolso.</p>
+            <p style={{ margin: 0, fontSize: 17, color: SUAVE }}>Desde ${PRECIO_DESDE} al mes: menos de {Math.ceil((PRECIO_DESDE / 30) * 100)} centavos de dólar al día.</p>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
             {PLANES.map((p) => {
@@ -429,6 +480,10 @@ function Inicio() {
               );
             })}
           </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", justifyContent: "center", background: "#F1FAF7", border: "1px solid #CDEBE2", borderRadius: 16, padding: "18px 22px" }}>
+            <ShieldCheck size={30} color="#1F8A73" strokeWidth={1.9} style={{ flexShrink: 0 }} />
+            <span style={{ fontSize: 15.5, color: TINTA, lineHeight: 1.5, maxWidth: 640 }}><strong>Garantía de 14 días.</strong> Si WorshipFlow no le sirve a tu iglesia, pides el reembolso completo de cualquier pago en los 14 días siguientes, sin condiciones. Y cancelas cuando quieras.</span>
+          </div>
           <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
             <BotonCrear grande>Crear mi iglesia</BotonCrear>
             <Boton ruta="/web/precios" tipo="texto" grande>Comparar los planes →</Boton>
@@ -443,7 +498,7 @@ function Inicio() {
           <PreguntasFrecuentes />
         </section>
 
-        <LlamadoFinal titulo="Tu próximo domingo, sin enredos." texto={`Crea tu iglesia en minutos. Planes desde $${PRECIO_DESDE} al mes, y un plan Gratis para conocerla.`} />
+        <LlamadoFinal titulo="¿Listo para este domingo?" texto={`Crea tu iglesia en minutos y prepara tu próximo culto. Planes desde $${PRECIO_DESDE} al mes, con 14 días de garantía.`} />
       </main>
       <Pie />
       {/* Botón fijo abajo en el celular: siempre a un toque de crear la iglesia */}
