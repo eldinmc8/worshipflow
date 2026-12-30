@@ -12,6 +12,7 @@ import PuertaNueva from "./components/PuertaNueva.jsx";
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { guardarPedidoCrear, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
+import { registrarEvento } from "./lib/anuncios.js";
 import { armarTelefono, paisSugerido } from "./lib/telefonoWhatsapp.js";
 
 const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 8, padding: "10px 12px", fontSize: 14, color: "var(--wf-text)", outline: "none", boxSizing: "border-box" };
@@ -84,6 +85,7 @@ export default function CrearIglesia() {
           zona_horaria: zonaHoraria, admin_nombre: adminNombre.trim(), telefono: tel.telefono,
         });
         olvidarPedidoCrear();
+        await registrarEvento("registro"); // pixeles de anuncios (lib/anuncios.js), máx. ~800 ms; sin pixeles no espera
         // En el aspecto nuevo la bienvenida con el nombre de la iglesia sale en la entrada de la app (index.html).
         if (nuevo) { try { sessionStorage.setItem("wf_bienvenida", iglesiaNombre.trim()); } catch { /* entra sin saludo */ } }
         setListo(true);

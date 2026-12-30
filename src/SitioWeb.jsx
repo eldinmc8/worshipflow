@@ -13,7 +13,7 @@ import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
 import CarruselPortada from "./CarruselPortada.jsx";
 import ComentariosUsuarios from "./components/ComentariosUsuarios.jsx";
 import { PLANES, COMPARATIVO, planesDe } from "./lib/planesDatos.js";
-import { PREGUNTAS, REDES, CONFIANZA, RESPALDO_PADDLE, DOMINIO, RUTAS_SITIO, TITULO_SITIO, DESCRIPCION_SITIO, DESCRIPCIONES_RUTA } from "./lib/sitioWebDatos.js";
+import { PREGUNTAS, REDES, CONFIANZA, PRUEBA_SOCIAL, VIDEO_PORTADA, PRECIO_DESDE, RESPALDO_PADDLE, DOMINIO, RUTAS_SITIO, TITULO_SITIO, DESCRIPCION_SITIO, DESCRIPCIONES_RUTA } from "./lib/sitioWebDatos.js";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "./lib/soporte.js";
 import { direccionApp } from "./lib/portada.js";
 import { PADDLE_TOKEN, pagosConfigurados, leerPedidoPago, cargarPaddle, consultarBeneficio, consultarSuscripcion, opcionesCheckout } from "./lib/paddle.js";
@@ -21,6 +21,7 @@ import { paisSinPaddle, consultarPais, enlaceOtroMetodoPago } from "./lib/paises
 import { beneficioPorGrupo, enlaceProrroga, WHATSAPP_BENEFICIO_TEXTO } from "./lib/beneficios.js";
 import { GRUPOS_TUTORIALES, TUTORIALES_INICIO, fotoTutorial, reproductorTutorial } from "./lib/videosTutoriales.js";
 import { useLanzamiento, fechaLanzamientoTexto, fechaLanzamientoCorta } from "./lib/lanzamiento.js";
+import { cargarAnuncios, registrarEvento, anunciosActivos } from "./lib/anuncios.js";
 
 // "Abrir la app web" / "Entrar": en worshipflowapp.com lleva a app.worshipflowapp.com; en la dirección vieja, a "/".
 const URL_APP = direccionApp(typeof window !== "undefined" ? window.location.hostname : "");
@@ -155,7 +156,7 @@ function BarraAviso() {
   const { lanzado, dias, horas, minutos } = useEstadoLanzamiento();
   return (
     <div style={{ background: OSCURO, color: "#fff", padding: "10px 16px", textAlign: "center", fontSize: 12.5, fontWeight: 500, lineHeight: 1.5 }}>
-      {!lanzado ? <>Lanzamiento oficial en {dias} {dias === 1 ? "día" : "días"}, {horas} h y {minutos} min.{" "}</> : <>Empieza gratis, sin tarjeta: 2 días en vivo al mes y práctica sin límite.{" "}</>}
+      {!lanzado ? <>Lanzamiento oficial en {dias} {dias === 1 ? "día" : "días"}, {horas} h y {minutos} min.{" "}</> : <>Planes desde ${PRECIO_DESDE} al mes. ¿Quieres conocerla primero? El plan Gratis trae 2 días en vivo al mes.{" "}</>}
       <Enlace ruta="/web/precios" style={{ color: NARANJA, fontWeight: 700 }}>Ver planes →</Enlace>
     </div>
   );
@@ -192,7 +193,7 @@ function Encabezado({ ruta }) {
             <Enlace ruta="/web/precios" style={{ padding: "12px 4px", color: TINTA }}>Precios</Enlace>
             <Enlace ruta="/web/tutoriales" style={{ padding: "12px 4px", color: TINTA }}>Tutoriales</Enlace>
             <a href={URL_APP} style={{ color: TINTA, textDecoration: "none", padding: "12px 4px" }}>Abrir la app web</a>
-            <BotonCrear grande style={{ marginTop: 6 }}>Crear mi iglesia gratis</BotonCrear>
+            <BotonCrear grande style={{ marginTop: 6 }}>Crear mi iglesia</BotonCrear>
           </div>
         )}
       </header>
@@ -285,25 +286,28 @@ function Inicio() {
         {/* Portada */}
         <section style={{ ...contenedor, paddingTop: "clamp(48px, 8vw, 88px)", paddingBottom: "clamp(56px, 8vw, 96px)", display: "flex", flexWrap: "wrap", gap: 48, alignItems: "center" }}>
           <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>
-            <span style={eyebrow}>Hecha para iglesias, en español</span>
-            <h1 style={{ margin: 0, fontSize: "clamp(38px, 6.4vw, 62px)", lineHeight: 1.04, fontWeight: 700, letterSpacing: "-0.04em", color: TINTA }}>Proyecta letras y la Biblia, y organiza todo el culto.</h1>
+            <span style={eyebrow}>Para los equipos de alabanza y multimedia</span>
+            <h1 style={{ margin: 0, fontSize: "clamp(38px, 6.4vw, 62px)", lineHeight: 1.04, fontWeight: 700, letterSpacing: "-0.04em", color: TINTA }}>Que la letra correcta salga en pantalla, cada domingo.</h1>
             <p style={{ margin: 0, fontSize: "clamp(17px, 2.2vw, 20px)", lineHeight: 1.5, color: SUAVE, maxWidth: 540 }}>
-              Prepara el setlist, coordina a tus servidores y toca con acordes que avanzan solos. En español, sin instalar programas, y lo controlas desde el celular.
+              Alabanza y multimedia trabajan con el mismo setlist: lo que el líder arma es lo que se proyecta. Letras, Biblia, acordes y tu equipo en un solo lugar, en español y sin instalar programas.
             </p>
             <CuentaRegresiva />
             <BannerListaEspera />
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <BotonCrear grande ocultarAntes>Crear mi iglesia gratis</BotonCrear>
-              <Boton href={URL_APP} mismaPestana tipo="oscuro" grande>Abrir la app web</Boton>
-              <Boton ruta="/web/precios" tipo="texto" grande>Ver planes →</Boton>
+              <BotonCrear grande ocultarAntes>Crear mi iglesia</BotonCrear>
+              <Boton ruta="/web/precios" tipo="texto" grande>Ver planes desde ${PRECIO_DESDE} →</Boton>
             </div>
             <FraseConfianza />
           </div>
-          <div style={{ flex: "1 1 480px", minWidth: 0 }}><CarruselPortada /></div>
+          {/* Con VIDEO_PORTADA (sitioWebDatos.js) sale el video corto de la app en vivo; sin él, el carrusel de siempre. */}
+          <div style={{ flex: "1 1 480px", minWidth: 0 }}>{VIDEO_PORTADA ? <div style={{ maxWidth: 340, margin: "0 auto" }}><VideoTutorial video={VIDEO_PORTADA} /></div> : <CarruselPortada />}</div>
         </section>
 
         {/* Comentarios reales de usuarios (Eldin, 2026-12-08): justo debajo de la portada, sin tener que buscarlos. */}
-        <div style={{ ...contenedor, paddingBottom: "clamp(48px, 7vw, 72px)" }}><ComentariosUsuarios /></div>
+        <div style={{ ...contenedor, paddingBottom: "clamp(48px, 7vw, 72px)", display: "flex", flexDirection: "column", gap: 18 }}>
+          <p style={{ margin: 0, fontSize: "clamp(17px, 2vw, 19px)", fontWeight: 600, color: TINTA }}>{PRUEBA_SOCIAL}</p>
+          <ComentariosUsuarios />
+        </div>
 
         {/* Dispositivos */}
         <section style={{ background: NIEBLA, padding: "56px 0" }}>
@@ -398,7 +402,7 @@ function Inicio() {
           <PreguntasFrecuentes />
         </section>
 
-        <LlamadoFinal titulo="Empieza gratis." texto="Crea tu iglesia en minutos, sin tarjeta. El plan Gratis es para siempre." />
+        <LlamadoFinal titulo="Tu próximo domingo, sin enredos." texto={`Crea tu iglesia en minutos. Planes desde $${PRECIO_DESDE} al mes, y un plan Gratis para conocerla.`} />
       </main>
       <Pie />
     </>
@@ -537,7 +541,7 @@ function LlamadoFinal({ titulo, texto, gris }) {
           <p style={{ margin: 0, fontSize: 18, color: SUAVE, lineHeight: 1.5 }}>{texto}</p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <BotonCrear grande>Crear mi iglesia gratis</BotonCrear>
+          <BotonCrear grande>Crear mi iglesia</BotonCrear>
           <Boton href={ESCRIBENOS} tipo="texto" grande><MessageCircle size={18} /> ¿Dudas? Escríbenos</Boton>
           {!gris && <Boton ruta="/web/precios" tipo="texto" grande>Ver planes →</Boton>}
         </div>
@@ -731,6 +735,10 @@ function Privacidad() {
       <p>Solo para hacer funcionar la app dentro de tu iglesia: mostrar tus asignaciones, mandarte recordatorios, permitir que tu equipo coordine los cultos, dar soporte y administrar tu plan. No usamos tus datos para publicidad y nunca los vendemos.</p>
       <H>Con quién los compartimos</H>
       <p>Con los proveedores que hacen funcionar el servicio: Supabase (base de datos e inicio de sesión), Vercel (alojamiento de la app), Anthropic (el asistente con IA, solo con lo que escribes en él) y Paddle.com (cobros y facturación) cuando tu iglesia paga un plan. Cada iglesia solo ve sus propios datos.</p>
+      {anunciosActivos() && <>
+        <H>Anuncios y medición de la página web</H>
+        <p>En la página worshipflowapp.com usamos el pixel de Meta (Facebook e Instagram) y el pixel de TikTok para saber qué anuncios nos traen visitas, registros y pagos. Esas empresas pueden usar cookies de tu navegador según sus propias políticas. Solo se les avisa que alguien visitó la página, creó una iglesia o pagó un plan (con el monto); nunca el nombre de tu iglesia, tu correo, tu teléfono ni nada de lo que tu equipo guarda en la app.</p>
+      </>}
       <H>Inicio de sesión con Google</H>
       <p>Solo pedimos tu nombre, correo y foto. No accedemos a tu Gmail, Drive ni a ningún otro dato de tu cuenta de Google.</p>
       <H>Cuánto tiempo los guardamos</H>
@@ -786,7 +794,15 @@ function PagarConPaddle() {
         Paddle.Initialize({
           token: PADDLE_TOKEN,
           eventCallback: (ev) => {
-            if (ev?.name === "checkout.completed") setEstado("listo");
+            if (ev?.name === "checkout.completed") {
+              setEstado("listo");
+              const total = Number(ev?.data?.totals?.total);
+              registrarEvento(pedido.periodo === "prueba" ? "prueba" : "compra", {
+                valor: Number.isFinite(total) ? total : pedido.periodo === "anual" ? plan?.precioAnual : plan?.precio,
+                moneda: ev?.data?.currency_code || "USD",
+                plan: pedido.plan,
+              });
+            }
             else if (ev?.name === "checkout.closed") setEstado((e) => (e === "listo" ? e : "cerrado"));
           },
         });
@@ -940,6 +956,9 @@ export default function SitioWeb() {
     ponerEtiqueta('meta[name="description"]', () => Object.assign(document.createElement("meta"), { name: "description" }), "content", DESCRIPCIONES_RUTA[ruta] || DESCRIPCION_SITIO);
     if (RUTAS_SITIO[ruta]) ponerEtiqueta('link[rel="canonical"]', () => Object.assign(document.createElement("link"), { rel: "canonical" }), "href", `${DOMINIO}${RUTAS_SITIO[ruta]}`);
   }, [ruta]);
+
+  // Pixeles de Meta y TikTok (lib/anuncios.js): solo si están las variables en Vercel; cuenta cada página vista.
+  useEffect(() => { cargarAnuncios(); }, [ruta]);
 
   const pagina = { "/web/pagar": <Pagar />, "/web/precios": <Precios />, "/web/tutoriales": <Tutoriales />, "/web/terminos": <Terminos />, "/web/privacidad": <Privacidad />, "/web/reembolsos": <Reembolsos /> }[ruta] || <Inicio />;
   return (

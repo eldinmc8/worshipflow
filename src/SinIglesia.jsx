@@ -8,6 +8,7 @@ import PuertaNueva from "./components/PuertaNueva.jsx";
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { useDetieneApertura } from "./lib/apertura.js";
 import { nombreSugerido, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
+import { registrarEvento } from "./lib/anuncios.js";
 import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
 import { armarTelefono, paisSugerido, separarTelefono } from "./lib/telefonoWhatsapp.js";
 
@@ -57,6 +58,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
         telefono: tel.telefono,
       });
       olvidarPedidoCrear();
+      registrarEvento("registro"); // pixeles de anuncios (lib/anuncios.js); no hace falta esperarlo aquí
       setCreada(true);
       onCreada(iglesiaNombre.trim());
     } catch (err) {

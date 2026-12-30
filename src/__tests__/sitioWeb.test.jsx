@@ -101,16 +101,17 @@ describe("botón Elegir plan", () => {
   });
 });
 
-// Registro abierto (2026-11-18): el primer botón es "Crear mi iglesia gratis", ya no "Pedir mi código".
+// Registro abierto (2026-11-18): el primer botón es "Crear mi iglesia", ya no "Pedir mi código". Desde 2026-12-29 sin "gratis".
 describe("registro abierto", () => {
   it("la portada empieza con Crear mi iglesia y lleva al alta en la app", () => {
     despues();
     const { container } = abrir("/web");
-    const crear = screen.getAllByText("Crear mi iglesia gratis")[0].closest("a");
+    const crear = screen.getAllByText("Crear mi iglesia")[0].closest("a");
     expect(crear.getAttribute("href")).toMatch(/[?&]crear-iglesia$/);
     expect(container.textContent).not.toMatch(/Pedir mi código/);
     expect(container.textContent).not.toMatch(/30 días gratis (del|el) plan Iglesia/);
-    expect(container.textContent).toMatch(/Empieza gratis, sin tarjeta: 2 días en vivo al mes/);
+    expect(container.textContent).toMatch(/Planes desde \$9\.99 al mes/);
+    expect(container.textContent).toMatch(/El plan Gratis trae 2 días en vivo al mes/);
   });
 });
 

@@ -13,9 +13,18 @@ import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "./soporte.js";
 
 export const DOMINIO = "https://worshipflowapp.com";
 export const TITULO_SITIO = "WorshipFlow | Proyección de letras y Biblia para iglesias, en español";
-export const DESCRIPCION_SITIO = "Proyecta letras y la Biblia, arma el setlist y organiza a tus servidores. App web en español, sin instalar programas. Plan Gratis para siempre, sin tarjeta.";
+export const DESCRIPCION_SITIO = "Proyecta letras y la Biblia, arma el setlist y organiza a tus servidores. App web en español, sin instalar programas. Planes desde $9.99 al mes, con plan Gratis para conocerla.";
 export const RESPALDO_PADDLE = "El cobro lo hace Paddle.com, empresa que procesa pagos de software en todo el mundo y es el comerciante registrado de nuestros pedidos: cobra, emite tu recibo y atiende devoluciones. Nunca vemos ni guardamos tu tarjeta. Cancelas cuando quieras y tienes 14 días después de cualquier pago para pedir el reembolso completo.";
-export const CONFIANZA = ["Gratis para siempre, sin tarjeta", "Pagos seguros con Paddle", "Reembolso en 14 días"];
+// Pauta de enero 2027 (Eldin, 2026-12-29): el anuncio dice "desde 9.99", la página dice lo mismo. El plan Gratis sigue
+// existiendo, pero ya no es lo primero que se ofrece.
+export const PRECIO_DESDE = PLANES.filter((p) => p.precio > 0).reduce((m, p) => Math.min(m, p.precio), Infinity);
+export const CONFIANZA = [`Planes desde $${PRECIO_DESDE} al mes`, "Sin instalar programas", "Pagos seguros con Paddle", "Reembolso en 14 días"];
+// Contado en la base el 2026-12-29: 267 iglesias creadas, con zonas horarias de 14 países. "Más de" para que siga siendo
+// cierto mientras crece. Actualizarlo a mano cuando pase de 500.
+export const PRUEBA_SOCIAL = "Más de 250 iglesias en más de 10 países ya crearon su cuenta en WorshipFlow.";
+// Video corto de la app en vivo para la portada (YouTube Short). Con null se ve el carrusel de siempre.
+// Ejemplo: { id: "ID_DEL_VIDEO", titulo: "WorshipFlow en 30 segundos" }
+export const VIDEO_PORTADA = null;
 
 // Redes oficiales (Eldin, 2026-11-24). Sin los parámetros de rastreo con los que se copiaron.
 export const REDES = [
@@ -41,10 +50,10 @@ export const DESCRIPCIONES_RUTA = {
 // Crear mi iglesia y en los datos para Google (schema.org Review, sin estrellas: nadie puso una calificación).
 // Fecha = mes del comentario (TikTok solo dice "hace N días"). Solo nombre de usuario público, sin fotos.
 export const COMENTARIOS = [
-  { autor: "edithraxon23", texto: "Que alegre!!! La verdad vale la pena, los precios están muy accesibles. Dios les bendiga equipo de worshipflow, la asistencia es muy inmediata.", fecha: "2026-12" },
   { autor: "Elvis paz", texto: "Gracias a Dios por esta app, tiene muy buenas funciones, se le hace mucho más fácil a uno desde la cabina.", fecha: "2026-12" },
   { autor: "Daniel Arias", texto: "Recomendado. Me facilitó mucho el trabajo a mí.", fecha: "2026-12" },
   { autor: "Abdias", texto: "Lo recomiendo.", fecha: "2026-12" },
+  { autor: "edithraxon23", texto: "Que alegre!!! La verdad vale la pena, los precios están muy accesibles. Dios les bendiga equipo de worshipflow, la asistencia es muy inmediata.", fecha: "2026-12" },
 ];
 export const FUENTE_COMENTARIOS = REDES.find((r) => r.nombre === "TikTok");
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
