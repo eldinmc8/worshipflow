@@ -1,7 +1,7 @@
 // Página de venta para los anuncios pagados (Eldin, 2026-12-30): worshipflowapp.com/web/empieza.
 // Inspirada en una página de venta tipo Skool: arriba un video que se reproduce solo, una fila de videos cortos,
 // UN precio y UN botón, la garantía de 14 días, prueba y reseñas reales. Sin plan Gratis en esta página
-// (el plan Gratis sigue existiendo en la app y en worshipflowapp.com).
+// (desde el 2026-12-30 ya no hay plan Gratis en ningún lado).
 //
 // CÓMO PONER LOS VIDEOS
 // 1. Copiar los archivos a public/videos/ (MP4, H.264; se recomienda menos de 8 MB cada uno):

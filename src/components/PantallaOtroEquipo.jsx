@@ -112,7 +112,7 @@ export default function PantallaOtroEquipo({ iglesiaId, slug: slugInicial, onCer
           <div style={{ ...tarjeta, textAlign: "center" }}>
             <div style={{ ...tituloTarjeta, justifyContent: "center" }}><Lock size={17} color="var(--wf-brand-accent)" /> Plan {nombrePlanRequerido("pantallas_extra")} o superior</div>
             <p style={{ fontSize: 12.5, color: "var(--wf-text-2)", lineHeight: 1.5, margin: "0 0 12px" }}>
-              {esTransmision ? "La letra para OBS" : "La pantalla de escenario"} es parte del plan {nombrePlanRequerido("pantallas_extra")}. En el plan Gratis puedes usar la proyección normal y la TV.
+              {esTransmision ? "La letra para OBS" : "La pantalla de escenario"} es parte del plan {nombrePlanRequerido("pantallas_extra")}. Sin ese plan puedes usar la proyección normal y la TV.
             </p>
             <button type="button" onClick={() => { onCerrar?.(); abrirPlanes(); }} style={{ ...boton, width: "100%", border: "none", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)" }}>Ver planes</button>
           </div>

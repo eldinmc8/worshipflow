@@ -18,7 +18,7 @@ export function AvisoBeneficioVencido({ beneficio, teamName, compacto }) {
     <div style={{ background: "#FDECEA", border: "1px solid #C23B32", borderRadius: 14, padding: compacto ? "12px 14px" : 14, marginBottom: 12 }}>
       <div style={{ fontSize: 14, fontWeight: 800, color: "#C23B32" }}>Venció el plazo para activar tu beneficio</div>
       <div style={{ fontSize: 12.5, color: "var(--wf-text)", marginTop: 4, lineHeight: 1.45 }}>
-        El plazo era hasta el {fechaBeneficio(beneficio.plazo_hasta)}. Tu iglesia sigue en el plan Gratis y no se borró nada. Si necesitas más tiempo, escríbenos al WhatsApp {WHATSAPP_BENEFICIO_TEXTO} y pide una prórroga.
+        El plazo era hasta el {fechaBeneficio(beneficio.plazo_hasta)}. Tu iglesia no perdió nada de lo guardado. Si necesitas más tiempo, escríbenos al WhatsApp {WHATSAPP_BENEFICIO_TEXTO} y pide una prórroga.
       </div>
       <a href={enlaceProrroga(teamName)} target="_blank" rel="noopener" style={{ display: "inline-block", marginTop: 10, background: "#1F8A73", color: "#fff", textDecoration: "none", fontWeight: 800, fontSize: 13, borderRadius: 12, padding: "8px 13px" }}>
         Pedir prórroga por WhatsApp
@@ -67,7 +67,7 @@ export function TarjetaBeneficio({ plan, correo, puedeActivar, teamName }) {
       {!activo && !puedeActivar && !plan?.soy_admin && (
         <div style={{ fontSize: 11.5, opacity: 0.85, marginTop: 8 }}>Solo un administrador de la iglesia puede activarlo.</div>
       )}
-      {activo && <div style={{ fontSize: 11.5, opacity: 0.85, marginTop: 8 }}>Si cancelas o el pago falla, tu iglesia pasa al plan Gratis sin perder nada. El beneficio es de una sola vez.</div>}
+      {activo && <div style={{ fontSize: 11.5, opacity: 0.85, marginTop: 8 }}>Si cancelas o el pago falla, tu iglesia se queda sin plan, sin perder nada. El beneficio es de una sola vez.</div>}
     </div>
   );
 }

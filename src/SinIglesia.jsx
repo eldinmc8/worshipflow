@@ -21,7 +21,7 @@ const enlaceBtn = { background: "none", border: "none", color: "var(--wf-muted)"
 const tarjeta = { width: 400, maxWidth: "100%", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 24, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 14 };
 
 // Entró con Google (u otra cuenta) y su correo no está en ninguna iglesia (2026-11-26). Antes se le decía "Todavía
-// no tienes acceso" y se borraba la cuenta; ahora elige: crear su iglesia (queda de administrador, en Gratis) o, si
+// no tienes acceso" y se borraba la cuenta; ahora elige: crear su iglesia (queda de administrador, sin plan hasta que pague) o, si
 // lo invitaron, se le explica cómo pedir el acceso. Ver lib/crearIglesiaGoogle.js y la función crear-iglesia.
 export default function SinIglesia({ session, codigoInicial = "", abrirCrear = false, onCreada, onSalir }) {
   const email = session?.user?.email || "";
@@ -116,7 +116,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
             <CampoWhatsapp pais={paisTel} onPais={setPaisManual} numero={telefono} onNumero={setTelefono} estiloCampo={inputStyle} estiloLabel={labelStyle} />
             <CodigoDelEnlace codigo={codigo} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigo(""); setError(""); }} />
             {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>{vieneAPagar() ? "Al crear tu iglesia se abre el pago de tu plan con Paddle.com. Tienes 14 días de garantía." : "Empiezas en el plan Gratis, sin tarjeta: 2 días en vivo al mes y práctica sin límite. Subes de plan cuando quieras."}</div>
+            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>{vieneAPagar() ? "Al crear tu iglesia se abre el pago de tu plan con Paddle.com. Tienes 14 días de garantía." : "Crear tu iglesia no pide tarjeta. Preparas tu culto y ensayas en modo práctica; para transmitir eliges tu plan, con 14 días de garantía."}</div>
             <button type="submit" disabled={cargando} style={{ ...primaryBtn, opacity: cargando ? 0.6 : 1 }}>{cargando ? "Creando…" : "Crear mi iglesia"}</button>
             <button type="button" onClick={() => (abrirCrear ? salir() : setModo("elegir"))} style={enlaceBtn}>{abrirCrear ? "Cancelar" : "Volver"}</button>
           </form>

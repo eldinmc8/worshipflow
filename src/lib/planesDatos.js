@@ -1,8 +1,39 @@
 // Planes y cuadro comparativo, sin dependencias (ni Supabase ni React): los usan la app, la página web y
 // vite.config.js (datos para Google al publicar). Los límites reales están en la base; ver planes.js.
-// Planes para iglesias NUEVAS (Eldin, 2026-12-28: planes_version 2, sin prueba gratis). Las iglesias que ya existían
-// siguen con PLANES_V1 (sus límites y precios de siempre, ver planesDe). La página web muestra solo estos.
+//
+// Precios 2027 sin plan Gratis (Eldin, 2026-12-30, migración 20261230000000_precios_sin_gratis.sql): las iglesias nuevas
+// (planes_version 3) no tienen plan Gratis; sin pagar quedan "sin plan" (preparan y ensayan en modo práctica, no
+// transmiten). Las que estaban en Gratis lo conservan hasta el 30 de enero de 2027. La página web y quien elige un plan
+// nuevo ven estos. Las iglesias que ya pagan siguen viendo los de su versión (planesDe).
+// Límites de los planes de pago: los mismos de la versión 2.
+const INCLUYE_BASE = ["Eventos, setlist, roles, confirmaciones y recordatorios", "Biblia en 5 versiones", "Buscar e importar canciones, también desde PDF u otros programas", "Proyección en vivo y TV, con control desde el celular", "Acordes y cambio de tono"];
 export const PLANES = [
+  {
+    id: "ministerio", nombre: "Ministerio", precio: 17.99, precioAnual: 179.99, color: "#1F8A73",
+    resumen: "Para una iglesia pequeña con su equipo de alabanza y multimedia",
+    incluye: ["Hasta 10 miembros", "2 grupos", "Canciones y días en vivo sin límite", "Asistente: 30 preguntas al día", ...INCLUYE_BASE, "Pantalla de escenario y letras para OBS", "Modo Músico, material de la canción y repertorios para ensayar", "Botones de un toque, música y diapositivas con audio", "Usar sin conexión", "Todos los diseños, letras animadas y fondos en movimiento", "Te ayudamos a cargar tus primeras canciones", "Soporte por correo y WhatsApp"],
+  },
+  {
+    id: "crecimiento", nombre: "Crecimiento", precio: 39.99, precioAnual: 399.99, color: "#2F5FA8", destacado: "Más popular",
+    resumen: "Para una iglesia con varios cultos, grupos y predicadores",
+    incluye: ["Todo lo del plan Ministerio", "Hasta 30 miembros", "6 grupos", "Asistente: 60 preguntas al día", "Plantillas de eventos", "Importar PowerPoint y PDF al culto", "Bosquejo del predicador y Modo Predicar", "Logo y colores de tu iglesia", "Imagen o video propio de fondo", "Crear letras animadas propias"],
+  },
+  {
+    id: "iglesia", nombre: "Iglesia", precio: 63.99, precioAnual: 639.99, color: "#E8821E",
+    resumen: "Toda la iglesia, organizada y sin límites",
+    incluye: ["Todo lo del plan Crecimiento", "Miembros y grupos ilimitados", "Asistente: 100 preguntas al día", "Roles y permisos personalizados", "Finanzas de la iglesia (ofrendas, gastos y recibos)", "Una llamada para configurarte la app", "Te ayudamos a cargar todas tus canciones", "Soporte prioritario por WhatsApp"],
+  },
+];
+
+// Lo que se muestra como plan actual de una iglesia sin plan (plan 'gratis' en la base, versión 3 o Gratis vencido).
+export const SIN_PLAN = {
+  id: "gratis", nombre: "Sin plan", precio: 0, precioAnual: 0, color: "#5661B3",
+  resumen: "Prepara tu iglesia y ensaya en modo práctica",
+  incluye: ["Hasta 3 miembros", "1 grupo", "Hasta 20 canciones", "Modo práctica para ensayar (con marca de agua)", "Para transmitir tu culto, elige un plan"],
+};
+
+// Planes de la versión 2 (iglesias creadas del 2026-12-28 al 2026-12-30), con su plan Gratis.
+export const PLANES_V2 = [
   {
     id: "gratis", nombre: "Gratis", precio: 0, precioAnual: 0, color: "#5661B3",
     resumen: "Para conocer WorshipFlow y probarlo en tu iglesia",
@@ -50,11 +81,16 @@ export const PLANES_V1 = [
 ];
 
 // Los planes que ve una iglesia según su versión (mi_plan().version). Sin versión (página web, sin sesión): los nuevos.
-export const planesDe = (version) => (version != null && Number(version) < 2 ? PLANES_V1 : PLANES);
+export const planesDe = (version) => (version == null || Number(version) >= 3 ? PLANES : Number(version) < 2 ? PLANES_V1 : PLANES_V2);
+// Versión de precios de cada lista (enlace de pago con ?v=).
+export const versionDe = (planes) => (planes === PLANES ? 3 : planes === PLANES_V2 ? 2 : 1);
+// Los planes que puede ELEGIR una iglesia (Eldin, 2026-12-30): la que ya paga (suscripción viva) sigue con los de su
+// versión y su precio; todas las demás (Gratis, prueba, sin plan) eligen entre los precios nuevos.
+export const planesParaElegir = (plan) => (plan?.tiene_suscripcion ? planesDe(plan?.version) : PLANES);
 
 
-// Cuadro comparativo (página de precios). Valor por plan: true/false o un texto.
-export const COMPARATIVO = [
+// Cuadro comparativo de la versión 2 (con Gratis en la primera columna). Valor por plan: true/false o un texto.
+export const COMPARATIVO_V2 = [
   { grupo: "Equipo", filas: [
     ["Miembros con cuenta", "3", "10", "30", "Ilimitados"],
     ["Grupos (ministerios)", "1", "2", "6", "Ilimitados"],
@@ -103,3 +139,10 @@ export const COMPARATIVO = [
     ["Soporte", "Correo", "Correo y WhatsApp", "Correo y WhatsApp", "Prioritario por WhatsApp"],
   ] },
 ];
+
+// Cuadro de la página de precios: los 3 planes de pago (sin la columna de Gratis ni la fila del modo práctica, que es igual
+// en todos). Columnas en el orden de PLANES.
+export const COMPARATIVO = COMPARATIVO_V2.map(({ grupo, filas }) => ({
+  grupo,
+  filas: filas.filter(([nombre]) => !nombre.startsWith("Modo práctica")).map(([nombre, , ...resto]) => [nombre, ...resto]),
+}));

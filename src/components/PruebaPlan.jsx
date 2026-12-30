@@ -27,7 +27,7 @@ export function AvisoPrueba() {
       <div role="status" style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: "12px 14px", marginBottom: 16 }}>
         <Crown size={20} color="var(--wf-brand-accent)" style={{ flexShrink: 0 }} />
         <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4, color: "var(--wf-text)" }}>
-          <b>Terminó tu prueba del plan Iglesia.</b> Ahora estás en el plan Gratis y todo lo que hiciste sigue guardado.
+          <b>Terminó tu prueba del plan Iglesia.</b> Todo lo que hiciste sigue guardado; elige un plan para seguir transmitiendo tus cultos.
         </span>
         <button onClick={abrirPlanes} style={{ flexShrink: 0, border: "none", borderRadius: 12, padding: "8px 12px", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Ver planes</button>
         <button onClick={() => { guardar(claveFin); setCerrado(true); }} aria-label="Cerrar aviso" style={{ flexShrink: 0, border: "none", background: "transparent", color: "var(--wf-muted)", cursor: "pointer", padding: 4, display: "flex" }}><X size={18} /></button>

@@ -34,13 +34,19 @@ export const PRECIOS_REALES_V2: Record<string, { plan: string; periodo: string }
   pri_01maxjp7jnsvs15xs29h2ztxf0: { plan: "iglesia", periodo: "mensual" },
   pri_01maxjp7nq9s4esg52fpfhxsxh: { plan: "iglesia", periodo: "anual" },
 };
+// Precios 2027 sin plan Gratis (versión 3, 2026-12-30): Ministerio $17.99 / $179.99, Crecimiento $39.99 / $399.99, Iglesia
+// $63.99 / $639.99. Los mismos ids van en src/lib/paddle.js (PRECIOS_LIVE_V3). Quien paga con uno de estos queda en la
+// versión 3 (límites de los planes nuevos), también si su iglesia era de antes (pasaba de Gratis a un plan nuevo).
+export const PRECIOS_REALES_V3: Record<string, { plan: string; periodo: string; version?: number }> = {
+};
 // Iglesia mensual con 1 mes gratis (trial). Cuenta como Iglesia mensual, pero nunca se usa para cambiar de plan.
 export const PRECIO_PRUEBA_REAL = "pri_01m7pbervbwqyafheyppmyn6pk";
 const PLANES_VALIDOS = new Set(["ministerio", "crecimiento", "iglesia"]);
 
 // Los precios de los beneficios por grupo (beneficio.ts) también son plan Iglesia; su periodo sale del ciclo de cobro.
-export function precios(extra?: string | null): Record<string, { plan: string; periodo: string | null }> {
-  const base = { ...PRECIOS_PRUEBA, ...PRECIOS_REALES, ...PRECIOS_REALES_V2, ...PRECIOS_BENEFICIO, [PRECIO_PRUEBA_REAL]: { plan: "iglesia", periodo: "mensual" } };
+export function precios(extra?: string | null): Record<string, { plan: string; periodo: string | null; version?: number }> {
+  const v3 = Object.fromEntries(Object.entries(PRECIOS_REALES_V3).map(([id, p]) => [id, { ...p, version: 3 }]));
+  const base = { ...PRECIOS_PRUEBA, ...PRECIOS_REALES, ...PRECIOS_REALES_V2, ...v3, ...PRECIOS_BENEFICIO, [PRECIO_PRUEBA_REAL]: { plan: "iglesia", periodo: "mensual" } };
   try {
     return { ...base, ...JSON.parse(extra || "{}") };
   } catch {
@@ -73,7 +79,7 @@ const masDias = (iso: string, dias: number) => new Date(new Date(iso).getTime() 
 
 // Qué cambia en la iglesia según el estado de la suscripción. null = nada que cambiar.
 // deno-lint-ignore no-explicit-any
-export function cambiosPorSuscripcion(sub: any, mapa: Record<string, { plan: string; periodo: string | null }> = precios()): Record<string, unknown> | null {
+export function cambiosPorSuscripcion(sub: any, mapa: Record<string, { plan: string; periodo: string | null; version?: number }> = precios()): Record<string, unknown> | null {
   const item = sub?.items?.[0];
   const precioId = item?.price?.id;
   const conocido = precioId ? mapa[precioId] : undefined;
@@ -94,7 +100,7 @@ export function cambiosPorSuscripcion(sub: any, mapa: Record<string, { plan: str
       const fin = sub.current_billing_period?.ends_at;
       // En prueba (trialing) el periodo actual ES el mes gratis: vence al terminar (+ gracia) y la app muestra
       // "Prueba, te quedan X días". Al primer cobro llega "active" y se quita la marca de prueba.
-      return { ...base, plan, plan_periodo: periodo, en_prueba: sub.status === "trialing", plan_vence: fin ? masDias(fin, GRACIA_DIAS) : null };
+      return { ...base, plan, plan_periodo: periodo, en_prueba: sub.status === "trialing", plan_vence: fin ? masDias(fin, GRACIA_DIAS) : null, ...(conocido?.version ? { planes_version: conocido.version } : {}) };
     }
     case "past_due": {
       // Conserva su plan 7 días desde el cobro que falló y luego pasa a Gratis. Hay que acortar la fecha: Paddle manda

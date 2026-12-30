@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../lib/supabaseClient.js", () => ({ supabase: { rpc: () => Promise.resolve({ data: null, error: null }) }, callUsersFunction: vi.fn() }));
-import { PLANES, PLANES_V1, COMPARATIVO, planesDe } from "../lib/planesDatos.js";
+import { PLANES, PLANES_V1, PLANES_V2, COMPARATIVO, COMPARATIVO_V2, planesDe } from "../lib/planesDatos.js";
 import { tiene, funcionesDe, planPorId, nombrePlanRequerido } from "../lib/planes.js";
 import { enlacePago, leerPedidoPago, precioPaddle, pagoConTarjetaListo, PRECIOS_LIVE_NUEVOS, PADDLE_TOKEN } from "../lib/paddle.js";
 import { PRECIOS_REALES_V2 } from "../../supabase/functions/paddle-webhook/logica.ts";
@@ -10,21 +10,21 @@ const IGLESIA = "3f2b6c1e-8d4a-4b9e-9f1a-2c3d4e5f6a7b";
 
 describe("planes nuevos (2026-12-28)", () => {
   it("precios nuevos para iglesias nuevas; las de antes conservan los suyos", () => {
-    expect(PLANES.map((p) => p.precio)).toEqual([0, 9.99, 24.99, 39.99]);
+    expect(PLANES_V2.map((p) => p.precio)).toEqual([0, 9.99, 24.99, 39.99]);
     expect(PLANES_V1.map((p) => p.precio)).toEqual([0, 9.99, 19.99, 29.99]);
     expect(planesDe(1)).toBe(PLANES_V1);
-    expect(planesDe(2)).toBe(PLANES);
+    expect(planesDe(2)).toBe(PLANES_V2);
     expect(planesDe(undefined)).toBe(PLANES); // página web, sin sesión
     expect(planPorId("iglesia", 1).precio).toBe(29.99);
     expect(planPorId("iglesia", 2).precio).toBe(39.99);
   });
 
   it("Crecimiento sale como Más popular y nadie promete prueba gratis", () => {
-    expect(PLANES.filter((p) => p.destacado).map((p) => [p.id, p.destacado])).toEqual([["crecimiento", "Más popular"]]);
-    const texto = JSON.stringify([PLANES, COMPARATIVO]);
+    expect(PLANES_V2.filter((p) => p.destacado).map((p) => [p.id, p.destacado])).toEqual([["crecimiento", "Más popular"]]);
+    const texto = JSON.stringify([PLANES_V2, COMPARATIVO_V2]);
     expect(texto).not.toMatch(/prueba/i);
     expect(texto).toMatch(/2 días en vivo al mes/);
-    COMPARATIVO.forEach((g) => g.filas.forEach((f) => expect(f).toHaveLength(5)));
+    COMPARATIVO_V2.forEach((g) => g.filas.forEach((f) => expect(f).toHaveLength(5)));
   });
 
   it("Finanzas pide plan Iglesia en los planes nuevos (Crecimiento en los de antes)", () => {
@@ -48,20 +48,20 @@ describe("pago con los precios nuevos", () => {
   });
 
   it("Ministerio sigue con el mismo precio de Paddle; los ids nuevos coinciden con el aviso de Paddle", () => {
-    expect(PRECIOS_LIVE_NUEVOS.ministerio.mensual).toBe(precioPaddle("ministerio", "mensual", PADDLE_TOKEN, 1));
+    expect(precioPaddle("ministerio", "mensual", PADDLE_TOKEN, 2)).toBe(precioPaddle("ministerio", "mensual", PADDLE_TOKEN, 1));
     expect(pagoConTarjetaListo("ministerio", 2)).toBe(true);
     expect(pagoConTarjetaListo("crecimiento", 2)).toBe(true);
     expect(pagoConTarjetaListo("iglesia", 2)).toBe(true);
     expect(Object.keys(PRECIOS_REALES_V2)).toHaveLength(4);
     for (const plan of ["crecimiento", "iglesia"]) {
       for (const periodo of ["mensual", "anual"]) {
-        const id = PRECIOS_LIVE_NUEVOS[plan][periodo];
-        if (id) expect(PRECIOS_REALES_V2[id]).toEqual({ plan, periodo });
+        const id = precioPaddle(plan, periodo, PADDLE_TOKEN, 2);
+        expect(PRECIOS_REALES_V2[id]).toEqual({ plan, periodo });
         // Ningún precio nuevo puede ser uno viejo (las iglesias de antes no cambian de precio).
-        if (id) expect(id).not.toBe(precioPaddle(plan, periodo, PADDLE_TOKEN, 1));
+        expect(id).not.toBe(precioPaddle(plan, periodo, PADDLE_TOKEN, 1));
       }
     }
-    for (const [id, p] of Object.entries(PRECIOS_REALES_V2)) expect(PRECIOS_LIVE_NUEVOS[p.plan][p.periodo]).toBe(id);
+    for (const [id, p] of Object.entries(PRECIOS_REALES_V2)) expect(precioPaddle(p.plan, p.periodo, PADDLE_TOKEN, 2)).toBe(id);
   });
 });
 

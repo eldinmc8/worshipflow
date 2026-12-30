@@ -8,7 +8,7 @@ import { tomarPagoTrasCrear } from "../lib/pagoTrasCrear.js";
 import { useEffect, useState } from "react";
 import { Crown, Check } from "lucide-react";
 import { ModalShell } from "../pantallas/compartido.jsx";
-import { planesDe, planPorId, usePlan, recargarPlan, diasRestantes, onAbrirPlanes } from "../lib/planes.js";
+import { planesParaElegir, versionDe, planActual, planPorId, usePlan, recargarPlan, diasRestantes, onAbrirPlanes } from "../lib/planes.js";
 import { WHATSAPP_SOPORTE } from "../lib/soporte.js";
 import { supabase, callUsersFunction } from "../lib/supabaseClient.js";
 import { confirmDialog } from "../lib/confirm.js";
@@ -92,9 +92,11 @@ export function PlanesModal({ onClose, teamName }) {
       setOcupado(false);
     }
   };
-  const actual = planPorId(plan?.plan, plan?.version);
-  // Iglesias creadas desde el 2026-12-28 ven los planes nuevos; las de antes, sus planes y precios de siempre.
-  const planes = planesDe(plan?.version);
+  const actual = planActual(plan);
+  // Precios 2027 (Eldin, 2026-12-30): la iglesia que ya paga ve los planes y precios de su versión; las demás (Gratis,
+  // prueba, sin plan) eligen entre los precios nuevos, sin plan Gratis. El enlace de pago lleva la versión de la lista.
+  const planes = planesParaElegir(plan);
+  const versionPrecios = versionDe(planes);
   const dias = diasRestantes(plan?.vence);
   const enPrueba = !!plan?.en_prueba;
 
@@ -112,8 +114,8 @@ export function PlanesModal({ onClose, teamName }) {
             <div style={{ fontSize: 15, fontWeight: 700, color: "#C23B32", marginBottom: 4 }}>Tu último pago no pasó</div>
             <div style={{ fontSize: 12.5, marginBottom: 10 }}>
               {plan.vencido
-                ? "Tu iglesia pasó a Gratis y todo sigue guardado. Arregla el pago y tu plan vuelve solo."
-                : `Tu iglesia conserva su plan hasta el ${new Date(plan.vence).toLocaleDateString()}. Si el pago no se arregla, pasa a Gratis sin borrar nada.`}
+                ? `Tu iglesia ${plan.sin_plan ? "quedó sin plan" : "pasó a Gratis"} y todo sigue guardado. Arregla el pago y tu plan vuelve solo.`
+                : `Tu iglesia conserva su plan hasta el ${new Date(plan.vence).toLocaleDateString()}. Si el pago no se arregla, pierde el plan sin borrar nada.`}
             </div>
             <button onClick={abrirPortal} disabled={ocupado} style={{ width: "100%", border: "none", borderRadius: 12, padding: "10px 12px", fontSize: 13, fontWeight: 700, cursor: ocupado ? "wait" : "pointer", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", opacity: ocupado ? 0.6 : 1 }}>
               Arreglar mi pago
@@ -123,12 +125,18 @@ export function PlanesModal({ onClose, teamName }) {
         {plan && (
           <div style={{ background: "var(--wf-bg)", borderRadius: 14, padding: 14, marginBottom: 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-              <span style={{ fontSize: 16, fontWeight: 700 }}>Plan {actual.nombre}</span>
+              <span style={{ fontSize: 16, fontWeight: 700 }}>{actual.id === "gratis" && plan.sin_plan ? "Sin plan" : `Plan ${actual.nombre}`}</span>
               {enPrueba && <span style={{ fontSize: 11, fontWeight: 700, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", borderRadius: 12, padding: "3px 9px" }}>Prueba: {dias} {dias === 1 ? "día" : "días"}</span>}
               {!enPrueba && plan.vence && !plan.vencido && <span style={{ fontSize: 11, color: "var(--wf-muted)" }}>Hasta {new Date(plan.vence).toLocaleDateString()}</span>}
             </div>
             {plan.prueba_terminada && (
-              <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>Terminó tu prueba gratis del plan Iglesia. Estás en Gratis y todo sigue guardado; elige un plan para volver a usarlo todo.</div>
+              <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>{plan.sin_plan ? "Terminó tu prueba gratis del plan Iglesia. Todo sigue guardado; elige un plan para volver a transmitir tus cultos." : "Terminó tu prueba gratis del plan Iglesia. Estás en Gratis y todo sigue guardado; elige un plan para volver a usarlo todo."}</div>
+            )}
+            {plan.sin_plan && !plan.prueba_terminada && !pagoAtrasado && (
+              <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>Tu iglesia todavía no tiene plan. Puedes preparar tus cultos y ensayar en modo práctica; para transmitir tu culto, elige un plan. Todo lo que guardes se queda.</div>
+            )}
+            {plan.gratis_hasta && !plan.tiene_suscripcion && (
+              <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>El plan Gratis termina el {fechaLarga(plan.gratis_hasta)}. Después, para transmitir tus cultos necesitarás un plan de pago. Tus datos se quedan guardados.</div>
             )}
             {plan.vencido && !pagoAtrasado && !plan.prueba_terminada && plan.plan_contratado !== "gratis" && (
               <div style={{ fontSize: 12, color: "#C23B32", marginBottom: 10 }}>Tu plan {planPorId(plan.plan_contratado).nombre} venció. Tus datos siguen guardados; renueva para volver a usar todo.</div>
@@ -151,7 +159,7 @@ export function PlanesModal({ onClose, teamName }) {
         {planes.map((p) => {
           // Con suscripción, el mismo plan en otro periodo (mensual ↔ anual) también se puede cambiar.
           const esActual = p.id === actual.id && !enPrueba && (!conSuscripcion || plan?.periodo === periodoSel);
-          const conTarjeta = puedePagar && pagoConTarjetaListo(p.id, plan?.version);
+          const conTarjeta = puedePagar && pagoConTarjetaListo(p.id, versionPrecios);
           return (
             <div key={p.id} style={{ background: "var(--wf-card)", boxShadow: esActual ? `0 0 0 2px ${p.color}` : "0 3px 14px rgba(22,50,79,0.09)", borderRadius: 16, padding: 14, marginBottom: 10 }}>
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
@@ -179,7 +187,7 @@ export function PlanesModal({ onClose, teamName }) {
               ) : p.precio > 0 ? (
                 <>
                   {conTarjeta && (
-                    <a href={enlacePago({ plan: p.id, anual, iglesiaId: plan.iglesia_id, correo, version: plan.version })} style={{ display: "block", textAlign: "center", textDecoration: "none", marginTop: 10, width: "100%", boxSizing: "border-box", borderRadius: 12, padding: "9px 10px", fontSize: 13, fontWeight: 700, background: p.color, color: "#fff" }}>
+                    <a href={enlacePago({ plan: p.id, anual, iglesiaId: plan.iglesia_id, correo, version: versionPrecios })} style={{ display: "block", textAlign: "center", textDecoration: "none", marginTop: 10, width: "100%", boxSizing: "border-box", borderRadius: 12, padding: "9px 10px", fontSize: 13, fontWeight: 700, background: p.color, color: "#fff" }}>
                       Pagar con tarjeta
                     </a>
                   )}
@@ -210,6 +218,11 @@ export function PlanesModal({ onClose, teamName }) {
       </div>
     </ModalShell>
   );
+}
+
+// "30 de enero" (el último día del Gratis, hora de Guatemala; la fecha guardada es el instante en que termina).
+function fechaLarga(iso) {
+  return new Date(new Date(iso).getTime() - 1).toLocaleDateString("es", { day: "numeric", month: "long", timeZone: "America/Guatemala" });
 }
 
 export const CLAVE_PLANES_WEB = "wf-abrir-planes";

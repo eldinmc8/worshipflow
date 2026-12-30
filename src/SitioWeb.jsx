@@ -38,7 +38,7 @@ const LINEA = "#E3E7EE";
 const OSCURO = "#0B1626";
 const RESPONSABLE = "Eldin Mcfarlane";
 const PAIS = "Guatemala";
-const ACTUALIZADO = "13 de noviembre de 2026";
+const ACTUALIZADO = "30 de diciembre de 2026";
 
 const PAGINAS = [
   { ruta: "/web", nombre: "Inicio" },
@@ -158,7 +158,7 @@ function BarraAviso() {
   const { lanzado, dias, horas, minutos } = useEstadoLanzamiento();
   return (
     <div style={{ background: OSCURO, color: "#fff", padding: "10px 16px", textAlign: "center", fontSize: 12.5, fontWeight: 500, lineHeight: 1.5 }}>
-      {!lanzado ? <>Lanzamiento oficial en {dias} {dias === 1 ? "día" : "días"}, {horas} h y {minutos} min.{" "}</> : <>Planes desde ${PRECIO_DESDE} al mes. ¿Quieres conocerla primero? El plan Gratis trae 2 días en vivo al mes.{" "}</>}
+      {!lanzado ? <>Lanzamiento oficial en {dias} {dias === 1 ? "día" : "días"}, {horas} h y {minutos} min.{" "}</> : <>Planes desde ${PRECIO_DESDE} al mes, con 14 días de garantía.{" "}</>}
       <Enlace ruta="/web/precios" style={{ color: NARANJA, fontWeight: 700 }}>Ver planes →</Enlace>
     </div>
   );
@@ -574,7 +574,7 @@ function Tutoriales() {
           </section>
         ))}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-          <BotonCrear grande ocultarAntes>Crear mi iglesia gratis</BotonCrear>
+          <BotonCrear grande ocultarAntes>Crear mi iglesia</BotonCrear>
           <Boton href={ESCRIBENOS} tipo="texto" grande>¿Dudas? Escríbenos →</Boton>
         </div>
       </main>
@@ -664,7 +664,7 @@ function Precios() {
       <main>
         <section style={{ ...contenedor, paddingTop: "clamp(48px, 7vw, 72px)", paddingBottom: 28, display: "flex", flexDirection: "column", alignItems: "center", gap: 18, textAlign: "center" }}>
           <h1 style={{ margin: 0, fontSize: "clamp(38px, 6vw, 60px)", lineHeight: 1.05, fontWeight: 700, letterSpacing: "-0.04em", color: TINTA }}>Planes para cada iglesia</h1>
-          <p style={{ margin: 0, fontSize: "clamp(16px, 2vw, 19px)", color: SUAVE }}>Empieza gratis. Cambia de plan cuando quieras.</p>
+          <p style={{ margin: 0, fontSize: "clamp(16px, 2vw, 19px)", color: SUAVE }}>Cultos en vivo sin límite en todos los planes. 14 días de garantía y cambias de plan cuando quieras.</p>
           <div style={{ marginTop: 8 }}><CuentaRegresiva centrada /></div>
           <BannerListaEspera centrado />
           <div role="group" aria-label="Periodo de pago" style={{ display: "inline-flex", background: NIEBLA, borderRadius: 12, padding: 4, marginTop: 6 }}>
@@ -733,7 +733,7 @@ function Precios() {
           <PreguntasFrecuentes />
         </section>
 
-        <LlamadoFinal gris titulo="Empieza con el plan Gratis." texto="Sin tarjeta. Transmite 2 días al mes, practica sin límite y sube de plan cuando tu equipo esté listo." />
+        <LlamadoFinal gris titulo="Prepara tu iglesia hoy." texto="Crea tu iglesia, carga tus canciones y ensaya en modo práctica. Cuando estés listo, elige tu plan: tienes 14 días para pedir el reembolso completo." />
       </main>
       <Pie />
     </>
@@ -804,9 +804,9 @@ function Terminos() {
       <p>Cada iglesia tiene su propio espacio, separado del de cualquier otra. Sus administradores deciden quién tiene acceso y son responsables de las cuentas de su equipo. Cuida tu contraseña: lo que se haga con tu cuenta es tu responsabilidad.</p>
       <H>Planes y pagos</H>
       <p>Nuestro proceso de compra lo realiza nuestro revendedor en línea, <strong>Paddle.com</strong>. Paddle.com es el comerciante registrado (Merchant of Record) de todos nuestros pedidos: cobra los pagos, emite los recibos, calcula y entrega los impuestos que correspondan, y atiende las consultas sobre cobros y las devoluciones. Al comprar un plan también aceptas los <a href="https://www.paddle.com/legal/checkout-buyer-terms" target="_blank" rel="noopener" style={{ color: TINTA, textDecoration: "underline" }}>términos para compradores de Paddle</a>.</p>
-      <p>WorshipFlow ofrece un plan Gratis y planes de pago (Ministerio, Crecimiento e Iglesia) con los límites y precios publicados en la página de <Enlace ruta="/web/precios" style={{ color: TINTA, textDecoration: "underline" }}>precios</Enlace>. Los planes de pago son suscripciones que se cobran por adelantado y se renuevan solas, de forma mensual o anual, en dólares estadounidenses, hasta que las canceles. Si un plan de pago vence o no se renueva, la iglesia pasa al plan Gratis: no se borra ningún dato, pero no se puede agregar más de lo que permite ese plan. Podemos cambiar los precios avisando con al menos 30 días de anticipación; el cambio aplica a partir de la siguiente renovación.</p>
-      <H>Plan Gratis</H>
-      <p>Cada iglesia nueva empieza en el plan Gratis, sin costo y sin registrar una tarjeta. El plan Gratis incluye 2 días en vivo al mes (un día cuenta cuando la iglesia transmite a una pantalla 15 minutos o más) y un modo práctica sin límite, que muestra la marca "Modo práctica" en la pantalla. Las iglesias que recibieron una prueba gratis antes del 28 de diciembre de 2026 la conservan hasta su fecha; al terminar pasan solas al plan Gratis, sin cobro y sin perder datos. Para usar un plan de pago hay que elegirlo y pagarlo.</p>
+      <p>WorshipFlow ofrece planes de pago (Ministerio, Crecimiento e Iglesia) con los límites y precios publicados en la página de <Enlace ruta="/web/precios" style={{ color: TINTA, textDecoration: "underline" }}>precios</Enlace>. Los planes de pago son suscripciones que se cobran por adelantado y se renuevan solas, de forma mensual o anual, en dólares estadounidenses, hasta que las canceles. Si un plan de pago vence o no se renueva, la iglesia queda sin plan: no se borra ningún dato, pero no puede transmitir sus cultos ni agregar más de lo que permite una iglesia sin plan. Podemos cambiar los precios avisando con al menos 30 días de anticipación; el cambio aplica a partir de la siguiente renovación.</p>
+      <H>Iglesias sin plan</H>
+      <p>Crear una iglesia no tiene costo ni pide tarjeta. Una iglesia sin plan puede preparar sus cultos (hasta 3 miembros, 1 grupo y 20 canciones) y ensayar en un modo práctica que muestra la marca "Modo práctica" en la pantalla, pero no puede transmitir sus cultos. Para eso hay que elegir y pagar un plan. Desde el 30 de diciembre de 2026 ya no existe el plan Gratis: las iglesias que lo tenían lo conservan hasta el 30 de enero de 2027 y después quedan sin plan, sin perder sus datos. Las iglesias que recibieron una prueba gratis la conservan hasta su fecha.</p>
       <H>Cancelación y reembolsos</H>
       <p>Puedes cancelar cuando quieras desde la app, desde el enlace del recibo de Paddle o escribiéndonos; el plan sigue activo hasta el final del periodo pagado y no se te vuelve a cobrar. Puedes pedir el reembolso completo de cualquier pago dentro de los 14 días siguientes, como explica nuestra <Enlace ruta="/web/reembolsos" style={{ color: TINTA, textDecoration: "underline" }}>política de reembolsos</Enlace>.</p>
       <H>Uso aceptable</H>
@@ -977,7 +977,7 @@ function PagarConPaddle() {
   if (estado === "sin_beneficio") {
     return (
       <Legal ruta="/web/pagar" titulo="Beneficio no disponible">
-        <p>Este beneficio ya no está disponible para tu iglesia: venció el plazo para activarlo o ya se usó (es de una sola vez). Tus datos siguen guardados y puedes seguir en el plan Gratis.</p>
+        <p>Este beneficio ya no está disponible para tu iglesia: venció el plazo para activarlo o ya se usó (es de una sola vez). Tus datos siguen guardados y puedes elegir un plan cuando quieras.</p>
         <p>Si se te pasó la fecha, escríbenos por WhatsApp al <strong>{WHATSAPP_BENEFICIO_TEXTO}</strong> y pide una prórroga.</p>
         <p style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <Boton href={enlaceProrroga()}>Pedir prórroga por WhatsApp</Boton>
@@ -1030,7 +1030,7 @@ function Reembolsos() {
       <H>14 días de garantía en cualquier pago</H>
       <p>Si no estás conforme, puedes pedir el reembolso completo (100%) de cualquier pago, sea el primero o una renovación, mensual o anual, dentro de los 14 días siguientes a ese pago. No tienes que darnos una razón.</p>
       <H>Cancelar</H>
-      <p>Puedes cancelar tu suscripción cuando quieras y no se te volverá a cobrar. El plan sigue activo hasta el final del periodo pagado; después la iglesia pasa al plan Gratis sin perder sus datos.</p>
+      <p>Puedes cancelar tu suscripción cuando quieras y no se te volverá a cobrar. El plan sigue activo hasta el final del periodo pagado; después la iglesia queda sin plan, sin perder sus datos.</p>
       <H>Cómo pedir un reembolso</H>
       <p>Escríbenos a {correo} o por WhatsApp con el nombre de tu iglesia y la fecha del pago, o pídelo directamente a Paddle desde el enlace de tu recibo (también en <a href="https://paddle.net" target="_blank" rel="noopener" style={{ color: TINTA, textDecoration: "underline" }}>paddle.net</a>). El reembolso se hace al mismo medio con el que pagaste.</p>
     </Legal>

@@ -62,7 +62,7 @@ function zonaValida(zona: unknown): zona is string {
 }
 
 // Sin prueba gratis (Eldin, 2026-12-28): cada iglesia nueva arranca en el plan Gratis de los planes nuevos
-// (planes_version = 2 por defecto en la base, migración 20261228000100_planes_2027.sql). Antes: 14 días del plan Iglesia.
+// (planes_version = 3 por defecto desde 2026-12-30, sin plan Gratis: nace "sin plan" en la base, migración 20261228000100_planes_2027.sql). Antes: 14 días del plan Iglesia.
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });

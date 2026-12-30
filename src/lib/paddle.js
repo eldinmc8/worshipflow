@@ -38,8 +38,17 @@ const PRECIOS_LIVE_V2 = {
   crecimiento: { mensual: "pri_01maxjp7cdj495qh575hy5q4xy", anual: "pri_01maxjp7fcy08npfwb31rv85rd" },
   iglesia: { mensual: "pri_01maxjp7jnsvs15xs29h2ztxf0", anual: "pri_01maxjp7nq9s4esg52fpfhxsxh" },
 };
-export const PRECIOS_LIVE_NUEVOS = PRECIOS_LIVE_V2;
-export const preciosPaddle = (token = PADDLE_TOKEN, version = 1) => (entornoPaddle(token) === "sandbox" ? PRECIOS_SANDBOX : Number(version) >= 2 ? PRECIOS_LIVE_V2 : PRECIOS_LIVE);
+// Precios 2027 sin plan Gratis (versión 3, Eldin 2026-12-30): Ministerio $17.99, Crecimiento $39.99, Iglesia $63.99 al mes
+// (anual = 10 meses: $179.99 / $399.99 / $639.99). Se crean en Paddle (sin prueba) en los mismos tres productos; sus ids
+// van aquí y en supabase/functions/paddle-webhook/logica.ts (PRECIOS_REALES_V3; una prueba revisa que coincidan).
+// Mientras sean null, esos planes no ofrecen "Pagar con tarjeta" (sale "Quiero este plan" por WhatsApp).
+const PRECIOS_LIVE_V3 = {
+  ministerio: { mensual: null, anual: null },
+  crecimiento: { mensual: null, anual: null },
+  iglesia: { mensual: null, anual: null },
+};
+export const PRECIOS_LIVE_NUEVOS = PRECIOS_LIVE_V3;
+export const preciosPaddle = (token = PADDLE_TOKEN, version = 1) => (entornoPaddle(token) === "sandbox" ? PRECIOS_SANDBOX : Number(version) >= 3 ? PRECIOS_LIVE_V3 : Number(version) >= 2 ? PRECIOS_LIVE_V2 : PRECIOS_LIVE);
 export const PRECIOS_PADDLE = preciosPaddle();
 export const DIAS_PRUEBA_TARJETA = 30;
 
@@ -59,7 +68,7 @@ export const URL_APP = "https://app.worshipflowapp.com/";
 // version: la de los planes de la iglesia (mi_plan().version); con 2 se cobran los precios nuevos.
 export function enlacePago({ plan, anual, prueba = false, beneficio = false, iglesiaId, correo, version }) {
   const p = new URLSearchParams({ plan: prueba || beneficio ? "iglesia" : plan, periodo: prueba ? "prueba" : anual ? "anual" : "mensual", iglesia: iglesiaId || "" });
-  if (!prueba && !beneficio && Number(version) >= 2) p.set("v", "2");
+  if (!prueba && !beneficio && Number(version) >= 2) p.set("v", String(Number(version) >= 3 ? 3 : 2));
   if (correo) p.set("correo", correo);
   if (beneficio) p.set("beneficio", "1");
   return `${URL_PAGO}?${p.toString()}`;
@@ -71,7 +80,7 @@ export function leerPedidoPago(search) {
   const plan = p.get("plan");
   const periodo = p.get("periodo");
   const iglesia = p.get("iglesia") || "";
-  const version = p.get("v") === "2" ? 2 : 1;
+  const version = p.get("v") === "3" ? 3 : p.get("v") === "2" ? 2 : 1;
   const precio = precioPaddle(plan, periodo, PADDLE_TOKEN, version);
   if (!precio || !/^[0-9a-f-]{36}$/i.test(iglesia)) return null;
   const correo = p.get("correo") || "";

@@ -22,7 +22,7 @@ import { inputStyle, ModalShell, EncabezadoPestana, VolverHero } from "./compart
 import { esTelefono } from "../lib/equipo.js";
 import { nombreBotonIniciar, ponerAspectoNuevo, useAspectoNuevo } from "../lib/aspecto.js";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "../lib/soporte.js";
-import { usePlan, planPorId, diasRestantes, abrirPlanes, tiene, nombrePlanRequerido } from "../lib/planes.js";
+import { usePlan, planPorId, planActual, diasRestantes, abrirPlanes, tiene, nombrePlanRequerido } from "../lib/planes.js";
 import { beneficioPorGrupo, estadoBeneficio, fechaBeneficio } from "../lib/beneficios.js";
 import { AvisoBeneficioVencido } from "../components/BeneficioPlan.jsx";
 import { configurarPredicacion } from "../lib/revisionBosquejo.js";
@@ -269,7 +269,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   const nombreTema = { claro: "Claro", oscuro: "Oscuro", auto: "Automático" }[tema] || "";
   const nombreTamano = (TAMANOS_LETRA.find((t) => t.value === tamanoLetra) || {}).label || "";
   const nombreNotacion = ((NOTACIONES.find((n) => n.value === notacion) || {}).label || "").replace(/\s+/g, " ");
-  const textoPlan = plan ? (plan.en_prueba ? `${planPorId(plan.plan).nombre} · Prueba, ${diasRestantes(plan.vence)} días` : planPorId(plan.plan).nombre) : "";
+  const textoPlan = plan ? (plan.en_prueba ? `${planPorId(plan.plan, plan.version).nombre} · Prueba, ${diasRestantes(plan.vence)} días` : planActual(plan).nombre) : "";
   // Beneficio de lanzamiento por grupo (2026-11-23): el grupo y hasta cuándo es gratis, junto al plan.
   const infoBeneficio = beneficioPorGrupo(plan?.beneficio?.grupo);
   const estadoBen = estadoBeneficio(plan?.beneficio);
@@ -600,11 +600,11 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
 
       {realIsAdmin && plan && <AvisoBeneficioVencido beneficio={plan.beneficio} teamName={teamName} compacto />}
 
-      {realIsAdmin && plan && (plan.en_prueba || plan.vencido) && (
+      {realIsAdmin && plan && (plan.en_prueba || plan.vencido || plan.sin_plan) && (
         <button onClick={abrirPlanes} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: "var(--wf-active-bg)", border: "none", borderRadius: 16, padding: "14px 16px", cursor: "pointer", marginBottom: 12, fontFamily: "inherit" }}>
           <Crown size={20} color="var(--wf-active-text)" style={{ flexShrink: 0 }} />
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: "var(--wf-active-text)" }}>{plan.vencido ? "Tu plan venció" : `Plan ${planPorId(plan.plan).nombre} · Prueba`}</span>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: "var(--wf-active-text)" }}>{plan.vencido ? "Tu plan venció" : plan.sin_plan ? "Tu iglesia aún no tiene plan" : `Plan ${planPorId(plan.plan, plan.version).nombre} · Prueba`}</span>
             {plan.en_prueba && <span style={{ display: "block", fontSize: 12, color: "var(--wf-active-text)" }}>Te quedan {diasRestantes(plan.vence)} días</span>}
           </span>
           <span style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-active-text)" }}>Ver planes</span>

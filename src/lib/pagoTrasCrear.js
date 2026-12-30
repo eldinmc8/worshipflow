@@ -1,4 +1,4 @@
-// Página de anuncios (/web/empieza, 2026-12-30): quien toca "Empezar por $9.99" crea su iglesia y luego se le abre
+// Página de anuncios (/web/empieza, 2026-12-30): quien toca el botón de compra crea su iglesia y luego se le abre
 // "Tu plan" para pagar. La página está en worshipflowapp.com y la app en app.worshipflowapp.com, así que el aviso
 // viaja en la dirección (?crear-iglesia&planes=1) y aquí se guarda 2 horas en el equipo: sobrevive a confirmar el
 // correo en otra pestaña y a entrar con Google. PlanesHost lo toma (una sola vez) cuando entra el administrador.

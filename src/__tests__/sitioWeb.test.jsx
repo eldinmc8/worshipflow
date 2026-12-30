@@ -110,8 +110,9 @@ describe("registro abierto", () => {
     expect(crear.getAttribute("href")).toMatch(/[?&]crear-iglesia$/);
     expect(container.textContent).not.toMatch(/Pedir mi código/);
     expect(container.textContent).not.toMatch(/30 días gratis (del|el) plan Iglesia/);
-    expect(container.textContent).toMatch(/Planes desde \$9\.99 al mes/);
-    expect(container.textContent).toMatch(/El plan Gratis trae 2 días en vivo al mes/);
+    expect(container.textContent).toMatch(/Planes desde \$17\.99 al mes/);
+    // Sin plan Gratis desde el 2026-12-30.
+    expect(container.textContent).not.toMatch(/plan Gratis trae/);
   });
 });
 
@@ -196,7 +197,7 @@ describe("página para Google y las IAs", () => {
   it("el resumen sin JavaScript trae el título, los precios y las preguntas", () => {
     const html = resumenParaRobots();
     expect(html).toMatch(/<h1>/);
-    expect(html).toContain("$9.99 al mes");
+    expect(html).toContain("$17.99 al mes");
     expect(html).toContain(PREGUNTAS[0][0].replace("¿", "¿"));
     expect(etiquetasHead()).toMatch(/application\/ld\+json/);
     expect(etiquetasHead()).toMatch(/meta name="description"/);

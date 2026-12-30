@@ -1,7 +1,7 @@
 // Las cuentas de la consola de iglesias (Eldin, 2026-12-28), sin pantalla ni base de datos: en qué va la suscripción de cada
 // iglesia, cuánto entra, qué cobros vienen y a quién hay que atender hoy. La pantalla está en components/consola/ y lo que
 // lee de la base, en consolaDatos.js. Solo números y fechas de cada iglesia, nunca su contenido.
-import { planesDe } from "./planesDatos.js";
+import { planesDe, SIN_PLAN } from "./planesDatos.js";
 import { beneficioPorGrupo, estadoBeneficio, ofertaCorta } from "./beneficios.js";
 import { diasDesde, estadoSalud, haceCuanto, ultimaActividad } from "./saludIglesia.js";
 import { URL_APP, enlacePago } from "./paddle.js";
@@ -33,7 +33,7 @@ export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 // Precios según los planes de cada iglesia (planes_version: 1 las de antes del 2026-12-28, 2 las nuevas). Sin el dato,
 // los de siempre (consolaDatos.js lo lee de la tabla iglesias; todas las de antes del 2026-12-28 son versión 1).
 const versionDe = (r) => Number(r?.planes_version) || 1;
-export const planDe = (id, version = 1) => planesDe(version).find((p) => p.id === id) || planesDe(version)[0];
+export const planDe = (id, version = 1) => planesDe(version).find((p) => p.id === id) || (id === "gratis" ? SIN_PLAN : planesDe(version)[0]);
 
 /* ---------------- Fechas y dinero ---------------- */
 export const dinero = (n) => `$${(Number(n) || 0).toFixed(2)}`;

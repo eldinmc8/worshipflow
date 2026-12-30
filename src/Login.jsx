@@ -8,7 +8,7 @@ const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px s
 const primaryBtn = { width: "100%", background: "#E8821E", border: "none", borderRadius: 8, padding: "11px", fontSize: 14, fontWeight: 700, color: "#16324F", cursor: "pointer" };
 
 // Los miembros entran con credenciales ya creadas desde Ajustes/Usuarios. Desde el lanzamiento (2026-11-18) hay un
-// enlace "Crear mi iglesia gratis" (?crear-iglesia) para iglesias nuevas: el registro de iglesias es abierto.
+// enlace "Crear mi iglesia" (?crear-iglesia) para iglesias nuevas: el registro de iglesias es abierto.
 export default function Login({ aviso = "" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,7 +63,7 @@ export default function Login({ aviso = "" }) {
   if (nuevo) return (
     <PuertaNueva titulo="Hola de nuevo" sub="Entra para ver tu próximo culto.">
       {formulario}
-      <a href="/?crear-iglesia" className="wf-puerta-crear"><b>¿Tu iglesia aún no usa WorshipFlow?</b><span>Crear mi iglesia gratis</span></a>
+      <a href="/?crear-iglesia" className="wf-puerta-crear"><b>¿Tu iglesia aún no usa WorshipFlow?</b><span>Crear mi iglesia</span></a>
     </PuertaNueva>
   );
   return (
@@ -76,7 +76,7 @@ export default function Login({ aviso = "" }) {
         {formulario}
         <div style={{ fontSize: 13, color: "var(--wf-muted)", textAlign: "center", marginTop: 16 }}>
             ¿Tu iglesia aún no usa WorshipFlow?{" "}
-            <a href="/?crear-iglesia" style={{ color: "#E8821E", fontWeight: 700, textDecoration: "none" }}>Crear mi iglesia gratis</a>
+            <a href="/?crear-iglesia" style={{ color: "#E8821E", fontWeight: 700, textDecoration: "none" }}>Crear mi iglesia</a>
         </div>
       </div>
     </div>

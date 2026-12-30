@@ -7,11 +7,14 @@ import { cargarReto } from "./retoDiciembre.js";
 
 // Los planes y el cuadro comparativo viven en planesDatos.js (sin Supabase) para que la página web los use
 // también al publicar (vite.config.js arma con ellos el texto para Google).
-import { PLANES, planesDe } from "./planesDatos.js";
-export { PLANES, PLANES_V1, COMPARATIVO, planesDe } from "./planesDatos.js";
+import { PLANES, planesDe, SIN_PLAN } from "./planesDatos.js";
+export { PLANES, PLANES_V1, PLANES_V2, SIN_PLAN, COMPARATIVO, planesDe, planesParaElegir, versionDe } from "./planesDatos.js";
 
 // version: la de la iglesia (mi_plan().version). Las iglesias de antes del 2026-12-28 ven sus precios de siempre.
-export const planPorId = (id, version) => planesDe(version).find((p) => p.id === id) || PLANES[0];
+// 'gratis' en la versión 3 (sin plan Gratis, 2026-12-30) es "Sin plan".
+export const planPorId = (id, version) => planesDe(version).find((p) => p.id === id) || (id === "gratis" || !id ? SIN_PLAN : PLANES[0]);
+// Nombre del plan actual de la iglesia (mi_plan()): "Sin plan" también para el Gratis de antes después del 30 de enero.
+export const planActual = (plan) => (plan?.sin_plan ? SIN_PLAN : planPorId(plan?.plan, plan?.version));
 
 // ---- Plan de MI iglesia: un solo pedido compartido por toda la app ----
 let actual = null; // resultado de mi_plan(), o null mientras carga / si falla

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("../supabaseClient.js", () => ({ supabase: { rpc: vi.fn(() => Promise.resolve({ data: null })) } }));
 const { tiene, ANIMACIONES_BASICAS } = await import("../planes.js");
-const { COMPARATIVO } = await import("../planesDatos.js");
+const { COMPARATIVO_V2: COMPARATIVO } = await import("../planesDatos.js");
 
 // Plan Gratis más limitado y canciones libres en los planes de pago (Eldin, 2026-11-26).
 describe("límites del plan Gratis", () => {

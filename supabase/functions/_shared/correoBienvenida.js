@@ -57,6 +57,10 @@ export function cuadroPlan({ plan, grupoBeneficio, beneficioActivadoEn, benefici
   if (beneficioDisponible) {
     return { titulo: "Tienes un beneficio de lanzamiento esperando", texto: "Por ser de los primeros en WorshipFlow, tu iglesia tiene meses gratis y un precio especial. Actívalo con un toque.", enlace: ["https://app.worshipflowapp.com/?suscribirse", "Activar mi beneficio →"] };
   }
+  // Sin plan Gratis (planes_version 3, 2026-12-30): la iglesia nace sin plan; prepara y ensaya, y paga para transmitir.
+  if (version >= 3) {
+    return { titulo: "Elige tu plan para transmitir tu primer culto", texto: "Ya puedes cargar tus canciones, armar tu culto e invitar a tu equipo, y ensayar la proyección en modo práctica. Para transmitir tu culto sin la marca de agua, elige tu plan en <b>Ajustes &rarr; Plan</b>. Tienes 14 días después del pago para pedir el reembolso completo.", enlace: ["https://app.worshipflowapp.com/?planes=1", "Elegir mi plan →"] };
+  }
   // Planes 2027 (iglesias nuevas, planes_version 2): Gratis = 3 miembros y 2 días en vivo al mes.
   const incluye = version >= 2
     ? "Incluye hasta 20 canciones, 3 miembros y 2 días en vivo al mes (practicar no tiene límite)."
