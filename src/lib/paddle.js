@@ -105,6 +105,30 @@ export async function consultarBeneficio(iglesiaId, { fetchFn = globalThis.fetch
   }
 }
 
+// Doble suscripción (Eldin, 2026-12-29): la página de pago (sin sesión) pregunta a la base si esa iglesia ya tiene una
+// suscripción viva con Paddle (función suscripcion_para_pago, migración 20261229000100). true = ya paga (o su pago está
+// atrasado, o canceló y termina su mes): no se abre un segundo pago. Si algo falla, null: se sigue con el pago normal.
+export async function consultarSuscripcion(iglesiaId, { fetchFn = globalThis.fetch, url = import.meta.env?.VITE_SUPABASE_URL, llave = import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY, esperaMs = 6000 } = {}) {
+  if (!url || !llave || !fetchFn || !/^[0-9a-f-]{36}$/i.test(iglesiaId || "")) return null;
+  const control = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const reloj = control ? setTimeout(() => control.abort(), esperaMs) : null;
+  try {
+    const res = await fetchFn(`${url}/rest/v1/rpc/suscripcion_para_pago`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: llave, Authorization: `Bearer ${llave}` },
+      body: JSON.stringify({ p_iglesia: iglesiaId }),
+      ...(control ? { signal: control.signal } : {}),
+    });
+    if (!res.ok) return null;
+    const ya = await res.json();
+    return typeof ya === "boolean" ? ya : null;
+  } catch {
+    return null;
+  } finally {
+    if (reloj) clearTimeout(reloj);
+  }
+}
+
 // Lo que se le pasa a Paddle.Checkout.open: con beneficio, el precio y el descuento del grupo (discountId, sin
 // código visible); sin beneficio, el precio del pedido como siempre.
 export function opcionesCheckout(pedido, grupo = null) {

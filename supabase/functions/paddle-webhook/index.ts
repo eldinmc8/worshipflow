@@ -10,7 +10,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // - Plan pagado: plan_vence = fin del periodo pagado + 3 días de gracia. Si un cobro falla, 7 días desde ese cobro; si
 //   cancela, ese momento. Al pasar la fecha la iglesia cuenta como Gratis (wf_plan_efectivo). Nada se borra.
 
-import { firmaValida, cambiosPorSuscripcion, precios } from "./logica.ts";
+import { firmaValida, cambiosPorSuscripcion, esAvisoDeOtraSuscripcion, precios } from "./logica.ts";
 import { cambiosPorBeneficio } from "./beneficio.ts";
 
 function json(payload: unknown, status = 200) {
@@ -76,13 +76,17 @@ Deno.serve(async (req: Request) => {
   }
 
   const cuando = evento.occurred_at ?? new Date().toISOString();
-  const normales = cambiosPorSuscripcion(sub, precios(Deno.env.get("PADDLE_PRECIOS")));
 
   // Beneficio de lanzamiento por grupo (2026-11-23): solo para iglesias con grupo_beneficio. Si las columnas
   // todavía no existen o falla la lectura, se sigue con la lógica de siempre.
   const { data: iglesia } = await admin.from("iglesias")
-    .select("grupo_beneficio, beneficio_activado_en, beneficio_plazo_hasta")
+    .select("grupo_beneficio, beneficio_activado_en, beneficio_plazo_hasta, paddle_suscripcion_id, pago_estado, plan_vence")
     .eq("id", iglesiaId).maybeSingle();
+
+  // Doble suscripción (2026-12-29): se cancela o deja de pagar otra suscripción mientras la guardada sigue viva → no se toca el plan.
+  if (esAvisoDeOtraSuscripcion(iglesia ?? null, sub)) return json({ ok: true, ignorado: "otra suscripción; la guardada sigue viva" });
+
+  const normales = cambiosPorSuscripcion(sub, precios(Deno.env.get("PADDLE_PRECIOS")));
   const delBeneficio = cambiosPorBeneficio(iglesia ?? null, tipo, sub, cuando);
 
   // La activación se guarda aparte (y solo si sigue sin activar), para que no se pierda si llega fuera de orden.

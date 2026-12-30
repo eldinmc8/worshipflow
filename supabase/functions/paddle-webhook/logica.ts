@@ -112,3 +112,19 @@ export function cambiosPorSuscripcion(sub: any, mapa: Record<string, { plan: str
   }
 }
 
+// Doble suscripción (Eldin, 2026-12-29): si una iglesia llegó a tener dos suscripciones (Bethesda, noviembre) y se cancela
+// o deja de pagar la que NO es la que la base tiene guardada, mientras la guardada sigue viva, ese aviso no toca el plan:
+// antes la iglesia pasaba a Gratis aunque siguiera pagando la otra. Una suscripción nueva que llega activa o en prueba sí
+// toma el lugar de la guardada.
+const ESTADOS_VIVOS = new Set(["active", "trialing", "past_due", "cancela_al_final"]);
+export type IglesiaPago = { paddle_suscripcion_id?: string | null; pago_estado?: string | null; plan_vence?: string | null };
+// deno-lint-ignore no-explicit-any
+export function esAvisoDeOtraSuscripcion(iglesia: IglesiaPago | null, sub: any, ahora = Date.now()): boolean {
+  const guardada = iglesia?.paddle_suscripcion_id;
+  if (!guardada || !sub?.id || guardada === sub.id) return false;
+  if (sub.status === "active" || sub.status === "trialing") return false;
+  const estado = iglesia?.pago_estado ?? "";
+  if (!ESTADOS_VIVOS.has(estado)) return false;
+  if (estado === "past_due") return true;
+  return !iglesia?.plan_vence || new Date(iglesia.plan_vence).getTime() >= ahora;
+}

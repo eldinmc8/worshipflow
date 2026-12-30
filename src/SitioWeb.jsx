@@ -16,7 +16,7 @@ import { PLANES, COMPARATIVO, planesDe } from "./lib/planesDatos.js";
 import { PREGUNTAS, REDES, CONFIANZA, RESPALDO_PADDLE, DOMINIO, RUTAS_SITIO, TITULO_SITIO, DESCRIPCION_SITIO, DESCRIPCIONES_RUTA } from "./lib/sitioWebDatos.js";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "./lib/soporte.js";
 import { direccionApp } from "./lib/portada.js";
-import { PADDLE_TOKEN, pagosConfigurados, leerPedidoPago, cargarPaddle, consultarBeneficio, opcionesCheckout } from "./lib/paddle.js";
+import { PADDLE_TOKEN, pagosConfigurados, leerPedidoPago, cargarPaddle, consultarBeneficio, consultarSuscripcion, opcionesCheckout } from "./lib/paddle.js";
 import { paisSinPaddle, consultarPais, enlaceOtroMetodoPago } from "./lib/paisesSinPaddle.js";
 import { beneficioPorGrupo, enlaceProrroga, WHATSAPP_BENEFICIO_TEXTO } from "./lib/beneficios.js";
 import { GRUPOS_TUTORIALES, TUTORIALES_INICIO, fotoTutorial, reproductorTutorial } from "./lib/videosTutoriales.js";
@@ -771,7 +771,7 @@ function Pagar() {
 // Paddle solo deja cobrar desde un dominio aprobado y público, por eso el pago vive aquí y no en app.worshipflowapp.com.
 function PagarConPaddle() {
   const [pedido] = useState(() => leerPedidoPago(window.location.search));
-  const [estado, setEstado] = useState(pedido && pagosConfigurados() ? "cargando" : "invalido"); // cargando · abierto · cerrado · listo · error · invalido · sin_beneficio
+  const [estado, setEstado] = useState(pedido && pagosConfigurados() ? "cargando" : "invalido"); // cargando · abierto · cerrado · listo · error · invalido · sin_beneficio · ya_suscrita
   const [error, setError] = useState("");
   // Beneficio de lanzamiento (2026-11-23): undefined = todavía preguntando; null = sin beneficio; o el grupo.
   const [grupo, setGrupo] = useState(undefined);
@@ -799,8 +799,11 @@ function PagarConPaddle() {
   useEffect(() => {
     if (estado !== "cargando") return;
     let vivo = true;
-    consultarBeneficio(pedido.iglesia).then((g) => {
+    // Doble suscripción (Eldin, 2026-12-29): si la iglesia ya tiene una suscripción viva, no se abre otro pago (Bethesda
+    // pagó dos veces en noviembre). Para cambiar de plan o arreglar el pago está "Tu plan" en la app.
+    Promise.all([consultarSuscripcion(pedido.iglesia), consultarBeneficio(pedido.iglesia)]).then(([ya, g]) => {
       if (!vivo) return;
+      if (ya === true) { setEstado("ya_suscrita"); return; }
       setGrupo(g);
       // Enlace de "Activar mi beneficio" pero el beneficio ya no está disponible (venció o ya se usó): no se abre un
       // pago normal por sorpresa.
@@ -813,6 +816,17 @@ function PagarConPaddle() {
     return () => { vivo = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (estado === "ya_suscrita") {
+    return (
+      <Legal ruta="/web/pagar" titulo="Tu iglesia ya tiene una suscripción">
+        <p>Tu iglesia ya paga una suscripción con tarjeta, así que aquí no abrimos un segundo pago (se te cobraría dos veces).</p>
+        <p>Para cambiar de plan, arreglar tu pago o cancelar, entra a la app y ve a <strong>Tu plan</strong>.</p>
+        <p style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <Boton href={ELEGIR_PLAN} mismaPestana>Abrir Tu plan</Boton>
+        </p>
+      </Legal>
+    );
+  }
   if (beneficio && estado !== "invalido") {
     const sinGratis = !beneficio.mesesGratis;
     const gratis = `${beneficio.mesesGratis} ${beneficio.mesesGratis === 1 ? "mes" : "meses"} gratis`;
