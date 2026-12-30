@@ -336,6 +336,12 @@ const SLIDES = [
   { id: "predicar", nombre: "Bosquejo y Modo Predicar", frase: "El predicador sigue su bosquejo en su celular, con notas privadas.", Ventana: VentanaPredicar },
 ];
 
+// Ventanas sueltas para los bloques de la landing (2026-12-29): se usan fuera del carrusel, con su propio estilo.
+export function VentanaSuelta({ cual }) {
+  const V = { culto: VentanaCulto, control: VentanaControl, musico: VentanaMusico, equipo: VentanaEquipo }[cual] || VentanaCulto;
+  return <><style>{css}</style><V /></>;
+}
+
 export default function CarruselPortada() {
   const pista = useRef(null);
   const [actual, setActual] = useState(0);

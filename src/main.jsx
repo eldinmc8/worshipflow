@@ -1,6 +1,6 @@
 // Va primero: en navegadores viejos pone un ResizeObserver de respaldo antes de que cargue lo demás.
 import './lib/resizeObserverRespaldo.js'
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import './aspecto.css'
@@ -10,20 +10,24 @@ import { iniciarTema } from './lib/theme.js'
 import { iniciarPreferencias } from './lib/preferencias.js'
 import { iniciarAspecto } from './lib/aspecto.js'
 import { aperturaMontada } from './lib/apertura.js'
-import AuthGate from './AuthGate.jsx'
-import PublicScreen from './PublicScreen.jsx'
-import PantallaEscenario from './PantallaEscenario.jsx'
-import PantallaTransmision from './PantallaTransmision.jsx'
-import ConectarTv from './ConectarTv.jsx'
+// Página web liviana (2026-12-29, pauta de enero): cada pantalla se baja solo cuando se usa. Antes quien abría
+// worshipflowapp.com descargaba la app entera (~550 KB comprimidos) solo para ver la página. SitioWeb queda aquí
+// directo porque es lo primero que ven las iglesias que llegan por los anuncios.
+const AuthGate = lazy(() => import('./AuthGate.jsx'))
+const PublicScreen = lazy(() => import('./PublicScreen.jsx'))
+const PantallaEscenario = lazy(() => import('./PantallaEscenario.jsx'))
+const PantallaTransmision = lazy(() => import('./PantallaTransmision.jsx'))
+const ConectarTv = lazy(() => import('./ConectarTv.jsx'))
+const CrearIglesia = lazy(() => import('./CrearIglesia.jsx'))
+const PlanesHost = lazy(() => import('./components/PlanesModal.jsx'))
+import Cargando from './components/Cargando.jsx'
 import { leerPantallaDeUrl, leerEscenarioDeUrl, leerTransmisionDeUrl } from './lib/enlacePantalla.js'
-import CrearIglesia from './CrearIglesia.jsx'
 import SitioWeb, { esRutaSitioWeb } from './SitioWeb.jsx'
 import { mostrarPortada } from './lib/portada.js'
 import { manifestDePantalla } from './lib/manifestPantalla.js'
 import { esFuenteDeTransmision } from './lib/pantallaCompleta.js'
 import ToastHost from './ToastHost.jsx'
 import ConfirmDialogHost from './ConfirmDialogHost.jsx'
-import PlanesHost from './components/PlanesModal.jsx'
 import ErrorPantalla from './ErrorPantalla.jsx'
 import { iniciarMonitoreo } from './lib/monitoreo.js'
 
@@ -103,10 +107,15 @@ function App() {
           </button>
         </div>
       )}
-      <ErrorPantalla>{isPublicScreen ? <PublicScreen /> : isEscenario ? <PantallaEscenario /> : isTransmision ? <PantallaTransmision /> : isConectarTv ? <ConectarTv /> : isCrearIglesia ? <CrearIglesia /> : isSitioWeb ? <SitioWeb /> : <AuthGate />}</ErrorPantalla>
+      {/* Proyección, escenario y OBS esperan sin nada en pantalla; la app y el alta, con el "Cargando" de siempre. */}
+      <ErrorPantalla>
+        <Suspense fallback={isPublicScreen || isEscenario || isTransmision ? null : <Cargando />}>
+          {isPublicScreen ? <PublicScreen /> : isEscenario ? <PantallaEscenario /> : isTransmision ? <PantallaTransmision /> : isConectarTv ? <ConectarTv /> : isCrearIglesia ? <CrearIglesia /> : isSitioWeb ? <SitioWeb /> : <AuthGate />}
+        </Suspense>
+      </ErrorPantalla>
       <ToastHost />
       <ConfirmDialogHost />
-      {!isPublicScreen && !isEscenario && !isTransmision && !isConectarTv && !isCrearIglesia && !isSitioWeb && <PlanesHost />}
+      {!isPublicScreen && !isEscenario && !isTransmision && !isConectarTv && !isCrearIglesia && !isSitioWeb && <Suspense fallback={null}><PlanesHost /></Suspense>}
     </>
   )
 }

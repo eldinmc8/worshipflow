@@ -7,10 +7,10 @@
 // cerrado, bandas grises para separar y pie oscuro. El logo es el ícono oficial (WorshipFlowIcon).
 // Los planes, precios y la tabla salen de lib/planes.js: no se escriben a mano aquí.
 import { createContext, useContext, useEffect, useState } from "react";
-import { Radio, Music, ListMusic, BookOpen, Users, Tv, Check, MessageCircle, Menu, X, Minus, Plus, Smartphone, Tablet, Monitor, Cast, Video, ShieldCheck, Play } from "lucide-react";
+import { Check, MessageCircle, Menu, X, Minus, Plus, ShieldCheck, Play } from "lucide-react";
 import { Analytics } from "@vercel/analytics/react";
 import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
-import CarruselPortada from "./CarruselPortada.jsx";
+import CarruselPortada, { VentanaSuelta } from "./CarruselPortada.jsx";
 import ComentariosUsuarios from "./components/ComentariosUsuarios.jsx";
 import { PLANES, COMPARATIVO, planesDe } from "./lib/planesDatos.js";
 import { PREGUNTAS, REDES, CONFIANZA, PRUEBA_SOCIAL, VIDEO_PORTADA, PRECIO_DESDE, RESPALDO_PADDLE, DOMINIO, RUTAS_SITIO, TITULO_SITIO, DESCRIPCION_SITIO, DESCRIPCIONES_RUTA } from "./lib/sitioWebDatos.js";
@@ -251,150 +251,191 @@ const contenedor = { maxWidth: 1200, margin: "0 auto", padding: "0 20px" };
 const eyebrow = { alignSelf: "flex-start", background: NIEBLA, color: SUAVE, fontSize: 12.5, fontWeight: 600, padding: "6px 10px", borderRadius: 6 };
 const h2 = { margin: 0, fontSize: "clamp(30px, 4.6vw, 46px)", lineHeight: 1.1, fontWeight: 700, letterSpacing: "-0.035em", color: TINTA };
 
-const FUNCIONES = [
-  { icono: Radio, titulo: "Proyección en vivo", texto: "Letras y versículos en el proyector o la TV, con pantalla en negro, temas de fondo y videos. Se controla desde el celular." },
-  { icono: Music, titulo: "Modo Músico", texto: "Acordes arriba de la letra, transporte de tono, auto-avance según el tempo y tap tempo para recalibrar en vivo." },
-  { icono: ListMusic, titulo: "Eventos y setlist", texto: "Arma el culto con canciones, versículos, slides y bloques. Crea eventos desde plantillas en segundos." },
-  { icono: BookOpen, titulo: "Biblia integrada", texto: "RVR1960, NVI, TLA, DHH y NTV. Busca un pasaje y proyéctalo al instante." },
-  { icono: Users, titulo: "Equipos y ministerios", texto: "Roles, confirmaciones y recordatorios. Cada ministerio con su planificación y recursos." },
-  { icono: Tv, titulo: "Pantalla de escenario", texto: "Teleprompter para quien está en la plataforma: qué sigue, la letra y el reloj." },
-  { icono: Video, titulo: "Letras para tu transmisión (OBS)", texto: "Un enlace aparte con fondo transparente y solo la letra, para agregarlo en OBS como fuente de navegador. Eliges tamaño y posición sin cambiar la pantalla del templo." },
-];
-
-const DISPOSITIVOS = [
-  { icono: Smartphone, nombre: "Celular", texto: "Proyecta y controla el culto desde tu mano." },
-  { icono: Tablet, nombre: "Tablet", texto: "Acordes y letra para los músicos." },
-  { icono: Monitor, nombre: "Computadora", texto: "Prepara eventos con pantalla grande." },
-  { icono: Cast, nombre: "Proyector y TV", texto: "Conecta la pantalla y proyecta." },
-];
-
-// Los mismos pasos que "Prepara tu próximo culto" en la app y el correo de bienvenida (Eldin, 2026-12-20).
-const PASOS = [
-  { titulo: "Crea tu iglesia", texto: "Regístrate gratis en minutos, sin tarjeta. Quedas como administrador." },
-  { titulo: "Carga tus canciones", texto: "Búscalas en internet con letra y acordes, impórtalas de tu programa de siempre o mándanos tu lista y te ayudamos." },
-  { titulo: "Arma tu culto", texto: "Ya traes un culto de ejemplo: ponle tus canciones, el versículo y los anuncios, y asigna a tu equipo." },
-  { titulo: "Proyecta el domingo", texto: "Ábrelo en la computadora conectada a la pantalla o conecta una Smart TV desde tu celular, y pasa las diapositivas desde tu mano." },
-];
-
 // Las preguntas frecuentes viven en lib/sitioWebDatos.js (también van a Google como datos FAQ).
 
+// Portada como landing para la pauta de enero 2027 (Eldin, 2026-12-29: "un diseño más moderno que funcione como
+// Landing Page"). Una idea por pantalla y un solo botón que se repite: el problema → cómo lo resuelve (3 beneficios)
+// → prueba → precios → preguntas → último botón. En el celular, "Crear mi iglesia" queda fijo abajo.
+// Las ventanas son ilustraciones de CarruselPortada.jsx (no capturas de la app real). Solo afirmaciones ciertas.
+const PROBLEMAS = [
+  "El líder cambió un canto y en la pantalla salió otro.",
+  "La letra que se proyecta no es la versión que canta el grupo.",
+  "Multimedia recibe el orden del culto cuando ya va a empezar.",
+];
+
+const BENEFICIOS = [
+  {
+    cual: "culto",
+    etiqueta: "Un solo setlist",
+    titulo: "Lo que el líder arma es lo que se proyecta.",
+    texto: "Alabanza y multimedia trabajan con el mismo orden del culto: canciones, versículos, anuncios y bloques. Así todos trabajan con la misma versión.",
+    puntos: ["Cultos desde plantillas en segundos", "Biblia en 5 versiones, lista para proyectar", "Diapositivas, imágenes y videos en el mismo culto"],
+  },
+  {
+    cual: "control",
+    etiqueta: "Desde tu celular",
+    titulo: "Proyecta el culto con el teléfono en la mano.",
+    texto: "Abre la proyección en la computadora o en una Smart TV y pasa las diapositivas desde el celular. Sin instalar programas: funciona en el navegador.",
+    puntos: ["Pantalla en negro, siguiente y anterior con un toque", "Pantalla de escenario para quien está en la plataforma", "Letras con fondo transparente para tu transmisión (OBS)"],
+  },
+  {
+    cual: "musico",
+    etiqueta: "Para los músicos",
+    titulo: "Acordes arriba de la letra, en el tono de cada voz.",
+    texto: "Los músicos ven los acordes, cambian el tono con un toque y la canción avanza sola al ritmo del tempo. Y cada quien sabe qué le toca y cuándo.",
+    puntos: ["Transporte de tono y auto-avance", "Roles, confirmaciones y recordatorios", "Repertorios para ensayar en la semana"],
+  },
+];
+
+const MAS_FUNCIONES = ["Biblia en 5 versiones", "Pantalla de escenario", "Letras para OBS", "Grupos y roles", "Recordatorios", "Modo Músico", "Funciona en celular, tablet y TV", "Asistente con IA", "Importar canciones", "Sin instalar programas"];
+
+// Países con iglesias que ya crearon su cuenta (zonas horarias en la base, 2026-12-29).
+const PAISES = ["Honduras", "México", "El Salvador", "Venezuela", "Guatemala", "Nicaragua", "Colombia", "Perú", "Chile", "Ecuador", "República Dominicana", "Costa Rica", "Bolivia", "España"];
+
+const cssLanding = `
+.lp-hero{position:relative;overflow:hidden;background:radial-gradient(1200px 520px at 85% -10%,rgba(232,130,30,.16),transparent 60%),radial-gradient(900px 520px at -10% 20%,rgba(22,50,79,.12),transparent 60%),#fff}
+.lp-sube{animation:lpSube .7s cubic-bezier(.2,.7,.2,1) both}
+.lp-sube-2{animation-delay:.08s}.lp-sube-3{animation-delay:.16s}.lp-sube-4{animation-delay:.24s}
+@keyframes lpSube{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.lp-marco{position:relative;border-radius:22px;padding:clamp(10px,2vw,16px);background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(243,245,249,.9));box-shadow:0 30px 80px -30px rgba(22,50,79,.45),0 0 0 1px rgba(22,50,79,.06)}
+.lp-marco::before{content:"";position:absolute;inset:-40px -30px auto auto;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(232,130,30,.35),transparent 70%);filter:blur(10px);z-index:-1}
+.lp-tarjeta{transition:transform .25s ease,box-shadow .25s ease}
+.lp-tarjeta:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgba(22,50,79,.35)}
+.lp-fijo{display:none}
+@media (max-width:760px){
+  .lp-fijo{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid #E3E7EE;gap:10px;align-items:center}
+  .lp-con-fijo{padding-bottom:84px}
+  .lp-beneficio{flex-direction:column!important}
+}
+@media (prefers-reduced-motion:reduce){.lp-sube{animation:none}.lp-tarjeta,.lp-tarjeta:hover{transition:none;transform:none}}
+`;
+
 function Inicio() {
+  const masPopular = PLANES.find((p) => p.destacado);
   return (
-    <>
+    <div className="lp-con-fijo">
+      <style>{cssLanding}</style>
       <Encabezado ruta="/web" />
       <main>
-        {/* Portada */}
-        <section style={{ ...contenedor, paddingTop: "clamp(48px, 8vw, 88px)", paddingBottom: "clamp(56px, 8vw, 96px)", display: "flex", flexWrap: "wrap", gap: 48, alignItems: "center" }}>
-          <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>
-            <span style={eyebrow}>Para los equipos de alabanza y multimedia</span>
-            <h1 style={{ margin: 0, fontSize: "clamp(38px, 6.4vw, 62px)", lineHeight: 1.04, fontWeight: 700, letterSpacing: "-0.04em", color: TINTA }}>Que la letra correcta salga en pantalla, cada domingo.</h1>
-            <p style={{ margin: 0, fontSize: "clamp(17px, 2.2vw, 20px)", lineHeight: 1.5, color: SUAVE, maxWidth: 540 }}>
-              Alabanza y multimedia trabajan con el mismo setlist: lo que el líder arma es lo que se proyecta. Letras, Biblia, acordes y tu equipo en un solo lugar, en español y sin instalar programas.
-            </p>
-            <CuentaRegresiva />
-            <BannerListaEspera />
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <BotonCrear grande ocultarAntes>Crear mi iglesia</BotonCrear>
-              <Boton ruta="/web/precios" tipo="texto" grande>Ver planes desde ${PRECIO_DESDE} →</Boton>
+        {/* 1. Portada: el problema que resuelve, en una frase, y un solo botón */}
+        <section className="lp-hero">
+          <div style={{ ...contenedor, paddingTop: "clamp(44px, 7vw, 84px)", paddingBottom: "clamp(52px, 7vw, 92px)", display: "flex", flexWrap: "wrap", gap: 48, alignItems: "center" }}>
+            <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>
+              <span className="lp-sube" style={{ ...eyebrow, background: "rgba(22,50,79,.07)" }}>Para los equipos de alabanza y multimedia</span>
+              <h1 className="lp-sube lp-sube-2" style={{ margin: 0, fontSize: "clamp(40px, 6.6vw, 66px)", lineHeight: 1.02, fontWeight: 700, letterSpacing: "-0.045em", color: TINTA }}>
+                Que la letra correcta salga en pantalla, <span style={{ color: "#B4610F" }}>cada domingo.</span>
+              </h1>
+              <p className="lp-sube lp-sube-3" style={{ margin: 0, fontSize: "clamp(17px, 2.2vw, 20px)", lineHeight: 1.5, color: SUAVE, maxWidth: 540 }}>
+                Alabanza y multimedia trabajan con el mismo setlist: lo que el líder arma es lo que se proyecta. Letras, Biblia, acordes y tu equipo en un solo lugar, en español y sin instalar programas.
+              </p>
+              <CuentaRegresiva />
+              <BannerListaEspera />
+              <div className="lp-sube lp-sube-4" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                <BotonCrear grande ocultarAntes>Crear mi iglesia</BotonCrear>
+                <Boton ruta="/web/precios" tipo="texto" grande>Ver planes desde ${PRECIO_DESDE} →</Boton>
+              </div>
+              <FraseConfianza />
             </div>
-            <FraseConfianza />
+            <div className="lp-sube lp-sube-3" style={{ flex: "1 1 480px", minWidth: 0 }}>
+              {/* Con VIDEO_PORTADA (sitioWebDatos.js) sale el video corto de la app en vivo; sin él, el carrusel. */}
+              <div className="lp-marco">{VIDEO_PORTADA ? <div style={{ maxWidth: 340, margin: "0 auto" }}><VideoTutorial video={VIDEO_PORTADA} /></div> : <CarruselPortada />}</div>
+            </div>
           </div>
-          {/* Con VIDEO_PORTADA (sitioWebDatos.js) sale el video corto de la app en vivo; sin él, el carrusel de siempre. */}
-          <div style={{ flex: "1 1 480px", minWidth: 0 }}>{VIDEO_PORTADA ? <div style={{ maxWidth: 340, margin: "0 auto" }}><VideoTutorial video={VIDEO_PORTADA} /></div> : <CarruselPortada />}</div>
         </section>
 
-        {/* Comentarios reales de usuarios (Eldin, 2026-12-08): justo debajo de la portada, sin tener que buscarlos. */}
-        <div style={{ ...contenedor, paddingBottom: "clamp(48px, 7vw, 72px)", display: "flex", flexDirection: "column", gap: 18 }}>
-          <p style={{ margin: 0, fontSize: "clamp(17px, 2vw, 19px)", fontWeight: 600, color: TINTA }}>{PRUEBA_SOCIAL}</p>
-          <ComentariosUsuarios />
-        </div>
+        {/* 2. Prueba rápida: cuántas iglesias y de dónde */}
+        <section style={{ borderTop: `1px solid ${NIEBLA}`, borderBottom: `1px solid ${NIEBLA}`, background: "#fff" }}>
+          <div style={{ ...contenedor, padding: "22px 20px", display: "flex", flexWrap: "wrap", gap: "10px 24px", alignItems: "center", justifyContent: "space-between" }}>
+            <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: TINTA }}>{PRUEBA_SOCIAL}</p>
+            <p style={{ margin: 0, fontSize: 13.5, color: SUAVE, lineHeight: 1.6 }}>{PAISES.join(" · ")}</p>
+          </div>
+        </section>
 
-        {/* Dispositivos */}
-        <section style={{ background: NIEBLA, padding: "56px 0" }}>
-          <div style={{ ...contenedor, display: "flex", flexWrap: "wrap", gap: 32, alignItems: "center", justifyContent: "space-between" }}>
-            <h2 style={{ ...h2, fontSize: "clamp(26px, 3.4vw, 32px)", flex: "1 1 300px", maxWidth: 420 }}>No hay nada que instalar. Funciona en lo que ya tienes.</h2>
-            <div style={{ flex: "2 1 520px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
-              {DISPOSITIVOS.map(({ icono: Icono, nombre, texto }) => (
-                <div key={nombre} style={{ background: "#fff", borderRadius: 14, padding: 20, display: "flex", flexDirection: "column", gap: 6 }}>
-                  <Icono size={20} color={AZUL} />
-                  <span style={{ fontSize: 15, fontWeight: 600, color: TINTA, marginTop: 6 }}>{nombre}</span>
-                  <span style={{ fontSize: 13.5, color: SUAVE, lineHeight: 1.45 }}>{texto}</span>
+        {/* 3. El problema, como en los videos */}
+        <section style={{ background: OSCURO, color: "#fff" }}>
+          <div style={{ ...contenedor, padding: "clamp(64px, 9vw, 104px) 20px", display: "flex", flexWrap: "wrap", gap: 40, alignItems: "center" }}>
+            <div style={{ flex: "1 1 340px", display: "flex", flexDirection: "column", gap: 16 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: NARANJA, letterSpacing: ".02em" }}>¿TE HA PASADO?</span>
+              <h2 style={{ ...h2, color: "#fff" }}>El domingo no debería depender de mensajes de último minuto.</h2>
+              <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, color: "#B9C2D0", maxWidth: 460 }}>WorshipFlow nació en una iglesia pequeña para resolver justo esto: que alabanza y multimedia por fin trabajen con la misma información.</p>
+            </div>
+            <div style={{ flex: "1 1 420px", display: "flex", flexDirection: "column", gap: 12 }}>
+              {PROBLEMAS.map((t, i) => (
+                <div key={t} style={{ display: "flex", gap: 14, alignItems: "flex-start", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 14, padding: "18px 20px" }}>
+                  <span style={{ flex: "none", width: 28, height: 28, borderRadius: 8, background: "rgba(194,59,50,.18)", color: "#FF8A80", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700 }}>{i + 1}</span>
+                  <span style={{ fontSize: 17, lineHeight: 1.45, color: "#fff" }}>{t}</span>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Funciones */}
-        <section style={{ ...contenedor, padding: "clamp(64px, 9vw, 96px) 20px", display: "flex", flexDirection: "column", gap: 40 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: 20 }}>
-            <h2 style={{ ...h2, maxWidth: 620 }}>Lo que tu iglesia necesita el domingo</h2>
-            <p style={{ margin: 0, fontSize: 16, lineHeight: 1.55, color: SUAVE, maxWidth: 400 }}>Desde el ensayo del jueves hasta el último coro del culto, todo vive en el mismo lugar.</p>
+        {/* 4. Cómo lo resuelve: tres beneficios grandes */}
+        <section style={{ ...contenedor, padding: "clamp(64px, 9vw, 104px) 20px", display: "flex", flexDirection: "column", gap: "clamp(56px, 8vw, 96px)" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center", textAlign: "center" }}>
+            <h2 style={{ ...h2, maxWidth: 720 }}>Todo el culto en un solo lugar.</h2>
+            <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, color: SUAVE, maxWidth: 560 }}>Desde el ensayo del jueves hasta el último coro del domingo.</p>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 16 }}>
-            {FUNCIONES.map(({ icono: Icono, titulo, texto }) => (
-              <div key={titulo} style={{ border: `1px solid ${LINEA}`, borderRadius: 14, padding: 26, display: "flex", flexDirection: "column", gap: 10 }}>
-                <Icono size={22} color={TINTA} strokeWidth={1.7} />
-                <h3 style={{ margin: "6px 0 0", fontSize: 19, fontWeight: 600, letterSpacing: "-0.02em", color: TINTA }}>{titulo}</h3>
-                <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: SUAVE }}>{texto}</p>
+          {BENEFICIOS.map((b, i) => (
+            <div key={b.cual} className="lp-beneficio" style={{ display: "flex", flexDirection: i % 2 ? "row-reverse" : "row", flexWrap: "wrap", gap: "clamp(32px, 5vw, 64px)", alignItems: "center" }}>
+              <div style={{ flex: "1 1 380px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#B4610F" }}>{b.etiqueta}</span>
+                <h3 style={{ margin: 0, fontSize: "clamp(28px, 3.8vw, 38px)", lineHeight: 1.1, fontWeight: 700, letterSpacing: "-0.035em", color: TINTA }}>{b.titulo}</h3>
+                <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, color: SUAVE, maxWidth: 500 }}>{b.texto}</p>
+                <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 10 }}>
+                  {b.puntos.map((t) => (
+                    <li key={t} style={{ display: "flex", gap: 10, fontSize: 15.5, color: TINTA }}><Check size={18} color={NARANJA} strokeWidth={2.6} style={{ flexShrink: 0, marginTop: 2 }} />{t}</li>
+                  ))}
+                </ul>
               </div>
-            ))}
+              <div style={{ flex: "1 1 460px", minWidth: 0 }}>
+                <div className="lp-marco"><VentanaSuelta cual={b.cual} /></div>
+              </div>
+            </div>
+          ))}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+            {MAS_FUNCIONES.map((f) => <span key={f} style={{ fontSize: 13.5, fontWeight: 600, color: TINTA, background: NIEBLA, borderRadius: 999, padding: "8px 14px" }}>{f}</span>)}
           </div>
+        </section>
+
+        {/* 5. Lo que dicen las iglesias */}
+        <section style={{ background: NIEBLA, padding: "clamp(64px, 9vw, 96px) 0" }}>
+          <div style={contenedor}><ComentariosUsuarios /></div>
         </section>
 
         <FranjaTutoriales />
 
-        {/* Modo Músico */}
-        <section style={{ borderTop: `1px solid ${NIEBLA}` }}>
-          <div style={{ ...contenedor, padding: "clamp(64px, 9vw, 96px) 20px", display: "flex", flexWrap: "wrap", gap: 48, alignItems: "center" }}>
-            <div aria-hidden="true" style={{ flex: "1 1 460px", minWidth: 0, background: NIEBLA, borderRadius: 16, padding: "clamp(16px, 3vw, 32px)" }}>
-              <div style={{ background: "#fff", borderRadius: 14, border: `1px solid ${LINEA}`, padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: TINTA }}>Santo, Santo, Santo</span>
-                  <span style={{ display: "flex", gap: 6 }}>
-                    {["Tono: D", "72 BPM", "Auto-avance"].map((t) => <span key={t} style={{ fontSize: 12, fontWeight: 600, background: NIEBLA, borderRadius: 6, padding: "4px 8px", color: TINTA }}>{t}</span>)}
+        {/* 6. Precios resumidos */}
+        <section style={{ ...contenedor, padding: "clamp(64px, 9vw, 96px) 20px", display: "flex", flexDirection: "column", gap: 32 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center", textAlign: "center" }}>
+            <h2 style={{ ...h2 }}>Un plan para cada iglesia.</h2>
+            <p style={{ margin: 0, fontSize: 17, color: SUAVE }}>Desde ${PRECIO_DESDE} al mes. Cancelas cuando quieras y tienes 14 días para pedir tu reembolso.</p>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+            {PLANES.map((p) => {
+              const destacado = p === masPopular;
+              return (
+                <Enlace key={p.id} ruta="/web/precios" className="lp-tarjeta" style={{ border: destacado ? `2px solid ${NARANJA}` : `1px solid ${LINEA}`, borderRadius: 16, padding: destacado ? 21 : 22, display: "flex", flexDirection: "column", gap: 8, background: "#fff" }}>
+                  <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, minHeight: 24 }}>
+                    <span style={{ fontSize: 17, fontWeight: 700, color: TINTA }}>{p.nombre}</span>
+                    {destacado && <span style={{ fontSize: 11, fontWeight: 700, color: SOBRE_NARANJA, background: NARANJA, borderRadius: 6, padding: "3px 8px" }}>{p.destacado}</span>}
                   </span>
-                </div>
-                <div style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace", fontSize: 15.5, lineHeight: 1.5, display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div><div style={{ fontWeight: 700, color: "#1F8A73", whiteSpace: "pre" }}>D          G      D</div><div style={{ whiteSpace: "pre", color: TINTA }}>Santo, Santo, Santo,</div></div>
-                  <div><div style={{ fontWeight: 700, color: "#1F8A73", whiteSpace: "pre" }}>Bm      A       D</div><div style={{ whiteSpace: "pre", color: TINTA }}>Señor omnipotente</div></div>
-                </div>
-                <div style={{ height: 4, background: NIEBLA, borderRadius: 2, overflow: "hidden" }}><div style={{ width: "42%", height: 4, background: NARANJA }} /></div>
-              </div>
-            </div>
-            <div style={{ flex: "1 1 380px", minWidth: 0, display: "flex", flexDirection: "column", gap: 18 }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: SUAVE }}>Modo Músico</span>
-              <h2 style={h2}>Acordes que avanzan solos.</h2>
-              <p style={{ margin: 0, fontSize: 17, lineHeight: 1.55, color: SUAVE, maxWidth: 480 }}>
-                Los músicos ven los acordes arriba de la letra, cambian el tono con un toque y la canción avanza sola al ritmo del tempo. Si la banda acelera, un tap tempo lo recalibra en vivo.
-              </p>
-              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 10 }}>
-                {["Transporte de tono para cada voz", "Auto-avance según el tempo", "Tap tempo y modo dirigir"].map((t) => (
-                  <li key={t} style={{ display: "flex", gap: 10, fontSize: 15, color: TINTA }}><Check size={18} color={TINTA} style={{ flexShrink: 0, marginTop: 2 }} />{t}</li>
-                ))}
-              </ul>
-              <Enlace ruta="/web/precios" style={{ alignSelf: "flex-start", fontSize: 14.5, fontWeight: 700, color: "#B4610F", minHeight: 44, display: "inline-flex", alignItems: "center" }}>Incluido desde el plan Ministerio →</Enlace>
-            </div>
+                  <span style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                    <span style={{ fontSize: 36, fontWeight: 700, letterSpacing: "-0.04em", color: TINTA }}>{p.precio === 0 ? "$0" : precioTexto(p.precio)}</span>
+                    <span style={{ fontSize: 14, color: SUAVE }}>{p.precio === 0 ? "para conocerla" : "/mes"}</span>
+                  </span>
+                  <span style={{ fontSize: 14, color: SUAVE, lineHeight: 1.45 }}>{p.resumen}</span>
+                </Enlace>
+              );
+            })}
+          </div>
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+            <BotonCrear grande>Crear mi iglesia</BotonCrear>
+            <Boton ruta="/web/precios" tipo="texto" grande>Comparar los planes →</Boton>
           </div>
         </section>
 
-        {/* Cómo empezar */}
-        <section style={{ background: NIEBLA, padding: "clamp(64px, 9vw, 96px) 0" }}>
-          <div style={{ ...contenedor, display: "flex", flexDirection: "column", gap: 36 }}>
-            <h2 style={{ ...h2, textAlign: "center", fontSize: "clamp(28px, 4vw, 40px)" }}>Listos para el domingo en cuatro pasos</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
-              {PASOS.map((p, i) => (
-                <div key={p.titulo} style={{ background: "#fff", borderRadius: 14, padding: 30, display: "flex", flexDirection: "column", gap: 12 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: SUAVE }}>0{i + 1}</span>
-                  <h3 style={{ margin: 0, fontSize: 21, fontWeight: 600, letterSpacing: "-0.02em", color: TINTA }}>{p.titulo}</h3>
-                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: SUAVE }}>{p.texto}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section style={{ ...contenedor, paddingTop: "clamp(64px, 9vw, 96px)" }}>
+        <section style={{ ...contenedor }}>
           <RespaldoPaddle />
         </section>
 
@@ -405,7 +446,12 @@ function Inicio() {
         <LlamadoFinal titulo="Tu próximo domingo, sin enredos." texto={`Crea tu iglesia en minutos. Planes desde $${PRECIO_DESDE} al mes, y un plan Gratis para conocerla.`} />
       </main>
       <Pie />
-    </>
+      {/* Botón fijo abajo en el celular: siempre a un toque de crear la iglesia */}
+      <div className="lp-fijo" role="region" aria-label="Crear mi iglesia">
+        <span style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 1.3, color: SUAVE }}>Desde <strong style={{ color: TINTA }}>${PRECIO_DESDE}</strong> al mes</span>
+        <BotonCrear ocultarAntes>Crear mi iglesia</BotonCrear>
+      </div>
+    </div>
   );
 }
 
