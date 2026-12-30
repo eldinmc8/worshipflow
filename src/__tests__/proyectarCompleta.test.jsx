@@ -7,12 +7,16 @@ import { render, screen, fireEvent, cleanup, act, waitFor } from "@testing-libra
 import { crearSupabaseFalso } from "./apoyo/supabasePantallas.js";
 
 const IG = "ig-1", U = "u-admin", EV = "ev-1";
-const hoy = new Date();
-const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+// El culto empieza dentro de 2 horas, a la hora que se corra la prueba: Inicio solo enseña cultos que no han empezado,
+// y con una hora fija (10:00 de hoy) la prueba fallaba después de las 10 de la mañana (2026-12-30).
+const inicio = new Date(Date.now() + 2 * 60 * 60 * 1000);
+const dos = (n) => String(n).padStart(2, "0");
+const fecha = `${inicio.getFullYear()}-${dos(inicio.getMonth() + 1)}-${dos(inicio.getDate())}`;
+const hora = `${dos(inicio.getHours())}:${dos(inicio.getMinutes())}:00`;
 const datos = {
   iglesias: [{ id: IG, nombre: "Iglesia de Prueba", slug: "prueba", activa: true }],
   usuarios: [{ id: U, nombre: "Ana Admin", rol: "admin", rol_id: null, iglesia_id: IG, email: "ana@ejemplo.org" }],
-  eventos: [{ id: EV, titulo: "Culto dominical", fecha, hora: "10:00:00", fecha_label: "", ubicacion: "Templo", es_plantilla: false, iglesia_id: IG }],
+  eventos: [{ id: EV, titulo: "Culto dominical", fecha, hora, fecha_label: "", ubicacion: "Templo", es_plantilla: false, iglesia_id: IG }],
   items_servicio: [
     { id: "i1", evento_id: EV, orden: 0, tipo: "slide", titulo: "¡Bienvenidos!", subtitulo: "Iglesia de Prueba", fondo_tipo: "color", estructura: [] },
     { id: "i2", evento_id: EV, orden: 1, tipo: "slide", titulo: "Anuncios", subtitulo: "", fondo_tipo: "color", estructura: [] },
