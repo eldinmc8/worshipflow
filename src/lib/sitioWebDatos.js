@@ -40,6 +40,7 @@ export const DESCRIPCIONES_RUTA = {
   "/web/tutoriales": "Tutoriales en video de WorshipFlow: crear tu iglesia, instalar la app, armar el setlist, guía para el músico, multimedia y el culto en vivo. Videos de 1 minuto, en español.",
   "/web/terminos": "Términos del servicio de WorshipFlow.",
   "/web/privacidad": "Política de privacidad de WorshipFlow.",
+  "/web/empieza": "WorshipFlow: proyecta letras y la Biblia y organiza el culto de tu iglesia. $9.99 al mes, con 14 días de garantía.",
   "/web/reembolsos": "Política de reembolsos de WorshipFlow: reembolso completo dentro de los 14 días siguientes a cualquier pago, procesado por Paddle.com.",
 };
 

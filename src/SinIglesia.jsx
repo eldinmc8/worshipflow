@@ -9,6 +9,7 @@ import { useAspectoNuevo } from "./lib/aspecto.js";
 import { useDetieneApertura } from "./lib/apertura.js";
 import { nombreSugerido, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 import { registrarEvento } from "./lib/anuncios.js";
+import { vieneAPagar } from "./lib/pagoTrasCrear.js";
 import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
 import { armarTelefono, paisSugerido, separarTelefono } from "./lib/telefonoWhatsapp.js";
 
@@ -115,7 +116,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
             <CampoWhatsapp pais={paisTel} onPais={setPaisManual} numero={telefono} onNumero={setTelefono} estiloCampo={inputStyle} estiloLabel={labelStyle} />
             <CodigoDelEnlace codigo={codigo} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigo(""); setError(""); }} />
             {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Empiezas en el plan Gratis, sin tarjeta: 2 días en vivo al mes y práctica sin límite. Subes de plan cuando quieras.</div>
+            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>{vieneAPagar() ? "Al crear tu iglesia se abre el pago de tu plan con Paddle.com. Tienes 14 días de garantía." : "Empiezas en el plan Gratis, sin tarjeta: 2 días en vivo al mes y práctica sin límite. Subes de plan cuando quieras."}</div>
             <button type="submit" disabled={cargando} style={{ ...primaryBtn, opacity: cargando ? 0.6 : 1 }}>{cargando ? "Creando…" : "Crear mi iglesia"}</button>
             <button type="button" onClick={() => (abrirCrear ? salir() : setModo("elegir"))} style={enlaceBtn}>{abrirCrear ? "Cancelar" : "Volver"}</button>
           </form>

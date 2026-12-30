@@ -244,3 +244,28 @@ describe("comentarios de usuarios", () => {
     expect(JSON.stringify(app)).not.toMatch(/aggregateRating|reviewRating/);
   });
 });
+
+// Página de anuncios (Eldin, 2026-12-30): un solo precio, un solo botón, sin plan Gratis, con garantía.
+describe("página de anuncios /web/empieza", () => {
+  it("ofrece solo el plan Ministerio y el botón lleva a crear la iglesia y luego pagar", () => {
+    despues();
+    const { container } = abrir("/web/empieza");
+    const botones = screen.getAllByText(/EMPEZAR POR \$9\.99\/MES/);
+    expect(botones.length).toBe(3);
+    botones.forEach((b) => expect(b.closest("a").getAttribute("href")).toMatch(/[?&]crear-iglesia&planes=1$/));
+    expect(container.textContent).toMatch(/te devolvemos tu dinero/);
+    expect(container.textContent).not.toMatch(/plan Gratis/i);
+    expect(container.querySelector("nav")).toBeNull();
+  });
+});
+
+describe("pago tras crear la iglesia", () => {
+  it("se recuerda 2 horas y se toma una sola vez", async () => {
+    const { recordarPagoTrasCrear, vieneAPagar, tomarPagoTrasCrear } = await import("../lib/pagoTrasCrear.js");
+    recordarPagoTrasCrear(1000);
+    expect(vieneAPagar(1000 + 60_000)).toBe(true);
+    expect(vieneAPagar(1000 + 3 * 3600_000)).toBe(false);
+    expect(tomarPagoTrasCrear(2000)).toBe(true);
+    expect(tomarPagoTrasCrear(2000)).toBe(false);
+  });
+});

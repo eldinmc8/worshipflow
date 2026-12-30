@@ -67,6 +67,8 @@ export function cargarAnuncios({ conVisita = true } = {}) {
 
 // Nombres de cada evento en Meta y en TikTok (los estándar, para que ambos los entiendan sin configurar nada).
 const EVENTOS = {
+  inicio: { meta: "Lead", tiktok: "ClickButton" }, // tocó el botón de pagar en la página de anuncios
+  video: { meta: "ViewContent", tiktok: "ViewContent" }, // activó el sonido del video
   registro: { meta: "CompleteRegistration", tiktok: "CompleteRegistration" },
   prueba: { meta: "StartTrial", tiktok: "Subscribe" },
   compra: { meta: "Purchase", tiktok: "CompletePayment" },

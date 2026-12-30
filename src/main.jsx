@@ -21,6 +21,7 @@ const ConectarTv = lazy(() => import('./ConectarTv.jsx'))
 const CrearIglesia = lazy(() => import('./CrearIglesia.jsx'))
 const PlanesHost = lazy(() => import('./components/PlanesModal.jsx'))
 import Cargando from './components/Cargando.jsx'
+import { recordarPagoTrasCrear } from './lib/pagoTrasCrear.js'
 import { leerPantallaDeUrl, leerEscenarioDeUrl, leerTransmisionDeUrl } from './lib/enlacePantalla.js'
 import SitioWeb, { esRutaSitioWeb } from './SitioWeb.jsx'
 import { mostrarPortada } from './lib/portada.js'
@@ -49,6 +50,9 @@ const isConectarTv = /^\/tv\/?$/.test(window.location.pathname)
 // Alta de una iglesia nueva (Fase 4) — su propia URL (?crear-iglesia), sin ningún enlace visible
 // hacia ella desde el resto de la app (ver CrearIglesia.jsx para el porqué).
 const isCrearIglesia = new URLSearchParams(window.location.search).has('crear-iglesia')
+// Desde la página de anuncios (?crear-iglesia&planes=1): se recuerda 2 h, para abrir el pago al crear la iglesia
+// (también si confirma el correo en otra pestaña o entra con Google).
+if (isCrearIglesia && new URLSearchParams(window.location.search).has('planes')) recordarPagoTrasCrear()
 // Página web pública (inicio, precios, términos, privacidad, reembolsos): /web/... — ver SitioWeb.jsx.
 // En worshipflowapp.com, "/" siempre muestra la página web; la app vive en app.worshipflowapp.com (ver lib/portada.js).
 const isSitioWeb = esRutaSitioWeb(window.location.pathname) || mostrarPortada({

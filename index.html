@@ -22,7 +22,7 @@
     <script>
       (function () {
         var l = location, dominio = /^(www\.)?worshipflowapp\.com$/i.test(l.hostname);
-        window.wfEsWeb = /^\/web(\/(precios|terminos|privacidad|reembolsos|pagar))?\/?$/.test(l.pathname) ||
+        window.wfEsWeb = /^\/web(\/(precios|tutoriales|terminos|privacidad|reembolsos|pagar|empieza))?\/?$/.test(l.pathname) ||
           (dominio && (l.pathname === "/" || l.pathname === "") && !l.search && !/access_token|refresh_token|error_description|type=/.test(l.hash));
         if (!window.wfEsWeb) document.documentElement.setAttribute("data-app", "");
       })();

@@ -4,6 +4,7 @@
 // se abre otro pago (crearía una segunda): "Cambiar a este plan" la modifica en Paddle con prorrateo (Edge Function
 // paddle-suscripcion) y "Administrar mi suscripción" abre el portal de Paddle (tarjeta, recibos, cancelar).
 // "Quiero este plan" (WhatsApp) sigue para pagos por transferencia: el super admin activa el plan desde la consola.
+import { tomarPagoTrasCrear } from "../lib/pagoTrasCrear.js";
 import { useEffect, useState } from "react";
 import { Crown, Check } from "lucide-react";
 import { ModalShell } from "../pantallas/compartido.jsx";
@@ -232,7 +233,9 @@ export default function PlanesHost() {
   useEffect(() => {
     if (!plan) return;
     try {
-      if (!sessionStorage.getItem(CLAVE_PLANES_WEB)) return;
+      // También quien llegó desde la página de anuncios y acaba de crear su iglesia (lib/pagoTrasCrear.js).
+      const delAnuncio = tomarPagoTrasCrear();
+      if (!sessionStorage.getItem(CLAVE_PLANES_WEB) && !delAnuncio) return;
       sessionStorage.removeItem(CLAVE_PLANES_WEB);
     } catch { return; }
     if (plan.soy_admin) setAbierto(true);

@@ -17,7 +17,7 @@ export default function ComentariosUsuarios({ compacto = false, titulo = "Lo que
   const [deLaApp, setDeLaApp] = useState([]);
   useEffect(() => { let vivo = true; opinionesPublicas().then((d) => vivo && setDeLaApp(d)); return () => { vivo = false; }; }, []);
   const todas = [
-    ...deLaApp.slice(0, compacto ? 3 : 12).map((o, i) => ({ clave: `app-${i}`, texto: o.texto, autor: [o.nombre, o.iglesia].filter(Boolean).join(", ") || "Usuario de WorshipFlow", fuente: "En la app", fecha: mesDe(o.fecha), estrellas: o.estrellas })),
+    ...deLaApp.filter((o) => String(o.texto || "").trim().length >= 3).slice(0, compacto ? 3 : 12).map((o, i) => ({ clave: `app-${i}`, texto: o.texto, autor: [o.nombre, o.iglesia].filter(Boolean).join(", ") || "Usuario de WorshipFlow", fuente: "En la app", fecha: mesDe(o.fecha), estrellas: o.estrellas })),
     ...COMENTARIOS.map((m) => ({ clave: m.autor, texto: m.texto, autor: m.autor, fuente: "TikTok", fecha: fechaComentario(m.fecha) })),
   ];
   return (

@@ -6,8 +6,8 @@
 // Rediseño (2026-11-11): lienzo blanco, un solo acento naranja de marca, letra Inter con tracking
 // cerrado, bandas grises para separar y pie oscuro. El logo es el ícono oficial (WorshipFlowIcon).
 // Los planes, precios y la tabla salen de lib/planes.js: no se escriben a mano aquí.
-import { createContext, useContext, useEffect, useState } from "react";
-import { Check, MessageCircle, Menu, X, Minus, Plus, ShieldCheck, Play } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Check, MessageCircle, Menu, X, Minus, Plus, ShieldCheck, Play, Users, Globe, Tag } from "lucide-react";
 import { Analytics } from "@vercel/analytics/react";
 import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
 import CarruselPortada, { VentanaSuelta } from "./CarruselPortada.jsx";
@@ -22,6 +22,7 @@ import { beneficioPorGrupo, enlaceProrroga, WHATSAPP_BENEFICIO_TEXTO } from "./l
 import { GRUPOS_TUTORIALES, TUTORIALES_INICIO, fotoTutorial, reproductorTutorial } from "./lib/videosTutoriales.js";
 import { useLanzamiento, fechaLanzamientoTexto, fechaLanzamientoCorta } from "./lib/lanzamiento.js";
 import { cargarAnuncios, registrarEvento, anunciosActivos } from "./lib/anuncios.js";
+import { videosDeLaPagina, PLAN_ANUNCIO } from "./lib/paginaAnuncios.js";
 
 // "Abrir la app web" / "Entrar": en worshipflowapp.com lleva a app.worshipflowapp.com; en la dirección vieja, a "/".
 const URL_APP = direccionApp(typeof window !== "undefined" ? window.location.hostname : "");
@@ -47,9 +48,10 @@ const PAGINAS = [
   { ruta: "/web/privacidad", nombre: "Privacidad" },
   { ruta: "/web/reembolsos", nombre: "Reembolsos" },
   { ruta: "/web/pagar", nombre: "Pagar" },
+  { ruta: "/web/empieza", nombre: "Empieza hoy" },
 ];
 
-export const esRutaSitioWeb = (path) => /^\/web(\/(precios|tutoriales|terminos|privacidad|reembolsos|pagar))?\/?$/.test(path);
+export const esRutaSitioWeb = (path) => /^\/web(\/(precios|tutoriales|terminos|privacidad|reembolsos|pagar|empieza))?\/?$/.test(path);
 
 const whatsapp = (texto) => `https://wa.me/${WHATSAPP_SOPORTE}?text=${encodeURIComponent(texto)}`;
 // Registro abierto (2026-11-18): "Crear mi iglesia" lleva directo al alta en la app, sin pedir código.
@@ -1035,6 +1037,143 @@ function Reembolsos() {
   );
 }
 
+// ---------- Página de venta para los anuncios (/web/empieza, Eldin 2026-12-30) ----------
+// Ver lib/paginaAnuncios.js: videos, plan único y cómo cambiarlos. Un solo botón, sin plan Gratis, sin menú.
+const CREAR_Y_PAGAR = `${URL_APP}${URL_APP.includes("?") ? "&" : "?"}crear-iglesia&planes=1`;
+
+function ReproductorAnuncio({ video, onSonido }) {
+  const ref = useRef(null);
+  const [conSonido, setConSonido] = useState(false);
+  const [ytActivo, setYtActivo] = useState(false);
+  useEffect(() => { setConSonido(false); setYtActivo(false); }, [video]);
+  const caja = { position: "relative", borderRadius: 16, overflow: "hidden", background: OSCURO, aspectRatio: video?.mp4 ? "16 / 9" : "9 / 16", maxHeight: video?.mp4 ? undefined : 560, margin: "0 auto", width: video?.mp4 ? "100%" : "min(100%, 315px)" };
+  if (!video) return null;
+  if (video.mp4) {
+    return (
+      <div style={caja}>
+        <video ref={ref} key={video.mp4} src={video.mp4} poster={video.poster || undefined} autoPlay muted={!conSonido} loop playsInline preload="metadata"
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} aria-label={video.titulo || "Video de WorshipFlow"} />
+        {!conSonido && (
+          <button type="button" onClick={() => { setConSonido(true); onSonido?.(); try { ref.current.muted = false; ref.current.currentTime = 0; ref.current.play(); } catch { /* el navegador decide */ } }}
+            style={{ position: "absolute", left: 12, bottom: 12, display: "inline-flex", alignItems: "center", gap: 8, border: "none", borderRadius: 999, background: "rgba(11,22,38,.82)", color: "#fff", padding: "10px 16px", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
+            <Play size={16} fill="#fff" /> Activar sonido
+          </button>
+        )}
+      </div>
+    );
+  }
+  // Respaldo: tutorial de YouTube, se carga al tocarlo (así la página no pesa).
+  return (
+    <div style={caja}>
+      {ytActivo ? (
+        <iframe src={reproductorTutorial(video.youtube)} title={video.titulo} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
+      ) : (
+        <button type="button" onClick={() => setYtActivo(true)} aria-label={`Ver el video: ${video.titulo}`} style={{ all: "unset", cursor: "pointer", position: "absolute", inset: 0 }}>
+          <img src={fotoTutorial(video.youtube)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+          <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ width: 72, height: 72, borderRadius: "50%", background: "rgba(255,255,255,.92)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 10px 30px rgba(0,0,0,.35)" }}><Play size={30} color={TINTA} fill={TINTA} style={{ marginLeft: 4 }} /></span>
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function BotonPagar({ grande = true, texto, plan }) {
+  const { lanzado } = useEstadoLanzamiento();
+  if (!lanzado) return null;
+  return (
+    <a href={CREAR_Y_PAGAR} onClick={() => registrarEvento("inicio", { valor: plan.precio, plan: plan.id })}
+      style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", minHeight: grande ? 58 : 48, borderRadius: 14, background: NARANJA, color: SOBRE_NARANJA, fontSize: grande ? 18 : 16, fontWeight: 800, textDecoration: "none", letterSpacing: "-0.01em", boxShadow: "0 10px 24px -10px rgba(232,130,30,.7)" }}>
+      {texto || `EMPEZAR POR $${precioTexto(plan.precio).slice(1)}/MES`}
+    </a>
+  );
+}
+
+function Empieza() {
+  const plan = PLANES.find((p) => p.id === PLAN_ANUNCIO) || PLANES.find((p) => p.precio > 0);
+  const videos = videosDeLaPagina();
+  const [actual, setActual] = useState(0);
+  const incluye = plan.incluye.filter((t) => !/^Todo lo del plan/.test(t));
+  const fila = { display: "flex", alignItems: "center", gap: 8, fontSize: 15, color: TINTA };
+  return (
+    <div style={{ background: "#fff", paddingBottom: 96 }}>
+      <style>{`.ea-fijo{position:fixed;left:0;right:0;bottom:0;z-index:50;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid ${LINEA}}
+.ea-miniaturas{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.ea-miniaturas::-webkit-scrollbar{display:none}`}</style>
+      {/* Encabezado mínimo: sin menú, para que nada distraiga del botón */}
+      <header style={{ borderBottom: `1px solid ${NIEBLA}` }}>
+        <div style={{ maxWidth: 720, margin: "0 auto", padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <Logo tamano={30} />
+          <a href={ELEGIR_PLAN} style={{ fontSize: 14, fontWeight: 600, color: SUAVE, textDecoration: "none" }}>Ya tengo cuenta</a>
+        </div>
+      </header>
+
+      <main style={{ maxWidth: 720, margin: "0 auto", padding: "18px 18px 0", display: "flex", flexDirection: "column", gap: 18 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <h1 style={{ margin: 0, fontSize: "clamp(26px, 5.4vw, 38px)", lineHeight: 1.1, fontWeight: 800, letterSpacing: "-0.035em", color: TINTA }}>Que la letra correcta salga en pantalla, cada domingo.</h1>
+          <p style={{ margin: 0, fontSize: 15.5, color: SUAVE, lineHeight: 1.5 }}>La app de alabanza y multimedia para iglesias, en español.</p>
+        </div>
+
+        {/* Video principal (se reproduce solo, en silencio) y fila de videos cortos */}
+        <ReproductorAnuncio video={videos[actual]} onSonido={() => registrarEvento("video")} />
+        {videos.length > 1 && (
+          <div className="ea-miniaturas" role="list" aria-label="Más videos">
+            {videos.map((v, i) => (
+              <button key={v.mp4 || v.youtube} type="button" role="listitem" onClick={() => setActual(i)} aria-label={`Ver: ${v.titulo}`} aria-current={i === actual}
+                style={{ flex: "0 0 auto", width: 92, height: 64, borderRadius: 10, overflow: "hidden", padding: 0, border: i === actual ? `3px solid ${NARANJA}` : `1px solid ${LINEA}`, background: OSCURO, cursor: "pointer", position: "relative" }}>
+                {(v.poster || v.youtube) && <img src={v.poster || fotoTutorial(v.youtube)} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+                <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><Play size={18} color="#fff" fill="#fff" /></span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Datos rápidos, como en las páginas de venta */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 16px" }}>
+          <span style={fila}><Users size={18} color={AZUL} /> Más de 250 iglesias</span>
+          <span style={fila}><Globe size={18} color={AZUL} /> En más de 10 países</span>
+          <span style={fila}><Tag size={18} color={AZUL} /> ${precioTexto(plan.precio).slice(1)}/mes</span>
+          <span style={fila}><ShieldCheck size={18} color={AZUL} /> Garantía de 14 días</span>
+        </div>
+
+        <BotonPagar plan={plan} />
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, fontSize: 16, lineHeight: 1.55, color: TEXTO }}>
+          <p style={{ margin: 0, fontWeight: 700, color: TINTA }}>🛡️ Úsala en tu iglesia. Si en 14 días no te sirve, te devolvemos tu dinero.</p>
+          <p style={{ margin: 0 }}>¿El líder cambió un canto y en la pantalla salió otro? ¿Multimedia recibe el orden del culto cuando ya va a empezar? WorshipFlow nació en una iglesia pequeña para resolver justo eso.</p>
+          <p style={{ margin: 0 }}>Alabanza y multimedia trabajan con <strong>el mismo setlist</strong>: lo que el líder arma es lo que se proyecta. Sin instalar programas, y lo controlas desde tu celular.</p>
+          <div>
+            <p style={{ margin: "0 0 8px", fontWeight: 700, color: TINTA }}>Con el plan {plan.nombre} tienes:</p>
+            <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
+              {incluye.map((t) => <li key={t} style={{ display: "flex", gap: 10 }}><Check size={18} color="#1F8A73" strokeWidth={2.6} style={{ flexShrink: 0, marginTop: 3 }} />{t}</li>)}
+            </ul>
+          </div>
+          <p style={{ margin: 0 }}>🎁 Te ayudamos a cargar tus canciones: mándanos tu lista por WhatsApp.</p>
+          <p style={{ margin: 0, fontWeight: 600, color: TINTA }}>${precioTexto(plan.precio).slice(1)} al mes, menos de {Math.ceil((plan.precio / 30) * 100)} centavos de dólar al día. Cancelas cuando quieras.</p>
+          <p style={{ margin: 0, fontSize: 14, color: SUAVE }}>Primero creas tu iglesia, en minutos, y luego pagas con tarjeta por Paddle.com, de forma segura. ¿Tu iglesia es más grande? Desde la app puedes elegir Crecimiento (${precioTexto(PLANES.find((p) => p.id === "crecimiento")?.precio || 0).slice(1)}) o Iglesia (${precioTexto(PLANES.find((p) => p.id === "iglesia")?.precio || 0).slice(1)}).</p>
+        </div>
+
+        <div style={{ padding: "8px 0 0" }}><ComentariosUsuarios /></div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "stretch", padding: "8px 0 24px" }}>
+          <BotonPagar plan={plan} />
+          <a href={whatsapp("Hola, vi el anuncio de WorshipFlow y tengo una pregunta.")} target="_blank" rel="noopener" style={{ textAlign: "center", fontSize: 15, fontWeight: 600, color: TINTA }}>¿Dudas? Escríbenos por WhatsApp</a>
+        </div>
+      </main>
+
+      <footer style={{ borderTop: `1px solid ${NIEBLA}`, padding: "18px", textAlign: "center", fontSize: 12.5, color: SUAVE, display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap" }}>
+        <span>© 2026 WorshipFlow</span>
+        <Enlace ruta="/web/terminos" style={{ color: SUAVE }}>Términos</Enlace>
+        <Enlace ruta="/web/privacidad" style={{ color: SUAVE }}>Privacidad</Enlace>
+        <Enlace ruta="/web/reembolsos" style={{ color: SUAVE }}>Reembolsos</Enlace>
+      </footer>
+
+      {/* Botón fijo abajo, siempre a la vista */}
+      <div className="ea-fijo"><div style={{ maxWidth: 720, margin: "0 auto" }}><BotonPagar plan={plan} grande={false} /></div></div>
+    </div>
+  );
+}
+
 export default function SitioWeb() {
   const lanzamiento = useLanzamiento();
   const [ruta, setRuta] = useState(window.location.pathname.replace(/\/$/, "") || "/web");
@@ -1061,7 +1200,7 @@ export default function SitioWeb() {
   // Pixeles de Meta y TikTok (lib/anuncios.js): solo si están las variables en Vercel; cuenta cada página vista.
   useEffect(() => { cargarAnuncios(); }, [ruta]);
 
-  const pagina = { "/web/pagar": <Pagar />, "/web/precios": <Precios />, "/web/tutoriales": <Tutoriales />, "/web/terminos": <Terminos />, "/web/privacidad": <Privacidad />, "/web/reembolsos": <Reembolsos /> }[ruta] || <Inicio />;
+  const pagina = { "/web/empieza": <Empieza />, "/web/pagar": <Pagar />, "/web/precios": <Precios />, "/web/tutoriales": <Tutoriales />, "/web/terminos": <Terminos />, "/web/privacidad": <Privacidad />, "/web/reembolsos": <Reembolsos /> }[ruta] || <Inicio />;
   return (
     <div className="sw" style={{ minHeight: "100vh", background: "#fff", color: TEXTO, fontFamily: "var(--wf-font-ui)", letterSpacing: "-0.01em", userSelect: "text", WebkitUserSelect: "text" }}>
       <style>{`
