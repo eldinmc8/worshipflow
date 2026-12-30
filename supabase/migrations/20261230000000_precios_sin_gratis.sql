@@ -99,3 +99,17 @@ begin
     )
   );
 end $function$;
+
+-- Lista para los correos del fin del Gratis (función aviso-fin-gratis): iglesias activas en Gratis de las versiones 1 y 2,
+-- sin suscripción viva, con el correo del admin activo más antiguo. Solo el servidor (service role) la usa.
+create or replace function public.iglesias_fin_gratis()
+returns table (iglesia_id uuid, email text) language sql stable security definer set search_path = public as $$
+  select i.id, (select u.email from public.usuarios u where u.iglesia_id = i.id and u.rol = 'admin' and u.estado = 'activo'
+                order by u.created_at limit 1)
+  from public.iglesias i
+  where coalesce(i.planes_version, 1) < 3
+    and coalesce(i.activa, true)
+    and public.wf_plan_efectivo(i.id) = 'gratis'
+    and not (i.paddle_suscripcion_id is not null and coalesce(i.pago_estado, '') in ('active', 'trialing', 'past_due', 'cancela_al_final'))
+$$;
+revoke execute on function public.iglesias_fin_gratis() from public, anon, authenticated;
