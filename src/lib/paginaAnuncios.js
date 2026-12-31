@@ -15,7 +15,7 @@ import { TODOS_TUTORIALES } from "./videosTutoriales.js";
 
 // Video de portada (Eldin, 2026-12-31): por ahora el único de la página. Hecho con IA, 45 s, 720p con sonido (~3.4 MB).
 // Para agregar más: ponerlos en VIDEOS_CORTOS y la fila de miniaturas aparece sola.
-export const VIDEO_PRINCIPAL = { mp4: "/videos/principal.mp4", poster: "/videos/principal.jpg", titulo: "Todo el culto en un solo lugar" };
+export const VIDEO_PRINCIPAL = { mp4: "/videos/principal.mp4?v=2", poster: "/videos/principal.jpg", titulo: "Todo el culto en un solo lugar" };
 
 // Ejemplo: [{ mp4: "/videos/corto-1.mp4", poster: "/videos/corto-1.jpg", titulo: "Proyecta desde el celular" }, …]
 export const VIDEOS_CORTOS = [];

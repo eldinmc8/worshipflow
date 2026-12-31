@@ -265,7 +265,7 @@ describe("página de anuncios /web/empieza", () => {
     const videos = container.querySelectorAll("video");
     expect(videos.length).toBe(1);
     const v = videos[0];
-    expect(v.getAttribute("src")).toBe("/videos/principal.mp4");
+    expect(v.getAttribute("src")).toBe("/videos/principal.mp4?v=2");
     expect(v.getAttribute("poster")).toBe("/videos/principal.jpg");
     expect(v.loop).toBe(true);
     expect(v.hasAttribute("playsinline")).toBe(true);
