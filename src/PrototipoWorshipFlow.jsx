@@ -72,7 +72,7 @@ import { BibleBrowserBody } from "./pantallas/biblia.jsx";
 import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
 import { MultimediaControl, ControlesVideo } from "./pantallas/envivo.jsx";
 import { ProjectionPanel } from "./pantallas/proyeccion.jsx";
-import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras, mismaPantalla } from "./lib/atras.js";
+import { esPopPropio, cuandoListo, regresarPantalla, useBloquearAtras, useCerrarConAtras, mismaPantalla } from "./lib/atras.js";
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { conMovimiento } from "./lib/movimiento.js";
 import { useCabezaViva } from "./lib/marco.js";
@@ -1538,10 +1538,12 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const saveSong = (draft, alAbrir = null) => {
     // Abierta con "Editar" desde el setlist (Eldin, 2026-12-12): al guardar se regresa al setlist (la
     // entrada anterior del historial), igual que la flecha de atrás, en vez de quedarse en la biblioteca.
-    const desdeSetlist = !!openSong?.desdeSetlist;
+    // Una que ya existía también regresa: debajo del editor está la canción que se estaba viendo. Así el editor no queda en
+    // el historial y "atrás" no vuelve a él (Eldin, 2026-12-31). Una nueva se cambia por su vista (ver el efecto que apila).
+    const regresa = !!openSong?.desdeSetlist || !!openSong?.id;
     return persistSongDraft(draft, alAbrir)
       .then(({ id }) => {
-        if (desdeSetlist) { songEditDirtyRef.current = false; recienGuardadaRef.current = true; window.history.back(); return; }
+        if (regresa) { salirDelEditor(); return; }
         setOpenSong({ id, mode: "view" });
       })
       .catch((e) => { notifyError("No se pudo guardar la canción", e); throw e; });
@@ -2956,6 +2958,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const songEditDirtyRef = useRef(false);
   // Recién guardada con "Guardar" y saliendo al setlist: el atrás que sigue no debe volver a guardarla.
   const recienGuardadaRef = useRef(false);
+  // Sale del editor de una sola vez, en cualquier paso que esté, sin volver a guardar (ya se guardó o se descartó).
+  const salirDelEditor = () => { songEditDirtyRef.current = false; recienGuardadaRef.current = true; regresarPantalla(); };
   // "Editar" en una canción mezclada del setlist (Eldin, 2026-12-12): ventanita para elegir qué editar
   // (la canción, la otra de la mezcla o el orden de este culto). ordenDesdeLector = ítem cuyo orden se abre.
   const [elegirEdicion, setElegirEdicion] = useState(null);
@@ -3064,7 +3068,14 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     // abría no se apilaba y "atrás" se salía de la app (2026-12-22).
     if (mismaPantalla(prev, { tab, selectedEventId, openSong, selectedMinistryId })) return;
     const next = { screen: "app-nav", tab, selectedEventId, openSong, selectedMinistryId };
-    if (isRootState(next)) {
+    // El asistente de canción nueva no se queda en el historial: al guardar (o irse a otra parte) lo que sigue ocupa su
+    // lugar. Antes "atrás" desde la canción recién guardada volvía a sus pasos en vez de a la lista (Eldin, 2026-12-31).
+    const saleDeCancionNueva = prev.openSong?.mode === "edit" && !prev.openSong.id;
+    if (saleDeCancionNueva) {
+      empezarArriba();
+      cuandoListo(() => history.replaceState(next, ""));
+      isAtHomeRootRef.current = tab === "inicio" && isRootState(next);
+    } else if (isRootState(next)) {
       // Cambiar de pestaña SIN entrar a nada: antes se reemplazaba (con Inicio como piso), así que
       // "atrás" desde cualquier pestaña — la consola incluida — saltaba directo a Inicio. Pedido de Eldin
       // (2026-11-12): atrás regresa a la pantalla donde estabas antes. Cada cambio de pestaña se apila;
@@ -3791,7 +3802,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           song={openSong.id ? library.find((s) => s.id === openSong.id) : null}
           isAdminViewer={puedeGestionarCanciones}
           iglesiaId={myIglesiaId}
-          onCancel={() => requestLeaveSongEditor(() => window.history.back())}
+          onCancel={() => requestLeaveSongEditor(salirDelEditor)}
           onSave={saveSong}
           onDirtyChange={(d) => { songEditDirtyRef.current = d; }}
           draftGetterRef={songDraftGetterRef}
