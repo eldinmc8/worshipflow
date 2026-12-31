@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { X, FileUp, Check, AlertTriangle, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { cancionesDeArchivo } from "../lib/importarArchivosCancion.js";
 import { textoACancion } from "../lib/textoCancion.js";
-import { guardarCancionDesdeEditor } from "../lib/canciones.js";
+import { guardarCancionImportada } from "../lib/canciones.js";
 import { subirAdjunto } from "../lib/adjuntosCancion.js";
 import { parseChordLine, buildChordRow } from "../lib/musicTheory.js";
 
@@ -80,7 +80,7 @@ export default function ImportarCancionesPdf({ library = [], clasificaciones = [
           tempo: c.tempo || "", compas: "", themes: "", category: categoria, favorite: false,
           blocks: r.blocks, letra: r.letra, defaultStructure: r.defaultStructure,
         };
-        const id = await guardarCancionDesdeEditor(draft, false, userId);
+        const id = await guardarCancionImportada(draft, userId);
         // El PDF original queda adjunto a la canción (para verlo tal cual), solo si traía UNA canción.
         if (adjuntarOriginal && esPdf(c.archivo.file) && c.archivo.canciones.length === 1 && iglesiaId) {
           await subirAdjunto({ iglesiaId, cancionId: id, file: c.archivo.file, titulo: "PDF original" }).catch(() => {});

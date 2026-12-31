@@ -10,7 +10,7 @@
 //
 // Ahora el cambio se aplica sobre la letra COMPLETA tal como se está viendo (incluidas las secciones
 // armadas desde el Contenido) y se guarda la canción entera de una — igual que el editor de Letra de
-// Canciones (guardarDiapositivas). Así nada que se veía antes desaparece después.
+// Canciones. Así nada que se veía antes desaparece después.
 
 const quitarAcordes = (linea) => (linea || "").replace(/\[[^\]]+\]/g, "");
 
@@ -94,7 +94,7 @@ export function rearmarSeccion(song, blockKey, segmentos) {
   return letra;
 }
 
-// Mismo formato de filas que guarda el editor de Canciones (guardarCancionDesdeEditor).
+// Mismo formato de filas que guarda el editor de Canciones (guardarCancion).
 export function letraADiapositivas(letra) {
   const filas = [];
   Object.entries(letra || {}).forEach(([clave, slides]) => {

@@ -20,7 +20,7 @@ vi.mock("../lib/supabaseClient.js", () => ({
   }),
 }));
 const guardadas = [];
-vi.mock("../lib/canciones.js", () => ({ guardarCancionDesdeEditor: vi.fn(async (draft) => { guardadas.push(draft); return "id-nuevo"; }) }));
+vi.mock("../lib/canciones.js", () => ({ guardarCancionImportada: vi.fn(async (draft) => { guardadas.push(draft); return "id-nuevo"; }) }));
 vi.mock("../lib/adjuntosCancion.js", () => ({ subirAdjunto: vi.fn() }));
 vi.mock("../lib/importarCancionesPdf.js", () => ({ cancionesDePdf: vi.fn() }));
 afterEach(() => { cleanup(); llamadas.length = 0; guardadas.length = 0; servidor.falla = null; });

@@ -1,25 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NUEVA, SIN_SENAL, base, con, consulta, copia, vaciar } from "./apoyo/baseCanciones.js";
 
-const insertados = [];
-let faltaColumna = false;
-let enBase = [];
-let falla = null;
-const pasos = [];
-vi.mock("../supabaseClient.js", () => ({
-  supabase: {
-    from: () => ({
-      select: () => ({ eq: () => Promise.resolve({ data: enBase, error: null }) }),
-      delete: () => ({ in: (_c, ids) => { pasos.push(["borrar", ids]); return Promise.resolve({ error: null }); } }),
-      upsert: (filas) => {
-        if (falla) return Promise.resolve({ error: falla });
-        pasos.push(["guardar"]);
-        if (faltaColumna && filas.some((f) => "orden" in f)) return Promise.resolve({ error: { code: "PGRST204", message: "Could not find the 'orden' column of 'secciones_cancion'" } });
-        insertados.push(filas);
-        return Promise.resolve({ error: null });
-      },
-    }),
-  },
-}));
+vi.mock("../supabaseClient.js", () => ({ supabase: { from: (t) => consulta(t) } }));
 
 describe("partes de la canción en el orden en que se canta", () => {
   it("ordena las partes según la Estructura, sin repetir, y las no usadas al final", async () => {
@@ -46,32 +28,43 @@ describe("partes de la canción en el orden en que se canta", () => {
     expect(Object.keys(r.blocks)).toEqual(["intro", "v1", "c"]);
   });
 
-  it("guarda el orden de las partes, y si la base todavía no tiene la columna guarda como antes", async () => {
-    const { guardarSecciones } = await import("../canciones.js");
-    await guardarSecciones("s1", [{ clave: "intro" }, { clave: "v1" }]);
-    expect(insertados.at(-1)).toEqual([{ clave: "intro", cancion_id: "s1", orden: 0 }, { clave: "v1", cancion_id: "s1", orden: 1 }]);
-    faltaColumna = true;
-    await guardarSecciones("s1", [{ clave: "intro" }]);
-    expect(insertados.at(-1)).toEqual([{ clave: "intro", cancion_id: "s1" }]);
-  });
+  describe("al guardar", () => {
+    let api, abierta;
+    const enBase = async () => (await api.listCancionesCompletas())[0];
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      vaciar();
+      api = await import("../canciones.js");
+      await api.guardarCancion(copia(NUEVA), { esNueva: true });
+      abierta = { ...(await enBase()), desde: Date.now() };
+      base.pasos.length = 0;
+      return () => vi.advanceTimersByTimeAsync(7000);
+    });
 
-  it("si el guardado falla no se borra nada; si sale bien, solo se borran las partes que ya no están", async () => {
-    const { guardarSecciones } = await import("../canciones.js");
-    faltaColumna = false;
-    enBase = [{ id: "1", clave: "v1", contenido: "[G]Hola" }, { id: "2", clave: "c", contenido: "[D]Coro" }];
-    pasos.length = 0;
-    falla = { message: "sin internet" };
-    await expect(guardarSecciones("s1", [{ clave: "v1", contenido: "[G]Hola" }])).rejects.toBeTruthy();
-    expect(pasos).toEqual([]);
-    falla = null;
-    await guardarSecciones("s1", [{ clave: "v1", contenido: "[G]Hola" }]);
-    expect(pasos).toEqual([["guardar"], ["borrar", ["2"]]]);
-  });
+    it("guarda el orden de las partes", () => {
+      expect(base.db.secciones_cancion.map((f) => [f.clave, f.orden])).toEqual([["v1", 0], ["c", 1], ["v2", 2]]);
+    });
 
-  it("una parte que no se tocó conserva los acordes que otra persona puso mientras tanto", async () => {
-    const { guardarSecciones } = await import("../canciones.js");
-    enBase = [{ id: "1", clave: "v1", contenido: "[G]Hola" }, { id: "2", clave: "c", contenido: "Coro" }];
-    await guardarSecciones("s1", [{ clave: "v1", contenido: "Hola" }, { clave: "c", contenido: "[D]Coro" }], { v1: "Hola", c: "Coro" });
-    expect(insertados.at(-1).map((f) => f.contenido)).toEqual(["[G]Hola", "[D]Coro"]);
+    it("si el guardado falla no se borra nada; si sale bien, solo se borran las partes que ya no están, y al final", async () => {
+      const sinCoro = con(abierta, (c) => { delete c.blocks.c; delete c.letra.c; c.defaultStructure = ["v1", "v2"]; c.blocks.v1.lines[0] = "[D]Hay una [G]tierra"; });
+      base.alHacer = (tabla, op) => (op === "update" ? SIN_SENAL : null);
+      const intento = api.guardarCancion(sinCoro, { alAbrir: abierta }).then(() => null, (e) => e);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await intento).toBeTruthy();
+      expect(base.db.secciones_cancion.map((f) => f.clave)).toEqual(["v1", "c", "v2"]);
+      base.alHacer = null;
+      base.pasos.length = 0;
+      await api.guardarCancion(sinCoro, { alAbrir: abierta });
+      expect(base.db.secciones_cancion.map((f) => f.clave)).toEqual(["v1", "v2"]);
+      const pasos = base.pasos.filter((p) => p.endsWith("secciones_cancion"));
+      expect(pasos.indexOf("delete secciones_cancion")).toBe(pasos.length - 1);
+    });
+
+    it("una parte que no se tocó conserva los acordes que otra persona puso mientras tanto", async () => {
+      base.db.secciones_cancion.find((f) => f.clave === "v2").contenido = "[G]Donde el sol\nno se apaga";
+      await api.guardarCancion(con(abierta, (c) => { c.blocks.c.lines = ["[D]Aleluya"]; }), { alAbrir: abierta });
+      expect((await enBase()).blocks.v2.lines[0]).toBe("[G]Donde el sol");
+      expect((await enBase()).blocks.c.lines).toEqual(["[D]Aleluya"]);
+    });
   });
 });

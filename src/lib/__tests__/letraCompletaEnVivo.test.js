@@ -23,4 +23,10 @@ describe("editar la letra completa desde la consola", () => {
     expect(r.letra.v1[0]).toEqual(["Linea uno", "Linea dos"]);
     expect(r.letra.c).toEqual(base.letra.c);
   });
+  it("corregir la letra desde la consola no toca los acordes (Eldin, 2026-12-30)", () => {
+    const base = { ...cancion, letra: letraEfectiva(cancion) };
+    const r = textoALetra(letraATexto(base).replace("Linea dos", "Línea 2, corregida").replace("Linea tres\n", ""), base);
+    expect(r.letra.v1).not.toEqual(base.letra.v1);
+    expect(r.blocks).toEqual(cancion.blocks);
+  });
 });

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { X, Globe, Search, Check, AlertTriangle, ArrowLeft, Loader2, ExternalLink, ChevronRight, ClipboardPaste } from "lucide-react";
 import { resultadosDeLaCuerda, cancionDeLaCuerda, enlacesDeBusqueda } from "../lib/cancionesWeb.js";
 import { textoACancion } from "../lib/textoCancion.js";
-import { guardarCancionDesdeEditor } from "../lib/canciones.js";
+import { guardarCancionImportada } from "../lib/canciones.js";
 import { callUsersFunction } from "../lib/supabaseClient.js";
 import { VistaLinea } from "./ImportarCancionesPdf.jsx";
 
@@ -79,11 +79,11 @@ export default function BuscarCancionWeb({ library = [], clasificaciones = [], u
     setGuardando(true); setError(null);
     try {
       const r = b.resultado;
-      await guardarCancionDesdeEditor({
+      await guardarCancionImportada({
         title: b.titulo.trim(), artist: b.artista.trim() || "Unknown", key: b.tonalidad.trim() || r.tonalidadSugerida || "C",
         tempo: "", compas: "", themes: "", category: categoria, favorite: false,
         blocks: r.blocks, letra: r.letra, defaultStructure: r.defaultStructure,
-      }, false, userId);
+      }, userId);
       setAgregadas((a) => [...a, normalizar(b.titulo)]);
       setBorrador(null);
       onImportadas?.();

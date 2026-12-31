@@ -4,7 +4,7 @@
 // - Letra: se escribe dentro de cada parte ya creada. De ahí salen las diapositivas (letra) y, si la
 //   parte no tenía acordes escritos aparte, también el texto que ven los músicos (blocks[k].lines).
 // - Acordes: se ponen tocando una palabra; la letra NO se puede cambiar desde ahí.
-import { diapositivasDeLineas, limpiarParaProyectar, quitarAcordes, distintivoDe } from "./textoCancion.js";
+import { diapositivasDeLineas, limpiarParaProyectar, quitarAcordes, distintivoDe, esAcorde, aAmericano, esLineaDeAcordes, unirAcordesEncima, acordesSueltos } from "./textoCancion.js";
 import { esCambioTono, semitonosCambio, distintivoCambio } from "./cambioTono.js";
 
 export const TIPOS_PARTE = [
@@ -181,7 +181,7 @@ function clavesDe(lineas) {
 }
 // Lo que ven los músicos, palabra por palabra: cada palabra con sus acordes/alargamiento, si termina
 // renglón, y lo que no es palabra (acordes sueltos, "//") pegado a la palabra de antes.
-function palabrasDeContenido(lineas) {
+export function palabrasDeContenido(lineas) {
   const palabras = [];
   const soloAcordes = []; // renglones de solo acordes: { antes: índice de la palabra que sigue, linea }
   (lineas || []).forEach((l) => {
@@ -201,15 +201,28 @@ function palabrasDeContenido(lineas) {
   });
   return { palabras, soloAcordes };
 }
-// Pares (vieja, nueva) de palabras iguales en el mismo orden (la subsecuencia común más larga).
-function emparejar(a, b) {
-  const n = a.length, m = b.length;
-  const t = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+// Pares (vieja, nueva) de palabras iguales en el mismo orden (la subsecuencia común más larga). Si hay varias formas,
+// la que corta menos renglones por la mitad (Eldin, 2026-12-30): así un renglón nuevo que se parece al de abajo
+// ("Aleluya, gloria a ti" encima de "Aleluya, gloria a Dios") no se queda con sus acordes.
+// empieza(i, j): si las dos están al inicio de su renglón (saltarse un renglón entero no es cortarlo).
+export function emparejar(a, b, empieza = (i, j) => i === 0 && j === 0) {
+  const n = a.length, m = b.length, ancho = m + 1;
+  const PAR = 4096; // un par más vale siempre más que cualquier cantidad de cortes
+  // Lo mejor que se logra desde (i, j): si el par anterior fue justo el de antes, o si no.
+  const seguido = new Int32Array((n + 1) * ancho), cortado = new Int32Array((n + 1) * ancho);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+    const x = i * ancho + j;
+    const saltar = Math.max(cortado[x + ancho], cortado[x + 1]);
+    const pareja = a[i] === b[j] ? PAR + seguido[x + ancho + 1] : 0;
+    seguido[x] = Math.max(pareja, saltar);
+    cortado[x] = Math.max(pareja && !empieza(i, j) ? pareja - 1 : pareja, saltar);
+  }
   const par = new Map(); // nueva → vieja
-  let i = 0, j = 0;
+  let i = 0, j = 0, vaSeguido = false;
   while (i < n && j < m) {
-    if (a[i] === b[j]) { par.set(j, i); i++; j++; } else if (t[i + 1][j] >= t[i][j + 1]) i++; else j++;
+    const x = i * ancho + j, valor = (vaSeguido ? seguido : cortado)[x];
+    vaSeguido = a[i] === b[j] && PAR + seguido[x + ancho + 1] - (vaSeguido || empieza(i, j) ? 0 : 1) === valor;
+    if (vaSeguido) { par.set(j, i); i++; j++; } else if (cortado[x + ancho] === valor) i++; else j++;
   }
   return par;
 }
@@ -250,65 +263,190 @@ function emparejarCorregidas(viejas, nuevas, par) {
   });
   return corregidas;
 }
-// La palabra corregida con los acordes de la vieja, cada uno sobre la misma letra (o la más cercana).
-function conAcordesDe(token, texto) {
+// nueva → vieja: primero las iguales y luego las corregidas.
+export function parear(viejas, nuevas) {
+  const inicia = (ps, x) => x === 0 || ps[x - 1].fin;
+  const par = emparejar(viejas.map((p) => p.suelta), nuevas.map((p) => p.suelta), (i, j) => inicia(viejas, i) && inicia(nuevas, j));
+  emparejarCorregidas(viejas, nuevas, par).forEach((i, j) => par.set(j, i));
+  return par;
+}
+// La palabra corregida con los acordes de la vieja, cada uno sobre la misma letra; en lo que cambió, a la
+// misma altura de la palabra.
+export function conAcordesDe(token, texto) {
   const { plano, acordes } = partirPalabra(token);
   const { ini, fin } = extremosIguales(plano, texto);
+  const altura = (texto.length - ini - fin) / Math.max(plano.length - ini - fin, 1);
   return armarPalabra(texto, acordes.map((a) => ({
-    ...a, pos: a.pos <= ini ? a.pos : a.pos >= plano.length - fin ? texto.length - (plano.length - a.pos) : Math.min(a.pos, texto.length - fin),
+    ...a, pos: a.pos <= ini ? a.pos : a.pos >= plano.length - fin ? texto.length - (plano.length - a.pos) : ini + Math.round((a.pos - ini) * altura),
   })));
 }
 
-// Pasa los acordes ya puestos a la letra nueva, palabra por palabra: cada palabra que sigue igual
-// conserva sus acordes y su alargamiento, y los renglones quedan como los acomodó el líder (unidos o
-// partidos); solo lo nuevo toma los renglones de la letra. Los renglones de solo acordes (una entrada)
-// se quedan antes de la palabra que les seguía.
-export function pasarAcordes(lineasViejas, lineasNuevas) {
+const traeAcordes = (linea) => /\[[^\]]+\]/.test(String(linea));
+const acordesDePalabra = (v) => [...v.prefijo, v.token, ...v.sufijos].flatMap((t) => partirPalabra(t).acordes.map((a) => a.acorde));
+const entreCorchetes = (acordes) => (acordes || []).map((a) => `[${a}]`);
+// Renglones como tramos [inicio, final] de la lista de palabras.
+function tramosDe(palabras) {
+  const out = [];
+  let ini = 0;
+  palabras.forEach((p, i) => { if (p.fin || i === palabras.length - 1) { out.push([ini, i]); ini = i + 1; } });
+  return out;
+}
+
+// Acordes de palabras que se quitaron o se cambiaron por otra letra (Eldin, 2026-12-30: "al editar las
+// letras, que los acordes se queden ahí"). Mientras quede algo de ese renglón, el acorde se queda en él: en
+// la letra nueva que ocupó su lugar o, si solo se quitó una palabra o dos, en la palabra de al lado. Un
+// renglón cambiado entero por otro le deja sus acordes al nuevo. Solo se van los de un renglón (o un
+// pedazo largo) que se borró sin poner nada en su lugar; con todos: true no se va ninguno.
+function acordesHuerfanos(viejas, nuevas, par, { mandaLoNuevo, todos = false }) {
+  const antes = new Map(); // nueva → acordes que caen al inicio de esa palabra
+  const despues = new Map(); // nueva → acordes sueltos después de ella
+  const renglones = []; // { antes: índice de la nueva que sigue, linea }: se quedan como renglón de solo acordes
+  const nuevaDe = new Map([...par].map(([j, i]) => [i, j]));
+  const sumar = (mapa, j, acordes) => { if (acordes.length) mapa.set(j, [...(mapa.get(j) || []), ...acordes]); };
+  const repartir = (a, b, lugares) => {
+    // Letra que se pegó con sus propios acordes: quedan esos.
+    if (mandaLoNuevo && lugares.some((j) => nuevas[j].conAcordes)) return;
+    for (let i = a; i <= b; i++) sumar(antes, lugares[Math.floor(((i - a) * lugares.length) / (b - a + 1))], acordesDePalabra(viejas[i]));
+  };
+  const conPareja = (tramo, mapa) => { for (let x = tramo[0]; x <= tramo[1]; x++) if (mapa.has(x)) return true; return false; };
+  const libres = tramosDe(nuevas).filter((t) => !conPareja(t, par)); // renglones nuevos con pura letra nueva
+  tramosDe(viejas).forEach(([ini, fin]) => {
+    if (!conPareja([ini, fin], nuevaDe)) {
+      // Cambió el renglón entero: sus acordes pasan al renglón nuevo que quedó en ese mismo lugar.
+      let desde = -1, hasta = nuevas.length;
+      for (let i = ini - 1; i >= 0 && desde < 0; i--) if (nuevaDe.has(i)) desde = nuevaDe.get(i);
+      for (let i = fin + 1; i < viejas.length && hasta === nuevas.length; i++) if (nuevaDe.has(i)) hasta = nuevaDe.get(i);
+      const n = libres.findIndex((t) => t[0] > desde && t[1] < hasta);
+      if (n >= 0) { const [t] = libres.splice(n, 1); repartir(ini, fin, Array.from({ length: t[1] - t[0] + 1 }, (_, x) => t[0] + x)); return; }
+      const acordes = viejas.slice(ini, fin + 1).flatMap(acordesDePalabra);
+      if (todos && acordes.length) renglones.push({ antes: desde + 1, linea: entreCorchetes(acordes).join(" ") });
+      return;
+    }
+    for (let a = ini; a <= fin; a++) {
+      if (nuevaDe.has(a)) continue;
+      let b = a;
+      while (b < fin && !nuevaDe.has(b + 1)) b++;
+      const previa = a > ini ? nuevaDe.get(a - 1) : undefined;
+      const sigue = b < fin ? nuevaDe.get(b + 1) : undefined;
+      // Letra nueva que quedó en ese hueco, en el mismo renglón.
+      const hueco = [];
+      if (previa !== undefined) for (let j = previa + 1; j < nuevas.length && !par.has(j) && !nuevas[j - 1].fin; j++) hueco.push(j);
+      else for (let j = sigue - 1; j >= 0 && !par.has(j) && !nuevas[j].fin; j--) hueco.unshift(j);
+      if (hueco.length) repartir(a, b, hueco);
+      else if (todos || b - a < 2) sumar(sigue !== undefined ? antes : despues, sigue ?? previa, viejas.slice(a, b + 1).flatMap(acordesDePalabra));
+      a = b;
+    }
+  });
+  return { antes, despues, renglones };
+}
+
+// Un renglón que se cortó de otro lugar de la canción y se pegó aquí se lleva sus acordes (Eldin, 2026-12-30: "que al
+// momento de editar las letras los acordes no se quiten"): pasar el coro de la estrofa a su propia parte, o subir un renglón.
+// vistos: los renglones con acordes de todas las partes cada vez que se abrió el paso Letra, de lo más nuevo a lo más viejo.
+function traerAcordes(viejas, nuevas, [ini, fin], par, vistos) {
+  const renglon = nuevas.slice(ini, fin + 1), n = renglon.length;
+  if (renglon.some((p) => p.conAcordes)) return;
+  // Si comparte más de la mitad de sus palabras con un renglón que ya estaba aquí, es ese mismo renglón corregido: se queda con
+  // sus acordes.
+  const deRenglon = new Map(); // renglón viejo → cuántas
+  renglon.forEach((p, x) => { const v = viejas[par.get(ini + x)]; if (v?.suelta === p.suelta) deRenglon.set(v.renglon, (deRenglon.get(v.renglon) || 0) + 1); });
+  if ([...deRenglon].some(([r, cuantas]) => cuantas * 2 > Math.max(n, r[1] - r[0] + 1))) return;
+  const buscar = (lineas) => {
+    const { palabras } = palabrasDeContenido(lineas), out = [];
+    for (let i = 0; i + n <= palabras.length; i++) {
+      // Una o dos palabras ("Aleluya") están en muchos lados: tiene que ser el renglón completo.
+      if (n < 3 && !((i === 0 || palabras[i - 1].fin) && palabras[i + n - 1].fin)) continue;
+      if (renglon.every((p, x) => p.suelta === palabras[i + x].suelta)) out.push(palabras.slice(i, i + n));
+    }
+    return out;
+  };
+  for (const partes of vistos) {
+    const iguales = partes.flatMap(buscar);
+    if (!iguales.length) continue;
+    renglon.forEach((_, x) => par.delete(ini + x)); // las palabras sueltas que se parecían a otras de aquí no cuentan
+    // (Si en lo más nuevo está sin acordes, es que se los quitaron a propósito.)
+    iguales.find((ps) => ps.some((v) => acordesDePalabra(v).length))?.forEach((v, x) => {
+      const p = nuevas[ini + x];
+      nuevas[ini + x] = { ...p, token: v.clave === p.clave ? v.token : conAcordesDe(v.token, p.texto), prefijo: v.prefijo, sufijos: v.sufijos, conAcordes: true };
+    });
+    return;
+  }
+}
+
+// Une dos versiones de una parte: la letra es la de lineasNuevas y los acordes, los de lineasViejas, palabra
+// por palabra. Cada palabra que sigue igual conserva sus acordes y su alargamiento, y los renglones quedan
+// como los acomodó el líder (unidos o partidos); solo lo nuevo toma los renglones de la letra. Los renglones
+// de solo acordes (una entrada) se quedan antes de la palabra que les seguía.
+// Una palabra nueva que ya trae acordes escritos: con mandaLoNuevo se queda con los suyos; si no, solo
+// cuando esa palabra no está en lineasViejas.
+function unirVersiones(lineasViejas, lineasNuevas, { mandaLoNuevo, vistos = [], ...opciones }) {
   const { palabras: viejas, soloAcordes } = palabrasDeContenido(lineasViejas);
   const nuevas = [];
+  let entradas = []; // renglones nuevos de solo acordes: { antes: índice de la palabra nueva que sigue, linea }
   (lineasNuevas || []).forEach((l) => {
+    if (traeAcordes(l)) {
+      const r = palabrasDeContenido([l]);
+      r.soloAcordes.forEach((x) => entradas.push({ antes: nuevas.length, linea: x.linea.trim() }));
+      r.palabras.forEach((p) => nuevas.push({ ...p, texto: quitarAcordes(p.token), conAcordes: acordesDePalabra(p).length > 0 }));
+      return;
+    }
     const toks = String(l).trim().split(/\s+/).filter(Boolean);
-    toks.forEach((t, x) => nuevas.push({ texto: t, clave: claveDe(t) || t, suelta: claveSuelta(t) || t, fin: x === toks.length - 1 }));
+    toks.forEach((t, x) => nuevas.push({ texto: t, token: t, prefijo: [], sufijos: [], clave: claveDe(t) || t, suelta: claveSuelta(t) || t, fin: x === toks.length - 1 }));
   });
-  const par = emparejar(viejas.map((p) => p.suelta), nuevas.map((p) => p.suelta));
-  emparejarCorregidas(viejas, nuevas, par).forEach((i, j) => par.set(j, i));
+  const par = parear(viejas, nuevas);
+  if (vistos.length) {
+    tramosDe(viejas).forEach((t) => { for (let i = t[0]; i <= t[1]; i++) viejas[i].renglon = t; });
+    tramosDe(nuevas).forEach((t) => traerAcordes(viejas, nuevas, t, par, vistos));
+  }
+  const { antes, despues, renglones } = acordesHuerfanos(viejas, nuevas, par, { mandaLoNuevo, ...opciones });
+  // Si manda lo viejo (lo que se está escribiendo), una entrada que ya no está ahí se quitó a propósito,
+  // salvo que tampoco esté la letra que la seguía.
+  if (!mandaLoNuevo) entradas = entradas.filter((e) => nuevas.length > 0 && !par.has(Math.min(e.antes, nuevas.length - 1)));
+  const pendientes = [
+    ...soloAcordes.filter((x) => !entradas.some((e) => e.linea === x.linea.trim())).map((x) => ({ linea: x.linea, toca: (j, i) => i !== undefined && x.antes <= i })),
+    ...entradas.map((e) => ({ linea: e.linea, toca: (j) => e.antes <= j })),
+    ...renglones.map((e) => ({ linea: e.linea, toca: (j) => e.antes <= j })),
+  ];
   const out = [];
   let actual = [];
   const cerrar = () => { if (actual.length) out.push(actual.join(" ")); actual = []; };
-  const pendientes = [...soloAcordes];
   nuevas.forEach((p, j) => {
     const i = par.get(j);
-    if (i !== undefined) {
-      // Renglones de solo acordes que iban antes de esta palabra (o de una que se borró antes que ella).
-      while (pendientes.length && pendientes[0].antes <= i) { cerrar(); out.push(pendientes.shift().linea); }
-      const v = viejas[i];
-      // Igual: tal cual (con acordes y alargamiento). Si se corrigió: la palabra nueva con los mismos
-      // acordes encima.
-      const palabra = v.clave === p.clave ? v.token : conAcordesDe(v.token, p.texto);
-      actual.push([...v.prefijo, palabra, ...v.sufijos].join(" "));
-      // Termina renglón donde lo terminaba el líder, salvo que siga letra nueva en el mismo renglón.
-      if (v.fin && (p.fin || j === nuevas.length - 1 || par.has(j + 1))) cerrar();
-    } else {
-      actual.push(p.texto);
-      if (p.fin) cerrar();
+    // Renglones de solo acordes que iban antes de esta palabra (o de una que se borró antes que ella).
+    for (let x = 0; x < pendientes.length;) {
+      if (pendientes[x].toca(j, i)) { cerrar(); out.push(pendientes.splice(x, 1)[0].linea); } else x++;
     }
+    const v = i === undefined ? null : viejas[i];
+    const huerfanos = entreCorchetes(antes.get(j)).join("");
+    const siguen = entreCorchetes(despues.get(j));
+    if (p.conAcordes && (mandaLoNuevo || (!v && !huerfanos))) actual.push(...p.prefijo, huerfanos + p.token, ...p.sufijos, ...siguen);
+    // Igual: tal cual (con acordes y alargamiento). Si se corrigió: la palabra nueva con los mismos acordes encima.
+    else if (v) actual.push(...v.prefijo, huerfanos + (v.clave === p.clave ? v.token : conAcordesDe(v.token, p.texto)), ...v.sufijos, ...siguen);
+    else actual.push(...p.prefijo.filter((x) => !traeAcordes(x)), huerfanos + p.texto, ...p.sufijos.filter((x) => !traeAcordes(x)));
+    // Termina renglón donde lo terminaba el líder, salvo que siga letra nueva en el mismo renglón.
+    if (v ? v.fin && (p.fin || j === nuevas.length - 1 || par.has(j + 1)) : p.fin) cerrar();
   });
   cerrar();
   pendientes.forEach((x) => out.push(x.linea));
   return out.length ? out : [""];
 }
 
+// Pasa los acordes ya puestos a la letra nueva (paso Letra). Los acordes que se escriban o se peguen ahí
+// ([G]Santo) también se quedan (2026-12-30: antes desaparecían sin decir nada).
+export const pasarAcordes = (lineasViejas, lineasNuevas, vistos) => unirVersiones(lineasViejas, lineasNuevas, { mandaLoNuevo: true, vistos });
+
 // Escribir la letra de una parte. vaConLetra se decide al abrir el paso (no a cada tecla).
 // Los renglones vacíos solo cortan diapositivas: los músicos ven la estrofa corrida (2026-11-20).
 // lineasBase: los acordes como estaban al abrir el paso. Siempre se parte de ellos y no de la tecla
 // anterior: así, borrar y volver a escribir (o cortar y pegar) no se lleva los acordes (2026-12-27).
-export function escribirLetraParte(cancion, k, texto, vaConLetra = true, lineasBase = null) {
+// vistos: ver traerAcordes.
+export function escribirLetraParte(cancion, k, texto, vaConLetra = true, lineasBase = null, vistos = []) {
   const b = cancion.blocks[k];
   if (!b) return cancion;
   const lineas = String(texto || "").replace(/\r\n?/g, "\n").split("\n");
   const letra = { ...(cancion.letra || {}), [k]: diapositivasDeLineas(lineas) };
-  const corridas = lineas.map((l) => quitarAcordes(l)).filter((l) => l.trim());
-  const blocks = vaConLetra ? { ...cancion.blocks, [k]: { ...b, lines: pasarAcordes(lineasBase || b.lines, corridas) } } : cancion.blocks;
+  const corridas = lineas.filter((l) => l.trim());
+  const blocks = vaConLetra ? { ...cancion.blocks, [k]: { ...b, lines: pasarAcordes(lineasBase || b.lines, corridas, vistos) } } : cancion.blocks;
   return { ...cancion, blocks, letra };
 }
 
@@ -441,7 +579,7 @@ export function acortarLetra(linea, n, pos) {
 
 // ---- Escribir los acordes como texto (para quien escribe rápido en la computadora) ----
 // Se puede escribir [G] donde sea y alargar palabras, pero la letra tiene que seguir siendo la misma:
-// si cambió, se dice en qué renglón y no se guarda.
+// si cambió, se dice en qué renglón (qué se guarda entonces: acordesDesdeTexto).
 export function revisarTextoAcordes(original, texto) {
   const nuevas = String(texto || "").replace(/\r\n?/g, "\n").split("\n");
   const antes = clavesDe(original || []);
@@ -456,6 +594,110 @@ export function revisarTextoAcordes(original, texto) {
     }
   }
   return { ok: true, lineas: nuevas.filter((l) => l.trim()).map((l) => l.replace(/\s+$/, "")) };
+}
+
+// Arreglos a lo que se escribe a mano, para que ningún acorde se pierda por un corchete:
+// "[ G ]" o "[G D]" → "[G]", "[G][D]".
+const juntarCorchetes = (linea) => linea.replace(/\[([^[\]]*)\]/g, (todo, dentro) => {
+  const partes = dentro.trim().split(/\s+/).filter(Boolean);
+  return partes.length > 1 && !partes.every(esAcorde) ? todo : partes.map((x) => `[${x}]`).join("");
+});
+// Dónde está el primer corchete sin su pareja (-1 si todos la tienen).
+function corcheteSuelto(t) {
+  let abre = -1;
+  for (let x = 0; x < t.length; x++) {
+    if (t[x] === "[") { if (abre >= 0) return abre; abre = x; } else if (t[x] === "]") { if (abre < 0) return x; abre = -1; }
+  }
+  return abre;
+}
+// Un acorde sin cerrar ("Tribulac[Dión") o sin abrir ("D]ión"): el acorde es lo que le sobra a la palabra
+// de la letra. Si la palabra tampoco es de la letra, el acorde más largo que se alcance a leer ahí.
+function cerrarCorchete(token, letra) {
+  if (corcheteSuelto(token) < 0 || letra.has(claveDe(token))) return token;
+  const opciones = (t, vueltas) => {
+    const p = corcheteSuelto(t);
+    if (p < 0) return [t];
+    if (!vueltas) return [t.replace(/[[\]]/g, "")];
+    const out = [];
+    if (t[p] === "[") {
+      const tramo = t.slice(p + 1).split(/[[\]]/)[0], cola = t.slice(p + 1 + tramo.length);
+      for (let n = 0; n <= Math.min(tramo.length, 12); n++) out.push(`${t.slice(0, p)}${n ? `[${tramo.slice(0, n)}]` : ""}${tramo.slice(n)}${cola}`);
+    } else {
+      const tramo = t.slice(0, p).split(/[[\]]/).pop();
+      for (let n = 0; n <= Math.min(tramo.length, 12); n++) out.push(`${t.slice(0, p - n)}${n ? `[${tramo.slice(tramo.length - n)}]` : ""}${t.slice(p + 1)}`);
+    }
+    return out.flatMap((x) => opciones(x, vueltas - 1));
+  };
+  const todas = opciones(token, 3);
+  return todas.find((t) => { const c = claveDe(t); return !c || letra.has(c); })
+    ?? todas.filter((t) => partirPalabra(t).acordes.every((a) => esAcorde(a.acorde))).pop() ?? token.replace(/[[\]]/g, "");
+}
+// Una palabra que quedó partida al poner el acorde ("Tribulac [D] ión", "Tribulac[D] ión"): se vuelve a juntar.
+function juntarPartidas(linea, letra) {
+  const t = linea.trim().split(/\s+/);
+  let cambio = false;
+  for (let i = 0; i < t.length; i++) {
+    let junto = t[i], sobra = !letra.has(claveDe(t[i]));
+    if (!claveDe(t[i])) continue;
+    for (let x = i + 1; x < t.length && x <= i + 4; x++) {
+      const c = claveDe(t[x]);
+      junto += t[x];
+      if (c && !letra.has(c)) sobra = true;
+      if (c && sobra && letra.has(claveDe(junto))) { t.splice(i, x - i + 1, junto); cambio = true; break; }
+    }
+  }
+  return cambio ? t.join(" ") : linea;
+}
+// Un acorde escrito sin corchetes. "A", "La", "Si"… también son palabras: esos solos no se tocan.
+const esAcordeSuelto = (t) => esAcorde(t) && !/^\(?(?:A|E|La|Si|Mi|Sol)\)?$/.test(t);
+function ponerCorchetes(lineas, original) {
+  const oficiales = palabrasDeContenido(original).palabras;
+  const letra = new Set(oficiales.map((p) => p.clave));
+  const seguida = ` ${oficiales.map((p) => p.clave).join(" ")} `;
+  const deAcordes = (l) => l !== undefined && esLineaDeAcordes(l) && l.trim().split(/\s+/).some(esAcordeSuelto) && !seguida.includes(` ${clavesDe([l]).join(" ")} `);
+  // Cuántas palabras de la letra no están. "D" puede ser un acorde sin corchetes o lo que quedó de "Donde":
+  // solo se toma como acorde si con eso no falta más letra.
+  const faltan = (ls) => oficiales.length - parear(palabrasDeContenido(ls).palabras, oficiales).size;
+  let out = lineas.map((l) => juntarPartidas(juntarCorchetes(l).replace(/\S+/g, (t) => cerrarCorchete(t, letra)), letra));
+  for (let i = 0; i < out.length; i++) {
+    const l = out[i], sig = out[i + 1];
+    // Un renglón de acordes encima de la letra (como se copia de internet) baja a su palabra.
+    const encima = deAcordes(l) && sig !== undefined && sig.trim() && !deAcordes(sig);
+    const con = encima ? unirAcordesEncima(l, sig) : deAcordes(l) ? acordesSueltos(l)
+      : juntarPartidas(l.replace(/\S+/g, (t) => (esAcordeSuelto(t) && !letra.has(claveDe(t)) ? `[${aAmericano(t)}]` : t)), letra);
+    if (con === l) continue;
+    const prueba = [...out.slice(0, i), con, ...out.slice(i + (encima ? 2 : 1))];
+    if (faltan(prueba) <= faltan(out)) out = prueba;
+  }
+  return out;
+}
+
+// Lo que se escribe en el cuadro de texto → los renglones que se guardan, SIEMPRE (Eldin, 2026-12-30: con una
+// letra o un corchete de más la app dejaba de guardar lo que seguía, y los acordes escritos después se
+// perdían). La letra sigue siendo la de siempre; los acordes, los renglones y los alargamientos, los que se
+// escribieron. original: la parte como estaba la última vez que el texto traía la letra completa (de ahí
+// salen los acordes de una palabra que se borró sin querer).
+// aviso: null | { tipo: "corchete", renglon } | { tipo: "letra", renglon, esperado, escrito }
+export function acordesDesdeTexto(original, texto) {
+  const igual = revisarTextoAcordes(original, texto);
+  const limpiar = (lineas) => { const l = lineas.map((x) => x.replace(/\[\s*\]/g, "").replace(/\s+$/, "")).filter((x) => x.trim()); return l.length ? l : [""]; };
+  if (igual.ok) return { lineas: limpiar(igual.lineas), aviso: null };
+  const escritas = ponerCorchetes(String(texto || "").replace(/\r\n?/g, "\n").split("\n"), original);
+  const { ok, renglon, esperado, escrito } = revisarTextoAcordes(original, escritas.join("\n"));
+  if (ok) return { lineas: limpiar(escritas), aviso: { tipo: "corchete", renglon: igual.renglon } };
+  return { lineas: limpiar(unirVersiones(escritas, original, { mandaLoNuevo: false, todos: true })), aviso: { tipo: "letra", renglon, esperado, escrito } };
+}
+
+// Un toque en la barra de acordes: lo pone donde está el cursor y nunca borra letra. Con el cursor dentro
+// de un acorde (o de uno a medio escribir) lo cambia; con una palabra marcada, va antes de ella.
+export function insertarAcorde(texto, desde, acorde) {
+  const t = String(texto || "");
+  const antes = t.slice(0, desde), despues = t.slice(desde);
+  const abre = antes.search(/\[[^[\]\s]*$/);
+  const cierra = (despues.match(/^[^[\]\s]*\]/) || [""])[0];
+  const aMedias = abre >= 0 && (cierra || abre === desde - 1 || esAcorde(antes.slice(abre + 1)));
+  const ini = aMedias ? abre : desde;
+  return { texto: `${t.slice(0, ini)}[${acorde}]${aMedias ? despues.slice(cierra.length) : despues}`, cursor: ini + acorde.length + 2 };
 }
 
 // Renglón de solo acordes (entradas, instrumentales): agrega uno al final.

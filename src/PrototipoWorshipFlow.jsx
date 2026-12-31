@@ -17,7 +17,8 @@ import { ordenarPor } from "./lib/orden.js";
 import { registrarLineaBaseEventos, listEventosCompletos, sincronizarServiceOrder, sincronizarWorshipRoles, idsQueCambiaron, crearEventoCompleto, deleteEvento, updateEvento, marcarAsignacionVista } from "./lib/eventos.js";
 import { limpiarInvitados, lideraGrupoInvitado, eventoEsDelGrupo } from "./lib/gruposEvento.js";
 import { registrarLineaBaseMinisterios, listMinisteriosCompletos, sincronizarPlan, sincronizarRecursos, crearMinisterio, actualizarLiderMinisterio, actualizarNombreMinisterio, actualizarPermisosLider, actualizarColorMinisterio, eliminarMinisterio } from "./lib/ministerios.js";
-import { listCancionesCompletas, updateCancion, guardarLetraCancion, guardarCancionDesdeEditor, deleteCancion, deleteCanciones } from "./lib/canciones.js";
+import { listCancionesCompletas, updateCancion, deleteCancion, deleteCanciones } from "./lib/canciones.js";
+import { guardarSinPerder, subirPendientes, conLoPorSubir, olvidarPendientes } from "./lib/cancionesPorSubir.js";
 import { saveCache, loadCache } from "./lib/offlineCache.js";
 import { subscribeTableChanges } from "./lib/realtime.js";
 import { palabrasPorParteSegun, expandirVersiculosLargos, reorganizarLetra } from "./lib/dividirTexto.js";
@@ -71,7 +72,7 @@ import { BibleBrowserBody } from "./pantallas/biblia.jsx";
 import { useMantenerPantallaEncendida } from "./lib/pantallaEncendida.js";
 import { MultimediaControl, ControlesVideo } from "./pantallas/envivo.jsx";
 import { ProjectionPanel } from "./pantallas/proyeccion.jsx";
-import { esPopPropio, cuandoListo, useBloquearAtras, useCerrarConAtras, mismaPantalla } from "./lib/atras.js";
+import { esPopPropio, cuandoListo, regresarPantalla, useBloquearAtras, useCerrarConAtras, mismaPantalla } from "./lib/atras.js";
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { conMovimiento } from "./lib/movimiento.js";
 import { useCabezaViva } from "./lib/marco.js";
@@ -383,6 +384,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const libraryRef = useRef(library);
   const userIdRef = useRef(userId);
   useEffect(() => { libraryRef.current = library; userIdRef.current = userId; }, [library, userId]);
+  const persistSongDraftRef = useRef(null); // el guardado de canciones de este render (ver persistSongDraft)
   // El guardado del Setlist/roles queda en vuelo un rato (fetch de fondo) mientras la pantalla ya se ve
   // actualizada al instante — si alguien asigna a una persona y cierra la pestaña/app de inmediato (muy
   // común en celular, apurados a mitad de un culto), esa escritura puede quedar cortada antes de llegar
@@ -451,11 +453,25 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const actividadEnVivoRef = useRef(Date.now()); // último cambio de diapositiva o toque en la consola (quien transmite)
   const ultimoAvisoBaseRef = useRef(Date.now()); // última vez que quien transmite renovó updated_at en la base
   const endEventRef = useRef(null);
-  const reloadLibrary = () => listCancionesCompletas().then(setLibrary).catch((e) => notifyError("No se pudo cargar el cancionero", e));
+  // Una biblioteca que se empezó a traer antes de que terminara un guardado puede venir sin él: se vuelve a pedir. Y encima
+  // va siempre lo que este equipo todavía no ha podido subir (ver lib/cancionesPorSubir.js).
+  const quienRef = useRef(null);
+  quienRef.current = { userId, iglesiaId: perfil?.iglesia_id };
+  const cancionesGuardadasRef = useRef(0); // sube cada vez que termina el guardado de una canción
+  const cancionesBorradasRef = useRef(new Set()); // si alguna se estaba guardando, al terminar no vuelve a la lista
+  const traerCancionero = async () => {
+    for (let vez = 1; ; vez++) {
+      const antes = cancionesGuardadasRef.current;
+      const data = await listCancionesCompletas();
+      if (vez === 3 || antes === cancionesGuardadasRef.current) return data;
+    }
+  };
+  const ponerCancionero = (data) => { setLibrary(conLoPorSubir(data, quienRef.current)); saveCache("canciones", data); };
+  const reloadLibrary = () => traerCancionero().then(ponerCancionero).catch((e) => notifyError("No se pudo cargar el cancionero", e));
   // Se reutiliza tanto en la carga inicial como al recuperar la señal (ver el efecto de "online" más
   // abajo) — mismo Promise.all de siempre, solo que ahora tiene nombre para no repetirlo dos veces.
   const cargarTodo = () => Promise.all([
-    listCancionesCompletas().then((data) => { setLibrary(data); saveCache("canciones", data); }),
+    traerCancionero().then(ponerCancionero),
     listEventosCompletos().then((data) => { setEventsSynced(data); saveCache("eventos", data); }),
     listMinisteriosCompletos().then((data) => { adoptarMinisterios(data); saveCache("ministerios", data); }),
   ]);
@@ -466,7 +482,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         const cachedEvents = loadCache("eventos");
         const cachedMinistries = loadCache("ministerios");
         if (cachedLibrary || cachedEvents) {
-          setLibrary(cachedLibrary || []);
+          setLibrary(conLoPorSubir(cachedLibrary || [], { ...quienRef.current, alDia: false }));
           setEventsSynced(cachedEvents || []);
           adoptarMinisterios(cachedMinistries || []);
           setUsingCachedData(true);
@@ -483,6 +499,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     const onOffline = () => setIsOffline(true);
     const onOnline = () => {
       setIsOffline(false);
+      subirCanciones();
       cargarTodo()
         .then(() => { setUsingCachedData(false); showToast("Conexión recuperada — todo actualizado.", "info"); })
         .catch(() => {});
@@ -491,6 +508,26 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     window.addEventListener("online", onOnline);
     return () => { window.removeEventListener("offline", onOffline); window.removeEventListener("online", onOnline); };
   }, []);
+  // Las canciones que se guardaron sin señal se suben solas: al abrir la app, al volver el internet y cada medio minuto.
+  const cancionSubida = (cancion) => {
+    cancionesGuardadasRef.current++;
+    setLibrary((lib) => lib.map((s) => (s.id === cancion.id ? { ...cancion, hasAttachment: s.hasAttachment } : s)));
+  };
+  const avisarSubidas = (titulos) => showToast(titulos.length === 1 ? `Ya se subió "${titulos[0]}".` : `Ya se subieron ${titulos.length} canciones.`, "info", null, "cancion-pendiente");
+  const cancionRechazada = ({ borrador }, e) => notifyError(`No se pudo guardar "${borrador.title}"`, e, {
+    label: "Descartar", onClick: () => { olvidarPendientes(quienRef.current.userId, [borrador.id]); reloadLibrary(); },
+  });
+  const subirCanciones = async (conFallo = false) => {
+    const titulos = [];
+    await subirPendientes({ ...quienRef.current, conFallo, alFallar: cancionRechazada, alSubir: (c) => { cancionSubida(c); titulos.push(c.title); } });
+    if (titulos.length) avisarSubidas(titulos);
+  };
+  useEffect(() => {
+    if (!datosListos) return undefined;
+    subirCanciones(true);
+    const cada = setInterval(() => subirCanciones(), 30000);
+    return () => clearInterval(cada);
+  }, [datosListos]);
   // Sincroniza Canciones/Eventos/Ministerios EN TIEMPO REAL entre dispositivos — antes cada uno se
   // cargaba una sola vez al abrir la app y quien lo tuviera abierto no se enteraba de cambios hechos
   // desde otro celular/computadora hasta recargar la página a mano. Cada dominio se re-lee completo
@@ -506,7 +543,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       // igual y pisaba con datos viejos lo que se acababa de guardar mientras tanto — el guardado en sí
       // había salido bien, pero la pantalla volvía a mostrar la versión de antes. Por eso se vuelve a
       // comprobar pendingSavesRef justo antes de aplicar el resultado, no solo antes de pedirlo.
-      () => listCancionesCompletas().then((data) => { if (pendingSavesRef.current === 0) { setLibrary(data); saveCache("canciones", data); } }).catch(() => {}),
+      () => traerCancionero().then((data) => { if (pendingSavesRef.current === 0) ponerCancionero(data); }).catch(() => {}),
       2500, () => pendingSavesRef.current > 0
     );
     const unsubEventos = subscribeTableChanges(
@@ -1408,10 +1445,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       return false;
     }
     setLibrary((lib) => lib.map((s) => (s.id === songId ? { ...s, letra: nuevaLetra } : s)));
-    pendingSavesRef.current++;
-    guardarLetraCancion(songId, nuevaLetra)
-      .catch((e) => notifyError(mensajeError, e))
-      .finally(() => pendingSavesRef.current--);
+    persistSongDraft({ ...song, letra: nuevaLetra }, song).catch((e) => notifyError(mensajeError, e));
     return true;
   };
   // Una diapositiva de una parte tomada de otra canción (orden solo para este culto) se corrige en
@@ -1455,51 +1489,62 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   };
   // Transporta la canción completa a una nueva tonalidad: recalcula todos los acordes de todos los bloques.
   const transposeSong = (songId, newKey) => {
-    let transposed = null;
-    setLibrary((lib) => lib.map((s) => {
-      if (s.id !== songId) return s;
-      const semitones = semitoneShift(s.key, newKey);
-      const blocks = Object.fromEntries(Object.entries(s.blocks).map(([key, b]) => [key, { ...b, lines: b.lines.map((l) => transposeLine(l, semitones)) }]));
-      transposed = { ...s, key: newKey, blocks };
-      return transposed;
-    }));
-    if (transposed) {
-      pendingSavesRef.current++;
-      guardarCancionDesdeEditor(transposed, true, userId).catch((e) => notifyError("No se pudo guardar la transposición", e)).finally(() => pendingSavesRef.current--);
-    }
+    const song = library.find((s) => s.id === songId);
+    if (!song || song.key === newKey) return;
+    const semitones = semitoneShift(song.key, newKey);
+    const blocks = Object.fromEntries(Object.entries(song.blocks).map(([key, b]) => [key, { ...b, lines: b.lines.map((l) => transposeLine(l, semitones)) }]));
+    const transposed = { ...song, key: newKey, blocks };
+    setLibrary((lib) => lib.map((s) => (s.id === songId ? transposed : s)));
+    persistSongDraft(transposed, song).catch((e) => {
+      setLibrary((lib) => lib.map((s) => (s.id === songId ? song : s)));
+      notifyError("No se pudo guardar la transposición", e);
+    });
   };
-  // Guarda el borrador en Supabase y refleja el resultado en la librería en memoria, sin decidir qué
-  // pantalla mostrar después — lo reutilizan tanto "Guardar" (que sí navega a la vista de la canción)
-  // como la confirmación de "Guardar y salir" al presionar atrás con cambios sin guardar (que navega
-  // a donde el usuario iba, no de vuelta a la canción).
   // "Arrancar sola" / "Repetir" desde la consola: se guardan en la canción (solo la columna pista).
   const guardarPistaCancion = (songId, pista) => {
     const limpia = normalizarPista(pista);
     setLibrary((lib) => lib.map((s) => (s.id === songId ? { ...s, pista: limpia } : s)));
-    updateCancion(songId, { pista: limpia }).catch((e) => notifyError("No se pudo guardar el cambio de la pista", e));
-  };
-  const persistSongDraft = (draft, alAbrir = null) => {
-    const existeEnDb = library.some((s) => s.id === draft.id);
     pendingSavesRef.current++;
-    return guardarCancionDesdeEditor(draft, existeEnDb, userId, alAbrir).then((idReal) => {
-      const guardado = { ...draft, id: idReal };
-      setLibrary((lib) => (existeEnDb ? lib.map((s) => (s.id === draft.id ? guardado : s)) : [...lib, guardado]));
-      return idReal;
-    }).finally(() => pendingSavesRef.current--);
+    updateCancion(songId, { pista: limpia }).catch((e) => notifyError("No se pudo guardar el cambio de la pista", e)).finally(() => { pendingSavesRef.current--; cancionesGuardadasRef.current++; });
   };
-  // Crear una canción desde "Agregar canciones" del setlist (2026-11-22): se guarda en la biblioteca
-  // igual que desde Canciones y entra al culto abierto. Devuelve el id real (o falla y el editor sigue).
+  // Todo guardado de una canción pasa por aquí (Guardar, Guardar y salir, atrás del teléfono, corregir la letra en vivo,
+  // cambiar el tono), sin decidir qué pantalla mostrar después. alAbrir = la canción como estaba al empezar a cambiarla,
+  // para no borrar lo que otra persona cambió mientras tanto (null = es nueva). Devuelve { id, pendiente }: pendiente =
+  // no hay buena señal, quedó en este equipo y se sube sola.
+  const persistSongDraft = (draft, alAbrir = null) => {
+    const poner = (cancion) => setLibrary((lib) => {
+      if (lib.some((s) => s.id === cancion.id)) return lib.map((s) => (s.id === cancion.id ? { ...cancion, hasAttachment: s.hasAttachment } : s));
+      return cancionesBorradasRef.current.has(cancion.id) ? lib : [...lib, cancion];
+    });
+    pendingSavesRef.current++;
+    return guardarSinPerder(draft, { ...quienRef.current, alAbrir, esNueva: !alAbrir && !libraryRef.current.some((s) => s.id === draft.id), alSubir: (c) => { cancionSubida(c); avisarSubidas([c.title]); }, alFallar: cancionRechazada })
+      .then(({ cancion, pendiente }) => {
+        if (cancion) poner(cancion);
+        if (pendiente) showToast(`"${draft.title}" quedó guardada en este equipo. Se sube sola cuando haya buena señal.`, "offline", null, "cancion-pendiente");
+        return { id: draft.id, pendiente };
+      })
+      .finally(() => { pendingSavesRef.current--; cancionesGuardadasRef.current++; });
+  };
+  persistSongDraftRef.current = persistSongDraft;
+  // Crear una canción desde "Agregar canciones" del setlist (2026-11-22): se guarda en la biblioteca igual que desde Canciones
+  // y entra al culto abierto. Devuelve su id (null = sin señal: todavía no puede entrar al culto) o falla y el editor sigue.
   const crearCancionEnSetlist = (draft) => persistSongDraft(draft)
-    .then((idReal) => { addSong(idReal, { ...draft, id: idReal }); return idReal; })
+    .then(({ id, pendiente }) => {
+      if (pendiente) { showToast(`"${draft.title}" quedó guardada en este equipo. Agrégala al culto cuando haya buena señal.`, "offline", null, "cancion-pendiente"); return null; }
+      addSong(id, draft);
+      return id;
+    })
     .catch((e) => { notifyError("No se pudo guardar la canción", e); throw e; });
   const saveSong = (draft, alAbrir = null) => {
     // Abierta con "Editar" desde el setlist (Eldin, 2026-12-12): al guardar se regresa al setlist (la
     // entrada anterior del historial), igual que la flecha de atrás, en vez de quedarse en la biblioteca.
-    const desdeSetlist = !!openSong?.desdeSetlist;
+    // Una que ya existía también regresa: debajo del editor está la canción que se estaba viendo. Así el editor no queda en
+    // el historial y "atrás" no vuelve a él (Eldin, 2026-12-31). Una nueva se cambia por su vista (ver el efecto que apila).
+    const regresa = !!openSong?.desdeSetlist || !!openSong?.id;
     return persistSongDraft(draft, alAbrir)
-      .then((idReal) => {
-        if (desdeSetlist) { songEditDirtyRef.current = false; recienGuardadaRef.current = true; window.history.back(); return; }
-        setOpenSong({ id: idReal, mode: "view" });
+      .then(({ id }) => {
+        if (regresa) { salirDelEditor(); return; }
+        setOpenSong({ id, mode: "view" });
       })
       .catch((e) => { notifyError("No se pudo guardar la canción", e); throw e; });
   };
@@ -1507,7 +1552,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     if (!(await confirmDialog(`¿Eliminar "${song.title}"? Esto no se puede deshacer.`, { danger: true, textoConfirmar: "Eliminar" }))) return;
     setLibrary((lib) => lib.filter((s) => s.id !== song.id));
     setOpenSong(null);
-    deleteCancion(song.id).catch((e) => notifyError("No se pudo eliminar la canción", e));
+    olvidarPendientes(userId, [song.id]);
+    cancionesBorradasRef.current.add(song.id);
+    deleteCancion(song.id).catch((e) => {
+      cancionesBorradasRef.current.delete(song.id);
+      setLibrary((lib) => [...lib.filter((s) => s.id !== song.id), song]);
+      notifyError("No se pudo eliminar la canción", e);
+    });
   };
   // Borrar varias canciones a la vez (modo "Seleccionar" de la biblioteca). Devuelve true si se borraron.
   const deleteSongs = async (songs) => {
@@ -1518,10 +1569,13 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     const quitar = new Set(ids);
     const antes = library;
     setLibrary((lib) => lib.filter((s) => !quitar.has(s.id)));
+    olvidarPendientes(userId, ids);
+    ids.forEach((id) => cancionesBorradasRef.current.add(id));
     try {
       await deleteCanciones(ids);
       showToast(songs.length === 1 ? "Canción eliminada" : `${songs.length} canciones eliminadas`, "info");
     } catch (e) {
+      ids.forEach((id) => cancionesBorradasRef.current.delete(id));
       setLibrary(antes);
       notifyError("No se pudieron eliminar las canciones", e);
       return false;
@@ -2904,6 +2958,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const songEditDirtyRef = useRef(false);
   // Recién guardada con "Guardar" y saliendo al setlist: el atrás que sigue no debe volver a guardarla.
   const recienGuardadaRef = useRef(false);
+  // Sale del editor de una sola vez, en cualquier paso que esté, sin volver a guardar (ya se guardó o se descartó).
+  const salirDelEditor = () => { songEditDirtyRef.current = false; recienGuardadaRef.current = true; regresarPantalla(); };
   // "Editar" en una canción mezclada del setlist (Eldin, 2026-12-12): ventanita para elegir qué editar
   // (la canción, la otra de la mezcla o el orden de este culto). ordenDesdeLector = ítem cuyo orden se abre.
   const [elegirEdicion, setElegirEdicion] = useState(null);
@@ -2912,6 +2968,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   const [ordenRepLector, setOrdenRepLector] = useState(null);
   const songDraftGetterRef = useRef(null);
   const [songExitPrompt, setSongExitPrompt] = useState(false);
+  const [guardandoAlSalir, setGuardandoAlSalir] = useState(false); // "Guardar y salir" en camino
   const pendingNavigateRef = useRef(null);
   // Aviso breve (no bloqueante) para cuando el atrás físico/gesto guarda solo, sin preguntar — así queda
   // claro que el cambio no se perdió aunque no haya salido la alerta de guardar/descartar.
@@ -2962,18 +3019,14 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
       if (editingSongNow && songEditDirtyRef.current) {
         const draft = songDraftGetterRef.current?.();
         if (draft) {
-          const existeEnDb = libraryRef.current.some((s) => s.id === draft.id);
-          pendingSavesRef.current++;
-          guardarCancionDesdeEditor(draft, existeEnDb, userIdRef.current, songDraftGetterRef.current?.alAbrir?.())
-            .then((idReal) => {
-              const guardado = { ...draft, id: idReal };
-              setLibrary((lib) => (existeEnDb ? lib.map((s) => (s.id === draft.id ? guardado : s)) : [...lib, guardado]));
+          persistSongDraftRef.current(draft, songDraftGetterRef.current?.alAbrir?.())
+            .then(({ pendiente }) => {
+              if (pendiente) return; // ya se avisó que quedó en este equipo
               clearTimeout(songAutoSaveToastTimeoutRef.current);
               setSongAutoSaveToast(true);
               songAutoSaveToastTimeoutRef.current = setTimeout(() => setSongAutoSaveToast(false), 2200);
             })
-            .catch((e2) => notifyError("No se pudo guardar la canción", e2))
-            .finally(() => pendingSavesRef.current--);
+            .catch((e2) => notifyError("No se pudo guardar la canción", e2));
         }
         songEditDirtyRef.current = false;
       }
@@ -3015,7 +3068,14 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     // abría no se apilaba y "atrás" se salía de la app (2026-12-22).
     if (mismaPantalla(prev, { tab, selectedEventId, openSong, selectedMinistryId })) return;
     const next = { screen: "app-nav", tab, selectedEventId, openSong, selectedMinistryId };
-    if (isRootState(next)) {
+    // El asistente de canción nueva no se queda en el historial: al guardar (o irse a otra parte) lo que sigue ocupa su
+    // lugar. Antes "atrás" desde la canción recién guardada volvía a sus pasos en vez de a la lista (Eldin, 2026-12-31).
+    const saleDeCancionNueva = prev.openSong?.mode === "edit" && !prev.openSong.id;
+    if (saleDeCancionNueva) {
+      empezarArriba();
+      cuandoListo(() => history.replaceState(next, ""));
+      isAtHomeRootRef.current = tab === "inicio" && isRootState(next);
+    } else if (isRootState(next)) {
       // Cambiar de pestaña SIN entrar a nada: antes se reemplazaba (con Inicio como piso), así que
       // "atrás" desde cualquier pestaña — la consola incluida — saltaba directo a Inicio. Pedido de Eldin
       // (2026-11-12): atrás regresa a la pantalla donde estabas antes. Cada cambio de pestaña se apila;
@@ -3058,10 +3118,19 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
     pendingNavigateRef.current = null;
   };
   const handleDiscardSongEdit = () => exitSongEditor();
-  const handleSaveSongEdit = () => {
+  // Se sale hasta que quedó guardada: si falla, el editor sigue abierto con todo lo escrito.
+  const handleSaveSongEdit = async () => {
     const draft = songDraftGetterRef.current?.();
-    if (draft) persistSongDraft(draft).catch((e) => notifyError("No se pudo guardar la canción", e));
-    exitSongEditor();
+    if (guardandoAlSalir) return;
+    setGuardandoAlSalir(true);
+    try {
+      if (draft) await persistSongDraft(draft, songDraftGetterRef.current?.alAbrir?.());
+      exitSongEditor();
+    } catch (e) {
+      setSongExitPrompt(false);
+      notifyError("No se pudo guardar la canción", e);
+    }
+    setGuardandoAlSalir(false);
   };
   const handleKeepEditingSong = () => { pendingNavigateRef.current = null; setSongExitPrompt(false); };
   // Saltar a un evento específico desde Inicio/Ajustes: limpia openSong/selectedMinistryId por la misma
@@ -3430,7 +3499,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         <div style={{ background: "var(--wf-brand-accent)", color: "var(--wf-text)", fontSize: 12, fontWeight: 700, textAlign: "center", padding: "6px 10px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
           <WifiOff size={13} />
           {usingCachedData
-            ? "Sin conexión — mostrando la última versión guardada en este dispositivo. Los cambios no se guardarán hasta que vuelva el internet."
+            ? "Sin conexión — mostrando la última versión guardada en este dispositivo. Las canciones que cambies quedan aquí y se suben solas; lo demás no se guarda hasta que vuelva el internet."
             : (liveEventId || liveLibre) && esteEquipo
               ? (enTelefono ? "Sin internet — la pantalla sigue con lo último que recibió y se pone al día sola cuando vuelva la señal." : "Sin internet — la proyección en esta computadora sigue funcionando. Se sincroniza sola cuando vuelva la señal.")
               : "Sin conexión a internet — sigue usando la app con normalidad, se sincronizará sola apenas vuelva la señal."}
@@ -3733,7 +3802,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           song={openSong.id ? library.find((s) => s.id === openSong.id) : null}
           isAdminViewer={puedeGestionarCanciones}
           iglesiaId={myIglesiaId}
-          onCancel={() => requestLeaveSongEditor(() => window.history.back())}
+          onCancel={() => requestLeaveSongEditor(salirDelEditor)}
           onSave={saveSong}
           onDirtyChange={(d) => { songEditDirtyRef.current = d; }}
           draftGetterRef={songDraftGetterRef}
@@ -3785,8 +3854,8 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
         <ModalShell title="Cambios sin guardar" icon={Pencil} color="var(--wf-brand-accent)" onClose={handleKeepEditingSong}>
           <div style={{ fontSize: 13, color: "var(--wf-text-2)", marginBottom: 16 }}>Esta canción tiene cambios sin guardar. ¿Qué quieres hacer antes de salir?</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <button onClick={handleSaveSongEdit} style={primaryBtn}>Guardar y salir</button>
-            <button onClick={handleDiscardSongEdit} style={{ ...primaryBtn, background: "var(--wf-hover)", color: "#C23B32" }}>Descartar cambios y salir</button>
+            <button onClick={handleSaveSongEdit} disabled={guardandoAlSalir} style={{ ...primaryBtn, opacity: guardandoAlSalir ? 0.6 : 1 }}>{guardandoAlSalir ? "Guardando…" : "Guardar y salir"}</button>
+            <button onClick={handleDiscardSongEdit} disabled={guardandoAlSalir} style={{ ...primaryBtn, background: "var(--wf-hover)", color: "#C23B32" }}>Descartar cambios y salir</button>
             <button onClick={handleKeepEditingSong} style={{ ...primaryBtn, background: "none", boxShadow: "none" }}>Seguir editando</button>
           </div>
         </ModalShell>

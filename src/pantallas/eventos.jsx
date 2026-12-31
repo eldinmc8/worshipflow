@@ -1543,6 +1543,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
     const id = await onCrearCancion(draft); // si falla, el editor se queda abierto con lo escrito
     setNuevaCancion(null);
     setQuery("");
+    if (!id) return; // sin señal: quedó en este equipo y todavía no entra al culto (ya se avisó)
     setElegidasPicker((l) => [...l, id]);
     showToast(`"${draft.title}" se guardó en la biblioteca y se agregó al culto.`, "info");
   };

@@ -496,13 +496,54 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
     return () => { vigente = false; clearTimeout(timer); };
   }, [bookFilter, version, books, bibliaLista.lista]);
 
+  // Si se piden dos capítulos seguidos solo cuenta el último: el que llega tarde no reemplaza al que se ve.
+  const pedidoCapitulo = useRef(0);
   const loadChapter = (bookId, chapter, v) => {
+    const pedido = ++pedidoCapitulo.current;
+    const vigente = () => pedido === pedidoCapitulo.current;
     setLoadingChapter(true); setLoadError("");
-    fetchBibleChapter(v || version, bookId, chapter).then(setVerses).catch((e) => setLoadError(e.message)).finally(() => setLoadingChapter(false));
+    fetchBibleChapter(v || version, bookId, chapter)
+      .then((lista) => { if (vigente()) setVerses(lista); })
+      .catch((e) => { if (vigente()) setLoadError(e.message); })
+      .finally(() => { if (vigente()) setLoadingChapter(false); });
   };
+
+  // Versículo resaltado (pedido de Eldin, 2026-12-31, como YouVersion): el que se buscó o el que está al
+  // aire se ve marcado dentro de su capítulo y los demás quedan opacos. Abrir un libro o un capítulo a mano
+  // lo quita. { bookId, chapter, desde, hasta }
+  const [resaltado, setResaltado] = useState(null);
+  const resaltar = (bookId, chapter, desde, hasta) => setResaltado(bookId && chapter && desde ? { bookId: Number(bookId), chapter, desde, hasta: hasta || desde } : null);
+  const versiculoAlAire = liveVerse?.bookId ? `${liveVerse.bookId}|${liveVerse.chapter}|${liveVerse.verseStart}|${liveVerse.verseEnd}` : null;
+  useEffect(() => {
+    if (versiculoAlAire) resaltar(liveVerse.bookId, liveVerse.chapter, liveVerse.verseStart, liveVerse.verseEnd);
+  }, [versiculoAlAire]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hayResaltado = !!resaltado && resaltado.bookId === selectedBook?.bookid && resaltado.chapter === selectedChapter
+    && !!verses?.some((v) => v.verse >= resaltado.desde && v.verse <= resaltado.hasta);
+  const estaResaltado = (v) => hayResaltado && v.verse >= resaltado.desde && v.verse <= resaltado.hasta;
+  const claseVersiculo = (v) => (!hayResaltado ? undefined : estaResaltado(v) ? "wf-versiculo-resaltado" : "wf-versiculo-opaco");
+  // La lista baja sola hasta el resaltado, solo si no se está viendo completo.
+  const columnaVersiculos = useRef(null);
+  const mostrarResaltado = () => {
+    const col = columnaVersiculos.current;
+    const el = col?.querySelector(".wf-versiculo-resaltado");
+    if (!el || !col.clientHeight) return;
+    const c = col.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (r.top >= c.top && r.bottom <= c.bottom - 64) return; // 64: el espacio de abajo, detrás de la barra de mando
+    col.scrollTop += r.top - c.top - c.height / 4;
+  };
+  useEffect(() => {
+    if (!hayResaltado || loadingChapter || searchResults !== null) return;
+    mostrarResaltado();
+    // La pestaña Biblia puede estar escondida cuando el versículo sale al aire: se acomoda al volver a verse.
+    if (typeof ResizeObserver === "undefined" || !columnaVersiculos.current) return;
+    let antes = columnaVersiculos.current.clientHeight;
+    const ojo = new ResizeObserver(([e]) => { const alto = e.target.clientHeight; if (!antes && alto) mostrarResaltado(); antes = alto; });
+    ojo.observe(columnaVersiculos.current);
+    return () => ojo.disconnect();
+  }, [hayResaltado, resaltado, verses, loadingChapter, searchResults, vistaVersiculos]); // eslint-disable-line react-hooks/exhaustive-deps
   // Elegir un libro/capítulo a mano siempre gana sobre una búsqueda de frase que haya quedado pendiente.
-  const openBook = (book) => { setSearchResults(null); setSelectedBook(book); setSelectedChapter(1); loadChapter(book.bookid, 1); };
-  const openChapter = (chapter) => { if (!selectedBook) return; setSearchResults(null); setSelectedChapter(chapter); loadChapter(selectedBook.bookid, chapter); };
+  const openBook = (book) => { setSearchResults(null); setResaltado(null); setSelectedBook(book); setSelectedChapter(1); loadChapter(book.bookid, 1); };
+  const openChapter = (chapter) => { if (!selectedBook) return; setSearchResults(null); setResaltado(null); setSelectedChapter(chapter); loadChapter(selectedBook.bookid, chapter); };
   // El libro de un versículo del historial o de una búsqueda. Si la lista de libros todavía no cargó
   // (pasó en una iglesia: se fue la luz y al volver no había internet), se arma uno provisional con lo
   // que trae el versículo, para que la pantalla no se caiga con "Cannot read properties of null".
@@ -563,6 +604,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
   // parte: en un versículo largo, en cuál de sus partes arrancar (ver la lista de abajo).
   const pickVerse = (v, parte = 0) => {
     if (!selectedBook) return;
+    resaltar(selectedBook.bookid, selectedChapter, v.verse);
     rememberAndProject({
       ref: `${selectedBook.name} ${selectedChapter}:${v.verse}`, version, text: stripBibleSearchMarkup(v.text),
       bookId: selectedBook.bookid, bookName: selectedBook.name, chapter: selectedChapter, verseStart: v.verse, verseEnd: v.verse, parte,
@@ -580,6 +622,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
     if (!book || !entry.chapter) return;
     setSelectedBook(book);
     setSelectedChapter(entry.chapter);
+    resaltar(book.bookid, entry.chapter, entry.verseStart, entry.verseEnd);
     loadChapter(book.bookid, entry.chapter, entry.version);
   };
   // Elegir un resultado de búsqueda: proyecta ese versículo Y salta a su capítulo completo (limpiando la
@@ -602,6 +645,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
     });
     if (book) setSelectedBook(book);
     setSelectedChapter(r.chapter);
+    resaltar(r.book, r.chapter, r.verse);
     loadChapter(r.book, r.chapter);
     setBookFilter(""); setSearchResults(null);
   };
@@ -727,7 +771,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
 
       {/* Columna 3: resultados de búsqueda de frase (si hay una activa), si no el capítulo completo —
           en ambos casos, clic en un versículo proyecta al instante */}
-      <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", paddingBottom: 64 }}>
+      <div ref={columnaVersiculos} style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", paddingBottom: 64 }}>
         {searchResults !== null ? (
           <>
             <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)", marginBottom: 8 }}>
@@ -777,7 +821,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                 {verses.map((v) => {
                   const isLive = liveVerse && liveVerse.bookId === selectedBook?.bookid && liveVerse.chapter === selectedChapter && liveVerse.verseStart === v.verse && liveVerse.version === version;
                   return (
-                    <button key={v.verse} onClick={() => pickVerse(v)} title={stripBibleSearchMarkup(v.text)} style={{ padding: "8px 0", borderRadius: 10, border: "none", background: isLive ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: isLive ? "var(--wf-brand-primary)" : "var(--wf-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{v.verse}</button>
+                    <button key={v.verse} className={claseVersiculo(v)} onClick={() => pickVerse(v)} title={stripBibleSearchMarkup(v.text)} style={{ padding: "8px 0", borderRadius: 10, border: "none", background: isLive ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: isLive ? "var(--wf-brand-primary)" : "var(--wf-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{v.verse}</button>
                   );
                 })}
               </div>
@@ -795,14 +839,14 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                     return partes.map((texto, k) => {
                       const parteEnVivo = isLive && (liveVerse.parte ?? 0) === k;
                       return (
-                        <button key={`${v.verse}-${k}`} onClick={() => pickVerse(v, k)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: parteEnVivo ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
+                        <button key={`${v.verse}-${k}`} className={claseVersiculo(v)} onClick={() => pickVerse(v, k)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: parteEnVivo ? "var(--wf-divider)" : estaResaltado(v) ? "var(--wf-active-bg)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
                           <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--wf-azul)" }}>({k + 1}/{partes.length})</span> {texto}
                         </button>
                       );
                     });
                   }
                   return (
-                    <button key={v.verse} onClick={() => pickVerse(v)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: isLive ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
+                    <button key={v.verse} className={claseVersiculo(v)} onClick={() => pickVerse(v)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: estaResaltado(v) ? "var(--wf-active-bg)" : isLive ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
                       <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> {stripBibleSearchMarkup(v.text)}
                       {v2 && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 2 }}><b style={{ fontSize: 10 }}>{segundaActiva}</b> {stripBibleSearchMarkup(v2.text)}</div>}
                     </button>

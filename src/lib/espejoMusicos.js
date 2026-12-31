@@ -38,19 +38,34 @@ export function contenedorDeScroll(el) {
 }
 
 // Canal del espejo: vive en el componente principal (no en la canción) para no abrir y cerrar el canal
-// cada vez que se pasa de canción.
+// cada vez que se pasa de canción. Por el mismo canal viajan los acordes en vivo (evento "acorde",
+// src/lib/acordesEnVivo.js); el último que pasó se guarda aquí para que una canción recién abierta lo
+// muestre de una vez, sin esperar la siguiente repetición.
 export function useEspejo(canal) {
   const canalRef = useRef(null);
   const oyentesRef = useRef(new Set());
+  const oyentesAcordeRef = useRef(new Set());
+  const ultimoAcordeRef = useRef(null);
   useEffect(() => {
+    ultimoAcordeRef.current = null;
     if (!canal) return undefined;
     const ch = supabase.channel(canal, { config: { broadcast: { self: false } } });
     ch.on("broadcast", { event: "pos" }, ({ payload }) => oyentesRef.current.forEach((fn) => fn(payload)));
+    ch.on("broadcast", { event: "acorde" }, ({ payload }) => {
+      ultimoAcordeRef.current = { payload, recibidoEn: Date.now() };
+      oyentesAcordeRef.current.forEach((fn) => fn(payload));
+    });
     ch.subscribe();
     canalRef.current = ch;
     return () => { supabase.removeChannel(ch); if (canalRef.current === ch) canalRef.current = null; };
   }, [canal]);
   const enviar = useCallback((payload) => { canalRef.current?.send({ type: "broadcast", event: "pos", payload }); }, []);
   const escuchar = useCallback((fn) => { oyentesRef.current.add(fn); return () => oyentesRef.current.delete(fn); }, []);
-  return useMemo(() => (canal ? { enviar, escuchar } : null), [canal, enviar, escuchar]);
+  const enviarAcorde = useCallback((payload) => {
+    ultimoAcordeRef.current = { payload, recibidoEn: Date.now() };
+    canalRef.current?.send({ type: "broadcast", event: "acorde", payload });
+  }, []);
+  const escucharAcorde = useCallback((fn) => { oyentesAcordeRef.current.add(fn); return () => oyentesAcordeRef.current.delete(fn); }, []);
+  const ultimoAcorde = useCallback(() => ultimoAcordeRef.current, []);
+  return useMemo(() => (canal ? { enviar, escuchar, enviarAcorde, escucharAcorde, ultimoAcorde } : null), [canal, enviar, escuchar, enviarAcorde, escucharAcorde, ultimoAcorde]);
 }
