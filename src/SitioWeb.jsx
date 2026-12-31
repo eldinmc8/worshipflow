@@ -7,7 +7,7 @@
 // cerrado, bandas grises para separar y pie oscuro. El logo es el ícono oficial (WorshipFlowIcon).
 // Los planes, precios y la tabla salen de lib/planes.js: no se escriben a mano aquí.
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Check, MessageCircle, Menu, X, Minus, Plus, ShieldCheck, Play, Users, Globe, Tag } from "lucide-react";
+import { Check, MessageCircle, Menu, X, Minus, Plus, ShieldCheck, Play, Users, Globe, Tag, Volume2 } from "lucide-react";
 import { Analytics } from "@vercel/analytics/react";
 import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
 import CarruselPortada, { VentanaSuelta } from "./CarruselPortada.jsx";
@@ -1044,10 +1044,12 @@ const CREAR_Y_PAGAR = `${URL_APP}${URL_APP.includes("?") ? "&" : "?"}crear-igles
 function ReproductorAnuncio({ video }) {
   const ref = useRef(null);
   const [ytActivo, setYtActivo] = useState(false);
+  const [silenciado, setSilenciado] = useState(false);
   useEffect(() => { setYtActivo(false); }, [video]);
   // Eldin (2026-12-31): sin botón; el video arranca solo y con sonido. Los navegadores no dejan sonar un video
   // antes de que la persona toque la página: si lo bloquean, arranca en silencio y el sonido entra con el primer
-  // toque, clic o tecla en cualquier parte de la página.
+  // toque, clic o tecla en cualquier parte de la página. Mientras está en silencio sale encima el botón
+  // "Toca para activar el sonido" (Eldin, 2026-12-31: para quien solo arrastra la pantalla, que no cuenta).
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
@@ -1057,12 +1059,14 @@ function ReproductorAnuncio({ video }) {
     const eventos = ["touchend", "pointerup", "click", "keydown"];
     const conSonido = () => {
       el.muted = false;
-      reproducir().then(quitar, () => { el.muted = true; reproducir().catch(() => {}); });
+      reproducir().then(() => { quitar(); setSilenciado(false); }, () => { el.muted = true; reproducir().catch(() => {}); });
     };
     const quitar = () => eventos.forEach((n) => document.removeEventListener(n, conSonido, true));
     el.muted = false;
+    setSilenciado(false);
     reproducir().catch(() => {
       el.muted = true;
+      setSilenciado(true);
       reproducir().catch(() => {});
       eventos.forEach((n) => document.addEventListener(n, conSonido, true));
     });
@@ -1075,6 +1079,13 @@ function ReproductorAnuncio({ video }) {
       <div style={caja}>
         <video ref={ref} key={video.mp4} src={video.mp4} poster={video.poster || undefined} loop playsInline preload="auto"
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} aria-label={video.titulo || "Video de WorshipFlow"} />
+        {/* El toque en este botón lo recoge el oyente de la página (arriba): no necesita su propio onClick. */}
+        {silenciado && (
+          <button type="button"
+            style={{ position: "absolute", left: "50%", bottom: 14, transform: "translateX(-50%)", display: "inline-flex", alignItems: "center", gap: 8, border: "none", borderRadius: 999, background: "rgba(11,22,38,.85)", color: "#fff", padding: "11px 18px", fontSize: 15, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap", boxShadow: "0 8px 24px rgba(0,0,0,.35)" }}>
+            <Volume2 size={18} /> Toca para activar el sonido
+          </button>
+        )}
       </div>
     );
   }

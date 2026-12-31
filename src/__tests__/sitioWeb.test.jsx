@@ -259,7 +259,7 @@ describe("página de anuncios /web/empieza", () => {
     expect(container.querySelector("nav")).toBeNull();
   });
 
-  it("arriba sale solo el video de portada, que arranca solo y en bucle, sin botón de sonido", () => {
+  it("arriba sale solo el video de portada, que arranca solo y en bucle", () => {
     despues();
     const { container } = abrir("/web/empieza");
     const videos = container.querySelectorAll("video");
@@ -272,6 +272,18 @@ describe("página de anuncios /web/empieza", () => {
     expect(container.querySelector("iframe")).toBeNull();
     expect(container.querySelector('[aria-label="Más videos"]')).toBeNull();
     expect(screen.queryByText(/Activar sonido/)).toBeNull();
+  });
+
+  it("si el navegador no deja sonar, arranca en silencio con el botón Toca para activar el sonido", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function () { return this.muted ? Promise.resolve() : Promise.reject(new Error("NotAllowedError")); });
+    try {
+      despues();
+      const { container } = abrir("/web/empieza");
+      expect(await screen.findByText(/Toca para activar el sonido/)).toBeTruthy();
+      expect(container.querySelector("video").muted).toBe(true);
+    } finally {
+      play.mockRestore();
+    }
   });
 
   it("el botón fijo de abajo sale solo cuando no se ve ningún botón naranja de la página", async () => {
