@@ -86,6 +86,22 @@ export function abrirCapa(cerrar) {
   };
 }
 
+// Regresa a la pantalla anterior de una sola vez, aunque la de ahora tenga capas encima (ej. los pasos de una canción nueva):
+// history.back() solo se llevaría la capa de arriba y la persona se quedaría en la misma pantalla. Es para los botones que
+// SALEN (la flecha, Guardar); el atrás del teléfono sigue yendo capa por capa.
+export function regresarPantalla() {
+  cuandoListo(() => {
+    const id = window.history.state?.capa;
+    if (id != null) {
+      const i = capas.findIndex((c) => c.id === id);
+      if (i !== -1) capas.splice(i, 1);
+      retrocesosPendientes++;
+      regresarPantalla(); // espera a que se quite esta capa
+    }
+    window.history.back();
+  });
+}
+
 // ¿Las dos describen la misma pantalla? La navegación lo usa para saber si hay algo nuevo que apilar en el historial.
 export const mismaPantalla = (a, b) => !!a && !!b && a.tab === b.tab && a.selectedEventId === b.selectedEventId && a.openSong === b.openSong && a.selectedMinistryId === b.selectedMinistryId;
 
