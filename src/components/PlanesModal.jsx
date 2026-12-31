@@ -8,7 +8,7 @@ import { tomarPagoTrasCrear } from "../lib/pagoTrasCrear.js";
 import { useEffect, useState } from "react";
 import { Crown, Check } from "lucide-react";
 import { ModalShell } from "../pantallas/compartido.jsx";
-import { planesParaElegir, versionDe, planActual, planPorId, usePlan, recargarPlan, diasRestantes, onAbrirPlanes } from "../lib/planes.js";
+import { planesParaElegir, versionDe, PLANES_LANZAMIENTO, planActual, planPorId, usePlan, recargarPlan, diasRestantes, onAbrirPlanes } from "../lib/planes.js";
 import { WHATSAPP_SOPORTE } from "../lib/soporte.js";
 import { supabase, callUsersFunction } from "../lib/supabaseClient.js";
 import { confirmDialog } from "../lib/confirm.js";
@@ -156,6 +156,11 @@ export function PlanesModal({ onClose, teamName }) {
           ))}
         </div>
 
+        {planes === PLANES_LANZAMIENTO && (
+          <div style={{ fontSize: 12.5, color: "var(--wf-text-2)", background: "var(--wf-bg)", borderRadius: 12, padding: "10px 12px", marginBottom: 10 }}>
+            <b>Precio de lanzamiento hasta el 31 de marzo.</b> Si eliges tu plan antes, te quedas con este precio mientras mantengas tu plan. Después serán $17.99, $39.99 y $63.99 al mes.
+          </div>
+        )}
         {planes.map((p) => {
           // Con suscripción, el mismo plan en otro periodo (mensual ↔ anual) también se puede cambiar.
           const esActual = p.id === actual.id && !enPrueba && (!conSuscripcion || plan?.periodo === periodoSel);

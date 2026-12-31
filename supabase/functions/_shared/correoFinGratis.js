@@ -1,4 +1,4 @@
-// Correos del fin del plan Gratis (Eldin, 2026-12-30; textos aprobados por él ese día; el 2026-12-31 pasó de 1 a 3 meses: hasta el 31 de marzo).
+// Correos del fin del plan Gratis (Eldin, 2026-12-30; textos aprobados por él ese día; el 2026-12-31 pasó de 1 a 3 meses: hasta el 31 de marzo, con precio de lanzamiento).
 // "aviso": sale al publicar los precios nuevos. "recordatorio": el 24 de marzo de 2027. Los manda la función
 // aviso-fin-gratis a las iglesias que siguen en Gratis (versión 1 o 2) y no tienen una suscripción viva.
 import { esc } from "./recordatorioBeneficio.js";
@@ -10,10 +10,11 @@ const PARRAFOS = {
       "Hola, ¡Dios te bendiga!",
       "Te escribe Eldin, de WorshipFlow. Te cuento un cambio que afecta a tu iglesia.",
       "Desde hoy WorshipFlow ya no tiene plan Gratis. Tu iglesia lo conserva hasta el 31 de marzo de 2027, y hasta esa fecha puedes seguir usándola como siempre.",
-      ["Después del 31 de marzo, para transmitir tus cultos vas a necesitar un plan:", [
-        "Ministerio: $17.99 (USD) al mes, para una iglesia pequeña.",
-        "Crecimiento: $39.99 (USD) al mes, para varios cultos y grupos.",
-        "Iglesia: $63.99 (USD) al mes, todo sin límites.",
+      "Después del 31 de marzo, para transmitir tus cultos vas a necesitar un plan.",
+      ["Si eliges tu plan antes del 31 de marzo, te quedas con el precio de lanzamiento mientras mantengas tu plan:", [
+        "Ministerio: $9.99 (USD) al mes (después será $17.99).",
+        "Crecimiento: $19.99 (USD) al mes (después será $39.99).",
+        "Iglesia: $29.99 (USD) al mes (después será $63.99).",
       ]],
       "No se borra nada. Si no eliges un plan, tus canciones, eventos y miembros se quedan guardados, y puedes seguir preparando y ensayando en modo práctica.",
       "El plan lo eliges en la app, en Ajustes → Plan. Tienes 14 días después de cualquier pago para pedir el reembolso completo.",
@@ -25,7 +26,8 @@ const PARRAFOS = {
     cuerpo: [
       "Hola, ¡Dios te bendiga!",
       "Te recuerdo que el plan Gratis de tu iglesia en WorshipFlow termina el miércoles 31 de marzo.",
-      "Desde el jueves 1 de abril, para transmitir tus cultos vas a necesitar un plan. El más pequeño, Ministerio, cuesta $17.99 (USD) al mes, y lo eliges en la app, en Ajustes → Plan.",
+      "Si eliges tu plan antes de esa fecha, te quedas con el precio de lanzamiento mientras mantengas tu plan: Ministerio a $9.99 (USD) al mes en vez de $17.99. Lo eliges en la app, en Ajustes → Plan.",
+      "Desde el jueves 1 de abril, para transmitir tus cultos vas a necesitar un plan con los precios nuevos.",
       "No se borra nada de lo que tienes guardado.",
       "¿Te ayudo a elegir el que le sirve a tu iglesia? Responde este correo o escríbeme al WhatsApp +502 3981 6407.",
     ],

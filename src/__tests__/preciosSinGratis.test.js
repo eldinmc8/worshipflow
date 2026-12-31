@@ -30,8 +30,13 @@ describe("precios 2027 sin plan Gratis (2026-12-30)", () => {
   it("quien ya paga sigue con sus planes; los demás eligen entre los precios nuevos", () => {
     expect(planesParaElegir({ version: 1, tiene_suscripcion: true })).toBe(PLANES_V1);
     expect(planesParaElegir({ version: 2, tiene_suscripcion: true })).toBe(PLANES_V2);
-    expect(planesParaElegir({ version: 1, plan: "gratis" })).toBe(PLANES);
-    expect(planesParaElegir({ version: 1, plan: "iglesia", en_prueba: true })).toBe(PLANES);
+    // Precios de lanzamiento hasta el 31 de marzo de 2027 para las de antes sin suscripción; después, los nuevos.
+    const antes = Date.parse("2027-01-15T00:00:00Z"), despues = Date.parse("2027-04-02T00:00:00Z");
+    expect(planesParaElegir({ version: 1, plan: "gratis" }, antes).map((p) => p.precio)).toEqual([9.99, 19.99, 29.99]);
+    expect(planesParaElegir({ version: 2, plan: "gratis" }, antes).map((p) => p.precio)).toEqual([9.99, 19.99, 29.99]);
+    expect(planesParaElegir({ version: 1, plan: "gratis" }, despues)).toBe(PLANES);
+    expect(planesParaElegir({ version: 3, plan: "gratis" }, antes)).toBe(PLANES);
+    expect(versionDe(planesParaElegir({ version: 1, plan: "gratis" }, antes))).toBe(1);
     expect(versionDe(PLANES)).toBe(3);
     expect(versionDe(PLANES_V2)).toBe(2);
     expect(versionDe(PLANES_V1)).toBe(1);
@@ -90,7 +95,7 @@ describe("correos del fin del Gratis", () => {
   it("el aviso trae los 3 precios, la fecha y la firma; el recordatorio dice miércoles 31", () => {
     const a = armarCorreoFinGratis("aviso");
     expect(a.asunto).toBe("Cambios en los planes de WorshipFlow");
-    for (const t of ["$17.99 (USD)", "$39.99 (USD)", "$63.99 (USD)", "31 de marzo de 2027", "Eldin Mcfarlane"]) expect(a.texto).toContain(t);
+    for (const t of ["$9.99 (USD)", "$19.99 (USD)", "$29.99 (USD)", "después será $63.99", "31 de marzo de 2027", "Eldin Mcfarlane"]) expect(a.texto).toContain(t);
     expect(a.html).toContain("<ol");
     const r = armarCorreoFinGratis("recordatorio");
     expect(r.texto).toContain("miércoles 31 de marzo");

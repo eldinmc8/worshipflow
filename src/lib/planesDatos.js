@@ -82,11 +82,20 @@ export const PLANES_V1 = [
 
 // Los planes que ve una iglesia según su versión (mi_plan().version). Sin versión (página web, sin sesión): los nuevos.
 export const planesDe = (version) => (version == null || Number(version) >= 3 ? PLANES : Number(version) < 2 ? PLANES_V1 : PLANES_V2);
+// Precios de lanzamiento (Eldin, 2026-12-31): las iglesias de antes (versiones 1 y 2) sin suscripción pueden elegir hasta el
+// 31 de marzo de 2027 con los precios del 30 de noviembre ($9.99 / $19.99 / $29.99, los mismos precios de Paddle de la
+// versión 1), y se quedan con ese precio mientras mantengan su suscripción. Mismo instante que wf_fin_gratis() en la base.
+export const FIN_PRECIO_LANZAMIENTO = "2027-04-01T06:00:00Z";
+export const PLANES_LANZAMIENTO = PLANES_V1.filter((p) => p.precio > 0);
 // Versión de precios de cada lista (enlace de pago con ?v=).
 export const versionDe = (planes) => (planes === PLANES ? 3 : planes === PLANES_V2 ? 2 : 1);
-// Los planes que puede ELEGIR una iglesia (Eldin, 2026-12-30): la que ya paga (suscripción viva) sigue con los de su
-// versión y su precio; todas las demás (Gratis, prueba, sin plan) eligen entre los precios nuevos.
-export const planesParaElegir = (plan) => (plan?.tiene_suscripcion ? planesDe(plan?.version) : PLANES);
+// Los planes que puede ELEGIR una iglesia: la que ya paga (suscripción viva) sigue con los de su versión y su precio; una de
+// antes, sin suscripción, hasta el 31 de marzo, los de lanzamiento; todas las demás, los precios nuevos (2026-12-30).
+export const planesParaElegir = (plan, ahora = Date.now()) => {
+  if (plan?.tiene_suscripcion) return planesDe(plan?.version);
+  if (plan && Number(plan.version ?? 1) < 3 && ahora < Date.parse(FIN_PRECIO_LANZAMIENTO)) return PLANES_LANZAMIENTO;
+  return PLANES;
+};
 
 
 // Cuadro comparativo de la versión 2 (con Gratis en la primera columna). Valor por plan: true/false o un texto.
