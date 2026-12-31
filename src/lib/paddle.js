@@ -41,11 +41,11 @@ const PRECIOS_LIVE_V2 = {
 // Precios 2027 sin plan Gratis (versión 3, Eldin 2026-12-30): Ministerio $17.99, Crecimiento $39.99, Iglesia $63.99 al mes
 // (anual = 10 meses: $179.99 / $399.99 / $639.99). Se crean en Paddle (sin prueba) en los mismos tres productos; sus ids
 // van aquí y en supabase/functions/paddle-webhook/logica.ts (PRECIOS_REALES_V3; una prueba revisa que coincidan).
-// Mientras sean null, esos planes no ofrecen "Pagar con tarjeta" (sale "Quiero este plan" por WhatsApp).
+// Creados en Paddle el 2026-12-31 (sin prueba), en los mismos tres productos.
 const PRECIOS_LIVE_V3 = {
-  ministerio: { mensual: null, anual: null },
-  crecimiento: { mensual: null, anual: null },
-  iglesia: { mensual: null, anual: null },
+  ministerio: { mensual: "pri_01mb6jrw9nhkgy32pmrk5ax17n", anual: "pri_01mb6jrwcqsv8e152q459j5v7c" },
+  crecimiento: { mensual: "pri_01mb6jrwfda17n9811pbh2aax1", anual: "pri_01mb6jrwj75rwepb3wn90xmzj7" },
+  iglesia: { mensual: "pri_01mb6jrwmzbswnxvzjg7xg28ff", anual: "pri_01mb6jrwqmrv1sjw6wbrz9dcrp" },
 };
 export const PRECIOS_LIVE_NUEVOS = PRECIOS_LIVE_V3;
 export const preciosPaddle = (token = PADDLE_TOKEN, version = 1) => (entornoPaddle(token) === "sandbox" ? PRECIOS_SANDBOX : Number(version) >= 3 ? PRECIOS_LIVE_V3 : Number(version) >= 2 ? PRECIOS_LIVE_V2 : PRECIOS_LIVE);

@@ -125,7 +125,7 @@ export function PlanesModal({ onClose, teamName }) {
         {plan && (
           <div style={{ background: "var(--wf-bg)", borderRadius: 14, padding: 14, marginBottom: 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-              <span style={{ fontSize: 16, fontWeight: 700 }}>{actual.id === "gratis" && plan.sin_plan ? "Sin plan" : `Plan ${actual.nombre}`}</span>
+              <span style={{ fontSize: 16, fontWeight: 700 }}>{actual.nombre === "Sin plan" ? "Sin plan" : `Plan ${actual.nombre}`}</span>
               {enPrueba && <span style={{ fontSize: 11, fontWeight: 700, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", borderRadius: 12, padding: "3px 9px" }}>Prueba: {dias} {dias === 1 ? "día" : "días"}</span>}
               {!enPrueba && plan.vence && !plan.vencido && <span style={{ fontSize: 11, color: "var(--wf-muted)" }}>Hasta {new Date(plan.vence).toLocaleDateString()}</span>}
             </div>

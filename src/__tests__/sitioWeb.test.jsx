@@ -251,7 +251,7 @@ describe("página de anuncios /web/empieza", () => {
   it("ofrece solo el plan Ministerio y el botón lleva a crear la iglesia y luego pagar", () => {
     despues();
     const { container } = abrir("/web/empieza");
-    const botones = screen.getAllByText(/EMPEZAR POR \$9\.99\/MES/);
+    const botones = screen.getAllByText(/EMPEZAR POR \$17\.99\/MES/);
     expect(botones.length).toBe(3);
     botones.forEach((b) => expect(b.closest("a").getAttribute("href")).toMatch(/[?&]crear-iglesia&planes=1$/));
     expect(container.textContent).toMatch(/te devolvemos tu dinero/);

@@ -38,6 +38,12 @@ export const PRECIOS_REALES_V2: Record<string, { plan: string; periodo: string }
 // $63.99 / $639.99. Los mismos ids van en src/lib/paddle.js (PRECIOS_LIVE_V3). Quien paga con uno de estos queda en la
 // versión 3 (límites de los planes nuevos), también si su iglesia era de antes (pasaba de Gratis a un plan nuevo).
 export const PRECIOS_REALES_V3: Record<string, { plan: string; periodo: string; version?: number }> = {
+  pri_01mb6jrw9nhkgy32pmrk5ax17n: { plan: "ministerio", periodo: "mensual" },
+  pri_01mb6jrwcqsv8e152q459j5v7c: { plan: "ministerio", periodo: "anual" },
+  pri_01mb6jrwfda17n9811pbh2aax1: { plan: "crecimiento", periodo: "mensual" },
+  pri_01mb6jrwj75rwepb3wn90xmzj7: { plan: "crecimiento", periodo: "anual" },
+  pri_01mb6jrwmzbswnxvzjg7xg28ff: { plan: "iglesia", periodo: "mensual" },
+  pri_01mb6jrwqmrv1sjw6wbrz9dcrp: { plan: "iglesia", periodo: "anual" },
 };
 // Iglesia mensual con 1 mes gratis (trial). Cuenta como Iglesia mensual, pero nunca se usa para cambiar de plan.
 export const PRECIO_PRUEBA_REAL = "pri_01m7pbervbwqyafheyppmyn6pk";

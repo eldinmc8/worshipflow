@@ -38,7 +38,7 @@ beforeAll(async () => {
   db = await levantarBaseDePrueba({ planesDeHoy: true });
   // VIEJA se crea como lo hizo la migración con las iglesias de antes: versión 1 (y en Ministerio).
   await db.exec(`
-    insert into public.iglesias (id, nombre, slug) values ('${NUEVA}', 'Nueva 2027', 'nueva-2027');
+    insert into public.iglesias (id, nombre, slug, planes_version) values ('${NUEVA}', 'Nueva 2027', 'nueva-2027', 2);
     insert into public.iglesias (id, nombre, slug, plan, plan_vence, en_prueba, planes_version) values ('${VIEJA}', 'Vieja', 'vieja-2027', 'ministerio', null, false, 1);
     insert into auth.users (id, email) values ('${ADMIN}', 'a@x.com'), ('${ADMIN_VIEJA}', 'v@x.com'), ('${SUPER}', 's@x.com');
     insert into public.usuarios (id, email, nombre, rol, iglesia_id) values
@@ -164,5 +164,34 @@ describe("días en vivo del plan Gratis", () => {
     await expect(sql("select public.mis_dias_en_vivo()")).rejects.toThrow();
     await actuarComo(db, ADMIN);
     await expect(sql("select public.wf_dias_en_vivo($1)", [VIEJA])).rejects.toThrow();
+  });
+});
+
+// Precios 2027 sin plan Gratis (Eldin, 2026-12-30, migración 20261230000000_precios_sin_gratis.sql).
+describe("sin plan Gratis (versión 3)", () => {
+  const TERCERA = "22222222-2222-2222-2222-2222222222a3";
+  const ADMIN_TERCERA = "b5000000-0000-0000-0000-000000000003";
+  it("una iglesia nueva nace en la versión 3, sin plan: solo modo práctica", async () => {
+    await comoServidor();
+    await sql("insert into public.iglesias (id, nombre, slug) values ($1, 'Tercera', 'tercera-2027')", [TERCERA]);
+    await sql("insert into auth.users (id, email) values ($1, 't@x.com')", [ADMIN_TERCERA]);
+    await sql("insert into public.usuarios (id, email, nombre, rol, iglesia_id) values ($1, 't@x.com', 'T', 'admin', $2)", [ADMIN_TERCERA, TERCERA]);
+    const p = await plan(ADMIN_TERCERA);
+    expect(p).toMatchObject({ plan: "gratis", version: 3, sin_plan: true, gratis_hasta: null });
+    expect(p.limites).toMatchObject({ miembros: 3, ministerios: 1, canciones: 20, dias_en_vivo: 0, sin_plan: true });
+    expect(p.dias_en_vivo).toMatchObject({ limite: 0, solo_practica: true });
+  });
+  it("una iglesia de antes en Gratis lo conserva hasta el 31 de marzo de 2027", async () => {
+    await comoServidor();
+    await sql("update public.iglesias set plan = 'gratis', plan_vence = null where id = $1", [VIEJA]);
+    const p = await plan(ADMIN_VIEJA);
+    expect(p.sin_plan).toBe(false);
+    expect(new Date(p.gratis_hasta).toISOString()).toBe("2027-04-01T06:00:00.000Z");
+    expect(p.limites).toMatchObject({ miembros: 5, canciones: 20 });
+    expect((await sql("select public.wf_sin_plan('gratis', 1) as a, public.wf_sin_plan('gratis', 3) as b, public.wf_sin_plan('ministerio', 3) as c")).rows[0]).toEqual({ a: false, b: true, c: false });
+  });
+  it("la lista de correos no la puede leer la app", async () => {
+    await actuarComo(db, ADMIN_VIEJA);
+    await expect(sql("select * from public.iglesias_fin_gratis()")).rejects.toThrow();
   });
 });
