@@ -273,7 +273,7 @@ describe("página de anuncios /web/empieza", () => {
     expect(v.hasAttribute("playsinline")).toBe(true);
     expect(container.querySelector("iframe")).toBeNull();
     expect(container.querySelector('[aria-label="Más videos"]')).toBeNull();
-    expect(screen.getByText(/Activar sonido/)).toBeTruthy();
+    expect(screen.queryByText(/Activar sonido/)).toBeNull();
   });
 });
 

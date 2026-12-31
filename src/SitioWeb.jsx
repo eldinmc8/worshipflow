@@ -6,7 +6,7 @@
 // Rediseño (2026-11-11): lienzo blanco, un solo acento naranja de marca, letra Inter con tracking
 // cerrado, bandas grises para separar y pie oscuro. El logo es el ícono oficial (WorshipFlowIcon).
 // Los planes, precios y la tabla salen de lib/planes.js: no se escriben a mano aquí.
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { Check, MessageCircle, Menu, X, Minus, Plus, ShieldCheck, Play, Users, Globe, Tag } from "lucide-react";
 import { Analytics } from "@vercel/analytics/react";
 import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
@@ -1041,24 +1041,17 @@ function Reembolsos() {
 // Ver lib/paginaAnuncios.js: videos, plan único y cómo cambiarlos. Un solo botón, sin plan Gratis, sin menú.
 const CREAR_Y_PAGAR = `${URL_APP}${URL_APP.includes("?") ? "&" : "?"}crear-iglesia&planes=1`;
 
-function ReproductorAnuncio({ video, onSonido }) {
-  const ref = useRef(null);
-  const [conSonido, setConSonido] = useState(false);
+function ReproductorAnuncio({ video }) {
   const [ytActivo, setYtActivo] = useState(false);
-  useEffect(() => { setConSonido(false); setYtActivo(false); }, [video]);
+  useEffect(() => { setYtActivo(false); }, [video]);
   const caja = { position: "relative", borderRadius: 16, overflow: "hidden", background: OSCURO, aspectRatio: video?.mp4 ? "16 / 9" : "9 / 16", maxHeight: video?.mp4 ? undefined : 560, margin: "0 auto", width: video?.mp4 ? "100%" : "min(100%, 315px)" };
   if (!video) return null;
   if (video.mp4) {
+    // Eldin (2026-12-31): sin botón de sonido; el video entra y se reproduce solo, en silencio y en bucle.
     return (
       <div style={caja}>
-        <video ref={ref} key={video.mp4} src={video.mp4} poster={video.poster || undefined} autoPlay muted={!conSonido} loop playsInline preload="metadata"
+        <video key={video.mp4} src={video.mp4} poster={video.poster || undefined} autoPlay muted loop playsInline preload="auto"
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} aria-label={video.titulo || "Video de WorshipFlow"} />
-        {!conSonido && (
-          <button type="button" onClick={() => { setConSonido(true); onSonido?.(); try { ref.current.muted = false; ref.current.currentTime = 0; ref.current.play(); } catch { /* el navegador decide */ } }}
-            style={{ position: "absolute", left: 12, bottom: 12, display: "inline-flex", alignItems: "center", gap: 8, border: "none", borderRadius: 999, background: "rgba(11,22,38,.82)", color: "#fff", padding: "10px 16px", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
-            <Play size={16} fill="#fff" /> Activar sonido
-          </button>
-        )}
       </div>
     );
   }
@@ -1115,7 +1108,7 @@ function Empieza() {
         </div>
 
         {/* Video principal (se reproduce solo, en silencio) y fila de videos cortos */}
-        <ReproductorAnuncio video={videos[actual]} onSonido={() => registrarEvento("video")} />
+        <ReproductorAnuncio video={videos[actual]} />
         {videos.length > 1 && (
           <div className="ea-miniaturas" role="list" aria-label="Más videos">
             {videos.map((v, i) => (
