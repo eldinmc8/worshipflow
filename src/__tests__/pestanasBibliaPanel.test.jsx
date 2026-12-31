@@ -40,3 +40,33 @@ describe("pestañas en el panel Biblia de la consola", () => {
     expect(onProject.mock.calls[0][0]).toMatchObject({ version: "RV1960", text: "De tal manera amó Dios", version2: "NTV", text2: "Pues Dios amó tanto" });
   });
 });
+
+describe("versículo resaltado en su capítulo (como YouVersion)", () => {
+  const capitulo = [{ verse: 15, text: "para que todo aquel" }, { verse: 16, text: "De tal manera amó Dios" }, { verse: 17, text: "Porque no envió Dios" }];
+  const clase = (texto) => screen.getByText(new RegExp(texto), { selector: "button" }).className;
+
+  it("al tocar lo que se buscó sale el capítulo con ese versículo resaltado y los demás opacos", async () => {
+    const { fetchBibleChapter } = await import("../pantallas/compartido.jsx");
+    fetchBibleChapter.mockImplementation(async () => capitulo);
+    const onProject = vi.fn();
+    const panel = (liveVerse) => <BibleLivePanel version="RV1960" setVersion={() => {}} history={[]} setHistory={() => {}} onProject={onProject} liveVerse={liveVerse} />;
+    const { rerender } = render(panel(null));
+    await waitFor(() => screen.getByText("Juan", { selector: "button" }));
+    fireEvent.change(screen.getByPlaceholderText(/Libro, cita/), { target: { value: "juan 3:16" } });
+    fireEvent.click(await screen.findByText(/De tal manera/, { selector: "button" }));
+    await screen.findByText(/Porque no envió/);
+    expect(onProject).toHaveBeenCalledTimes(1);
+    expect(clase("De tal manera")).toBe("wf-versiculo-resaltado");
+    expect(clase("para que todo")).toBe("wf-versiculo-opaco");
+    expect(clase("Porque no envió")).toBe("wf-versiculo-opaco");
+
+    // Al avanzar en vivo, el resaltado sigue al versículo al aire.
+    rerender(panel({ ref: "Juan 3:17", version: "RV1960", bookId: 43, bookName: "Juan", chapter: 3, verseStart: 17, verseEnd: 17 }));
+    await waitFor(() => expect(clase("Porque no envió")).toBe("wf-versiculo-resaltado"));
+    expect(clase("De tal manera")).toBe("wf-versiculo-opaco");
+
+    // Abrir el capítulo a mano deja todo normal.
+    fireEvent.click(screen.getByText("3", { selector: "button" }));
+    await waitFor(() => expect(clase("De tal manera")).toBe(""));
+  });
+});

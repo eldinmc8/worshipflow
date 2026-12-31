@@ -579,3 +579,9 @@ html[data-teclado="1"] .wf-nav-inferior { display: none !important; }
 @keyframes wfAyudanteListo { from { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } to { transform: none; } }
 .wf-ayudante-listo { animation: wfAyudanteListo .42s cubic-bezier(.32,.72,0,1) both; }
 @media (prefers-reduced-motion: reduce) { .wf-ayudante-listo { animation: none; } }
+
+/* Biblia de la consola: el versículo buscado (o al aire) resaltado y los demás opacos, como YouVersion.
+   El fondo va en el estilo de cada fila (biblia.jsx). */
+.wf-versiculo-resaltado { box-shadow: inset 0 0 0 1.5px var(--wf-brand-accent); }
+.wf-versiculo-opaco { opacity: 0.42; transition: opacity .15s; }
+.wf-versiculo-opaco:hover, .wf-versiculo-opaco:focus-visible { opacity: 1; }
