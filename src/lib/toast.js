@@ -26,6 +26,11 @@ export function esFalloDeConexion(err) {
   return /failed to fetch|networkerror|load failed|network request failed/i.test(err?.message || "");
 }
 
+// Error de tope del plan que lanza la base (wf_tope_canciones y compañía) o la función crear-usuario.
+export function esLimiteDelPlan(err) {
+  return /^limite_plan/.test(err?.hint || "") || !!err?.limite_plan || /^Tu plan permite hasta/.test(err?.message || "");
+}
+
 // Reemplazo directo de "window.alert(PREFIJO + ': ' + e.message)" en un catch — registra el error
 // real en consola (para poder depurarlo) pero solo muestra al usuario un aviso bonito y sin detalles
 // técnicos, distinto según sea o no un problema de conexión.
@@ -33,6 +38,11 @@ export function notifyError(prefix, err) {
   console.error(prefix, err);
   if (esFalloDeConexion(err)) {
     showToast(`${prefix} — no hay conexión a internet ahora mismo.`, "offline");
+  } else if (esLimiteDelPlan(err)) {
+    // La base rechazó el cambio porque la iglesia llegó al tope de su plan (canciones, miembros,
+    // grupos). Antes salía "No se pudo guardar. Inténtalo de nuevo." y la iglesia no sabía por qué
+    // (Eldin, 2026-12-30): ahora ve el mensaje real, que ya dice cómo mejorar el plan.
+    showToast(err.message, "error");
   } else if (err?.code === "42501" && /permiso/i.test(err?.message || "")) {
     // La base rechazó el cambio porque esta persona no tiene permiso (ver migración permisos_en_la_base).
     showToast(`${prefix}: ${err.message}.`, "error");
