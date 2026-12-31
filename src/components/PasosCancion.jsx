@@ -207,7 +207,7 @@ function CuadroCreciente({ value, onChange, placeholder, etiqueta }) {
   );
 }
 
-export function PasoLetra({ cancion, setCancion, colorDe, onIrAEstructura }) {
+export function PasoLetra({ cancion, setCancion, colorDe, onIrAEstructura, vistosRef = null }) {
   // "Sube de tono" no lleva letra: no se muestra aquí.
   const partes = partesUnicas(cancion).filter((k) => !esCambioTono(cancion.blocks[k]));
   const orden = ordenDe(cancion);
@@ -218,7 +218,7 @@ export function PasoLetra({ cancion, setCancion, colorDe, onIrAEstructura }) {
   const [textos, setTextos] = useState(() => Object.fromEntries(partes.map((k) => [k, textoDeParte(cancion, k)])));
   const escribir = (k, t) => {
     setTextos((x) => ({ ...x, [k]: t }));
-    setCancion((c) => escribirLetraParte(c, k, t, vaConLetra[k] !== false, acordesAlAbrir[k]));
+    setCancion((c) => escribirLetraParte(c, k, t, vaConLetra[k] !== false, acordesAlAbrir[k], vistosRef?.current || [Object.values(acordesAlAbrir)]));
   };
   if (partes.length === 0) {
     return (

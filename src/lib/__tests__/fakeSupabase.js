@@ -24,6 +24,7 @@ export function makeFakeSupabase(tablasIniciales = {}) {
           if (f.tipo === "eq") return fila[f.col] === f.val;
           if (f.tipo === "in") return f.val.includes(fila[f.col]);
           if (f.tipo === "not-is-null") return fila[f.col] != null;
+          if (f.tipo === "is-null") return fila[f.col] == null;
           return true;
         })
       );
@@ -31,8 +32,9 @@ export function makeFakeSupabase(tablasIniciales = {}) {
     function ejecutar() {
       const filas = tabla(nombreTabla);
       if (op === "insert") {
-        payload.forEach((r) => filas.push({ ...r }));
-        const data = payload.map((r) => ({ ...r }));
+        // Como en la base: si no trae id, se le pone uno.
+        const data = payload.map((r) => ({ id: `fake-id-${Math.random().toString(36).slice(2)}`, ...r }));
+        data.forEach((r) => filas.push({ ...r }));
         return { data: single ? data[0] ?? null : data, error: null };
       }
       if (op === "upsert") {
@@ -78,6 +80,7 @@ export function makeFakeSupabase(tablasIniciales = {}) {
       eq(col, val) { filtros.push({ tipo: "eq", col, val }); return api; },
       in(col, val) { filtros.push({ tipo: "in", col, val }); return api; },
       not(col, tipoOp, val) { if (tipoOp === "is" && val === null) filtros.push({ tipo: "not-is-null", col }); return api; },
+      is(col, val) { if (val === null) filtros.push({ tipo: "is-null", col }); return api; },
       order() { return api; },
       range(desde, hasta) { rango = [desde, hasta]; return api; },
       single() { single = true; return api; },

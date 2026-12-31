@@ -4,6 +4,8 @@ import { normalizarPista } from "./pistaCancion.js";
 import { supabase } from "./supabaseClient.js";
 import { traerTodas } from "./traerTodas.js";
 import { cancionesConAdjuntos } from "./adjuntosCancion.js";
+import { esPasajero } from "./conexion.js";
+import { unirCancion, baseAlDia, sinCambios, igual, mismoDato } from "./unirCancion.js";
 
 export const CATEGORIAS = [
   { value: "himno", label: "Himno" },
@@ -38,87 +40,39 @@ async function conColumnasNuevas(datos, intentar) {
   return r;
 }
 
+// El status de la respuesta viaja en el error para saber si vale la pena insistir (ver esPasajero).
+const revisar = (r) => { if (r.error) throw Object.assign(r.error, r.status === undefined ? {} : { status: r.status }); return r.data; };
+
 export async function createCancion(datos, creadoPor) {
-  const { data, error } = await conColumnasNuevas(datos, (d) => supabase.from("canciones").insert({ ...d, creado_por: creadoPor }).select().single());
-  if (error) throw error;
-  return data;
+  return revisar(await conColumnasNuevas(datos, (d) => supabase.from("canciones").insert({ ...d, creado_por: creadoPor }).select().single()));
 }
 
 export async function updateCancion(id, datos) {
-  const { error } = await conColumnasNuevas(datos, (d) => supabase.from("canciones").update({ ...d, updated_at: new Date().toISOString() }).eq("id", id));
-  if (error) throw error;
+  revisar(await conColumnasNuevas(datos, (d) => supabase.from("canciones").update({ ...d, updated_at: new Date().toISOString() }).eq("id", id)));
 }
 
-export async function deleteCancion(id) {
-  const { error } = await supabase.from("canciones").delete().eq("id", id);
-  if (error) throw error;
+// Los guardados de una misma canción van uno detrás de otro, nunca encimados. Borrarla también espera su turno: si no,
+// un guardado que venía en camino la volvería a crear.
+const turnos = new Map();
+function enFila(id, tarea) {
+  const turno = (turnos.get(id) || Promise.resolve()).catch(() => {}).then(tarea);
+  turnos.set(id, turno);
+  const soltar = () => { if (turnos.get(id) === turno) turnos.delete(id); };
+  turno.then(soltar, soltar);
+  return turno;
+}
+
+export function deleteCancion(id) {
+  yaNoMirar(id);
+  return enFila(id, async () => { revisar(await supabase.from("canciones").delete().eq("id", id)); });
 }
 
 // Borrar varias a la vez (2026-11-22, "Seleccionar" en la biblioteca). En tandas de 100 para que la
 // dirección de la consulta no quede demasiado larga.
 export async function deleteCanciones(ids) {
-  for (let i = 0; i < ids.length; i += 100) {
-    const { error } = await supabase.from("canciones").delete().in("id", ids.slice(i, i + 100));
-    if (error) throw error;
-  }
-}
-
-// Guarda las partes de una canción (letra con acordes). Primero escribe y DESPUÉS borra las que ya no
-// están (2026-12-27): antes borraba todo y volvía a insertar, y si el internet se cortaba en medio la
-// canción se quedaba sin acordes. contenidoAlAbrir ({ clave: texto }) = cómo estaba cada parte al abrir
-// el editor: una parte que esta persona no tocó conserva lo que haya en la base, para no pisar los
-// acordes que alguien más puso mientras tanto.
-export async function guardarSecciones(cancionId, secciones, contenidoAlAbrir = null) {
-  const { data: actuales, error: leerErr } = await supabase.from("secciones_cancion").select("id, clave, contenido").eq("cancion_id", cancionId);
-  if (leerErr) throw leerErr;
-  const enBase = new Map((actuales || []).map((s) => [s.clave, s]));
-  // "orden" (2026-11-05): el orden de las partes que se elige en Contenido. Si la base todavía no tiene la
-  // columna (falta el SQL), se guarda como antes, sin ella.
-  const filas = secciones.map((s, i) => {
-    const sinTocar = contenidoAlAbrir && enBase.has(s.clave) && contenidoAlAbrir[s.clave] === s.contenido;
-    return { ...s, ...(sinTocar ? { contenido: enBase.get(s.clave).contenido } : {}), cancion_id: cancionId, orden: i };
-  });
-  if (filas.length) {
-    const escribir = (f) => supabase.from("secciones_cancion").upsert(f, { onConflict: "cancion_id,clave" });
-    let { error } = await escribir(filas);
-    if (error && /orden/.test(error.message || "") && (error.code === "PGRST204" || error.code === "42703")) {
-      ({ error } = await escribir(filas.map(({ orden: _o, ...resto }) => resto)));
-    }
-    if (error) throw error;
-  }
-  const quedan = new Set(secciones.map((s) => s.clave));
-  const sobran = (actuales || []).filter((s) => !quedan.has(s.clave)).map((s) => s.id);
-  if (sobran.length) {
-    const { error } = await supabase.from("secciones_cancion").delete().in("id", sobran);
-    if (error) throw error;
-  }
-}
-
-export async function guardarEstructura(cancionId, estructura) {
-  const { error: delErr } = await supabase.from("estructura_cancion").delete().eq("cancion_id", cancionId);
-  if (delErr) throw delErr;
-  if (estructura.length === 0) return;
-  const { error } = await supabase.from("estructura_cancion").insert(
-    estructura.map((e, i) => ({ cancion_id: cancionId, orden: i, seccion_clave: e.seccion_clave, multiplicador: e.multiplicador }))
-  );
-  if (error) throw error;
-}
-
-export async function guardarDiapositivas(cancionId, diapositivas) {
-  const { error: delErr } = await supabase.from("diapositivas_letra").delete().eq("cancion_id", cancionId);
-  if (delErr) throw delErr;
-  if (diapositivas.length === 0) return;
-  const { error } = await supabase.from("diapositivas_letra").insert(
-    diapositivas.map((d, i) => ({ cancion_id: cancionId, seccion_clave: d.seccion_clave, orden_en_seccion: d.orden_en_seccion, texto: d.texto, orden: i }))
-  );
-  if (error) throw error;
-}
-
-// Guarda la letra COMPLETA de una canción (todas sus diapositivas) — la usan las correcciones y
-// diapositivas nuevas hechas desde la pantalla en vivo (ver letraEnVivo.js para el porqué de guardar
-// todo y no una fila suelta).
-export async function guardarLetraCancion(cancionId, letra) {
-  await guardarDiapositivas(cancionId, letraADiapositivas(letra));
+  ids.forEach(yaNoMirar);
+  await Promise.all(ids.map((id) => turnos.get(id)?.catch(() => {})));
+  for (let i = 0; i < ids.length; i += 100) revisar(await supabase.from("canciones").delete().in("id", ids.slice(i, i + 100)));
 }
 
 // ---- Conversión entre el formato normalizado de Supabase (4 tablas) y el formato en memoria que
@@ -129,7 +83,8 @@ function stripChordsLocal(line) {
   return line.replace(/\[[^\]]+\]/g, "");
 }
 
-export function cancionCompletaAFormatoEditor({ cancion, secciones, estructura, diapositivas }) {
+export function cancionCompletaAFormatoEditor({ cancion, secciones, estructura, diapositivas: todas }) {
+  const diapositivas = todas.filter((d) => d.seccion_clave); // sin parte = sobrante de un guardado (ver escribirLista)
   const blocks = {};
   secciones.forEach((s) => {
     blocks[s.clave] = { badge: s.distintivo || "", label: s.etiqueta, bars: s.compases || 8, lines: (s.contenido || "").split("\n") };
@@ -170,6 +125,8 @@ export function cancionCompletaAFormatoEditor({ cancion, secciones, estructura, 
     ...(cancion.animacion !== undefined ? { animacion: cancion.animacion } : {}),
     // Pista para cantar con ella (2026-12-03, ver lib/pistaCancion.js). Mismo criterio que la animación.
     ...(cancion.pista !== undefined ? { pista: cancion.pista } : {}),
+    // No tiene ninguna diapositiva guardada: las de "letra" se armaron aquí (ver unirCancion.js).
+    ...(diapositivas.length ? {} : { sinDiapositivas: true }),
     defaultStructure, blocks, letra: Object.fromEntries([...Object.keys(blocks).filter((k) => k in letra), ...Object.keys(letra).filter((k) => !(k in blocks))].map((k) => [k, letra[k]])),
   };
 }
@@ -231,37 +188,255 @@ function agruparEstructura(flat) {
   return out;
 }
 
-// Guarda una canción completa desde el formato en memoria del editor del prototipo — crea o
-// actualiza según ya exista o no en la biblioteca cargada — y devuelve el id real en Supabase.
-// alAbrir (opcional): la canción como estaba al abrir el editor (ver guardarSecciones).
-export async function guardarCancionDesdeEditor(draft, existeEnDb, userId, alAbrir = null) {
-  const datosBase = {
-    titulo: draft.title, artista: draft.artist || null, tonalidad: draft.key,
-    tempo: draft.tempo ? Number(draft.tempo) : null, compas: draft.compas || null, temas: draft.themes || null,
-    categoria: draft.category, favorito: !!draft.favorite,
+// ---- Guardar una canción (Eldin, 2026-12-30: "que al momento de que la gente guarde sus canciones, que los
+// acordes queden fijos") ----
+// 1. Antes de escribir se lee cómo está la canción AHORA en la base y se junta con lo que se guarda (unirCancion.js):
+//    lo que otra persona cambió mientras tanto no se pierde.
+// 2. Solo se escribe lo que cambió, encima de lo que había; lo que sobra se borra al final. Antes se borraba todo el
+//    orden y toda la letra y se volvían a insertar: si el internet se cortaba en medio, la canción quedaba sin ellos.
+// 3. Al terminar se vuelve a leer para comprobar que quedó; si alguien guardó en ese mismo instante, se junta otra vez.
+// Repetir un guardado que se cortó no duplica nada: la canción y cada fila ya traen su id.
+const VUELTAS = 4;
+const idNuevo = () => crypto.randomUUID();
+// Se espera a que terminen todas aunque una falle, para que un nuevo intento no se cruce con lo que iba en camino.
+async function todas(tareas) {
+  let falla = null;
+  await Promise.all(tareas.map((t) => Promise.resolve(t).catch((e) => { falla ||= e; })));
+  if (falla) throw falla;
+}
+const porOrden = (filas) => [...(filas || [])].sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || String(a.id).localeCompare(String(b.id)));
+
+async function leerCancion(id) {
+  const hija = (tabla) => supabase.from(tabla).select("*").eq("cancion_id", id);
+  const [fila, secciones, estructura, diapositivas] = (await Promise.all([
+    supabase.from("canciones").select("*").eq("id", id).maybeSingle(),
+    hija("secciones_cancion"), hija("estructura_cancion"), hija("diapositivas_letra"),
+  ])).map(revisar);
+  if (!fila) return null;
+  const filas = { secciones: porOrden(secciones), estructura: porOrden(estructura), diapositivas: porOrden(diapositivas) };
+  return { ...filas, cancion: cancionCompletaAFormatoEditor({ cancion: fila, ...filas }) };
+}
+
+function datosDe(cancion) {
+  const tempo = Math.round(parseFloat(String(cancion.tempo ?? "").replace(",", ".")));
+  return {
+    titulo: cancion.title, artista: cancion.artist || null, tonalidad: cancion.key,
+    tempo: tempo > 0 && tempo < 10000 ? tempo : null, compas: cancion.compas || null, temas: cancion.themes || null,
+    categoria: cancion.category, favorito: !!cancion.favorite,
     // Animación por canción (pestaña "Animación", 2026-11-06): solo si se tocó (así no se manda una
     // columna que la base todavía no tenga).
-    ...(draft.animacion !== undefined ? { animacion: normalizarAnimCancion(draft.animacion) } : {}),
-    ...(draft.pista !== undefined ? { pista: normalizarPista(draft.pista) } : {}),
+    ...(cancion.animacion !== undefined ? { animacion: normalizarAnimCancion(cancion.animacion) } : {}),
+    ...(cancion.pista !== undefined ? { pista: normalizarPista(cancion.pista) } : {}),
   };
-  let id = draft.id;
-  if (existeEnDb) {
-    await updateCancion(id, datosBase);
-  } else {
-    const creada = await createCancion(datosBase, userId);
-    id = creada.id;
+}
+
+// Otra persona cambió lo mismo justo entre que se leyó y se escribió: no se pisa, se vuelve a leer y se junta.
+const choque = () => Object.assign(new Error("Alguien más la cambió en este momento"), { code: "choque", status: 425 });
+
+// Las partes (letra con acordes): primero se escriben las que cambiaron y al final se borran las que ya no están. Una que ya
+// existía solo se escribe si en la base sigue lo mismo que se leyó: así un guardado nunca borra acordes que no vio.
+// soloOrden: las que nada más cambiaron de lugar no mandan su letra.
+async function escribirPartes(cancionId, { cambiadas, soloOrden, sobran }, enBase, confirmar) {
+  const tabla = () => supabase.from("secciones_cancion");
+  const nuevas = cambiadas.filter((p) => !enBase.has(p.clave)).map((p) => ({ ...p, cancion_id: cancionId }));
+  const cambiar = async (p) => {
+    const { id, contenido } = enBase.get(p.clave);
+    const q = tabla().update(p).eq("id", id);
+    // La comparación viaja en la dirección de la consulta: una parte larguísima no cabe y se escribe sin comparar.
+    const comparar = encodeURIComponent(contenido || "").length < 4000;
+    const filas = revisar(await (!comparar ? q : contenido == null ? q.is("contenido", null) : q.eq("contenido", contenido)).select("id"));
+    if (!filas.length) throw choque();
+    confirmar({ partes: [p.clave] });
+  };
+  const agregar = async () => {
+    const r = await tabla().insert(nuevas);
+    if (r.error?.code === "23505") throw choque(); // la agregó alguien más
+    revisar(r);
+    confirmar({ partes: nuevas.map((p) => p.clave) });
+  };
+  await todas([nuevas.length && agregar(), ...cambiadas.filter((p) => enBase.has(p.clave)).map(cambiar)]);
+  await todas(soloOrden.map(async ({ id, orden }) => revisar(await tabla().update({ orden }).eq("id", id))));
+  if (sobran.length) { revisar(await tabla().delete().in("id", sobran)); confirmar({ borradas: true }); }
+}
+
+// Id de una fila nueva: siempre el mismo para la misma canción, parte y lugar. Si la misma canción se manda dos veces a la
+// vez (dos pestañas, o un reintento cuando la primera sí había llegado), se escriben las mismas filas y nada sale doble.
+function idDeFila(cancionId, parte, n) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (const letra of `${cancionId}|${parte}|${n}`) {
+    a = Math.imul(a ^ letra.codePointAt(0), 2654435761);
+    b = Math.imul(b ^ letra.codePointAt(0), 1597334677);
   }
-  const secciones = Object.entries(draft.blocks).map(([clave, b]) => ({
-    clave, etiqueta: b.label, distintivo: b.badge, compases: b.bars || 8, contenido: (b.lines || []).join("\n"),
-  }));
-  const contenidoAlAbrir = alAbrir ? Object.fromEntries(Object.entries(alAbrir.blocks || {}).map(([clave, b]) => [clave, (b.lines || []).join("\n")])) : null;
-  const estructura = agruparEstructura(draft.defaultStructure);
-  const diapositivas = [];
-  Object.entries(draft.letra || {}).forEach(([clave, slides]) => {
-    (slides || []).forEach((lines) => diapositivas.push({ seccion_clave: clave, orden_en_seccion: 0, texto: (lines || []).join("\n") }));
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  const h = [a, b].map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+  return `${cancionId.slice(0, 19)}${h.slice(0, 4)}-${h.slice(4)}`;
+}
+
+// El orden en que se canta y las diapositivas. Todo va en una sola escritura, encima de las filas que ya había; las que
+// sobran quedan ahí mismo de una forma que ninguna versión de la app muestra (vacia) y luego se borran. Así la base nunca se
+// queda con una mitad vieja y otra nueva, se corte donde se corte.
+// hay: todas las filas de la canción; listas: { parte: [filas nuevas, filas que había] }.
+async function escribirLista(tabla, cancionId, hay, listas, vacia) {
+  const filas = [], sobran = [], usados = new Set(hay.map((f) => f.id));
+  Object.entries(listas).forEach(([parte, [nuevas, viejas]]) => {
+    let n = 0;
+    const idLibre = () => { let id; do id = idDeFila(cancionId, parte, n++); while (usados.has(id)); return id; };
+    nuevas.forEach((f, i) => filas.push({ id: viejas[i]?.id || idLibre(), cancion_id: cancionId, ...f }));
+    viejas.slice(nuevas.length).forEach((f) => { const { iglesia_id: _i, ...resto } = f; sobran.push({ ...resto, ...vacia }); });
   });
-  await guardarSecciones(id, secciones, contenidoAlAbrir);
-  await guardarEstructura(id, estructura);
-  await guardarDiapositivas(id, diapositivas);
+  if (filas.length + sobran.length) revisar(await supabase.from(tabla).upsert([...filas, ...sobran]));
+  // Si esto falla no importa: ya no se ven, y el próximo guardado las aprovecha.
+  const borrar = () => { const [[campo, valor]] = Object.entries(vacia); return supabase.from(tabla).delete().in("id", sobran.map((f) => f.id)).eq(campo, valor); };
+  return sobran.length ? borrar : null;
+}
+
+// Deja la base igual a "cancion"; hay = lo que se acaba de leer. Devuelve false si no había nada que cambiar.
+// confirmar({ datos, partes: [claves], borradas, orden, letra }): la base ya tiene eso (ver baseAlDia en unirCancion.js).
+async function escribirCancion(id, cancion, hay, confirmar) {
+  const enBase = new Map(hay.secciones.map((f) => [f.clave, f])), clavesEnBase = Object.keys(hay.cancion.blocks || {});
+  const partes = Object.entries(cancion.blocks || {}).map(([clave, b], i) => ({
+    clave, etiqueta: b.label, distintivo: b.badge, compases: b.bars || 8, contenido: (b.lines || []).join("\n"), orden: i,
+  }));
+  const mismoContenido = (p, f) => !!f && mismoDato(f.etiqueta, p.etiqueta) && mismoDato(f.distintivo, p.distintivo) && mismoDato(f.compases || 8, p.compases) && (f.contenido || "") === p.contenido;
+  const cambiadas = partes.filter((p) => !mismoContenido(p, enBase.get(p.clave)));
+  const soloOrden = igual(partes.map((p) => p.clave), clavesEnBase) ? [] : partes.filter((p) => !cambiadas.includes(p) && enBase.get(p.clave).orden !== p.orden).map((p) => ({ id: enBase.get(p.clave).id, orden: p.orden }));
+  const sobran = hay.secciones.filter((f) => !cancion.blocks?.[f.clave]).map((f) => f.id);
+  const cambioOrden = !igual(cancion.defaultStructure || [], hay.cancion.defaultStructure || []);
+  // De la letra, solo las partes cuyas diapositivas cambiaron.
+  const letra = cancion.letra || {}, letraEnBase = hay.cancion.sinDiapositivas ? {} : hay.cancion.letra || {};
+  const conLetraNueva = [...new Set([...Object.keys(letra), ...Object.keys(letraEnBase)])].filter((k) => !igual(letra[k] || [], letraEnBase[k] || []));
+  // Solo los datos que cambiaron: el título o el tono que otra persona corrigió no se regresan, y Multimedia puede corregir
+  // la letra en vivo sin permiso para cambiar los datos de la canción.
+  const antes = datosDe(hay.cancion);
+  const datos = Object.fromEntries(Object.entries(datosDe(cancion)).filter(([c, v]) => !mismoDato(antes[c], v)));
+  const cambioDatos = Object.keys(datos).length > 0;
+  // Lo que no cambió ya está en la base.
+  confirmar({ datos: !cambioDatos, partes: partes.filter((p) => !cambiadas.includes(p)).map((p) => p.clave), borradas: !sobran.length, orden: !cambioOrden, letra: !conLetraNueva.length });
+  if (!cambiadas.length && !soloOrden.length && !sobran.length && !cambioOrden && !conLetraNueva.length && !cambioDatos) return false;
+  const guardarOrden = async () => {
+    const nuevas = agruparEstructura(cancion.defaultStructure || []).map((f, i) => ({ ...f, orden: i }));
+    // -1 veces: no se canta (y las versiones anteriores de la app lo entienden igual).
+    const limpiar = await escribirLista("estructura_cancion", id, hay.estructura, { orden: [nuevas, hay.estructura] }, { multiplicador: -1 });
+    confirmar({ orden: true });
+    await limpiar?.();
+  };
+  const guardarLetra = async () => {
+    const nuevas = letraADiapositivas(letra).map((f, i) => ({ ...f, orden: i })), de = (filas, k) => filas.filter((f) => f.seccion_clave === k);
+    const listas = Object.fromEntries([...conLetraNueva, ""].map((k) => [k, [k ? de(nuevas, k) : [], de(hay.diapositivas, k)]]));
+    const limpiar = await escribirLista("diapositivas_letra", id, hay.diapositivas, listas, { seccion_clave: "", texto: "" });
+    confirmar({ letra: true });
+    await limpiar?.();
+  };
+  await todas([
+    escribirPartes(id, { cambiadas, soloOrden, sobran }, enBase, confirmar),
+    cambioOrden && guardarOrden(),
+    conLetraNueva.length && guardarLetra(),
+    cambioDatos && updateCancion(id, datos).then(() => confirmar({ datos: true })),
+  ]);
+  return true;
+}
+
+// Lo que este equipo ya mandó de cada canción: { cuando, borrador, escrita, hecho } (ver baseAlDia en unirCancion.js).
+const intentos = new Map();
+
+// Devuelve cómo quedó. comprobando: ya se había guardado y es solo la segunda mirada (ver guardarCancion).
+// alEscribir({ antes, despues }): lo que había en la base y lo que se le va a poner encima.
+async function escribirYComprobar(id, draft, { alAbrir, desde = 0, userId, esNueva, alConfirmar, alEscribir, comprobando = false }) {
+  const previos = comprobando ? [] : (intentos.get(id) || []).filter((x) => x.cuando >= desde);
+  let base = null, cancion = draft, guardada = false;
+  for (let vuelta = 1; ; vuelta++) {
+    let hay;
+    try { hay = esNueva && vuelta === 1 ? null : await leerCancion(id); } catch (e) {
+      if (guardada) return cancion; // ya se escribió todo: lo que falló fue volver a leer
+      throw e;
+    }
+    const nueva = !hay;
+    if (nueva && (guardada || comprobando)) return cancion; // ya había quedado y alguien la borró en este momento
+    if (nueva) {
+      // Es nueva, o alguien la borró mientras se editaba: se crea (lo escrito no se pierde).
+      try { await createCancion({ id, ...datosDe(cancion) }, userId); } catch (e) {
+        if (e?.code !== "23505" || vuelta >= VUELTAS) throw e; // 23505: un intento anterior ya la había creado
+        continue;
+      }
+      hay = { cancion: { ...cancion, blocks: {}, letra: {}, defaultStructure: [] }, secciones: [], estructura: [], diapositivas: [] };
+    } else {
+      // Sin alAbrir (era nueva) y ya está en la base: la creó un intento anterior; lo que no venía de ahí es de otra persona.
+      base ||= baseAlDia(alAbrir || {}, previos, hay.cancion);
+      cancion = unirCancion(base, cancion, hay.cancion);
+    }
+    base = hay.cancion;
+    const intento = { cuando: Date.now(), borrador: draft, escrita: cancion, hecho: { partes: [] } };
+    if (!comprobando) intentos.set(id, [...previos, intento].slice(-5));
+    const confirmar = ({ partes = [], ...que }) => {
+      intento.hecho = { ...intento.hecho, ...que, partes: [...intento.hecho.partes, ...partes] };
+      alConfirmar?.(baseAlDia(alAbrir || {}, [...previos, intento]));
+    };
+    alEscribir?.({ antes: hay.cancion, despues: cancion });
+    try {
+      if (!(await escribirCancion(id, cancion, hay, confirmar))) return cancion;
+    } catch (e) {
+      if (!["choque", "23503"].includes(e?.code) || vuelta >= VUELTAS) throw e; // 23503: la borraron justo ahora; se vuelve a crear
+      continue;
+    }
+    guardada = true;
+    if (nueva) base = cancion;
+    if (vuelta >= VUELTAS) return cancion;
+  }
+}
+
+// Un corte de señal de un momento no llega a molestar: se intenta otra vez.
+const ESPERAS = [800, 2500];
+async function insistir(tarea) {
+  for (let intento = 0; ; intento++) {
+    try { return await tarea(intento); } catch (e) {
+      if (intento >= ESPERAS.length || !esPasajero(e) || (typeof navigator !== "undefined" && navigator.onLine === false)) throw e;
+      await new Promise((listo) => setTimeout(listo, ESPERAS[intento]));
+    }
+  }
+}
+// Segunda mirada, unos segundos después (también si el guardado se cortó a la mitad): si otra persona guardó en ese mismo
+// instante sin alcanzar a ver esto y tapó algo (el orden o una diapositiva), se junta otra vez. Tan poco después no puede ser
+// que alguien lo quitara a propósito. No todos los equipos miran al mismo tiempo, para no volver a encimarse.
+export const SEGUNDA_MIRADA_MS = [3000, 6000];
+const porMirar = new Map(); // canción → { reloj, mirar }
+const yaNoMirar = (id) => { const pendiente = porMirar.get(id); clearTimeout(pendiente?.reloj); porMirar.delete(id); return pendiente?.mirar; };
+function mirarLuego(id, { antes, despues }) {
+  const mirar = () => enFila(id, () => insistir(() => escribirYComprobar(id, despues, { alAbrir: antes, comprobando: true }))).catch(() => {});
+  yaNoMirar(id);
+  const [desde, hasta] = SEGUNDA_MIRADA_MS;
+  porMirar.set(id, { mirar, reloj: setTimeout(() => yaNoMirar(id)?.(), desde + Math.random() * (hasta - desde)) });
+}
+
+// Guarda la canción y devuelve cómo quedó en la base (con lo que otras personas hayan cambiado mientras tanto).
+// alAbrir: la canción como estaba al abrir el editor (null = es nueva); alAbrir.desde: cuándo se abrió.
+// esNueva: seguro que todavía no está en la base (no hace falta ir a ver).
+// alConfirmar(base): cada vez que la base confirma un pedazo; base = alAbrir con ese pedazo ya puesto. Si la app se cierra
+// ahí, basta con seguir desde esa base (ver cancionesPorSubir.js).
+export function guardarCancion(draft, { userId = null, alAbrir = null, esNueva = false, alConfirmar } = {}) {
+  const { id } = draft;
+  const desde = alAbrir ? alAbrir.desde ?? Date.now() : 0;
+  // Lo que cambia esta persona: la diferencia entre lo primero que se leyó y lo primero que se mandó.
+  let mio = null;
+  const alEscribir = (x) => { mio ||= x; };
+  yaNoMirar(id)?.(); // la que faltaba del guardado anterior se hace antes de este
+  return enFila(id, async () => {
+    try {
+      const cancion = await insistir((intento) => escribirYComprobar(id, draft, { alAbrir, desde, userId, esNueva: esNueva && intento === 0, alConfirmar, alEscribir }));
+      return { ...cancion, id, hasAttachment: !!draft.hasAttachment };
+    } finally {
+      if (alAbrir && mio && !sinCambios(mio.antes, mio.despues)) mirarLuego(id, mio);
+    }
+  });
+}
+
+// Para importar y buscar en internet: canciones nuevas, sin id todavía. Devuelve el id. Si la canción se creó pero sus
+// partes no entraron, se quita: así, al repetir, no queda una copia vacía.
+export async function guardarCancionImportada(draft, userId) {
+  const id = idNuevo();
+  try { await guardarCancion({ ...draft, id }, { userId, esNueva: true }); } catch (e) {
+    await deleteCancion(id).catch(() => {});
+    throw e;
+  }
   return id;
 }

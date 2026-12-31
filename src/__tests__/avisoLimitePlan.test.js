@@ -20,6 +20,16 @@ describe("aviso de tope del plan", () => {
     expect(reportarError).not.toHaveBeenCalled();
   });
 
+  it("si trae un botón (una canción que se guardó sin señal), dice cuál fue y deja el botón", () => {
+    const vistos = [];
+    const quitar = subscribeToast((t) => vistos.push(t));
+    const boton = { label: "Descartar", onClick: () => {} };
+    notifyError('No se pudo guardar "Santo"', { hint: "limite_plan_canciones", message: "Tu plan permite hasta 20 canciones." }, boton);
+    quitar();
+    expect(vistos[0].message).toBe('No se pudo guardar "Santo": Tu plan permite hasta 20 canciones.');
+    expect(vistos[0].accion).toBe(boton);
+  });
+
   it("un error cualquiera sigue con el aviso de siempre", () => {
     const vistos = [];
     const quitar = subscribeToast((t) => vistos.push(t));

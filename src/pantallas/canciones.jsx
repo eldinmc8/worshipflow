@@ -1600,7 +1600,17 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
   const nueva = !song;
   const initialSnapshotRef = useRef(song ? JSON.stringify(normalizarOrden(song)) : JSON.stringify({ ...blankSong(), title: String(tituloInicial || "").trim() }));
   const [draft, setDraft] = useState(() => JSON.parse(initialSnapshotRef.current));
+  // La canción como estaba al abrirla, para que al guardar no se borre lo que otra persona cambió mientras tanto.
+  const abiertaRef = useRef(Date.now());
+  const alAbrir = () => (song ? { ...JSON.parse(initialSnapshotRef.current), desde: abiertaRef.current } : null);
   const [subTab, setSubTab] = useState("datos"); // datos | estructura | letra | acordes | animacion
+  // Los acordes como estaban al abrir la canción y cada vez que se abre Letra, lo más nuevo primero: un renglón que se corta de
+  // una parte y se pega en otra (aunque en medio se vaya a Estructura a crearla) se lleva los suyos.
+  const acordesVistosRef = useRef([]);
+  useEffect(() => {
+    if (subTab !== "letra" && acordesVistosRef.current.length) return;
+    acordesVistosRef.current = [Object.values(draft.blocks).map((b) => b.lines || []), ...acordesVistosRef.current].slice(0, 12);
+  }, [subTab]);
   const [pegando, setPegando] = useState(false);
   const raizRef = useRef(null);
   const sinLetra = Object.values(draft.blocks).every((b) => !(b.lines || []).some((l) => String(l).trim())) && Object.values(draft.letra || {}).every((s) => !(s || []).some((x) => (x || []).some((l) => String(l).trim())));
@@ -1653,7 +1663,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
   // Avisa al contenedor si hay cambios sin guardar y le deja a mano el borrador actual (ver la
   // confirmación de "atrás" en PrototipoWorshipFlow).
   useEffect(() => {
-    if (draftGetterRef) { draftGetterRef.current = () => draft; draftGetterRef.current.alAbrir = () => (song ? JSON.parse(initialSnapshotRef.current) : null); }
+    if (draftGetterRef) { draftGetterRef.current = () => draft; draftGetterRef.current.alAbrir = alAbrir; }
     if (onDirtyChange) onDirtyChange(JSON.stringify(draft) !== initialSnapshotRef.current);
     return () => { if (onDirtyChange) onDirtyChange(false); if (draftGetterRef) draftGetterRef.current = null; };
   });
@@ -1666,7 +1676,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
     if (isSaving || !canSave) return;
     setIsSaving(true);
     const final = draft.artist.trim() ? draft : { ...draft, artist: "Unknown" };
-    Promise.resolve(onSave(final, song ? JSON.parse(initialSnapshotRef.current) : null)).catch(() => {}).finally(() => setIsSaving(false));
+    Promise.resolve(onSave(final, alAbrir())).catch(() => {}).finally(() => setIsSaving(false));
   };
 
   const irA = (paso) => {
@@ -1778,7 +1788,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
       )}
 
       {subTab === "estructura" && <PasoEstructura cancion={draft} setCancion={setDraft} colorDe={badgeColor} />}
-      {subTab === "letra" && <PasoLetra cancion={draft} setCancion={setDraft} colorDe={badgeColor} onIrAEstructura={() => irA("estructura")} />}
+      {subTab === "letra" && <PasoLetra cancion={draft} setCancion={setDraft} colorDe={badgeColor} onIrAEstructura={() => irA("estructura")} vistosRef={acordesVistosRef} />}
       {subTab === "acordes" && <PasoAcordes cancion={draft} setCancion={setDraft} colorDe={badgeColor} grupos={acordesDeTonalidad(draft.key)} abajo={abajoAcordes} tecladoAbierto={keyboardInset > 0} topeTeclado={topeTeclado} />}
       {subTab === "animacion" && <EditorAnimacionCancion draft={draft} setDraft={setDraft} />}
 

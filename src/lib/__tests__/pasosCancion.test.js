@@ -134,13 +134,89 @@ describe("Corregir la letra no se lleva los acordes", () => {
     expect(c.letra.a).toEqual([["Santo es el Señor"], ["Digno de honor"]]);
   });
   it("letra pegada con sus propios acordes: quedan esos, sin mezclarles los viejos", () => {
-    expect(pasarAcordes(["C[G]risto vive hoy p[D]ara siempre"], ["[Am]Mundo bello lleno [E]luz fuego"])).toEqual(["[Am]Mundo bello lleno [E]luz fuego"]);
+    expect(pasarAcordes(["[G]Cristo [D]vive hoy para siempre"], ["[Am]Mundo bello lleno [E]luz fuego"])).toEqual(["[Am]Mundo bello lleno [E]luz fuego"]);
+    expect(pasarAcordes(["[G]Santo [D]santo es [C]el Señor", "Digno de [Em]honor"], ["[Am]Mundo bello [E]lleno", "Digno de honor"])).toEqual(["[Am]Mundo bello [E]lleno", "Digno de [Em]honor"]);
+    // Quitar una palabra al lado de otra con acorde recién escrito: quedan los dos.
+    expect(pasarAcordes(["[G]Santo es [D]el Señor"], ["[G]Santo es [A]Señor"])).toEqual(["[G]Santo es [D][A]Señor"]);
     expect(pasarAcordes(["[G] [D]", "[G]Santo es el [D]Señor"], ["[G] [D]", "[A]Santo es el [E]Señor"])).toEqual(["[G] [D]", "[A]Santo es el [E]Señor"]);
   });
 });
 
 // Eldin, 2026-12-30: puso acordes escribiendo como texto, los veía en pantalla y al guardar no estaban. Con una
 // coma de más en la letra (o un corchete abierto) la app dejaba de guardar todo lo que seguía.
+// (Eldin, 2026-12-30) Un renglón que cambia de lugar se lleva sus acordes: antes solo los conservaba donde estaba.
+describe("Mover renglones no les quita los acordes", () => {
+  const v1 = ["[G]Hay una tierra", "nueva [D]para mí", "[C]Santo, santo es el Se[G]ñor", "digno de [Em]honor"];
+  const cancion = (blocks) => ({ blocks: Object.fromEntries(Object.entries(blocks).map(([k, lines]) => [k, { label: k, badge: k, bars: 8, lines }])), letra: {}, defaultStructure: Object.keys(blocks) });
+  const lineas = (c) => Object.fromEntries(Object.entries(c.blocks).map(([k, b]) => [k, b.lines]));
+  // Escribe en una parte como lo hace el paso Letra, con los acordes como estaban al abrirlo.
+  const escribir = (c, k, texto, vistos, alAbrir = c.blocks[k].lines) => escribirLetraParte(c, k, texto, true, alAbrir, vistos);
+
+  it("cortar el coro de la estrofa y pegarlo en su propia parte", () => {
+    const c = cancion({ v1, c: [""] }), vistos = [[v1, [""]]];
+    const cortada = escribir(c, "v1", "Hay una tierra\nnueva para mí", vistos, v1);
+    expect(lineas(cortada).v1).toEqual(v1.slice(0, 2));
+    expect(lineas(escribir(cortada, "c", "Santo, santo es el Señor\ndigno de honor", vistos, [""])).c).toEqual(v1.slice(2));
+    // Igual si primero se pega y después se borra de donde estaba.
+    const pegada = escribir(c, "c", "Santo, santo es el Señor\ndigno de honor", vistos);
+    expect(lineas(escribir(pegada, "v1", "Hay una tierra\nnueva para mí", vistos, v1))).toEqual({ v1: v1.slice(0, 2), c: v1.slice(2) });
+  });
+
+  it("también si en medio se fue a Estructura a crear la parte, y con los renglones unidos para el músico", () => {
+    const unidos = ["[G]Hay una tierra nueva [D]para mí", "[C]Santo, santo es el Se[G]ñor digno de [Em]honor"];
+    const vistos = [[unidos.slice(0, 1), [""]], [unidos]]; // al volver a Letra, y como estaba antes de cortar
+    const c = cancion({ v1: unidos.slice(0, 1), c: [""] });
+    expect(lineas(escribir(c, "c", "Santo, santo es el Señor\n\ndigno de honor", vistos)).c).toEqual(["[C]Santo, santo es el Se[G]ñor", "digno de [Em]honor"]);
+  });
+
+  it("cambiar de lugar un renglón dentro de la misma parte", () => {
+    const c = cancion({ v1 });
+    expect(lineas(escribir(c, "v1", "digno de honor\nHay una tierra\nnueva para mí\nSanto, santo es el Señor", [[v1]])).v1).toEqual([v1[3], v1[0], v1[1], v1[2]]);
+    expect(lineas(escribir(c, "v1", "nueva para mí\nSanto, santo es el Señor\nHay una tierra\ndigno de honor", [[v1]])).v1).toEqual([v1[1], v1[2], v1[0], v1[3]]);
+  });
+
+  it("un renglón corregido se queda con sus acordes, aunque quede igual que uno de otra parte", () => {
+    const v2 = ["[Am]Hay una tierra nueva [E]aquí"];
+    const c = cancion({ v1: ["[G]Hay una tierra nueva [D]allá"], v2 });
+    expect(lineas(escribir(c, "v1", "Hay una tierra nueva aquí", [[c.blocks.v1.lines, v2]])).v1).toEqual(["[G]Hay una tierra nueva [D]aquí"]);
+  });
+
+  it("letra nueva no recibe acordes que nadie le puso", () => {
+    const c = cancion({ v1, f: [""] });
+    expect(lineas(escribir(c, "f", "Santo\nAleluya al Rey", [[v1, [""]]])).f).toEqual(["Santo", "Aleluya al Rey"]); // "Santo" es solo un pedazo de otro renglón
+    // Los que se quitaron a propósito no vuelven.
+    const sin = v1.map((l) => quitarAcordes(l));
+    expect(lineas(escribir(cancion({ v1: sin, f: [""] }), "f", "Hay una tierra", [[sin, [""]], [v1]])).f).toEqual(["Hay una tierra"]);
+  });
+
+  it("como sea que se repartan los renglones, cada uno conserva los suyos", () => {
+    let s = 5;
+    const azar = (n) => { s = (s * 16807) % 2147483647; return s % n; };
+    const revolver = (lista) => { const out = [...lista]; for (let i = out.length - 1; i > 0; i--) { const j = azar(i + 1); [out[i], out[j]] = [out[j], out[i]]; } return out; };
+    // Cada renglón tiene 3 o 4 palabras propias y hasta 2 de las que están en todos lados.
+    const comunes = ["Señor", "de", "la", "el", "y", "mi", "Santo", "que"];
+    const propias = "tierra nueva gloria honor Rey canta alma luz camino vida cielo mar sangre cruz perdón gracia amor paz gozo fe roca refugio pastor cordero nombre voz corazón manos ojos pies noche día sol estrella agua fuego viento río monte valle casa puerta mesa pan vino trono corona siervo hijo padre".split(" ");
+    for (let vez = 0; vez < 300; vez++) {
+      let n = 0;
+      const bolsa = revolver(propias);
+      const renglon = () => {
+        const palabras = [...bolsa.splice(0, 3 + azar(2)), ...Array.from({ length: azar(3) }, () => comunes[azar(comunes.length)])];
+        return revolver(palabras).map((p) => `${azar(3) ? "" : `[N${n++}]`}${p}`).join(" ");
+      };
+      const partes = Array.from({ length: 3 }, () => Array.from({ length: 1 + azar(4) }, renglon));
+      const todas = partes.flat(), mezcladas = revolver(todas);
+      const corte1 = azar(todas.length + 1), corte2 = corte1 + azar(todas.length + 1 - corte1);
+      const nuevas = [mezcladas.slice(0, corte1), mezcladas.slice(corte1, corte2), mezcladas.slice(corte2)];
+      let c = cancion({ a: partes[0], b: partes[1], c: partes[2] });
+      const abierta = lineas(c);
+      ["a", "b", "c"].forEach((k, i) => { c = escribirLetraParte(c, k, nuevas[i].map((l) => quitarAcordes(l)).join("\n"), true, abierta[k], [partes]); });
+      expect(Object.values(lineas(c)).flat(), `ronda ${vez}`).toEqual(expect.arrayContaining(todas.filter((l) => l.includes("["))));
+      // La letra queda tal cual se escribió.
+      expect(Object.values(lineas(c)).flat().filter(Boolean).map((l) => quitarAcordes(l))).toEqual(mezcladas.map((l) => quitarAcordes(l)));
+    }
+  });
+});
+
 describe("Escribir los acordes como texto: todo lo que se escribe se guarda", () => {
   const letra = ["Tribulación no habrá", "Tribulación no habrá", "Donde mora Jesús", "Tribulación no habrá", "Tribulación no habrá", "Donde mora mi Salvador"];
   const bien = ["Tribulac[D]ión no habrá", "Tribulación no habrá", "Donde mora Je[Em]sús", "[A] Tribulac[Em]ión no hab[A]rá", "Tribulac[Em]ión no hab[A]rá", "Donde mo[G]ra mi Sa[A]lvad[D]or"];

@@ -7,6 +7,7 @@
 export function crearSupabaseFalso(tablas = {}, { guarda = false, falla = () => false } = {}) {
   const db = Object.fromEntries(Object.entries(tablas).map(([k, v]) => [k, v.map((f) => ({ ...f }))]));
   const filasDe = (t) => (db[t] ||= []);
+  let numero = 0;
 
   function consulta(tabla) {
     const filtros = [], exactos = [];
@@ -18,18 +19,18 @@ export function crearSupabaseFalso(tablas = {}, { guarda = false, falla = () => 
       if (escritura) {
         if (falla(tabla, escritura.op)) return { data: null, error: { message: "sin conexión" } };
         const filas = filasDe(tabla);
-        if (guarda && (escritura.op === "update" || escritura.op === "delete") && exactos.length && !sinSaber) {
-          const suyas = filas.filter((f) => exactos.every((fn) => fn(f)));
-          if (escritura.op === "update") suyas.forEach((f) => Object.assign(f, escritura.datos[0]));
-          else db[tabla] = filas.filter((f) => !suyas.includes(f));
-          return { data: unaSola ? suyas[0] ?? null : suyas, error: null };
+        if (escritura.op === "update" || escritura.op === "delete") {
+          const suyas = exactos.length && !sinSaber ? filas.filter((f) => exactos.every((fn) => fn(f))) : [];
+          if (guarda && escritura.op === "update") suyas.forEach((f) => Object.assign(f, escritura.datos[0]));
+          else if (guarda) db[tabla] = filas.filter((f) => !suyas.includes(f));
+          return { data: unaSola ? suyas[0] ?? null : suyas.map((f) => ({ ...f })), error: null };
         }
         if (escritura.op === "insert" || escritura.op === "upsert") {
-          escritura.datos.forEach((r) => {
-            const i = filas.findIndex((f) => f.id && f.id === r.id);
+          const data = escritura.datos.map((r) => ({ id: `nueva-${++numero}`, ...r })); // como en la base: si no trae id, se le pone uno
+          data.forEach((r) => {
+            const i = filas.findIndex((f) => f.id === r.id);
             if (i >= 0) filas[i] = { ...filas[i], ...r }; else filas.push({ ...r });
           });
-          const data = escritura.datos.map((r) => ({ ...r }));
           return { data: unaSola ? data[0] ?? null : data, error: null };
         }
         return { data: unaSola ? null : [], error: null };
@@ -48,7 +49,8 @@ export function crearSupabaseFalso(tablas = {}, { guarda = false, falla = () => 
         if (prop === "insert" || prop === "upsert") return (d) => { escritura = { op: prop, datos: Array.isArray(d) ? d : [d] }; return api; };
         if (prop === "update" || prop === "delete") return (d) => { escritura = { op: prop, datos: d ? [d] : [] }; return api; };
         if (prop === "not") return (c, op, v) => { if (op === "is" && v === null) exactos.push((f) => f[c] != null); else sinSaber = true; return api; };
-        if (["or", "is", "neq", "gt", "gte", "lt", "lte", "ilike", "like", "match", "filter"].includes(prop)) return () => { sinSaber = true; return api; };
+        if (prop === "is") return (c, v) => { if (v === null) exactos.push((f) => f[c] == null); else sinSaber = true; return api; };
+        if (["or", "neq", "gt", "gte", "lt", "lte", "ilike", "like", "match", "filter"].includes(prop)) return () => { sinSaber = true; return api; };
         return () => api; // select, order, limit, returns…
       },
     });
