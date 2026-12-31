@@ -6,7 +6,7 @@
 // Rediseño (2026-11-11): lienzo blanco, un solo acento naranja de marca, letra Inter con tracking
 // cerrado, bandas grises para separar y pie oscuro. El logo es el ícono oficial (WorshipFlowIcon).
 // Los planes, precios y la tabla salen de lib/planes.js: no se escriben a mano aquí.
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Check, MessageCircle, Menu, X, Minus, Plus, ShieldCheck, Play, Users, Globe, Tag } from "lucide-react";
 import { Analytics } from "@vercel/analytics/react";
 import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
@@ -1042,15 +1042,33 @@ function Reembolsos() {
 const CREAR_Y_PAGAR = `${URL_APP}${URL_APP.includes("?") ? "&" : "?"}crear-iglesia&planes=1`;
 
 function ReproductorAnuncio({ video }) {
+  const ref = useRef(null);
   const [ytActivo, setYtActivo] = useState(false);
   useEffect(() => { setYtActivo(false); }, [video]);
+  // Eldin (2026-12-31): sin botón; el video arranca solo y con sonido. Los navegadores no dejan sonar un video
+  // antes de que la persona toque la página: si lo bloquean, arranca en silencio y el sonido entra con el primer
+  // toque, clic o tecla en cualquier parte de la página.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const reproducir = () => { try { const p = el.play(); return p && typeof p.then === "function" ? p : Promise.resolve(); } catch (e) { return Promise.reject(e); } };
+    const eventos = ["pointerdown", "touchend", "click", "keydown"];
+    const conSonido = () => { el.muted = false; reproducir().catch(() => {}); quitar(); };
+    const quitar = () => eventos.forEach((n) => document.removeEventListener(n, conSonido, true));
+    el.muted = false;
+    reproducir().catch(() => {
+      el.muted = true;
+      reproducir().catch(() => {});
+      eventos.forEach((n) => document.addEventListener(n, conSonido, true));
+    });
+    return quitar;
+  }, [video?.mp4]);
   const caja = { position: "relative", borderRadius: 16, overflow: "hidden", background: OSCURO, aspectRatio: video?.mp4 ? "16 / 9" : "9 / 16", maxHeight: video?.mp4 ? undefined : 560, margin: "0 auto", width: video?.mp4 ? "100%" : "min(100%, 315px)" };
   if (!video) return null;
   if (video.mp4) {
-    // Eldin (2026-12-31): sin botón de sonido; el video entra y se reproduce solo, en silencio y en bucle.
     return (
       <div style={caja}>
-        <video key={video.mp4} src={video.mp4} poster={video.poster || undefined} autoPlay muted loop playsInline preload="auto"
+        <video ref={ref} key={video.mp4} src={video.mp4} poster={video.poster || undefined} loop playsInline preload="auto"
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} aria-label={video.titulo || "Video de WorshipFlow"} />
       </div>
     );
@@ -1089,9 +1107,25 @@ function Empieza() {
   const [actual, setActual] = useState(0);
   const incluye = plan.incluye.filter((t) => !/^Todo lo del plan/.test(t));
   const fila = { display: "flex", alignItems: "center", gap: 8, fontSize: 15, color: TINTA };
+  // Eldin (2026-12-31): el botón fijo de abajo sale solo cuando ningún botón naranja de la página está a la vista
+  // (al bajar y perder el de arriba); nunca dos botones en pantalla a la vez. Sin IntersectionObserver, se queda visible.
+  const botonArriba = useRef(null);
+  const botonFinal = useRef(null);
+  const [fijoVisible, setFijoVisible] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return undefined;
+    const aLaVista = new Set();
+    const obs = new IntersectionObserver((entradas) => {
+      entradas.forEach((e) => (e.isIntersecting ? aLaVista.add(e.target) : aLaVista.delete(e.target)));
+      setFijoVisible(aLaVista.size === 0);
+    });
+    [botonArriba.current, botonFinal.current].forEach((el) => el && obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
   return (
     <div style={{ background: "#fff", paddingBottom: 96 }}>
-      <style>{`.ea-fijo{position:fixed;left:0;right:0;bottom:0;z-index:50;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid ${LINEA}}
+      <style>{`.ea-fijo{transition:transform .25s ease,opacity .25s ease,visibility .25s;position:fixed;left:0;right:0;bottom:0;z-index:50;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid ${LINEA}}
+.ea-fijo.ea-oculto{transform:translateY(110%);opacity:0;visibility:hidden;pointer-events:none}
 .ea-miniaturas{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.ea-miniaturas::-webkit-scrollbar{display:none}`}</style>
       {/* Encabezado mínimo: sin menú, para que nada distraiga del botón */}
       <header style={{ borderBottom: `1px solid ${NIEBLA}` }}>
@@ -1129,7 +1163,7 @@ function Empieza() {
           <span style={fila}><ShieldCheck size={18} color={AZUL} /> Garantía de 14 días</span>
         </div>
 
-        <BotonPagar plan={plan} />
+        <div ref={botonArriba}><BotonPagar plan={plan} /></div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 14, fontSize: 16, lineHeight: 1.55, color: TEXTO }}>
           <p style={{ margin: 0, fontWeight: 700, color: TINTA }}>🛡️ Úsala en tu iglesia. Si en 14 días no te sirve, te devolvemos tu dinero.</p>
@@ -1149,7 +1183,7 @@ function Empieza() {
         <div style={{ padding: "8px 0 0" }}><ComentariosUsuarios /></div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "stretch", padding: "8px 0 24px" }}>
-          <BotonPagar plan={plan} />
+          <div ref={botonFinal}><BotonPagar plan={plan} /></div>
           <a href={whatsapp("Hola, vi el anuncio de WorshipFlow y tengo una pregunta.")} target="_blank" rel="noopener" style={{ textAlign: "center", fontSize: 15, fontWeight: 600, color: TINTA }}>¿Dudas? Escríbenos por WhatsApp</a>
         </div>
       </main>
@@ -1162,7 +1196,7 @@ function Empieza() {
       </footer>
 
       {/* Botón fijo abajo, siempre a la vista */}
-      <div className="ea-fijo"><div style={{ maxWidth: 720, margin: "0 auto" }}><BotonPagar plan={plan} grande={false} /></div></div>
+      <div className={fijoVisible ? "ea-fijo" : "ea-fijo ea-oculto"} aria-hidden={fijoVisible ? undefined : true}><div style={{ maxWidth: 720, margin: "0 auto" }}><BotonPagar plan={plan} grande={false} /></div></div>
     </div>
   );
 }

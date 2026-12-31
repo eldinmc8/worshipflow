@@ -10,10 +10,10 @@
 //      corto-1.mp4 … corto-5.mp4 y corto-1.jpg … → 10 a 20 segundos cada uno.
 // 2. Llenar VIDEO_PRINCIPAL y VIDEOS_CORTOS abajo con esas rutas.
 // Mientras estén vacíos, la página usa los tutoriales de YouTube que ya existen (se reproducen al tocarlos).
-// Los navegadores solo dejan que un video arranque solo si está en silencio. Sin botón de sonido (Eldin, 2026-12-31).
+// Sin botón de sonido (Eldin, 2026-12-31): se intenta con sonido; si el navegador no deja, arranca en silencio y suena al primer toque.
 import { TODOS_TUTORIALES } from "./videosTutoriales.js";
 
-// Video de portada (Eldin, 2026-12-31): por ahora el único de la página. Hecho con IA, 45 s, 720p sin audio (~2.8 MB): siempre se ve en silencio.
+// Video de portada (Eldin, 2026-12-31): por ahora el único de la página. Hecho con IA, 45 s, 720p con sonido (~3.4 MB).
 // Para agregar más: ponerlos en VIDEOS_CORTOS y la fila de miniaturas aparece sola.
 export const VIDEO_PRINCIPAL = { mp4: "/videos/principal.mp4", poster: "/videos/principal.jpg", titulo: "Todo el culto en un solo lugar" };
 

@@ -259,7 +259,7 @@ describe("página de anuncios /web/empieza", () => {
     expect(container.querySelector("nav")).toBeNull();
   });
 
-  it("arriba sale solo el video de portada, que arranca solo, en silencio y en bucle", () => {
+  it("arriba sale solo el video de portada, que arranca solo y en bucle, sin botón de sonido", () => {
     despues();
     const { container } = abrir("/web/empieza");
     const videos = container.querySelectorAll("video");
@@ -267,13 +267,33 @@ describe("página de anuncios /web/empieza", () => {
     const v = videos[0];
     expect(v.getAttribute("src")).toBe("/videos/principal.mp4");
     expect(v.getAttribute("poster")).toBe("/videos/principal.jpg");
-    expect(v.autoplay).toBe(true);
-    expect(v.muted).toBe(true);
     expect(v.loop).toBe(true);
     expect(v.hasAttribute("playsinline")).toBe(true);
     expect(container.querySelector("iframe")).toBeNull();
     expect(container.querySelector('[aria-label="Más videos"]')).toBeNull();
     expect(screen.queryByText(/Activar sonido/)).toBeNull();
+  });
+
+  it("el botón fijo de abajo sale solo cuando no se ve ningún botón naranja de la página", async () => {
+    const { act } = await import("@testing-library/react");
+    let avisar = null;
+    const vistos = [];
+    vi.stubGlobal("IntersectionObserver", class { constructor(cb) { avisar = cb; } observe(el) { vistos.push(el); } unobserve() {} disconnect() {} takeRecords() { return []; } });
+    try {
+      despues();
+      const { container } = abrir("/web/empieza");
+      const fijo = container.querySelector(".ea-fijo");
+      expect(fijo.classList.contains("ea-oculto")).toBe(true);
+      expect(vistos.length).toBe(2);
+      act(() => avisar([{ target: vistos[0], isIntersecting: true }]));
+      expect(fijo.classList.contains("ea-oculto")).toBe(true);
+      act(() => avisar([{ target: vistos[0], isIntersecting: false }]));
+      expect(fijo.classList.contains("ea-oculto")).toBe(false);
+      act(() => avisar([{ target: vistos[1], isIntersecting: true }]));
+      expect(fijo.classList.contains("ea-oculto")).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
