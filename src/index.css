@@ -280,6 +280,7 @@ img, svg {
 @keyframes wfHojaSube { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes wfFondoHoja { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wfControlSube { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes wfAcordeEntra { from { opacity: 0; transform: scale(1.35); } to { opacity: 1; transform: none; } }
 .wf-hoja { animation: wfHojaSube .32s cubic-bezier(.22,.8,.3,1); }
 .wf-fondo-hoja { animation: wfFondoHoja .22s ease-out; }
 .wf-control { animation: wfControlSube .28s cubic-bezier(.22,.8,.3,1); }

@@ -25,56 +25,13 @@ import { useAspectoNuevo } from "../lib/aspecto.js";
 import { escalaPagina } from "../lib/preferencias.js";
 import EditorTextoCancion from "../components/EditorTextoCancion.jsx";
 import { PasoEstructura, PasoLetra, PasoAcordes } from "../components/PasosCancion.jsx";
+import { acordesDeTonalidad } from "../lib/acordesEnVivo.js";
+import { useAcordesEnVivo, AcordeParaMusicos, PanelAcordesEnVivo, ChipAcordeLider } from "../components/AcordesEnVivo.jsx";
 import { tieneAcordes, normalizarOrden } from "../lib/pasosCancion.js";
-import { NOTES, iconGhost, ModalShell, inputStyle, addBtnStyle, primaryBtn, clasificacionesActuales, transposeLine, semitoneShift, transposeChordToken, Field, BorrarBusqueda, EncabezadoPestana, BotonAgregar } from "./compartido.jsx";
+import { iconGhost, ModalShell, inputStyle, addBtnStyle, primaryBtn, clasificacionesActuales, transposeLine, semitoneShift, transposeChordToken, Field, BorrarBusqueda, EncabezadoPestana, BotonAgregar } from "./compartido.jsx";
 
-function diatonicChords(keyStr) {
-  if (!keyStr) return [];
-  const isMinor = keyStr.endsWith("m");
-  const root = isMinor ? keyStr.slice(0, -1) : keyStr;
-  const rootIdx = NOTES.indexOf(root);
-  if (rootIdx === -1) return [];
-  const intervals = isMinor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
-  // 'dom' = quinto grado mayor (dominante) en tonalidad mayor -> 7ma dominante, no maj7
-  const qualities = isMinor ? ["min", "dim", "maj", "min", "min", "maj", "maj"] : ["maj", "min", "min", "maj", "dom", "min", "dim"];
-  const romans = isMinor ? ["i", "ii°", "III", "iv", "v", "VI", "VII"] : ["I", "ii", "iii", "IV", "V", "vi", "vii°"];
-  return intervals.map((iv, i) => {
-    const note = NOTES[(rootIdx + iv) % 12];
-    const q = qualities[i];
-    const triadSuffix = q === "min" ? "m" : q === "dim" ? "dim" : ""; // maj y dom son triadas mayores (sin sufijo)
-    const sevenSuffix = q === "maj" ? "maj7" : q === "min" ? "m7" : q === "dom" ? "7" : "m7b5";
-    return { roman: romans[i], chord: `${note}${triadSuffix}`, chord7: `${note}${sevenSuffix}` };
-  });
-}
-
-// Todos los acordes útiles de una tonalidad, en grupos, para la barra del editor: una sola fila que
-// se desliza hacia la derecha, en vez de alternar entre "Triadas" y "Con séptima". Además de los
-// diatónicos trae los que más se usan en alabanza: suspendidos, con bajo (inversiones) y prestados.
-function acordesDeTonalidad(keyStr) {
-  const diat = diatonicChords(keyStr);
-  if (diat.length === 0) return [];
-  const isMinor = keyStr.endsWith("m");
-  const rootIdx = NOTES.indexOf(isMinor ? keyStr.slice(0, -1) : keyStr);
-  const n = (iv) => NOTES[(rootIdx + iv) % 12];
-  const grupos = [
-    { titulo: "Triadas", acordes: diat.map((c) => ({ chord: c.chord, grado: c.roman })) },
-    { titulo: "Séptimas", acordes: diat.map((c) => ({ chord: c.chord7, grado: `${c.roman}7` })) },
-  ];
-  if (isMinor) {
-    grupos.push(
-      { titulo: "Suspendidos", acordes: [{ chord: `${n(0)}sus2`, grado: "isus2" }, { chord: `${n(0)}sus4`, grado: "isus4" }, { chord: `${n(7)}sus4`, grado: "Vsus4" }] },
-      { titulo: "Con bajo", acordes: [{ chord: `${n(0)}m/${n(3)}`, grado: "i/3" }, { chord: `${n(8)}/${n(0)}`, grado: "VI/1" }, { chord: `${n(10)}/${n(2)}`, grado: "VII/2" }] },
-      { titulo: "Dominante", acordes: [{ chord: n(7), grado: "V" }, { chord: `${n(7)}7`, grado: "V7" }] },
-    );
-  } else {
-    grupos.push(
-      { titulo: "Suspendidos", acordes: [{ chord: `${n(0)}sus2`, grado: "Isus2" }, { chord: `${n(0)}sus4`, grado: "Isus4" }, { chord: `${n(5)}sus2`, grado: "IVsus2" }, { chord: `${n(7)}sus4`, grado: "Vsus4" }, { chord: `${n(0)}add9`, grado: "Iadd9" }] },
-      { titulo: "Con bajo", acordes: [{ chord: `${n(0)}/${n(4)}`, grado: "I/3" }, { chord: `${n(7)}/${n(11)}`, grado: "V/7" }, { chord: `${n(5)}/${n(9)}`, grado: "IV/6" }, { chord: `${n(9)}m/${n(7)}`, grado: "vi/5" }, { chord: `${n(5)}/${n(7)}`, grado: "IV/5" }] },
-      { titulo: "Prestados", acordes: [{ chord: n(10), grado: "♭VII" }, { chord: n(8), grado: "♭VI" }, { chord: `${n(5)}m`, grado: "iv" }, { chord: n(2), grado: "II" }, { chord: n(4), grado: "III" }] },
-    );
-  }
-  return grupos;
-}
+// Todos los acordes útiles de una tonalidad, en grupos, para la barra del editor (y el panel de Acordes en
+// vivo): viven en src/lib/acordesEnVivo.js.
 
 const KEY_OPTIONS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "Cm", "C#m", "Dm", "D#m", "Em", "Fm", "F#m", "Gm", "G#m", "Am", "A#m", "Bm"];
 
@@ -981,6 +938,15 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [espejo]);
+  // ---- Acordes en vivo (Eldin, 2026-12-30, src/components/AcordesEnVivo.jsx): quien dirige toca un acorde
+  // y a los demás músicos les sale en grande arriba, por el mismo canal del espejo. ----
+  const [panelAcordes, setPanelAcordes] = useState(false);
+  const acordesVivo = useAcordesEnVivo({
+    espejo, soyLider: isLeaderMe, liderId: liveSync?.state?.liderId || null, deviceId: liveSync?.deviceId || null,
+    miNombre: liveSync?.myName || null, tonoCancion: displayedKey,
+  });
+  const puedeAcordesVivo = !!espejo && isLeaderMe && modoMusicoPermitido;
+  useEffect(() => { if (!puedeAcordesVivo) setPanelAcordes(false); }, [puedeAcordesVivo]);
   // Al volver de otra app (la de la mixer), quien dirige avisa de una vez que sigue ahí.
   useEffect(() => {
     if (!isLeaderMe) return undefined;
@@ -1277,6 +1243,19 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
         transition: phase === "dragging" ? "none" : "transform 0.22s ease",
       }}
     >
+      {modoMusicoPermitido && acordesVivo.musico.visible && (
+        <AcordeParaMusicos acorde={acordesVivo.musico.acorde} semitonos={inst.semitonos - cejilla} tonoLectura={tonoQueLeo} />
+      )}
+      {puedeAcordesVivo && panelAcordes && (
+        <PanelAcordesEnVivo
+          tono={acordesVivo.lider.tono} onTono={acordesVivo.lider.setTono} enviado={acordesVivo.lider.enviado}
+          avisarSiguiente={acordesVivo.lider.avisarSiguiente} onAvisarSiguiente={acordesVivo.lider.setAvisarSiguiente}
+          onTocar={acordesVivo.lider.tocar} onCambiarYa={acordesVivo.lider.cambiarYa} onQuitar={acordesVivo.lider.quitar}
+          onCerrar={() => setPanelAcordes(false)} />
+      )}
+      {puedeAcordesVivo && !panelAcordes && (
+        <ChipAcordeLider enviado={acordesVivo.lider.enviado} onAbrir={() => setPanelAcordes(true)} onQuitar={acordesVivo.lider.quitar} />
+      )}
       {nuevo ? (
         <>
           <div className="wf-cancion-fila">
@@ -1370,6 +1349,9 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
           <>
             <span style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700 }}><Radio size={13} /> Estás dirigiendo</span>
             <button onClick={dejarDeDirigir} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-card)", color: "var(--wf-text)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Dejar de dirigir</button>
+            {puedeAcordesVivo && (
+              <button onClick={() => setPanelAcordes((v) => !v)} className="hoverable" aria-pressed={panelAcordes} style={{ display: "flex", alignItems: "center", gap: 6, background: panelAcordes ? "var(--wf-brand-primary)" : "var(--wf-card)", color: panelAcordes ? "#fff" : "var(--wf-text)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}><Music size={13} /> Acordes en vivo</button>
+            )}
           </>
         ) : siguiendo ? (
           <>
