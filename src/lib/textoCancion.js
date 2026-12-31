@@ -80,8 +80,14 @@ const escribirEncabezado = (etiqueta, veces) => {
 const NOTA = "(?:[A-G](?:#|b)?|(?:Do|Re|Mi|Fa|Sol|La|Si)(?:#|b)?)";
 const ACORDE = `${NOTA}(?:maj|min|m|M|dim|aug|sus|add|º|°|\\+)?\\d*(?:\\(?(?:[#b]?\\d+|sus\\d*|add\\d+|maj\\d*)\\)?)*(?:/${NOTA})?`;
 const RE_ACORDE_SOLO = new RegExp(`^\\(?${ACORDE}\\)?$`);
+export const esAcorde = (texto) => RE_ACORDE_SOLO.test(String(texto || ""));
 const LATINAS = { Do: "C", Re: "D", Mi: "E", Fa: "F", Sol: "G", La: "A", Si: "B" };
-export const aAmericano = (acorde) => acorde.replace(/^\(|\)$/g, "").replace(/(Do|Re|Mi|Fa|Sol|La|Si)/g, (n) => LATINAS[n]);
+export function aAmericano(acorde) {
+  // "(G D)": el paréntesis del grupo no es del acorde; el de "C7(b9)" sí.
+  let a = acorde[0] === "(" ? acorde.slice(1) : acorde;
+  if (a.endsWith(")") && a.split(")").length > a.split("(").length) a = a.slice(0, -1);
+  return a.replace(/(Do|Re|Mi|Fa|Sol|La|Si)/g, (n) => LATINAS[n]);
+}
 
 // ¿Es una línea SOLO de acordes sin corchetes ("G   D/F#   Em")? (las de [G] [D] ya están en formato app)
 export function esLineaDeAcordes(linea) {
@@ -108,7 +114,7 @@ export function unirAcordesEncima(lineaAcordes, letra) {
   return out;
 }
 // Una línea de acordes sin letra abajo (intro, instrumental) → "[G] [D] [Em]".
-const acordesSueltos = (linea) => linea.trim().split(/\s+/).filter((x) => !/^[|/\-–]+$/.test(x)).map((x) => `[${aAmericano(x)}]`).join(" ");
+export const acordesSueltos = (linea) => linea.trim().split(/\s+/).filter((x) => !/^[|/\-–]+$/.test(x)).map((x) => `[${aAmericano(x)}]`).join(" ");
 
 export const quitarAcordes = (l) => String(l || "").replace(/\[[^\]]*\]/g, "");
 

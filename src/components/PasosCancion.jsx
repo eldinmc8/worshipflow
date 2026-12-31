@@ -7,7 +7,7 @@ import { quitarAcordes, diapositivasDeLineas, distintivoDe } from "../lib/textoC
 import {
   TIPOS_PARTE, partesDelTipo, ordenDe, partesUnicas, partesSinUsar, agregarParte, repetirParte, moverEnOrden, quitarDelOrden, borrarParte, renombrarParte,
   textoDeParte, contenidoVaConLetra, escribirLetraParte, lineasParaAcordes, palabrasDe, ponerAcorde, quitarAcorde, agregarAcordeAlFinal,
-  partirPalabra, alargarLetra, acortarLetra, puedeAlargar, puedeAcortar, revisarTextoAcordes, unirRenglones, partirRenglon,
+  partirPalabra, alargarLetra, acortarLetra, puedeAlargar, puedeAcortar, acordesDesdeTexto, insertarAcorde, unirRenglones, partirRenglon,
   agregarCambioTono, cambiarCambioTono,
 } from "../lib/pasosCancion.js";
 import { esCambioTono, semitonosCambio, cambiosPorPosicion, tonoMas, textoCambio } from "../lib/cambioTono.js";
@@ -330,6 +330,9 @@ function PalabraConAcordes({ texto }) {
     const ini = cortes[j], fin = cortes[j + 1] ?? plano.length;
     trozos.push({ texto: plano.slice(ini, fin), acordes: acordes.filter((a) => a.pos === ini).map((a) => a.acorde) });
   }
+  // "Santo[G]": un acorde después de la última letra (2026-12-30: aquí no se veía y parecía perdido).
+  const alFinal = plano ? acordes.filter((a) => a.pos === plano.length).map((a) => a.acorde) : [];
+  if (alFinal.length) trozos.push({ texto: "", acordes: alFinal });
   return (
     <span style={{ display: "inline-flex", alignItems: "flex-end" }}>
       {trozos.map((t, j) => (
@@ -342,12 +345,21 @@ function PalabraConAcordes({ texto }) {
   );
 }
 
-function CuadroTextoAcordes({ lineas, onListo, onActivo, insertarRef, barraRef }) {
-  const [texto, setTexto] = useState(() => lineas.filter((l) => String(l).trim()).join("\n"));
-  const [error, setError] = useState(null);
+// El cuadro para escribir los acordes a mano. Todo lo que se escribe se va guardando en la canción a cada
+// tecla, aunque la letra o un corchete no queden bien (Eldin, 2026-12-30: antes, con una sola letra cambiada
+// dejaba de guardar lo que seguía, el aviso quedaba tapado por la barra y los acordes se perdían).
+const enTexto = (lineas) => lineas.filter((l) => String(l).trim()).join("\n");
+function CuadroTextoAcordes({ lineas, activo, onListo, onActivo, onAviso, cuadroRef, barraRef }) {
+  const [texto, setTexto] = useState(() => enTexto(lineas));
+  const [aviso, setAviso] = useState(null);
   const ref = useRef(null);
   const cursor = useRef(null); // dónde estaba el cursor la última vez (el celular lo pierde al tocar la barra)
-  const recordar = () => { const el = ref.current; if (el) cursor.current = [el.selectionStart, el.selectionEnd]; };
+  const moviendo = useRef(false); // se acaba de poner un acorde y el cursor todavía va para su lugar
+  // En refs y no en el estado: dos toques seguidos en la barra parten siempre de lo último escrito.
+  const escrito = useRef(texto);
+  const guardado = useRef(lineas); // como quedó en la canción
+  const completa = useRef(lineas); // la última vez que el texto traía la letra completa (ver acordesDesdeTexto)
+  const recordar = () => { const el = ref.current; if (el && !moviendo.current) cursor.current = [el.selectionStart, el.selectionEnd]; };
   const verCursor = () => requestAnimationFrame(() => {
     const el = ref.current;
     if (!el || document.activeElement !== el) return;
@@ -368,33 +380,65 @@ function CuadroTextoAcordes({ lineas, onListo, onActivo, insertarRef, barraRef }
     return () => { clearTimeout(t); vv.removeEventListener("resize", alCambiar); };
   }, []);
   useLayoutEffect(() => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = `${Math.max(el.scrollHeight, 80)}px`; } }, [texto]);
+  const mostrar = (t) => { escrito.current = t; setTexto(t); };
   const cambiar = (t) => {
-    setTexto(t);
-    // Mientras se escribe un acorde ("[G" sin cerrar) no se revisa todavía.
-    if ((t.match(/\[/g) || []).length !== (t.match(/\]/g) || []).length) return;
-    const r = revisarTextoAcordes(lineas, t);
-    if (r.ok) { setError(null); onListo(r.lineas.length ? r.lineas : [""]); } else setError(r);
+    const r = acordesDesdeTexto(completa.current, t);
+    guardado.current = r.lineas;
+    if (r.aviso?.tipo !== "letra") completa.current = r.lineas;
+    mostrar(t);
+    setAviso(r.aviso);
+    onListo(r.lineas);
+  };
+  const irA = (pos) => {
+    cursor.current = [pos, pos];
+    moviendo.current = true;
+    requestAnimationFrame(() => {
+      moviendo.current = false;
+      const el = ref.current;
+      if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(pos, pos); verCursor(); }
+    });
   };
   // La barra de acordes de abajo pone el acorde donde está el cursor: sin escribir corchetes.
   const insertar = (acorde) => {
-    const [ini, fin] = cursor.current || [texto.length, texto.length];
-    const ins = `[${acorde}]`;
-    cambiar(texto.slice(0, ini) + ins + texto.slice(fin));
-    const pos = ini + ins.length;
-    cursor.current = [pos, pos];
-    requestAnimationFrame(() => { const el = ref.current; if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(pos, pos); verCursor(); } });
+    if (document.activeElement === ref.current) recordar();
+    const r = insertarAcorde(escrito.current, Math.min(cursor.current?.[0] ?? Infinity, escrito.current.length), acorde);
+    cambiar(r.texto);
+    irA(r.cursor);
   };
-  const activar = () => { recordar(); if (insertarRef) insertarRef.current = insertar; onActivo?.(); verCursor(); };
+  // Deja el texto como quedó guardado: la letra de siempre con todos los acordes escritos.
+  const arreglar = () => { completa.current = guardado.current; mostrar(enTexto(guardado.current)); setAviso(null); };
+  const activar = () => {
+    recordar();
+    if (cuadroRef) cuadroRef.current = { insertar, arreglar: () => { arreglar(); irA(Math.min(cursor.current?.[0] ?? Infinity, escrito.current.length)); } };
+    onActivo?.();
+    verCursor();
+  };
+  // Al pasar a otra parte, el cuadro enseña lo que de verdad quedó guardado.
+  useEffect(() => { if (!activo && aviso) arreglar(); }, [activo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Un corchete abierto es normal mientras se escribe el acorde: se avisa solo si se queda así.
+  useEffect(() => {
+    if (!activo) return;
+    if (!aviso) { onAviso?.(null); return; }
+    const t = setTimeout(() => { onAviso?.(aviso); verCursorRef.current(); }, aviso.tipo === "corchete" ? 2500 : 0);
+    return () => clearTimeout(t);
+  }, [texto, aviso, activo]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div>
-      <textarea ref={ref} value={texto} onChange={(e) => { cambiar(e.target.value); recordar(); verCursor(); }} onFocus={activar} onSelect={activar} onKeyUp={recordar} onClick={activar} spellCheck={false} aria-label="Acordes como texto"
-        style={{ width: "100%", boxSizing: "border-box", resize: "none", overflow: "hidden", border: `1px solid ${error ? "#C23B32" : "var(--wf-border)"}`, borderRadius: 12, padding: "10px 12px", fontSize: 15, lineHeight: 1.55, fontFamily: "'JetBrains Mono', monospace", background: "var(--wf-bg)", color: "var(--wf-text)", outline: "none" }} />
-      {error && (
-        <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 6, background: "rgba(194,59,50,0.1)", borderRadius: 10, padding: "8px 10px", fontSize: 12.5, color: "var(--wf-text)" }}>
-          <span style={{ flex: 1 }}>En el renglón {error.renglon} cambió la letra{error.esperado && error.escrito ? <>: dice «{error.escrito}» y debe decir «{error.esperado}»</> : error.esperado ? <>: falta «{error.esperado}»</> : <>: sobra «{error.escrito}»</>}. Aquí solo se ponen acordes: la letra se cambia en el paso Letra. Esto no se guarda hasta que la letra quede igual.</span>
-          <button type="button" onClick={() => { setTexto(lineas.filter((l) => String(l).trim()).join("\n")); setError(null); }} style={{ ...btnChico, minHeight: 30, background: "var(--wf-card)", color: "var(--wf-text)" }}>Deshacer</button>
-        </div>
-      )}
+    <textarea ref={ref} value={texto} onChange={(e) => { cambiar(e.target.value); recordar(); verCursor(); }} onFocus={activar} onSelect={activar} onKeyUp={recordar} onClick={activar} spellCheck={false} autoCorrect="off" autoCapitalize="off" autoComplete="off" aria-label="Acordes como texto"
+      style={{ width: "100%", boxSizing: "border-box", resize: "none", overflow: "hidden", border: `1px solid ${aviso?.tipo === "letra" ? "var(--wf-brand-accent)" : "var(--wf-border)"}`, borderRadius: 12, padding: "10px 12px", fontSize: 15, lineHeight: 1.55, fontFamily: "'JetBrains Mono', monospace", background: "var(--wf-bg)", color: "var(--wf-text)", outline: "none" }} />
+  );
+}
+
+// El aviso va en la barra fija de abajo, siempre a la vista (también con el teclado abierto).
+function AvisoTextoAcordes({ aviso, onArreglar }) {
+  const { tipo, renglon, esperado, escrito } = aviso;
+  return (
+    <div role="status" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, background: "color-mix(in srgb, var(--wf-brand-accent) 14%, transparent)", borderRadius: 10, padding: "6px 8px 6px 10px", fontSize: 12.5, lineHeight: 1.35, color: "var(--wf-text)" }}>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        {tipo === "corchete" ? <>Renglón {renglon}: había un corchete o un espacio de más o de menos. <b>Ya quedó guardado bien.</b></> : (
+          <>Renglón {renglon}: {esperado && escrito ? <>aquí no se cambia la letra, sigue diciendo «{esperado}»</> : esperado ? <>falta «{esperado}», pero no se borra de la canción</> : <>«{escrito}» no es de la letra y no se agrega</>}. <b>Tus acordes sí se guardan.</b></>
+        )}
+      </span>
+      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onArreglar} style={{ ...btnChico, minHeight: 34, background: "var(--wf-card)", color: "var(--wf-text)" }}>Arreglar</button>
     </div>
   );
 }
@@ -405,8 +449,9 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecla
   const partes = partesUnicas(cancion);
   const [sel, setSel] = useState(null); // { k, i, n, pos } n = número de palabra o "fin"; pos = antes de qué letra
   const [comoTexto, setComoTexto] = useState(false);
-  const insertarRef = useRef(null); // el cuadro de texto donde está el cursor (modo texto)
+  const cuadroRef = useRef(null); // el cuadro de texto donde está el cursor (modo texto)
   const [cuadroActivo, setCuadroActivo] = useState(null);
+  const [avisoTexto, setAvisoTexto] = useState(null);
   const barraRef = useRef(null); // el panel fijo de abajo (para que no tape lo que se edita)
   const [altoBarra, setAltoBarra] = useState(0);
   useLayoutEffect(() => {
@@ -480,7 +525,7 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecla
     <div style={{ paddingBottom: (comoTexto || sel) ? Math.max(altoBarra, 80) + 40 : 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <h2 style={{ ...tituloPaso, flex: 1 }}>Acordes <span style={{ fontSize: 13, fontWeight: 600, color: "var(--wf-muted)", fontFamily: "var(--wf-font-ui)" }}>· opcional</span></h2>
-        <button type="button" onClick={() => { setComoTexto((v) => !v); setSel(null); setCuadroActivo(null); insertarRef.current = null; }} style={{ ...btnChico, background: "var(--wf-hover)", color: "var(--wf-text)" }}>
+        <button type="button" onClick={() => { setComoTexto((v) => !v); setSel(null); setCuadroActivo(null); setAvisoTexto(null); cuadroRef.current = null; }} style={{ ...btnChico, background: "var(--wf-hover)", color: "var(--wf-text)" }}>
           {comoTexto ? <><Hand size={14} /> Tocar palabras</> : <><Keyboard size={14} /> Escribir como texto</>}
         </button>
       </div>
@@ -502,7 +547,7 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecla
               </label>
             </div>
             {comoTexto ? (
-              <CuadroTextoAcordes key={`${k}-texto`} lineas={lines} insertarRef={insertarRef} barraRef={barraRef} onActivo={() => setCuadroActivo(k)} onListo={(nuevas) => setCancion((c) => ({ ...c, blocks: { ...c.blocks, [k]: { ...c.blocks[k], lines: nuevas } } }))} />
+              <CuadroTextoAcordes key={`${k}-texto`} lineas={lines} activo={cuadroActivo === k} cuadroRef={cuadroRef} barraRef={barraRef} onActivo={() => setCuadroActivo(k)} onAviso={setAvisoTexto} onListo={(nuevas) => setCancion((c) => ({ ...c, blocks: { ...c.blocks, [k]: { ...c.blocks[k], lines: nuevas } } }))} />
             ) : (
               <>
                 {sinLetra && <div style={{ fontSize: 12.5, color: "var(--wf-muted)", marginBottom: 8 }}>Esta parte no tiene letra. Puedes poner sus acordes aquí:</div>}
@@ -553,11 +598,11 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecla
             {partida?.plano && (
               <>
                 <div className="chordbar-scroll" style={{ display: "flex", gap: 3, overflowX: "auto", paddingBottom: 4, marginBottom: 6 }}>
-                  {[...partida.plano].map((letra, j) => {
+                  {[...partida.plano, ...(partida.acordes.some((a) => a.pos === partida.plano.length) ? [""] : [])].map((letra, j) => {
                     const ac = partida.acordes.filter((a) => a.pos === j);
                     const elegida = sel.pos === j;
                     return (
-                      <button key={j} type="button" aria-label={`Letra ${j + 1}: ${letra}`} onClick={() => setSel({ ...sel, pos: j })}
+                      <button key={j} type="button" aria-label={letra ? `Letra ${j + 1}: ${letra}` : "Después de la palabra"} onClick={() => setSel({ ...sel, pos: j })}
                         style={{ flexShrink: 0, minWidth: 34, height: 46, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 1, padding: "3px 4px", borderRadius: 10, cursor: "pointer", fontFamily: "inherit",
                           border: elegida ? "2px solid var(--wf-brand-accent)" : "1px solid var(--wf-border)", background: elegida ? "color-mix(in srgb, var(--wf-brand-accent) 16%, var(--wf-card))" : "var(--wf-hover)" }}>
                         <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 700, color: "#1F8A73", minHeight: 14, whiteSpace: "nowrap" }}>{ac.map((a) => acordeEn(a.acorde)).join(" ")}</span>
@@ -583,11 +628,13 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecla
       {comoTexto && (
         <div ref={barraRef} style={{ position: "fixed", left: 0, right: 0, ...sitioPanel, background: "var(--wf-card)", borderTop: "1px solid var(--wf-divider)", boxShadow: "0 -4px 14px rgba(22,50,79,0.12)", padding: tecladoAbierto ? "6px 0" : "8px 0 10px", zIndex: 46 }}>
           <div style={{ maxWidth: 820, margin: "0 auto", padding: "0 12px" }}>
-            {/* Con el teclado abierto sobra la explicación: queda solo la fila de acordes, delgada. */}
-            <div style={{ display: tecladoAbierto ? "none" : "block", fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>
-              {cuadroActivo ? <>Toca un acorde y se pone donde está el cursor en <b>{cancion.blocks[cuadroActivo]?.label}</b></> : "Toca dentro de una parte y luego un acorde: se pone donde está el cursor"}
-            </div>
-            <BarraAcordes grupos={grupos} onAcorde={(a) => insertarRef.current?.(a)} desactivada={!cuadroActivo} compacta={tecladoAbierto} />
+            {avisoTexto ? <AvisoTextoAcordes aviso={avisoTexto} onArreglar={() => cuadroRef.current?.arreglar()} /> : (
+              /* Con el teclado abierto sobra la explicación: queda solo la fila de acordes, delgada. */
+              <div style={{ display: tecladoAbierto ? "none" : "block", fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>
+                {cuadroActivo ? <>Toca un acorde y se pone donde está el cursor en <b>{cancion.blocks[cuadroActivo]?.label}</b></> : "Toca dentro de una parte y luego un acorde: se pone donde está el cursor"}
+              </div>
+            )}
+            <BarraAcordes grupos={grupos} onAcorde={(a) => cuadroRef.current?.insertar(a)} desactivada={!cuadroActivo} compacta={tecladoAbierto} />
           </div>
         </div>
       )}

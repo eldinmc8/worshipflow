@@ -4,7 +4,9 @@ import {
   escribirLetraParte, textoDeParte, contenidoVaConLetra, pasarAcordes, lineasParaAcordes,
   palabrasDe, ponerAcorde, quitarAcorde, agregarAcordeAlFinal, tieneAcordes,
   alargarLetra, acortarLetra, puedeAlargar, revisarTextoAcordes, unirRenglones, partirRenglon,
+  acordesDesdeTexto, insertarAcorde,
 } from "../pasosCancion.js";
+import { quitarAcordes, aAmericano } from "../textoCancion.js";
 
 const vacia = () => ({ title: "", key: "G", artist: "", blocks: {}, letra: {}, defaultStructure: [] });
 const etiquetas = (c) => ordenDe(c).map((k) => c.blocks[k].label);
@@ -108,8 +110,125 @@ describe("Corregir la letra no se lleva los acordes", () => {
     expect(teclear(["No hay otro amigos como Cristos\nDilo tan sólo a ti"])).toEqual(["No hay otro ami[G]gos como Cri[D]stos", "Dilo tan só[A]lo a t[D]i"]);
     expect(pasarAcordes(["por s[G]u amor"], ["por el gran amor"]).join(" ")).toContain("[G]");
   });
-  it("letra totalmente distinta: no se riegan acordes viejos", () => {
-    expect(pasarAcordes(["C[G]risto vive hoy p[D]ara siempre"], ["Mundo bello lleno luz fuego"]).join(" ")).not.toContain("[");
+  // (Eldin, 2026-12-30: "al editar las letras, que los acordes se queden ahí". Antes se iban.)
+  it("un renglón cambiado entero por otro le deja sus acordes al nuevo, y los demás no se mueven", () => {
+    expect(pasarAcordes(["C[G]risto vive hoy p[D]ara siempre"], ["Mundo bello lleno luz fuego"])).toEqual(["[G]Mundo bello lleno [D]luz fuego"]);
+    expect(pasarAcordes(["[G]Santo es el Señor", "C[C]risto vive hoy p[D]ara siempre", "Digno de [Em]honor"], ["Santo es el Señor", "Mundo bello lleno luz fuego", "Digno de honor"]))
+      .toEqual(["[G]Santo es el Señor", "[C]Mundo bello lleno [D]luz fuego", "Digno de [Em]honor"]);
+  });
+  it("quitar una palabra no se lleva su acorde: queda en la de al lado", () => {
+    expect(pasarAcordes(["[G]Santo es el [D]Señor mío"], ["Santo es el mío"])).toEqual(["[G]Santo es el [D]mío"]);
+    expect(pasarAcordes(["[G]Santo es el [D]Señor"], ["Santo es el"])).toEqual(["[G]Santo es el [D]"]);
+    expect(pasarAcordes(["[G]Santo [C]santo [D]santo es"], ["Santo santo es"])).toEqual(["[G]Santo [C]santo [D]es"]);
+  });
+  it("cambiar un pedazo largo del renglón reparte ahí sus acordes", () => {
+    expect(pasarAcordes(["[G]Porque tú eres [C]Rey de reyes y [D]Señor de señores"], ["Porque tú eres grande y fuerte, digno siempre"]))
+      .toEqual(["[G]Porque tú eres [C]grande y [D]fuerte, digno siempre"]);
+  });
+  it("borrar un renglón entero sí se lleva los suyos, y nada más los suyos", () => {
+    expect(pasarAcordes(["[G]Santo es el Señor", "C[C]risto vive hoy", "Digno de [Em]honor"], ["Santo es el Señor", "Digno de honor"])).toEqual(["[G]Santo es el Señor", "Digno de [Em]honor"]);
+  });
+  it("los acordes que se escriben o se pegan en el paso Letra se quedan (antes desaparecían)", () => {
+    const c = escribirLetraParte({ blocks: { a: { lines: ["Santo es el [D]Señor"] } }, letra: {} }, "a", "[G]Santo es el Señor\n[C] [D]\n\nDigno de [Em]honor", true, ["Santo es el [D]Señor"]);
+    expect(c.blocks.a.lines).toEqual(["[G]Santo es el [D]Señor", "[C] [D]", "Digno de [Em]honor"]);
+    expect(c.letra.a).toEqual([["Santo es el Señor"], ["Digno de honor"]]);
+  });
+  it("letra pegada con sus propios acordes: quedan esos, sin mezclarles los viejos", () => {
+    expect(pasarAcordes(["C[G]risto vive hoy p[D]ara siempre"], ["[Am]Mundo bello lleno [E]luz fuego"])).toEqual(["[Am]Mundo bello lleno [E]luz fuego"]);
+    expect(pasarAcordes(["[G] [D]", "[G]Santo es el [D]Señor"], ["[G] [D]", "[A]Santo es el [E]Señor"])).toEqual(["[G] [D]", "[A]Santo es el [E]Señor"]);
+  });
+});
+
+// Eldin, 2026-12-30: puso acordes escribiendo como texto, los veía en pantalla y al guardar no estaban. Con una
+// coma de más en la letra (o un corchete abierto) la app dejaba de guardar todo lo que seguía.
+describe("Escribir los acordes como texto: todo lo que se escribe se guarda", () => {
+  const letra = ["Tribulación no habrá", "Tribulación no habrá", "Donde mora Jesús", "Tribulación no habrá", "Tribulación no habrá", "Donde mora mi Salvador"];
+  const bien = ["Tribulac[D]ión no habrá", "Tribulación no habrá", "Donde mora Je[Em]sús", "[A] Tribulac[Em]ión no hab[A]rá", "Tribulac[Em]ión no hab[A]rá", "Donde mo[G]ra mi Sa[A]lvad[D]or"];
+  const uno = (original, texto) => acordesDesdeTexto([original], texto).lineas.join(" / ");
+
+  it("con la letra igual queda tal cual se escribió", () => {
+    expect(acordesDesdeTexto(letra, bien.join("\n"))).toEqual({ lineas: bien, aviso: null });
+    expect(acordesDesdeTexto(["Jesús"], "[A]   Je[Em]sús  \n\n[G] []")).toEqual({ lineas: ["[A]   Je[Em]sús", "[G]"], aviso: null });
+  });
+  it("el caso de esa noche: una coma de más no se lleva los acordes que siguen", () => {
+    const r = acordesDesdeTexto(letra, bien.join("\n").replace("Je[Em]sús", "Je[Em]sús,"));
+    expect(r.lineas).toEqual(bien);
+    expect(r.aviso).toEqual({ tipo: "letra", renglon: 3, esperado: "Jesús", escrito: "Jesús," });
+  });
+  it("lo que hace el teclado del celular: punto por dos espacios, mayúsculas, tildes o una palabra cambiada", () => {
+    expect(uno("Santo es el Señor", "[G]. Santo es el [D]Señor")).toBe("[G]Santo es el [D]Señor");
+    expect(uno("Santo es el Señor", "[G]santo es el [D]Senor")).toBe("[G]Santo es el [D]Señor");
+    expect(uno("Santo es el Señor", "[G]Santos es el [D]Señorío")).toBe("[G]Santo es el [D]Señor");
+  });
+  it("un corchete sin cerrar o sin abrir no pierde el acorde ni los demás", () => {
+    expect(uno("Tribulación no habrá", "Tribulac[Dión no hab[A]rá")).toBe("Tribulac[D]ión no hab[A]rá");
+    expect(uno("Tribulación no habrá", "TribulacF#m]ión no hab[A]rá")).toBe("Tribulac[F#m]ión no hab[A]rá");
+    expect(uno("Santo es el Señor", "[G[D]]Santo es el [ Em ]Señor")).toBe("[G][D]Santo es el [Em]Señor");
+    // Apenas se abrió el corchete: todavía no hay acorde y la letra no se toca.
+    expect(uno("Amor sin fin", "[Amor sin fin")).toBe("Amor sin fin");
+    expect(acordesDesdeTexto(["Santo es"], "[GSanto es").aviso).toEqual({ tipo: "corchete", renglon: 1 });
+  });
+  it("una palabra que quedó partida al poner el acorde se vuelve a juntar", () => {
+    expect(uno("Tribulación no habrá", "Tribulac [D] ión no habrá")).toBe("Tribulac[D]ión no habrá");
+  });
+  it("acordes sin corchetes, o encima de la letra como se copian de internet", () => {
+    expect(uno("Santo es el Señor", "G           D/F#\nSanto es el Señor")).toBe("[G]Santo es el [D/F#]Señor");
+    expect(uno("Santo es el Señor", "Santo G es el Señor")).toBe("Santo [G] es el Señor");
+    expect(acordesDesdeTexto([""], "G  D  Em7").lineas).toEqual(["[G] [D] [Em7]"]);
+    // "La La La" es la letra, no tres acordes; y "A" también es una palabra.
+    expect(acordesDesdeTexto(["La La La", "A ti"], "La La [G]La\nA [D]ti").lineas).toEqual(["La La [G]La", "A [D]ti"]);
+  });
+  it("borrar letra aquí no la quita de la canción ni se lleva sus acordes", () => {
+    expect(acordesDesdeTexto(bien, "").lineas).toEqual(bien);
+    expect(acordesDesdeTexto(bien, bien.slice(0, 2).join("\n")).lineas).toEqual(bien);
+    expect(acordesDesdeTexto(["[G] [D]", ...bien], "").lineas).toEqual(["[G] [D]", ...bien]);
+    // Un renglón escrito de más: la letra no entra, sus acordes sí.
+    expect(acordesDesdeTexto(["Santo es", "Digno"], "Santo es\n[G]Aleluya [D]amén\nDigno").lineas).toEqual(["Santo es", "[G] [D]", "Digno"]);
+  });
+  it("quitar un acorde a mano sí lo quita", () => {
+    expect(uno("[G]Santo es el [D]Señor", "Santo es el [D]Señor")).toBe("Santo es el [D]Señor");
+    expect(acordesDesdeTexto(["[G] [D]", "Santo"], "Santo").lineas).toEqual(["Santo"]);
+  });
+
+  it("pase lo que pase al escribir, la letra es la misma y no falta ningún acorde escrito", () => {
+    let semilla = 7;
+    const azar = (n) => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return semilla % n; };
+    const ACORDES = ["G", "D/F#", "Em7", "Asus4", "F#m", "Bb", "C#dim"];
+    const palabras = (ls) => ls.flatMap((l) => quitarAcordes(l).split(/\s+/)).filter(Boolean);
+    const acordes = (ls) => (ls.join("\n").match(/\[[^[\]]+\]/g) || []);
+    for (let n = 0; n < 400; n++) {
+      let t = letra.join("\n");
+      for (let x = 0; x < 12; x++) {
+        const p = azar(t.length + 1);
+        const dentro = /\[[^\]]*$/.test(t.slice(0, p));
+        if (dentro) continue;
+        const que = azar(6);
+        if (que < 3) t = `${t.slice(0, p)}[${ACORDES[azar(ACORDES.length)]}]${t.slice(p)}`;
+        else if (que === 3) t = `${t.slice(0, p)}${["x", ", ", "\n", " ", ". ", "hola "][azar(6)]}${t.slice(p)}`;
+        else if (que === 4) { const q = Math.min(t.length, p + 1 + azar(5)); if (!/[[\]]/.test(t.slice(p, q))) t = t.slice(0, p) + t.slice(q); }
+        else t = t.slice(0, p) + t.slice(p);
+      }
+      const { lineas } = acordesDesdeTexto(letra, t);
+      expect(palabras(lineas), t).toEqual(palabras(letra));
+      expect(acordes(lineas).sort(), t).toEqual(acordes([t]).sort());
+    }
+  });
+});
+
+describe("La barra de acordes en el cuadro de texto", () => {
+  it("pone el acorde en el cursor y nunca borra letra (tampoco con una palabra marcada)", () => {
+    expect(insertarAcorde("Santo es el Señor", 12, "D")).toEqual({ texto: "Santo es el [D]Señor", cursor: 15 });
+    expect(insertarAcorde("Te alabo", 8, "D")).toEqual({ texto: "Te alabo[D]", cursor: 11 });
+    expect(insertarAcorde("[Gloria a Dios", 7, "D").texto).toBe("[Gloria[D] a Dios");
+  });
+  it("dentro de un acorde, o de uno a medio escribir, lo cambia", () => {
+    expect(insertarAcorde("[Em]Santo", 2, "D")).toEqual({ texto: "[D]Santo", cursor: 3 });
+    expect(insertarAcorde("San[to", 4, "D").texto).toBe("San[D]to");
+    expect(insertarAcorde("San[Gto", 5, "D").texto).toBe("San[D]to");
+    expect(insertarAcorde("[G]Santo", 3, "D").texto).toBe("[G][D]Santo");
+  });
+  it("un acorde copiado de internet no pierde su paréntesis", () => {
+    expect(["C7(b9)", "(Sol", "Re)", "(Lam7)"].map(aAmericano)).toEqual(["C7(b9)", "G", "D", "Am7"]);
   });
 });
 
