@@ -3,7 +3,7 @@ import { armarCorreoFinGratis, TIPOS_FIN_GRATIS } from "../_shared/correoFinGrat
 
 // Correos del fin del plan Gratis (Eldin, 2026-12-30). Header x-bienvenida-secret (mismo secreto que reto-correo).
 // La lista la arma la base (iglesias_fin_gratis: Gratis de las versiones 1 y 2, sin suscripción viva), así el
-// recordatorio no le llega a quien ya eligió plan. tipo = "aviso" (al publicar) o "recordatorio" (23 de enero).
+// recordatorio no le llega a quien ya eligió plan. tipo = "aviso" (al publicar) o "recordatorio" (24 de marzo).
 //   { tipo, prueba: "correo" }       → una prueba a ese correo.
 //   { tipo, contar: true }           → cuántas iglesias y cuántas sin admin.
 //   { tipo, enviar: true, solo_ids?} → lo manda al admin activo más antiguo de cada una (solo_ids para reintentar).

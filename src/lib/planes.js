@@ -13,7 +13,7 @@ export { PLANES, PLANES_V1, PLANES_V2, SIN_PLAN, COMPARATIVO, planesDe, planesPa
 // version: la de la iglesia (mi_plan().version). Las iglesias de antes del 2026-12-28 ven sus precios de siempre.
 // 'gratis' en la versión 3 (sin plan Gratis, 2026-12-30) es "Sin plan".
 export const planPorId = (id, version) => planesDe(version).find((p) => p.id === id) || (id === "gratis" || !id ? SIN_PLAN : PLANES[0]);
-// Nombre del plan actual de la iglesia (mi_plan()): "Sin plan" también para el Gratis de antes después del 30 de enero.
+// Nombre del plan actual de la iglesia (mi_plan()): "Sin plan" también para el Gratis de antes después del 31 de marzo de 2027.
 export const planActual = (plan) => (plan?.sin_plan ? SIN_PLAN : planPorId(plan?.plan, plan?.version));
 
 // ---- Plan de MI iglesia: un solo pedido compartido por toda la app ----

@@ -1,8 +1,8 @@
 -- Precios 2027 sin plan Gratis (Eldin, 2026-12-30): Ministerio $17.99, Crecimiento $39.99 e Iglesia $63.99 al mes.
 --
 -- * Iglesias que se crean desde ahora: planes_version = 3. No hay plan Gratis: sin pagar quedan "sin plan".
--- * Iglesias que ya existían en Gratis (versiones 1 y 2): conservan su Gratis hasta el 30 de enero de 2027 (fin del día,
---   hora de Guatemala = 2027-01-31 06:00 UTC). Desde entonces quedan "sin plan" igual que las nuevas.
+-- * Iglesias que ya existían en Gratis (versiones 1 y 2): conservan su Gratis hasta el 31 de marzo de 2027 (3 meses; fin del día,
+--   hora de Guatemala = 2027-04-01 06:00 UTC). Desde entonces quedan "sin plan" igual que las nuevas.
 -- * Las que pagan o están en prueba/beneficio NO cambian: mismo plan, mismos límites, mismo precio en Paddle.
 --
 -- "Sin plan" = 3 miembros, 20 canciones, 1 grupo, asistente 5 al día, 0 días en vivo: pueden preparar todo y ensayar en
@@ -10,9 +10,9 @@
 -- Nada de lo guardado se borra. Internamente el plan sigue llamándose 'gratis' (no cambian triggers ni consola).
 
 create or replace function public.wf_fin_gratis()
-returns timestamptz language sql immutable as $$ select timestamptz '2027-01-31 06:00:00+00' $$;
+returns timestamptz language sql immutable as $$ select timestamptz '2027-04-01 06:00:00+00' $$;
 
--- ¿Esta iglesia está sin plan? (plan efectivo gratis, y es de la versión 3 o ya pasó el 30 de enero)
+-- ¿Esta iglesia está sin plan? (plan efectivo gratis, y es de la versión 3 o ya pasó el 31 de marzo)
 create or replace function public.wf_sin_plan(p_plan text, p_version int)
 returns boolean language sql stable as $$
   select coalesce(p_plan, 'gratis') = 'gratis' and (coalesce(p_version, 1) >= 3 or now() >= public.wf_fin_gratis())
@@ -38,7 +38,7 @@ returns jsonb language sql immutable as $$
   end end
 $$;
 
--- Después del 30 de enero, el Gratis de las versiones 1 y 2 se cuenta como "sin plan" (límites de la versión 3).
+-- Después del 31 de marzo, el Gratis de las versiones 1 y 2 se cuenta como "sin plan" (límites de la versión 3).
 create or replace function public.wf_limites_iglesia(p_iglesia uuid)
 returns jsonb language sql stable security definer set search_path = public as $$
   select public.wf_limites_plan(p.plan, case when public.wf_sin_plan(p.plan, i.planes_version) then 3 else i.planes_version end)

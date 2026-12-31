@@ -220,7 +220,7 @@ export function PlanesModal({ onClose, teamName }) {
   );
 }
 
-// "30 de enero" (el último día del Gratis, hora de Guatemala; la fecha guardada es el instante en que termina).
+// "31 de marzo" (el último día del Gratis, hora de Guatemala; la fecha guardada es el instante en que termina).
 function fechaLarga(iso) {
   return new Date(new Date(iso).getTime() - 1).toLocaleDateString("es", { day: "numeric", month: "long", timeZone: "America/Guatemala" });
 }

@@ -3,7 +3,7 @@
 //
 // Precios 2027 sin plan Gratis (Eldin, 2026-12-30, migración 20261230000000_precios_sin_gratis.sql): las iglesias nuevas
 // (planes_version 3) no tienen plan Gratis; sin pagar quedan "sin plan" (preparan y ensayan en modo práctica, no
-// transmiten). Las que estaban en Gratis lo conservan hasta el 30 de enero de 2027. La página web y quien elige un plan
+// transmiten). Las que estaban en Gratis lo conservan hasta el 31 de marzo de 2027. La página web y quien elige un plan
 // nuevo ven estos. Las iglesias que ya pagan siguen viendo los de su versión (planesDe).
 // Límites de los planes de pago: los mismos de la versión 2.
 const INCLUYE_BASE = ["Eventos, setlist, roles, confirmaciones y recordatorios", "Biblia en 5 versiones", "Buscar e importar canciones, también desde PDF u otros programas", "Proyección en vivo y TV, con control desde el celular", "Acordes y cambio de tono"];

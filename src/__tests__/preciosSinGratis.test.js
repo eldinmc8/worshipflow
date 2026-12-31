@@ -87,13 +87,13 @@ describe("correo de bienvenida sin plan Gratis", () => {
 
 import { armarCorreoFinGratis } from "../../supabase/functions/_shared/correoFinGratis.js";
 describe("correos del fin del Gratis", () => {
-  it("el aviso trae los 3 precios, la fecha y la firma; el recordatorio dice sábado 30", () => {
+  it("el aviso trae los 3 precios, la fecha y la firma; el recordatorio dice miércoles 31", () => {
     const a = armarCorreoFinGratis("aviso");
     expect(a.asunto).toBe("Cambios en los planes de WorshipFlow");
-    for (const t of ["$17.99 (USD)", "$39.99 (USD)", "$63.99 (USD)", "30 de enero de 2027", "Eldin Mcfarlane"]) expect(a.texto).toContain(t);
+    for (const t of ["$17.99 (USD)", "$39.99 (USD)", "$63.99 (USD)", "31 de marzo de 2027", "Eldin Mcfarlane"]) expect(a.texto).toContain(t);
     expect(a.html).toContain("<ol");
     const r = armarCorreoFinGratis("recordatorio");
-    expect(r.texto).toContain("sábado 30 de enero");
+    expect(r.texto).toContain("miércoles 31 de marzo");
     expect(() => armarCorreoFinGratis("otro")).toThrow();
   });
 });
