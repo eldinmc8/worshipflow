@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Music, X, Send, Maximize2 } from "lucide-react";
+import { ChevronDown, Music, X, Send, Maximize2, Minimize2 } from "lucide-react";
 import { acordeEn } from "../lib/preferencias.js";
 import {
   TONALIDADES, ACORDE_REPITE_MS, acordesParaPanel, tonoDeLista, leerAcordeEscrito, mensajeAcorde, hayAcorde,
@@ -95,26 +95,61 @@ export function useAcordesEnVivo({ espejo, soyLider, liderId, deviceId, miNombre
 }
 
 // ---------------- Lo que ven los músicos ----------------
-// Franja arriba con el acorde enorme. La flecha la achica a una pastilla (se recuerda en este equipo
-// mientras la app esté abierta) por si alguien que va a su ritmo no la quiere tan grande.
-const CLAVE_CHICO = "wf_acordes_vivo_chico";
+// Tres tamaños, que cada músico elige y su equipo recuerda (Eldin, 2026-12-31: "¿podría aparecer en toda
+// la pantalla?"): toda la pantalla (lo primero que sale), una franja arriba para seguir viendo la letra, o
+// una pastilla pequeña en la esquina.
+const CLAVE_TAMANO = "wf_acordes_vivo_tamano";
+const TAMANOS = ["completa", "franja", "chico"];
+function leerTamano() {
+  try { const t = localStorage.getItem(CLAVE_TAMANO); return TAMANOS.includes(t) ? t : "completa"; } catch { return "completa"; }
+}
+// Que el acorde quepa a lo ancho: una letra de la fuente mide ~0.6 de su alto.
+const tamanoAcorde = (texto, maxVw, maxVh) => `min(${Math.min(maxVw, Math.floor(150 / Math.max(1, String(texto || "").length)))}vw, ${maxVh}vh)`;
+
 export function AcordeParaMusicos({ acorde, semitonos = 0, tonoLectura = null }) {
-  const [chico, setChico] = useState(() => { try { return sessionStorage.getItem(CLAVE_CHICO) === "1"; } catch { return false; } });
-  const cambiarChico = (v) => { setChico(v); try { sessionStorage.setItem(CLAVE_CHICO, v ? "1" : "0"); } catch { /* sin storage */ } };
+  const [tamano, setTamano] = useState(leerTamano);
+  const cambiarTamano = (t) => { setTamano(t); try { localStorage.setItem(CLAVE_TAMANO, t); } catch { /* sin storage */ } };
   if (!acorde) return null;
   const ahora = acordeParaMi(acorde.ahora, semitonos, tonoLectura);
   const sigue = acordeParaMi(acorde.sigue, semitonos, tonoLectura);
   const suena = semitonos && acorde.ahora ? acorde.ahora : null;
   const nombre = acorde.nombre || "Quien dirige";
-  if (chico) {
+  const textoAhora = acordeEn(ahora) || "—";
+  const botonClaro = { border: "none", borderRadius: 16, padding: "12px 16px", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", background: "rgba(255,255,255,0.14)", color: "#fff", display: "flex", alignItems: "center", gap: 8 };
+  if (tamano === "chico") {
     return createPortal(
-      <button type="button" className="wf-toque" onClick={() => cambiarChico(false)} aria-label={`Acorde de ${nombre}: ${ahora || "—"}. Ver en grande`}
+      <button type="button" className="wf-toque" onClick={() => cambiarTamano("completa")} aria-label={`Acorde de ${nombre}: ${ahora || "—"}. Ver en grande`}
         style={{ position: "fixed", top: "calc(10px + env(safe-area-inset-top))", right: 12, zIndex: 65, display: "flex", alignItems: "center", gap: 8, background: "var(--wf-brand-primary, #16324F)", color: "#fff", border: "none", borderRadius: 16, padding: "8px 12px", boxShadow: "0 6px 18px rgba(22,50,79,0.3)", cursor: "pointer", fontFamily: "inherit" }}>
         <Music size={15} color="var(--wf-brand-accent, #E8821E)" />
-        <span key={acorde.seq} style={{ fontFamily: FUENTE_ACORDE, fontSize: 24, fontWeight: 700, color: "var(--wf-brand-accent, #E8821E)", animation: "wfAcordeEntra .35s ease" }}>{acordeEn(ahora) || "—"}</span>
+        <span key={acorde.seq} style={{ fontFamily: FUENTE_ACORDE, fontSize: 24, fontWeight: 700, color: "var(--wf-brand-accent, #E8821E)", animation: "wfAcordeEntra .35s ease" }}>{textoAhora}</span>
         {sigue && <span style={{ fontSize: 12, fontWeight: 700, opacity: 0.8 }}>→ {acordeEn(sigue)}</span>}
         <Maximize2 size={14} style={{ opacity: 0.7 }} />
       </button>,
+      document.body,
+    );
+  }
+  if (tamano === "completa") {
+    return createPortal(
+      <div role="status" aria-live="polite" aria-label={`${nombre} toca ${ahora || ""}${sigue ? `, sigue ${sigue}` : ""}`}
+        style={{ position: "fixed", inset: 0, zIndex: 65, background: "var(--wf-brand-primary, #16324F)", color: "#fff", display: "flex", flexDirection: "column", boxSizing: "border-box", padding: "calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))" }}>
+        <div style={{ fontSize: 18, fontWeight: 700, opacity: 0.85, textAlign: "center" }}>{nombre} toca</div>
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "2vh" }}>
+          <span key={acorde.seq} style={{ fontFamily: FUENTE_ACORDE, fontSize: tamanoAcorde(textoAhora, 42, 42), lineHeight: 1, fontWeight: 700, color: "var(--wf-brand-accent, #E8821E)", letterSpacing: "-0.04em", whiteSpace: "nowrap", animation: "wfAcordeEntra .35s ease" }}>
+            {textoAhora}
+          </span>
+          {sigue && (
+            <span style={{ display: "flex", alignItems: "baseline", gap: 12, fontWeight: 700 }}>
+              <span style={{ fontSize: "min(5vw, 3.5vh)", opacity: 0.75 }}>Sigue</span>
+              <span style={{ fontFamily: FUENTE_ACORDE, fontSize: tamanoAcorde(acordeEn(sigue), 16, 14), lineHeight: 1 }}>{acordeEn(sigue)}</span>
+            </span>
+          )}
+          {suena && <span style={{ fontSize: 15, fontWeight: 600, opacity: 0.75 }}>Para tu instrumento · la banda suena en {acordeEn(suena)}</span>}
+        </div>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+          <button type="button" className="wf-toque" onClick={() => cambiarTamano("franja")} style={botonClaro}><ChevronDown size={18} style={{ transform: "rotate(180deg)" }} /> Ver la letra</button>
+          <button type="button" className="wf-toque" onClick={() => cambiarTamano("chico")} style={botonClaro}><Minimize2 size={16} /> Hacer pequeño</button>
+        </div>
+      </div>,
       document.body,
     );
   }
@@ -125,7 +160,7 @@ export function AcordeParaMusicos({ acorde, semitonos = 0, tonoLectura = null })
         <div style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{nombre} toca</div>
         <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
           <span key={acorde.seq} style={{ fontFamily: FUENTE_ACORDE, fontSize: "clamp(56px, 15vw, 112px)", lineHeight: 1, fontWeight: 700, color: "var(--wf-brand-accent, #E8821E)", letterSpacing: "-0.03em", animation: "wfAcordeEntra .35s ease" }}>
-            {acordeEn(ahora) || "—"}
+            {textoAhora}
           </span>
           {sigue && (
             <span style={{ display: "flex", alignItems: "baseline", gap: 6, fontWeight: 700 }}>
@@ -136,10 +171,16 @@ export function AcordeParaMusicos({ acorde, semitonos = 0, tonoLectura = null })
         </div>
         {suena && <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.75, marginTop: 2 }}>Para tu instrumento · la banda suena en {acordeEn(suena)}</div>}
       </div>
-      <button type="button" onClick={() => cambiarChico(true)} aria-label="Hacer más pequeño" title="Hacer más pequeño"
-        style={{ alignSelf: "flex-start", flexShrink: 0, width: 40, height: 40, borderRadius: 20, border: "none", background: "rgba(255,255,255,0.12)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-        <ChevronDown size={20} style={{ transform: "rotate(180deg)" }} />
-      </button>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, alignSelf: "flex-start", flexShrink: 0 }}>
+        <button type="button" onClick={() => cambiarTamano("completa")} aria-label="Toda la pantalla" title="Toda la pantalla"
+          style={{ width: 40, height: 40, borderRadius: 20, border: "none", background: "rgba(255,255,255,0.12)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+          <Maximize2 size={18} />
+        </button>
+        <button type="button" onClick={() => cambiarTamano("chico")} aria-label="Hacer más pequeño" title="Hacer más pequeño"
+          style={{ width: 40, height: 40, borderRadius: 20, border: "none", background: "rgba(255,255,255,0.12)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+          <Minimize2 size={18} />
+        </button>
+      </div>
     </div>,
     document.body,
   );

@@ -73,6 +73,20 @@ describe("Acordes en vivo: quien dirige y los músicos", () => {
     expect(screen.getByText("Em")).toBeTruthy();
     expect(screen.getByText("Sigue")).toBeTruthy();
   });
+  it("sale en toda la pantalla; el músico puede pasarlo a franja o a pequeño y se recuerda", () => {
+    localStorage.clear();
+    const acorde = mensajeAcorde({ lider: "a", nombre: "Eldin", ahora: "D", seq: 1 });
+    const { unmount } = render(<AcordeParaMusicos acorde={acorde} />);
+    expect(screen.getByText("Ver la letra")).toBeTruthy();
+    fireEvent.click(screen.getByText("Ver la letra"));
+    expect(screen.getByLabelText("Toda la pantalla")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Hacer más pequeño"));
+    expect(screen.getByLabelText(/Ver en grande/)).toBeTruthy();
+    unmount();
+    render(<AcordeParaMusicos acorde={acorde} />);
+    expect(screen.getByLabelText(/Ver en grande/)).toBeTruthy();
+    localStorage.clear();
+  });
   it("el panel manda el acorde tocado y uno escrito a mano", () => {
     const onTocar = vi.fn();
     render(<PanelAcordesEnVivo tono="G" onTono={() => {}} enviado={{ ahora: null, sigue: null, seq: 0 }} avisarSiguiente={false} onAvisarSiguiente={() => {}} onTocar={onTocar} onCambiarYa={() => {}} onQuitar={() => {}} onCerrar={() => {}} />);
