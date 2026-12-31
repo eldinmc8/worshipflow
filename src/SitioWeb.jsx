@@ -1052,8 +1052,13 @@ function ReproductorAnuncio({ video }) {
     const el = ref.current;
     if (!el) return undefined;
     const reproducir = () => { try { const p = el.play(); return p && typeof p.then === "function" ? p : Promise.resolve(); } catch (e) { return Promise.reject(e); } };
-    const eventos = ["pointerdown", "touchend", "click", "keydown"];
-    const conSonido = () => { el.muted = false; reproducir().catch(() => {}); quitar(); };
+    // pointerdown NO sirve: en el celular llega antes de que el navegador cuente el toque, y quitarle el silencio
+    // ahí pausaba el video y gastaba el intento. Si el navegador todavía no deja, vuelve al silencio y espera otro toque.
+    const eventos = ["touchend", "pointerup", "click", "keydown"];
+    const conSonido = () => {
+      el.muted = false;
+      reproducir().then(quitar, () => { el.muted = true; reproducir().catch(() => {}); });
+    };
     const quitar = () => eventos.forEach((n) => document.removeEventListener(n, conSonido, true));
     el.muted = false;
     reproducir().catch(() => {
