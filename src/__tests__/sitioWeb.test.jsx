@@ -258,6 +258,23 @@ describe("página de anuncios /web/empieza", () => {
     expect(container.textContent).not.toMatch(/plan Gratis/i);
     expect(container.querySelector("nav")).toBeNull();
   });
+
+  it("arriba sale solo el video de portada, que arranca solo, en silencio y en bucle", () => {
+    despues();
+    const { container } = abrir("/web/empieza");
+    const videos = container.querySelectorAll("video");
+    expect(videos.length).toBe(1);
+    const v = videos[0];
+    expect(v.getAttribute("src")).toBe("/videos/principal.mp4");
+    expect(v.getAttribute("poster")).toBe("/videos/principal.jpg");
+    expect(v.autoplay).toBe(true);
+    expect(v.muted).toBe(true);
+    expect(v.loop).toBe(true);
+    expect(v.hasAttribute("playsinline")).toBe(true);
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(container.querySelector('[aria-label="Más videos"]')).toBeNull();
+    expect(screen.getByText(/Activar sonido/)).toBeTruthy();
+  });
 });
 
 describe("pago tras crear la iglesia", () => {
