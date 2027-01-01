@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { borrarTodo, cancelarSuscripciones, clientePaddle, queHacerCon, suscripcionesDeLaIglesia } from "../../../supabase/functions/_shared/borrarIglesia.js";
-import { eliminarMiIglesia, nombreCoincide } from "../eliminarIglesia.js";
+import { eliminarMiCuenta, eliminarMiIglesia, nombreCoincide } from "../eliminarIglesia.js";
+import { confirmacionValida, motivoParaNoBorrar } from "../../../supabase/functions/_shared/borrarCuenta.js";
 
 const llamar = vi.fn(async () => ({ success: true, nombre: "Betel", suscripciones_canceladas: 1 }));
 const salir = vi.fn(async () => ({}));
@@ -137,5 +138,26 @@ describe("eliminar mi iglesia desde la app", () => {
     salir.mockClear();
     await expect(eliminarMiIglesia("Betel")).rejects.toThrow("no coincide");
     expect(salir).not.toHaveBeenCalled();
+  });
+});
+
+describe("eliminar mi cuenta", () => {
+  it("cualquiera puede irse; un administrador solo si queda otro", () => {
+    expect(motivoParaNoBorrar({ yo: { iglesia_id: "i", rol: "miembro" } })).toBeNull();
+    expect(motivoParaNoBorrar({ yo: null })).toBeNull();
+    expect(motivoParaNoBorrar({ yo: { iglesia_id: "i", rol: "admin" }, otrosAdmins: 1, otrosMiembros: 4 })).toBeNull();
+    expect(motivoParaNoBorrar({ yo: { iglesia_id: "i", rol: "admin" }, otrosAdmins: 0, otrosMiembros: 4 })).toMatch(/único administrador/);
+    expect(motivoParaNoBorrar({ yo: { iglesia_id: "i", rol: "admin" }, otrosAdmins: 0, otrosMiembros: 0 })).toMatch(/Eliminar mi iglesia/);
+    expect(motivoParaNoBorrar({ yo: { iglesia_id: "i", rol: "miembro" }, esSuper: true })).toMatch(/plataforma/);
+  });
+  it("se confirma escribiendo ELIMINAR, sin fijarse en mayúsculas", () => {
+    expect(confirmacionValida(" eliminar ")).toBe(true);
+    expect(confirmacionValida("borrar")).toBe(false);
+  });
+  it("manda la palabra a eliminar-mi-cuenta y cierra la sesión", async () => {
+    salir.mockClear();
+    await eliminarMiCuenta("eliminar");
+    expect(llamar).toHaveBeenLastCalledWith("eliminar-mi-cuenta", { confirmacion: "eliminar" });
+    expect(salir).toHaveBeenCalledWith({ scope: "local" });
   });
 });

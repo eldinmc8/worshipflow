@@ -5,7 +5,7 @@ import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { Radio, Palette, Download, KeyRound, Play, Image as ImgIcon, LayoutGrid, Trash2, Clock, Music, MessageCircle } from "lucide-react";
 import CampoWhatsapp from "../components/CampoWhatsapp.jsx";
-import { eliminarMiIglesia, nombreCoincide, QUE_SE_BORRA } from "../lib/eliminarIglesia.js";
+import { eliminarMiIglesia, nombreCoincide, QUE_SE_BORRA, eliminarMiCuenta, confirmacionValida, PALABRA_CONFIRMAR, QUE_SE_BORRA_CUENTA } from "../lib/eliminarIglesia.js";
 import { armarTelefono, paisSugerido, separarTelefono, mostrarTelefono } from "../lib/telefonoWhatsapp.js";
 import { FORMATOS_LETRA } from "../lib/dividirTexto.js";
 import AppLogo from "../AppLogo.jsx";
@@ -392,6 +392,60 @@ export function EliminarIglesiaModal({ nombreIglesia = "", miembros = 0, onClose
         </label>
         {error && <div role="alert" style={{ fontSize: 13, color: "#C23B32" }}>{error}</div>}
         <button type="submit" disabled={!coincide || busy} style={{ ...primaryBtn, background: "#C23B32", color: "#fff", opacity: !coincide || busy ? 0.5 : 1, cursor: !coincide || busy ? "default" : "pointer" }}>{busy ? "Eliminando…" : "Eliminar mi iglesia para siempre"}</button>
+        <button type="button" onClick={onClose} disabled={busy} style={{ background: "none", border: "none", padding: 10, fontSize: 14, fontWeight: 600, color: "var(--wf-muted)", cursor: "pointer", fontFamily: "inherit" }}>Cancelar</button>
+      </form>
+    </ModalShell>
+  );
+}
+
+// Eliminar mi cuenta (Eldin, 2027-01-01): cualquier persona, solo su cuenta; la iglesia sigue. Se confirma escribiendo
+// ELIMINAR. Si es el único administrador, el servidor lo detiene y explica qué hacer (ver _shared/borrarCuenta.js).
+export function EliminarCuentaModal({ nombreIglesia = "", onClose }) {
+  const [escrito, setEscrito] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [listo, setListo] = useState(false);
+  const vale = confirmacionValida(escrito);
+
+  const eliminar = async (e) => {
+    e.preventDefault();
+    if (!vale || busy) return;
+    setBusy(true); setError("");
+    try {
+      await eliminarMiCuenta(escrito);
+      setListo(true);
+    } catch (err) {
+      setError(err?.message || "No se pudo eliminar tu cuenta. No se borró nada.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const salir = () => { window.location.replace(window.location.origin); };
+
+  if (listo) return (
+    <ModalShell title="Cuenta eliminada" icon={Trash2} color="#C23B32" onClose={salir}>
+      <div style={{ fontSize: 14, color: "var(--wf-text)", lineHeight: 1.5, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div>Tu cuenta se eliminó. Gracias por servir con WorshipFlow.</div>
+        <button type="button" onClick={salir} style={primaryBtn}>Salir</button>
+      </div>
+    </ModalShell>
+  );
+
+  return (
+    <ModalShell title="Eliminar mi cuenta" icon={Trash2} color="#C23B32" onClose={busy ? () => {} : onClose}>
+      <form onSubmit={eliminar} style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: 14, color: "var(--wf-text)", lineHeight: 1.45 }}>
+        <div style={{ background: "#FDECEA", color: "#8A1F17", borderRadius: 12, padding: "10px 12px", fontWeight: 700 }}>Esto no se puede deshacer.</div>
+        <div>Se borra para siempre:</div>
+        <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4 }}>
+          {QUE_SE_BORRA_CUENTA.map((t) => <li key={t}>{t}</li>)}
+        </ul>
+        <div>{nombreIglesia ? <><b>{nombreIglesia}</b> sigue igual</> : "Tu iglesia sigue igual"}: sus canciones, cultos y grupos no se tocan. Si quieres volver, un administrador puede invitarte de nuevo.</div>
+        <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span style={{ fontSize: 13, color: "var(--wf-muted)" }}>Para confirmar, escribe <b style={{ color: "var(--wf-text)" }}>{PALABRA_CONFIRMAR}</b></span>
+          <input value={escrito} onChange={(e) => { setEscrito(e.target.value); setError(""); }} style={inputStyle} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label="Escribe ELIMINAR" disabled={busy} />
+        </label>
+        {error && <div role="alert" style={{ fontSize: 13, color: "#C23B32" }}>{error}</div>}
+        <button type="submit" disabled={!vale || busy} style={{ ...primaryBtn, background: "#C23B32", color: "#fff", opacity: !vale || busy ? 0.5 : 1, cursor: !vale || busy ? "default" : "pointer" }}>{busy ? "Eliminando…" : "Eliminar mi cuenta para siempre"}</button>
         <button type="button" onClick={onClose} disabled={busy} style={{ background: "none", border: "none", padding: 10, fontSize: 14, fontWeight: 600, color: "var(--wf-muted)", cursor: "pointer", fontFamily: "inherit" }}>Cancelar</button>
       </form>
     </ModalShell>

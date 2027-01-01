@@ -22,3 +22,18 @@ export async function eliminarMiIglesia(nombreGuardado) {
   try { await supabase.auth.signOut({ scope: "local" }); } catch { /* ya no hay sesión */ }
   return r;
 }
+
+// "Eliminar mi cuenta" (Eldin, 2027-01-01): cualquier persona borra solo su cuenta. La Edge Function eliminar-mi-cuenta
+// revisa que no deje a la iglesia sin administrador. Aquí: mandar la palabra y cerrar la sesión de este equipo.
+export { PALABRA_CONFIRMAR, confirmacionValida } from "../../supabase/functions/_shared/borrarCuenta.js";
+
+export const QUE_SE_BORRA_CUENTA = [
+  "Tu acceso: ya no podrás entrar con este correo ni con Google",
+  "Tus asignaciones, avisos y lo que solo era tuyo",
+];
+
+export async function eliminarMiCuenta(palabra) {
+  const r = await callUsersFunction("eliminar-mi-cuenta", { confirmacion: String(palabra || "").trim() });
+  try { await supabase.auth.signOut({ scope: "local" }); } catch { /* ya no hay sesión */ }
+  return r;
+}

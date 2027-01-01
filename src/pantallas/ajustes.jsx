@@ -16,7 +16,7 @@ import PantallaOtroEquipo from "../components/PantallaOtroEquipo.jsx";
 import { SalidaAudioModal, useSalidaAudioActual } from "../components/SalidaAudioVideos.jsx";
 import { BibleDownloadSection } from "./biblia.jsx";
 import PrepararSinConexion from "../components/PrepararSinConexion.jsx";
-import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ChangeEmailModal, ZonaHorariaModal, MiWhatsappModal, EliminarIglesiaModal } from "./ventanas.jsx";
+import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ChangeEmailModal, ZonaHorariaModal, MiWhatsappModal, EliminarIglesiaModal, EliminarCuentaModal } from "./ventanas.jsx";
 import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { inputStyle, ModalShell, EncabezadoPestana, VolverHero } from "./compartido.jsx";
 import { esTelefono } from "../lib/equipo.js";
@@ -108,6 +108,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [showWhatsapp, setShowWhatsapp] = useState(false);
   const [showEliminarIglesia, setShowEliminarIglesia] = useState(false);
+  const [showEliminarCuenta, setShowEliminarCuenta] = useState(false);
   const [showIdentidad, setShowIdentidad] = useState(false);
   const [showPantalla, setShowPantalla] = useState(false);
   const [showSalidaAudio, setShowSalidaAudio] = useState(false);
@@ -261,6 +262,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
       {showChangeEmail && <ChangeEmailModal emailActual={perfil?.email || ""} onClose={() => setShowChangeEmail(false)} />}
       {showWhatsapp && <MiWhatsappModal userId={userId} iglesiaId={myIglesiaId} zona={zonaIglesia} onClose={() => setShowWhatsapp(false)} />}
       {showEliminarIglesia && <EliminarIglesiaModal nombreIglesia={teamName || perfil?.iglesias?.nombre || ""} miembros={(usuariosReales || []).length} onClose={() => setShowEliminarIglesia(false)} />}
+      {showEliminarCuenta && <EliminarCuentaModal nombreIglesia={teamName || perfil?.iglesias?.nombre || ""} onClose={() => setShowEliminarCuenta(false)} />}
     </>
   );
 
@@ -308,11 +310,12 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
               ) : null}
             </div>
           )}
-          {/* Eliminar mi iglesia (Eldin, 2027-01-01): solo el administrador de verdad (no "ver como otro rol"). */}
-          {realIsAdmin && myIglesiaId && (
+          {/* Eliminar mi cuenta (todos) y mi iglesia (solo el administrador de verdad, no "ver como otro rol"). Eldin, 2027-01-01. */}
+          {userId && (
             <>
               <SectionLabel>ZONA DE PELIGRO</SectionLabel>
-              <NavRow icon={Trash2} label="Eliminar mi iglesia" danger onClick={() => setShowEliminarIglesia(true)} right={chevron} />
+              <NavRow icon={Trash2} label="Eliminar mi cuenta" danger onClick={() => setShowEliminarCuenta(true)} right={chevron} />
+              {realIsAdmin && myIglesiaId && <NavRow icon={Trash2} label="Eliminar mi iglesia" danger onClick={() => setShowEliminarIglesia(true)} right={chevron} />}
             </>
           )}
 
