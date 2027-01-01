@@ -1,5 +1,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { avisoBosquejoQueToca, textoAvisoBosquejo } from "../_shared/avisoBosquejo.js";
 
 function json(payload: unknown, status: number) {
   return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
@@ -263,17 +264,22 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Tercera pasada (2026-11-01): al predicador asignado que todavía no envió su bosquejo, un aviso
-    // dentro de las 24 horas antes del culto — una sola vez por bloque y persona (avisos_bosquejo_enviados).
-    // Si esa tabla todavía no existe (falta la migración del bosquejo), se salta entera.
+    // Tercera pasada (2026-11-01; dos avisos desde 2027-01-01): al predicador asignado que todavía no
+    // envió su bosquejo, un aviso cuando faltan 3 días y otro dentro de las 24 horas antes del culto —
+    // cada uno una sola vez por bloque y persona (avisos_bosquejo_enviados.aviso; ver _shared/avisoBosquejo.js).
+    // Si esa tabla todavía no existe (falta la migración del bosquejo), se salta entera. Si todavía no tiene
+    // la columna "aviso" (falta 20270101000100_aviso_bosquejo_tres_dias.sql), solo sale el del día, como antes.
     let avisosBosquejo = 0;
     const probeBosquejo = await admin.from("avisos_bosquejo_enviados").select("usuario_id").limit(1);
     if (!probeBosquejo.error) {
+      const probeAviso = await admin.from("avisos_bosquejo_enviados").select("aviso").limit(1);
+      const conTresDias = !probeAviso.error;
       const { data: eventosBosquejo } = await admin.from("eventos").select("id, titulo, fecha, hora, iglesia_id").eq("es_plantilla", false).not("fecha", "is", null);
       for (const ev of eventosBosquejo ?? []) {
         const zonaEv = zonaPorIglesia.get(ev.iglesia_id) || "Etc/GMT+6";
         const inicio = new Date(`${ev.fecha}T${ev.hora || "00:00:00"}${offsetParaZona(zonaEv, `${ev.fecha}T${ev.hora || "00:00:00"}`)}`).getTime();
-        if (inicio < ahora || inicio > ahora + VENTANA_MS) continue;
+        const aviso = avisoBosquejoQueToca(inicio, ahora);
+        if (!aviso || (aviso === "tres_dias" && !conTresDias)) continue;
 
         const { data: bloques } = await admin.from("items_servicio").select("id, titulo, estructura").eq("evento_id", ev.id).eq("tipo", "bloque");
         // Mismo criterio que esBloquePredicacion (src/lib/predicacion.js): la marca manual
@@ -290,18 +296,21 @@ Deno.serve(async (req: Request) => {
         if (sinBosquejo.length === 0) continue;
 
         const { data: predicadores } = await admin.from("miembros_rol").select("usuario_id, item_servicio_id").in("item_servicio_id", sinBosquejo).not("usuario_id", "is", null);
-        const { data: yaAvisados } = await admin.from("avisos_bosquejo_enviados").select("usuario_id, item_servicio_id").in("item_servicio_id", sinBosquejo);
+        let consultaAvisados = admin.from("avisos_bosquejo_enviados").select("usuario_id, item_servicio_id").in("item_servicio_id", sinBosquejo);
+        if (conTresDias) consultaAvisados = consultaAvisados.eq("aviso", aviso);
+        const { data: yaAvisados } = await consultaAvisados;
         const avisadoSet = new Set((yaAvisados ?? []).map((a: { usuario_id: string; item_servicio_id: string }) => `${a.item_servicio_id}|${a.usuario_id}`));
 
-        const titulo = `Prepara tu bosquejo: ${ev.titulo}`;
-        const cuerpo = `Te toca predicar en menos de un día y todavía no has enviado tu bosquejo. Entra al evento y toca "Agregar bosquejo" para que Multimedia tenga tus diapositivas.`;
+        const { titulo, cuerpo } = textoAvisoBosquejo(aviso, ev);
         for (const p of predicadores ?? []) {
           if (avisadoSet.has(`${p.item_servicio_id}|${p.usuario_id}`)) continue;
           try {
             const { error: insertErr } = await admin.from("notificaciones").insert({ usuario_id: p.usuario_id, tipo: "recordatorio", titulo, cuerpo, evento_id: ev.id, iglesia_id: ev.iglesia_id });
             if (insertErr) throw insertErr;
             await enviarPush(admin, p.usuario_id, { title: titulo, body: cuerpo });
-            await admin.from("avisos_bosquejo_enviados").insert({ item_servicio_id: p.item_servicio_id, usuario_id: p.usuario_id, iglesia_id: ev.iglesia_id });
+            const fila = { item_servicio_id: p.item_servicio_id, usuario_id: p.usuario_id, iglesia_id: ev.iglesia_id, ...(conTresDias ? { aviso } : {}) };
+            const { error: marcaErr } = await admin.from("avisos_bosquejo_enviados").insert(fila);
+            if (marcaErr) console.error(`no se pudo marcar aviso bosquejo ${aviso} evento ${ev.id} / usuario ${p.usuario_id}:`, marcaErr);
             avisadoSet.add(`${p.item_servicio_id}|${p.usuario_id}`);
             avisosBosquejo++;
           } catch (e) {
