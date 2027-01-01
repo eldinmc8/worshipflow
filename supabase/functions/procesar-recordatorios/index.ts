@@ -265,7 +265,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Tercera pasada (2026-11-01; dos avisos desde 2027-01-01): al predicador asignado que todavía no
-    // envió su bosquejo, un aviso cuando faltan 3 días y otro dentro de las 24 horas antes del culto —
+    // envió su bosquejo, un aviso cuando faltan 3 días (solo iglesias que lo encendieron) y otro dentro de las 24 horas antes del culto —
     // cada uno una sola vez por bloque y persona (avisos_bosquejo_enviados.aviso; ver _shared/avisoBosquejo.js).
     // Si esa tabla todavía no existe (falta la migración del bosquejo), se salta entera. Si todavía no tiene
     // la columna "aviso" (falta 20270101000100_aviso_bosquejo_tres_dias.sql), solo sale el del día, como antes.
@@ -274,12 +274,18 @@ Deno.serve(async (req: Request) => {
     if (!probeBosquejo.error) {
       const probeAviso = await admin.from("avisos_bosquejo_enviados").select("aviso").limit(1);
       const conTresDias = !probeAviso.error;
+      // Iglesias que encendieron el aviso de 3 días en Ajustes → Predicación (iglesias.aviso_bosquejo_tres_dias).
+      const { data: conAvisoTresDias, error: errTresDias } = conTresDias
+        ? await admin.from("iglesias").select("id").eq("aviso_bosquejo_tres_dias", true)
+        : { data: [], error: null };
+      if (errTresDias) console.error("no se pudo leer aviso_bosquejo_tres_dias:", errTresDias);
+      const iglesiasTresDias = new Set((conAvisoTresDias ?? []).map((i: { id: string }) => i.id));
       const { data: eventosBosquejo } = await admin.from("eventos").select("id, titulo, fecha, hora, iglesia_id").eq("es_plantilla", false).not("fecha", "is", null);
       for (const ev of eventosBosquejo ?? []) {
         const zonaEv = zonaPorIglesia.get(ev.iglesia_id) || "Etc/GMT+6";
         const inicio = new Date(`${ev.fecha}T${ev.hora || "00:00:00"}${offsetParaZona(zonaEv, `${ev.fecha}T${ev.hora || "00:00:00"}`)}`).getTime();
         const aviso = avisoBosquejoQueToca(inicio, ahora);
-        if (!aviso || (aviso === "tres_dias" && !conTresDias)) continue;
+        if (!aviso || (aviso === "tres_dias" && !iglesiasTresDias.has(ev.iglesia_id))) continue;
 
         const { data: bloques } = await admin.from("items_servicio").select("id, titulo, estructura").eq("evento_id", ev.id).eq("tipo", "bloque");
         // Mismo criterio que esBloquePredicacion (src/lib/predicacion.js): la marca manual
