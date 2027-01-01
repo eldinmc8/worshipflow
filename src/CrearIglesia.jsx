@@ -14,7 +14,8 @@ import { guardarPedidoCrear, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle
 import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
 import { cargarAnuncios, registrarEvento } from "./lib/anuncios.js";
 import { leerOrigen } from "./lib/origenVisita.js";
-import { vieneAPagar } from "./lib/pagoTrasCrear.js";
+import { planInicial, recordarPlanAlCrear, irAPagarAlCrear } from "./lib/pagoTrasCrear.js";
+import ElegirPlanAlCrear from "./components/ElegirPlanAlCrear.jsx";
 import { armarTelefono, paisSugerido } from "./lib/telefonoWhatsapp.js";
 
 const inputStyle = { width: "100%", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 8, padding: "10px 12px", fontSize: 14, color: "var(--wf-text)", outline: "none", boxSizing: "border-box" };
@@ -46,6 +47,8 @@ export default function CrearIglesia() {
   const [paisManual, setPaisManual] = useState("");
   const paisTel = paisManual || paisSugerido(zonaHoraria);
   const [telefono, setTelefono] = useState("");
+  // Cobrar al crear (Eldin, 2027-01-01): el plan se elige aquí y al crear la iglesia se va directo al pago (lib/pagoTrasCrear.js).
+  const [planElegido, setPlanElegido] = useState(() => planInicial());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [listo, setListo] = useState(false);
@@ -69,7 +72,7 @@ export default function CrearIglesia() {
     const { data, error: errSignUp } = await supabase.auth.signUp({
       email, password: adminPassword,
       options: {
-        data: { nombre: adminNombre.trim(), iglesia_nombre: iglesiaNombre.trim(), zona_horaria: zonaHoraria, codigo_invitacion: codigoInvitacion.trim(), telefono: tel.telefono },
+        data: { nombre: adminNombre.trim(), iglesia_nombre: iglesiaNombre.trim(), zona_horaria: zonaHoraria, codigo_invitacion: codigoInvitacion.trim(), telefono: tel.telefono, plan_elegido: planElegido.plan, periodo_elegido: planElegido.periodo },
         emailRedirectTo: window.location.origin,
       },
     });
@@ -82,10 +85,11 @@ export default function CrearIglesia() {
       setLoading(false); setError("Ese correo ya tiene cuenta. Inicia sesión o usa \"¿Olvidaste tu contraseña?\"."); return;
     }
     guardarPedidoCrear(codigoInvitacion);
+    recordarPlanAlCrear(planElegido);
     if (data?.session) {
       // La confirmación por correo está apagada en Supabase: ya hay sesión, se crea la iglesia de una vez.
       try {
-        await callUsersFunction("crear-iglesia", {
+        const creada = await callUsersFunction("crear-iglesia", {
           con_sesion: true, codigo_invitacion: codigoInvitacion.trim(), iglesia_nombre: iglesiaNombre.trim(),
           zona_horaria: zonaHoraria, admin_nombre: adminNombre.trim(), telefono: tel.telefono,
           origen: leerOrigen(), // de dónde llegó (lib/origenVisita.js); null si no vino de un enlace marcado
@@ -95,6 +99,8 @@ export default function CrearIglesia() {
         // En el aspecto nuevo la bienvenida con el nombre de la iglesia sale en la entrada de la app (index.html).
         if (nuevo) { try { sessionStorage.setItem("wf_bienvenida", iglesiaNombre.trim()); } catch { /* entra sin saludo */ } }
         setListo(true);
+        // La iglesia ya quedó creada: directo al pago de su plan (Paddle). Sin el id, entra a la app y se abre "Tu plan".
+        if (irAPagarAlCrear({ iglesiaId: creada?.iglesia_id, correo: email, ...planElegido })) return;
         setTimeout(() => { window.location.href = window.location.origin + window.location.pathname; }, nuevo ? 350 : 1200);
       } catch (err) { setError(mensajeErrorCodigo(err.message)); setLoading(false); }
       return;
@@ -114,6 +120,7 @@ export default function CrearIglesia() {
   const crearConGoogle = async () => {
     setError("");
     guardarPedidoCrear(codigoInvitacion);
+    recordarPlanAlCrear(planElegido);
     const { error: errGoogle } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
     if (errGoogle) { olvidarPedidoCrear(); setError(errGoogle.message); }
   };
@@ -121,7 +128,7 @@ export default function CrearIglesia() {
   if (revisaCorreo) {
     const cuerpo = (<>
           <div style={{ fontSize: 13, color: "var(--wf-muted)", lineHeight: 1.5 }}>
-            Te mandamos un mensaje a <b style={{ wordBreak: "break-all" }}>{revisaCorreo}</b>. Toca el botón del correo y tu iglesia queda lista. Si no lo ves, busca en spam.
+            Te mandamos un mensaje a <b style={{ wordBreak: "break-all" }}>{revisaCorreo}</b>. Toca el botón del correo para terminar de crear tu iglesia y pagar tu plan. Si no lo ves, busca en spam.
           </div>
           {avisoReenvio && <div style={{ fontSize: 12.5, color: "var(--wf-text)" }}>{avisoReenvio}</div>}
           <button type="button" onClick={reenviar} style={primaryBtn}>Mandar el correo otra vez</button>
@@ -138,13 +145,13 @@ export default function CrearIglesia() {
     );
   }
 
-  if (listo && nuevo) return <PuertaNueva titulo="¡Tu iglesia ya está lista!" sub="Entrando…"><div style={{ height: 40 }} /></PuertaNueva>;
+  if (listo && nuevo) return <PuertaNueva titulo="¡Tu iglesia ya está lista!" sub="Abriendo el pago…"><div style={{ height: 40 }} /></PuertaNueva>;
   if (listo) {
     return (
       <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--wf-bg)", fontFamily: "'Poppins', sans-serif", padding: 20 }}>
         <div className="screen-enter" style={{ width: 360, maxWidth: "92vw", background: "var(--wf-card)", borderRadius: 16, boxShadow: "0 8px 32px rgba(22,50,79,0.15)", padding: 28, textAlign: "center" }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: "var(--wf-text)", marginBottom: 8 }}>¡Tu iglesia ya está lista!</div>
-          <div style={{ fontSize: 13, color: "var(--wf-muted)" }}>Entrando…</div>
+          <div style={{ fontSize: 13, color: "var(--wf-muted)" }}>Abriendo el pago…</div>
         </div>
       </div>
     );
@@ -183,8 +190,9 @@ export default function CrearIglesia() {
             <input type="password" required placeholder="Mínimo 8 caracteres, con letras y números" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} style={inputStyle} autoComplete="new-password" />
             <div style={{ marginTop: 8 }}><MedidorPassword password={adminPassword} /></div>
           </div>
+          <ElegirPlanAlCrear plan={planElegido.plan} periodo={planElegido.periodo} onCambiar={setPlanElegido} estiloLabel={labelStyle} />
           {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-          <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>{vieneAPagar() ? "Al crear tu iglesia se abre el pago de tu plan con Paddle.com. Tienes 14 días de garantía." : "Crear tu iglesia no pide tarjeta. Preparas tu culto y lo pruebas con 2 transmisiones en modo práctica; para seguir transmitiendo eliges tu plan, con 14 días de garantía."}</div>
+          <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Al crear tu iglesia te llevamos al pago de tu plan con Paddle.com. Si prefieres pagar después, tu iglesia queda creada y la pruebas con 2 transmisiones en modo práctica.</div>
           <button type="submit" disabled={loading} style={{ ...primaryBtn, opacity: loading ? 0.6 : 1, marginTop: 4 }}>{loading ? "Creando…" : "Crear mi iglesia"}</button>
           <a href={window.location.origin + "/"} style={{ fontSize: 13, color: "var(--wf-muted)", textAlign: "center" }}>Ya tengo cuenta: iniciar sesión</a>
         </form>

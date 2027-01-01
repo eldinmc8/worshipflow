@@ -705,7 +705,7 @@ function Precios() {
                     <Boton href={LISTA_ESPERA} tipo={destacado ? "principal" : gratis ? "suave" : "oscuro"} style={{ margin: "8px 0 0", width: "100%" }}>{LISTA_ESPERA_TITULO}</Boton>
                   )}
                   <span style={{ fontSize: 12.5, color: SUAVE, textAlign: "center", minHeight: 18, marginBottom: 6 }}>
-                    {!lanzado ? `Disponible desde el ${fechaLanzamientoCorta()}` : gratis ? "" : <>¿Aún no tienes cuenta? <a href={conOrigen(CREAR_IGLESIA)} style={{ color: TINTA, textDecoration: "underline" }}>Crea tu iglesia</a></>}
+                    {!lanzado ? `Disponible desde el ${fechaLanzamientoCorta()}` : gratis ? "" : <>¿Aún no tienes cuenta? <a href={conOrigen(`${CREAR_IGLESIA}&plan=${p.id}&periodo=${anual ? "anual" : "mensual"}`)} style={{ color: TINTA, textDecoration: "underline" }}>Crea tu iglesia</a></>}
                   </span>
                   <div style={{ borderTop: `1px solid ${NIEBLA}`, paddingTop: 16, display: "flex", flexDirection: "column", gap: 9, flex: 1 }}>
                     {p.incluye.map((t) => (
@@ -734,7 +734,7 @@ function Precios() {
           <PreguntasFrecuentes />
         </section>
 
-        <LlamadoFinal gris titulo="Prepara tu iglesia hoy." texto="Crea tu iglesia, carga tus canciones y pruébala con 2 transmisiones en modo práctica. Cuando estés listo, elige tu plan: tienes 14 días para pedir el reembolso completo." />
+        <LlamadoFinal gris titulo="Prepara tu iglesia hoy." texto="Crea tu iglesia, elige tu plan y prepara tu próximo culto. Si prefieres pagar después, la pruebas con 2 transmisiones en modo práctica. Tienes 14 días para pedir el reembolso completo." />
       </main>
       <Pie />
     </>
@@ -1015,8 +1015,10 @@ function PagarConPaddle() {
           {error && <p style={{ color: "#C23B32" }}>{error}</p>}
           <p style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <Boton onClick={() => abrir()}>{estado === "cerrado" || estado === "error" ? "Volver a abrir el pago" : "Abrir el pago"}</Boton>
-            <Boton href={URL_APP} mismaPestana tipo="texto">Volver a la app</Boton>
+            <Boton href={URL_APP} mismaPestana tipo="texto">{estado === "cerrado" && pedido.version === 3 ? "Pagar después" : "Volver a la app"}</Boton>
           </p>
+          {/* Cobrar al crear (Eldin, 2027-01-01): quien cierra el pago ya tiene su iglesia creada y 2 transmisiones de prueba. */}
+          {estado === "cerrado" && pedido.version === 3 && <p>¿Prefieres pagar después? Tu iglesia ya quedó creada. Entra a la app y pruébala con 2 transmisiones en modo práctica; cuando quieras seguir, eliges tu plan en <strong>Tu plan</strong>.</p>}
           <p style={{ fontSize: 13, color: SUAVE }}>Puedes cancelar cuando quieras y tienes 14 días para pedir el reembolso completo de cualquier pago. Ver <Enlace ruta="/web/reembolsos" style={{ color: TINTA, textDecoration: "underline" }}>política de reembolsos</Enlace>.</p>
         </>
       )}
@@ -1111,7 +1113,7 @@ function BotonPagar({ grande = true, texto, plan }) {
   const { lanzado } = useEstadoLanzamiento();
   if (!lanzado) return null;
   return (
-    <a href={conOrigen(CREAR_Y_PAGAR)} onClick={() => registrarEvento("inicio", { valor: plan.precio, plan: plan.id })}
+    <a href={conOrigen(`${CREAR_Y_PAGAR}&plan=${plan.id}`)} onClick={() => registrarEvento("inicio", { valor: plan.precio, plan: plan.id })}
       style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", minHeight: grande ? 58 : 48, borderRadius: 14, background: NARANJA, color: SOBRE_NARANJA, fontSize: grande ? 18 : 16, fontWeight: 800, textDecoration: "none", letterSpacing: "-0.01em", boxShadow: "0 10px 24px -10px rgba(232,130,30,.7)" }}>
       {texto || `EMPEZAR POR $${precioTexto(plan.precio).slice(1)}/MES`}
     </a>
