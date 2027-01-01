@@ -21,7 +21,7 @@ export async function estadoPredicacion() {
   try {
     const { data, error } = await supabase.rpc("predicacion_estado");
     if (error || !data || !(data.version >= 1)) return null;
-    return { version: data.version, revisionObligatoria: !!data.revision_obligatoria, avisoTresDias: !!data.aviso_tres_dias, pastores: Array.isArray(data.pastores) ? data.pastores : [], soyPastor: !!data.soy_pastor, puedoRevisar: !!data.puedo_revisar };
+    return { version: data.version, revisionObligatoria: !!data.revision_obligatoria, avisoTresDias: data.aviso_tres_dias === undefined ? null : !!data.aviso_tres_dias, pastores: Array.isArray(data.pastores) ? data.pastores : [], soyPastor: !!data.soy_pastor, puedoRevisar: !!data.puedo_revisar };
   } catch {
     return null;
   }

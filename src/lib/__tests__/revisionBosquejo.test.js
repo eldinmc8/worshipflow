@@ -107,7 +107,13 @@ describe("la base", () => {
   });
   it("con el SQL corrido trae quién revisa y el ajuste", async () => {
     respuestaRpc = { data: { version: 1, revision_obligatoria: true, pastores: [{ id: "u1", nombre: "Juan" }], soy_pastor: false, puedo_revisar: false }, error: null };
-    expect(await R.estadoPredicacion()).toEqual({ version: 1, revisionObligatoria: true, pastores: [{ id: "u1", nombre: "Juan" }], soyPastor: false, puedoRevisar: false });
+    expect(await R.estadoPredicacion()).toEqual({ version: 1, revisionObligatoria: true, avisoTresDias: null, pastores: [{ id: "u1", nombre: "Juan" }], soyPastor: false, puedoRevisar: false });
+  });
+  it("trae el recordatorio de 3 días solo si la base ya lo tiene (null = falta el SQL)", async () => {
+    respuestaRpc = { data: { version: 1, revision_obligatoria: false, aviso_tres_dias: true, pastores: [], soy_pastor: false, puedo_revisar: false }, error: null };
+    expect((await R.estadoPredicacion()).avisoTresDias).toBe(true);
+    respuestaRpc = { data: { version: 1, revision_obligatoria: false, aviso_tres_dias: false, pastores: [], soy_pastor: false, puedo_revisar: false }, error: null };
+    expect((await R.estadoPredicacion()).avisoTresDias).toBe(false);
   });
   it("devolver manda los comentarios limpios y si se aprueba", async () => {
     respuestaRpc = { data: { item_servicio_id: "B", evento_id: "E", estado: "devuelto", comentarios: [{ id: "1", parte: "general", texto: "Bien" }] }, error: null };

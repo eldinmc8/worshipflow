@@ -539,7 +539,9 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
                 <span style={{ position: "absolute", top: 3, left: predicacion.revisionObligatoria ? 21 : 3, width: 20, height: 20, borderRadius: 10, background: "#fff", transition: "left .15s" }} />
               </span>
             </button>
-            {/* Recordar el bosquejo 3 días antes (Eldin, 2027-01-01): cada iglesia decide; el del día antes sale siempre. */}
+            {/* Recordar el bosquejo 3 días antes (Eldin, 2027-01-01): cada iglesia decide; el del día antes sale siempre.
+                null = todavía no se corrió 20270101000100_aviso_bosquejo_tres_dias.sql: no se muestra. */}
+            {predicacion.avisoTresDias !== null && predicacion.avisoTresDias !== undefined && (
             <button type="button" role="switch" aria-checked={!!predicacion.avisoTresDias}
               onClick={async () => {
                 try {
@@ -557,6 +559,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
                 <span style={{ position: "absolute", top: 3, left: predicacion.avisoTresDias ? 21 : 3, width: 20, height: 20, borderRadius: 10, background: "#fff", transition: "left .15s" }} />
               </span>
             </button>
+            )}
           </>
         )}
         {seccion === "ayuda" && (
