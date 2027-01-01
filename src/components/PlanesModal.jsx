@@ -133,7 +133,7 @@ export function PlanesModal({ onClose, teamName }) {
               <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>{plan.sin_plan ? "Terminó tu prueba gratis del plan Iglesia. Todo sigue guardado; elige un plan para volver a transmitir tus cultos." : "Terminó tu prueba gratis del plan Iglesia. Estás en Gratis y todo sigue guardado; elige un plan para volver a usarlo todo."}</div>
             )}
             {plan.sin_plan && !plan.prueba_terminada && !pagoAtrasado && (
-              <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>Tu iglesia todavía no tiene plan. Puedes preparar tus cultos y ensayar en modo práctica; para transmitir tu culto, elige un plan. Todo lo que guardes se queda.</div>
+              <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>Tu iglesia todavía no tiene plan. Puedes preparar tus cultos y probarlos con 2 transmisiones en modo práctica; para seguir transmitiendo, elige un plan. Todo lo que guardes se queda.</div>
             )}
             {plan.gratis_hasta && !plan.tiene_suscripcion && (
               <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>El plan Gratis termina el {fechaLarga(plan.gratis_hasta)}. Después, para transmitir tus cultos necesitarás un plan de pago. Tus datos se quedan guardados.</div>

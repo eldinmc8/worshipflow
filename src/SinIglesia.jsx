@@ -118,7 +118,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
             <CampoWhatsapp pais={paisTel} onPais={setPaisManual} numero={telefono} onNumero={setTelefono} estiloCampo={inputStyle} estiloLabel={labelStyle} />
             <CodigoDelEnlace codigo={codigo} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigo(""); setError(""); }} />
             {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>{vieneAPagar() ? "Al crear tu iglesia se abre el pago de tu plan con Paddle.com. Tienes 14 días de garantía." : "Crear tu iglesia no pide tarjeta. Preparas tu culto y ensayas en modo práctica; para transmitir eliges tu plan, con 14 días de garantía."}</div>
+            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>{vieneAPagar() ? "Al crear tu iglesia se abre el pago de tu plan con Paddle.com. Tienes 14 días de garantía." : "Crear tu iglesia no pide tarjeta. Preparas tu culto y lo pruebas con 2 transmisiones en modo práctica; para seguir transmitiendo eliges tu plan, con 14 días de garantía."}</div>
             <button type="submit" disabled={cargando} style={{ ...primaryBtn, opacity: cargando ? 0.6 : 1 }}>{cargando ? "Creando…" : "Crear mi iglesia"}</button>
             <button type="button" onClick={() => (abrirCrear ? salir() : setModo("elegir"))} style={enlaceBtn}>{abrirCrear ? "Cancelar" : "Volver"}</button>
           </form>

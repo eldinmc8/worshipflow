@@ -26,6 +26,24 @@ export async function consultarDiasEnVivo() {
   }
 }
 
+// Transmisiones de prueba de una iglesia sin plan (Eldin, 2027-01-01; migración 20270101000000_practicas_sin_plan.sql):
+// { limite: 2, usadas, quedan } o null si no se pudo saber (entonces se deja ensayar, como antes).
+export async function consultarPracticas() {
+  try {
+    const { data, error } = await supabase.rpc("mis_practicas");
+    return error || !data || typeof data.quedan !== "number" ? null : data;
+  } catch {
+    return null;
+  }
+}
+
+export function textoPracticas(p) {
+  const q = p?.quedan ?? 0;
+  const lim = p?.limite ?? 2;
+  if (q <= 0) return `Ya usaste tus ${lim} transmisiones de prueba.`;
+  return q === lim ? `Tienes ${lim} transmisiones de prueba en modo práctica.` : q === 1 ? `Te queda 1 de tus ${lim} transmisiones de prueba.` : `Te quedan ${q} de tus ${lim} transmisiones de prueba.`;
+}
+
 export function textoQuedan(dias) {
   const q = dias?.quedan ?? 0;
   const lim = dias?.limite ?? 2;

@@ -89,7 +89,7 @@ import { ReproductorAudio } from "./components/BotonesRapidos.jsx";
 import { useHayPantalla } from "./lib/pantallaTelefono.js";
 import { esAvisoDeFinanzas, estadoFinanzas } from "./lib/finanzas.js";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
-import { tieneLimiteDias, baseConPractica, consultarDiasEnVivo, decidirInicio } from "./lib/diasEnVivo.js";
+import { tieneLimiteDias, baseConPractica, consultarDiasEnVivo, consultarPracticas, decidirInicio } from "./lib/diasEnVivo.js";
 import VentanaDiasEnVivo from "./components/VentanaDiasEnVivo.jsx";
 import { BarraPrueba, PastillaPrueba, BarraSinPlan, PastillaSinPlan } from "./components/PruebaPlan.jsx";
 import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio } from "./lib/suscribirse.js";
@@ -1333,9 +1333,10 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
   // Devuelve "culto", "practica" o null (no empezar). Sin límite, o si hoy ya contó como día en vivo, no pregunta.
   const preguntarModoEnVivo = async () => {
     if (!tieneLimiteDias(planIglesia)) return "culto";
-    const dias = await consultarDiasEnVivo();
+    const [dias, practicas] = await Promise.all([consultarDiasEnVivo(), planIglesia?.sin_plan ? consultarPracticas() : null]);
     if (decidirInicio(dias) === "culto") return "culto";
-    const modo = await new Promise((resolve) => setPreguntaDias({ dias, resolve }));
+    // Sin plan (Eldin, 2027-01-01): 2 transmisiones de prueba en modo práctica; a la tercera, elegir plan y pagar.
+    const modo = await new Promise((resolve) => setPreguntaDias({ dias: practicas ? { ...dias, practicas } : dias, resolve }));
     setPreguntaDias(null);
     if (modo === "planes") { setTab("ajustes"); abrirPlanes(); return null; }
     return modo;

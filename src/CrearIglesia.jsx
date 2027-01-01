@@ -184,7 +184,7 @@ export default function CrearIglesia() {
             <div style={{ marginTop: 8 }}><MedidorPassword password={adminPassword} /></div>
           </div>
           {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-          <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>{vieneAPagar() ? "Al crear tu iglesia se abre el pago de tu plan con Paddle.com. Tienes 14 días de garantía." : "Crear tu iglesia no pide tarjeta. Preparas tu culto y ensayas en modo práctica; para transmitir eliges tu plan, con 14 días de garantía."}</div>
+          <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>{vieneAPagar() ? "Al crear tu iglesia se abre el pago de tu plan con Paddle.com. Tienes 14 días de garantía." : "Crear tu iglesia no pide tarjeta. Preparas tu culto y lo pruebas con 2 transmisiones en modo práctica; para seguir transmitiendo eliges tu plan, con 14 días de garantía."}</div>
           <button type="submit" disabled={loading} style={{ ...primaryBtn, opacity: loading ? 0.6 : 1, marginTop: 4 }}>{loading ? "Creando…" : "Crear mi iglesia"}</button>
           <a href={window.location.origin + "/"} style={{ fontSize: 13, color: "var(--wf-muted)", textAlign: "center" }}>Ya tengo cuenta: iniciar sesión</a>
         </form>

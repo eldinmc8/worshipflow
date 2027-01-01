@@ -28,8 +28,8 @@ export const PLANES = [
 // Lo que se muestra como plan actual de una iglesia sin plan (plan 'gratis' en la base, versión 3 o Gratis vencido).
 export const SIN_PLAN = {
   id: "gratis", nombre: "Sin plan", precio: 0, precioAnual: 0, color: "#5661B3",
-  resumen: "Prepara tu iglesia y ensaya en modo práctica",
-  incluye: ["Hasta 3 miembros", "1 grupo", "Hasta 20 canciones", "Modo práctica para ensayar (con marca de agua)", "Para transmitir tu culto, elige un plan"],
+  resumen: "Prepara tu iglesia y pruébala con 2 transmisiones en modo práctica",
+  incluye: ["Hasta 3 miembros", "1 grupo", "Hasta 20 canciones", "2 transmisiones de prueba en modo práctica (con marca de agua)", "Para seguir transmitiendo, elige un plan"],
 };
 
 // Planes de la versión 2 (iglesias creadas del 2026-12-28 al 2026-12-30), con su plan Gratis.
