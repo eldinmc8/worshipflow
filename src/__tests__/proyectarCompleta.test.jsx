@@ -7,12 +7,12 @@ import { render, screen, fireEvent, cleanup, act, waitFor } from "@testing-libra
 import { crearSupabaseFalso } from "./apoyo/supabasePantallas.js";
 
 const IG = "ig-1", U = "u-admin", EV = "ev-1";
-const hoy = new Date();
+const hoy = new Date(); // el culto es hoy a última hora: pasada su hora, Inicio ya no lo ofrece y la prueba fallaba por la tarde
 const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
 const datos = {
   iglesias: [{ id: IG, nombre: "Iglesia de Prueba", slug: "prueba", activa: true }],
   usuarios: [{ id: U, nombre: "Ana Admin", rol: "admin", rol_id: null, iglesia_id: IG, email: "ana@ejemplo.org" }],
-  eventos: [{ id: EV, titulo: "Culto dominical", fecha, hora: "10:00:00", fecha_label: "", ubicacion: "Templo", es_plantilla: false, iglesia_id: IG }],
+  eventos: [{ id: EV, titulo: "Culto dominical", fecha, hora: "23:59:00", fecha_label: "", ubicacion: "Templo", es_plantilla: false, iglesia_id: IG }],
   items_servicio: [
     { id: "i1", evento_id: EV, orden: 0, tipo: "slide", titulo: "¡Bienvenidos!", subtitulo: "Iglesia de Prueba", fondo_tipo: "color", estructura: [] },
     { id: "i2", evento_id: EV, orden: 1, tipo: "slide", titulo: "Anuncios", subtitulo: "", fondo_tipo: "color", estructura: [] },

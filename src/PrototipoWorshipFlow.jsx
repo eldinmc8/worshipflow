@@ -91,7 +91,7 @@ import { esAvisoDeFinanzas, estadoFinanzas } from "./lib/finanzas.js";
 import { usePlan, abrirPlanes, tiene } from "./lib/planes.js";
 import { tieneLimiteDias, baseConPractica, consultarDiasEnVivo, decidirInicio } from "./lib/diasEnVivo.js";
 import VentanaDiasEnVivo from "./components/VentanaDiasEnVivo.jsx";
-import { BarraPrueba, PastillaPrueba } from "./components/PruebaPlan.jsx";
+import { BarraPrueba, PastillaPrueba, BarraSinPlan, PastillaSinPlan } from "./components/PruebaPlan.jsx";
 import { hayPendiente, olvidarPendiente, destinoSuscribirse, puedeActivarBeneficio, enlacePagoBeneficio, barraCerradaHoy, cerrarBarraHoy, hoyLocal, textoBarraBeneficio } from "./lib/suscribirse.js";
 import VentanaBeneficio from "./components/VentanaBeneficio.jsx";
 import { BarraReto, VentanaReto } from "./components/RetoDiciembre.jsx";
@@ -3467,7 +3467,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
 
       {/* Prueba gratis de 14 días: barra arriba con los días que quedan (solo administradores). En el teléfono los días van
           en el encabezado (PastillaPrueba): la barra se comía espacio en todas las pantallas (Eldin, 2026-12-22). */}
-      {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && !isCompact && <BarraPrueba />}
+      {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && !isCompact && <><BarraPrueba /><BarraSinPlan /></>}
       {/* Reto de diciembre (Eldin, 2026-12-16): barra con lo que van logrando; abre el paso a paso. */}
       {!verBarraBeneficio && !editandoCancion && tab !== "envivo" && tab !== "proyeccion" && <BarraReto onAbrir={() => setRetoAbierto(true)} />}
       {retoAbierto && (
@@ -3578,7 +3578,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
                 <span style={{ fontSize: isCompact ? 12.5 : 11, fontWeight: 700, color: enPractica || practicaEnVivo ? "#C9F2E4" : "#FFD9C7" }}>{enPractica ? "PRÁCTICA" : practicaEnVivo ? "MODO PRÁCTICA" : "EN VIVO"}</span>
               </button>
             )}
-            {isCompact && !liveEvent && !verBarraBeneficio && <PastillaPrueba />}
+            {isCompact && !liveEvent && !verBarraBeneficio && <><PastillaPrueba /><PastillaSinPlan /></>}
             <button data-tour="campana" onClick={() => setShowNotifications(true)} title="Notificaciones" aria-label="Notificaciones" style={{ position: "relative", width: isCompact ? 40 : 32, height: isCompact ? 40 : 32, borderRadius: "50%", background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, padding: 0 }}>
               <Bell size={isCompact ? 18 : 15} color="#fff" />
               {unreadCount > 0 && (

@@ -72,6 +72,36 @@ export function PastillaPrueba() {
   );
 }
 
+// Iglesia sin plan (Eldin, 2027-01-01): nada avisaba al entrar que todavía no tiene plan; se descubría al iniciar un
+// culto. Barra arriba en la computadora y pastilla en el encabezado del teléfono, solo administradores. Se quita al pagar.
+export function textoSinPlan(plan) {
+  const antes = plan?.plan_contratado && plan.plan_contratado !== "gratis"; // tuvo un plan y se le venció
+  return `Tu iglesia ${antes ? "ya" : "aún"} no tiene plan. Elige uno para transmitir tu culto`;
+}
+
+export function BarraSinPlan() {
+  const plan = usePlan();
+  if (!plan?.soy_admin || !plan.sin_plan) return null;
+  return (
+    <div role="status" style={{ position: "sticky", top: 0, zIndex: CAPA_BARRAS, background: "#16324F", color: "#fff", padding: "calc(7px + env(safe-area-inset-top)) 10px 7px 14px", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 700 }}>
+      <Crown size={16} color="#F0B86E" style={{ flexShrink: 0 }} />
+      <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>{textoSinPlan(plan)}</span>
+      <button onClick={abrirPlanes} style={{ background: "#E8821E", color: "#fff", border: "none", borderRadius: 12, padding: "6px 12px", fontSize: 12.5, fontWeight: 800, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" }}>Ver planes</button>
+    </div>
+  );
+}
+
+export function PastillaSinPlan() {
+  const plan = usePlan();
+  if (!plan?.soy_admin || !plan.sin_plan) return null;
+  return (
+    <button type="button" className="wf-toque" onClick={abrirPlanes} title={textoSinPlan(plan)} aria-label={`${textoSinPlan(plan)}. Ver planes`}
+      style={{ height: 40, display: "flex", alignItems: "center", border: "1px solid rgba(240,184,110,.55)", background: "rgba(232,130,30,.18)", color: "#FFD9A8", borderRadius: 20, padding: "0 13px", fontSize: 13, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
+      Sin plan
+    </button>
+  );
+}
+
 const CLAVE_PROBAR = "wf-probar-proyeccion-oculto";
 
 export function ProbarProyeccion({ onProbar }) {
