@@ -11,12 +11,12 @@ import { estaSuscritoPush, suscribirPush, desuscribirPush, esRechazoDeNotificaci
 import { isUpcoming, formatFullDate } from "../lib/dates.js";
 import { usePreferencias, TAMANOS_LETRA, setTamanoLetra, NOTACIONES, setNotacion, acordeEn, setInstrumento } from "../lib/preferencias.js";
 import { INSTRUMENTOS } from "../lib/cambioTono.js";
-import { ChevronRight, ChevronLeft, KeyRound, Check, Calendar, Bell, Moon, Type, Music, Download, Radio, Tv, Users, Palette, Shield, Sparkles, MessageCircle, Send, LogOut, Speaker, Clock, Crown, WifiOff, ClipboardCheck } from "lucide-react";
+import { ChevronRight, ChevronLeft, KeyRound, Check, Calendar, Bell, Moon, Type, Music, Download, Radio, Tv, Users, Palette, Shield, Sparkles, MessageCircle, Send, LogOut, Trash2, Speaker, Clock, Crown, WifiOff, ClipboardCheck } from "lucide-react";
 import PantallaOtroEquipo from "../components/PantallaOtroEquipo.jsx";
 import { SalidaAudioModal, useSalidaAudioActual } from "../components/SalidaAudioVideos.jsx";
 import { BibleDownloadSection } from "./biblia.jsx";
 import PrepararSinConexion from "../components/PrepararSinConexion.jsx";
-import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ChangeEmailModal, ZonaHorariaModal, MiWhatsappModal } from "./ventanas.jsx";
+import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ChangeEmailModal, ZonaHorariaModal, MiWhatsappModal, EliminarIglesiaModal } from "./ventanas.jsx";
 import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { inputStyle, ModalShell, EncabezadoPestana, VolverHero } from "./compartido.jsx";
 import { esTelefono } from "../lib/equipo.js";
@@ -107,6 +107,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [showWhatsapp, setShowWhatsapp] = useState(false);
+  const [showEliminarIglesia, setShowEliminarIglesia] = useState(false);
   const [showIdentidad, setShowIdentidad] = useState(false);
   const [showPantalla, setShowPantalla] = useState(false);
   const [showSalidaAudio, setShowSalidaAudio] = useState(false);
@@ -259,6 +260,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
       {showChangeEmail && <ChangeEmailModal emailActual={perfil?.email || ""} onClose={() => setShowChangeEmail(false)} />}
       {showWhatsapp && <MiWhatsappModal userId={userId} iglesiaId={myIglesiaId} zona={zonaIglesia} onClose={() => setShowWhatsapp(false)} />}
+      {showEliminarIglesia && <EliminarIglesiaModal nombreIglesia={teamName || perfil?.iglesias?.nombre || ""} miembros={(usuariosReales || []).length} onClose={() => setShowEliminarIglesia(false)} />}
     </>
   );
 
@@ -305,6 +307,13 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
                 <NavRow icon={KeyRound} label="Entrar con Google" onClick={googleBusy ? undefined : vincularGoogle} right={googleBusy ? null : chevron} />
               ) : null}
             </div>
+          )}
+          {/* Eliminar mi iglesia (Eldin, 2027-01-01): solo el administrador de verdad (no "ver como otro rol"). */}
+          {realIsAdmin && myIglesiaId && (
+            <>
+              <SectionLabel>ZONA DE PELIGRO</SectionLabel>
+              <NavRow icon={Trash2} label="Eliminar mi iglesia" danger onClick={() => setShowEliminarIglesia(true)} right={chevron} />
+            </>
           )}
 
           </>

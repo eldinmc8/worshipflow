@@ -257,7 +257,7 @@ describe("una iglesia", () => {
   it("borrar: pide el nombre exacto, avisa si falla y al lograrlo la quita", async () => {
     await abrirIglesia("Iglesia Viva");
     tocar(/Borrar la iglesia/);
-    expect(screen.getByText(/borrar la iglesia no detiene los cobros/)).toBeTruthy(); // paga con tarjeta
+    expect(screen.getByText(/se cancela en Paddle de inmediato/)).toBeTruthy(); // paga con tarjeta
     const nombre = screen.getByLabelText(/Escribe el nombre completo/);
     fireEvent.change(nombre, { target: { value: "iglesia viva" } }); expect(boton("Borrar para siempre").disabled).toBe(true);
     fireEvent.change(nombre, { target: { value: "Iglesia Viva " } }); base.fallar = "eliminar-iglesia"; tocar("Borrar para siempre");

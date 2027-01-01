@@ -5,6 +5,7 @@ import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { Radio, Palette, Download, KeyRound, Play, Image as ImgIcon, LayoutGrid, Trash2, Clock, Music, MessageCircle } from "lucide-react";
 import CampoWhatsapp from "../components/CampoWhatsapp.jsx";
+import { eliminarMiIglesia, nombreCoincide, QUE_SE_BORRA } from "../lib/eliminarIglesia.js";
 import { armarTelefono, paisSugerido, separarTelefono, mostrarTelefono } from "../lib/telefonoWhatsapp.js";
 import { FORMATOS_LETRA } from "../lib/dividirTexto.js";
 import AppLogo from "../AppLogo.jsx";
@@ -337,6 +338,62 @@ export function ChangeEmailModal({ emailActual = "", onClose }) {
           <button type="submit" disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : "Enviar enlace de confirmación"}</button>
         </form>
       )}
+    </ModalShell>
+  );
+}
+
+// Eliminar mi iglesia (Eldin, 2027-01-01: un usuario pidió por WhatsApp darse de baja y no encontró cómo). Solo
+// administradores (ver Ajustes → Mi cuenta). Para confirmar hay que escribir el nombre de la iglesia. Al terminar la
+// cuenta ya no existe: se cierra la sesión y se recarga la app.
+export function EliminarIglesiaModal({ nombreIglesia = "", miembros = 0, onClose }) {
+  const [escrito, setEscrito] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [listo, setListo] = useState(null);
+  const coincide = nombreCoincide(escrito, nombreIglesia);
+
+  const eliminar = async (e) => {
+    e.preventDefault();
+    if (!coincide || busy) return;
+    setBusy(true); setError("");
+    try {
+      const r = await eliminarMiIglesia(nombreIglesia);
+      setListo(r || {});
+    } catch (err) {
+      setError(err?.message || "No se pudo eliminar la iglesia. No se borró nada.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const salir = () => { window.location.replace(window.location.origin); };
+
+  if (listo) return (
+    <ModalShell title="Iglesia eliminada" icon={Trash2} color="#C23B32" onClose={salir}>
+      <div style={{ fontSize: 14, color: "var(--wf-text)", lineHeight: 1.5, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div><b>{listo.nombre || nombreIglesia}</b> y todo lo suyo se eliminaron.{listo.suscripciones_canceladas ? " Tu suscripción quedó cancelada y no se te volverá a cobrar." : ""}</div>
+        <div style={{ color: "var(--wf-muted)" }}>Gracias por usar WorshipFlow. Si algún día quieres volver, puedes crear tu iglesia de nuevo.</div>
+        <button type="button" onClick={salir} style={primaryBtn}>Salir</button>
+      </div>
+    </ModalShell>
+  );
+
+  return (
+    <ModalShell title="Eliminar mi iglesia" icon={Trash2} color="#C23B32" onClose={busy ? () => {} : onClose}>
+      <form onSubmit={eliminar} style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: 14, color: "var(--wf-text)", lineHeight: 1.45 }}>
+        <div style={{ background: "#FDECEA", color: "#8A1F17", borderRadius: 12, padding: "10px 12px", fontWeight: 700 }}>Esto no se puede deshacer.</div>
+        <div>Se borra <b>{nombreIglesia}</b> para siempre:</div>
+        <ul style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4 }}>
+          {QUE_SE_BORRA.map((t) => <li key={t}>{t}{t.startsWith("Las cuentas") && miembros > 1 ? ` (${miembros} personas, también la tuya)` : ""}</li>)}
+        </ul>
+        <div>Si pagas con tarjeta, tu suscripción se cancela hoy y no se te vuelve a cobrar.</div>
+        <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span style={{ fontSize: 13, color: "var(--wf-muted)" }}>Para confirmar, escribe el nombre de tu iglesia: <b style={{ color: "var(--wf-text)" }}>{nombreIglesia}</b></span>
+          <input value={escrito} onChange={(e) => { setEscrito(e.target.value); setError(""); }} style={inputStyle} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label="Nombre de tu iglesia" disabled={busy} />
+        </label>
+        {error && <div role="alert" style={{ fontSize: 13, color: "#C23B32" }}>{error}</div>}
+        <button type="submit" disabled={!coincide || busy} style={{ ...primaryBtn, background: "#C23B32", color: "#fff", opacity: !coincide || busy ? 0.5 : 1, cursor: !coincide || busy ? "default" : "pointer" }}>{busy ? "Eliminando…" : "Eliminar mi iglesia para siempre"}</button>
+        <button type="button" onClick={onClose} disabled={busy} style={{ background: "none", border: "none", padding: 10, fontSize: 14, fontWeight: 600, color: "var(--wf-muted)", cursor: "pointer", fontFamily: "inherit" }}>Cancelar</button>
+      </form>
     </ModalShell>
   );
 }

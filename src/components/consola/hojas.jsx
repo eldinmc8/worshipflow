@@ -179,7 +179,7 @@ export function HojaBorrar({ r, onCerrar }) {
     <Ventana title="Borrar la iglesia" icon={Trash2} color="#C23B32" onClose={() => !borrando && onCerrar()}>
       <div className="co-para"><Escudo r={r} punto={false} /><div><b>{r.nombre}</b><small>{hay}</small></div></div>
       <p className="co-explica">Se borran sus canciones, cultos, grupos, archivos y las cuentas de su gente. No se puede recuperar. Si solo quieres que dejen de entrar, mejor páusala.</p>
-      {tieneSuscripcion(r) && <p className="co-explica"><b>Tiene una suscripción con tarjeta.</b> Cancélala antes en Paddle: borrar la iglesia no detiene los cobros.</p>}
+      {tieneSuscripcion(r) && <p className="co-explica"><b>Tiene una suscripción con tarjeta.</b> Al borrarla se cancela en Paddle de inmediato; si Paddle falla, no se borra nada.</p>}
       <label className="co-campo">Escribe el nombre completo para confirmar<input value={t} onChange={(e) => setT(e.target.value)} placeholder={r.nombre} autoComplete="off" /></label>
       <button type="button" className="wf-principal co-ancho" data-vivo="" disabled={borrando || t.trim() !== String(r.nombre || "").trim()} onClick={hacer}>{borrando ? "Borrando…" : "Borrar para siempre"}</button>
     </Ventana>

@@ -1,4 +1,5 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { borrarTodo, cancelarSuscripciones, clientePaddle } from "../_shared/borrarIglesia.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,27 +16,8 @@ function json(payload: unknown, status: number) {
 // por error, quien llama tiene que mandar el NOMBRE exacto de la iglesia (lo escribe en la consola), y
 // nunca se borra una iglesia que tenga un super admin adentro (la tuya).
 //
-// Qué se borra:
-//  1. Los archivos de la iglesia en Storage (todos los buckets guardan bajo "<iglesia_id>/…").
-//  2. La fila de iglesias: todas sus tablas caen en cascada (canciones, eventos, setlists, ministerios,
-//     usuarios, sesión en vivo…). Los códigos de invitación quedan, con iglesia_id en null.
-//  3. Las cuentas de Auth de sus usuarios — si no, ese correo quedaría "ya registrado" y no se podría
-//     volver a invitar a la persona.
-async function archivosDe(admin: ReturnType<typeof createClient>, bucket: string, carpeta: string): Promise<string[]> {
-  const out: string[] = [];
-  for (let desde = 0; ; desde += 1000) {
-    const { data, error } = await admin.storage.from(bucket).list(carpeta, { limit: 1000, offset: desde });
-    if (error || !data?.length) break;
-    for (const f of data) {
-      const ruta = `${carpeta}/${f.name}`;
-      if (f.id === null) out.push(...(await archivosDe(admin, bucket, ruta))); // es una carpeta
-      else out.push(ruta);
-    }
-    if (data.length < 1000) break;
-  }
-  return out;
-}
-
+// Qué se borra y en qué orden: ver _shared/borrarIglesia.js (desde 2027-01-01 también cancela sus
+// suscripciones de Paddle primero; si Paddle falla, no se borra nada).
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -67,30 +49,21 @@ Deno.serve(async (req: Request) => {
     }
     if (caller.id && ids.includes(caller.id)) return json({ error: "No puedes borrar tu propia iglesia." }, 400);
 
-    // 1) Archivos.
-    let archivos = 0;
-    const { data: buckets } = await admin.storage.listBuckets();
-    for (const b of buckets || []) {
-      const rutas = await archivosDe(admin, b.id, iglesiaId);
-      for (let i = 0; i < rutas.length; i += 100) {
-        const { error } = await admin.storage.from(b.id).remove(rutas.slice(i, i + 100));
-        if (!error) archivos += Math.min(100, rutas.length - i);
-      }
+    // 1) Paddle: si no se puede cancelar el cobro, no se borra nada.
+    const { data: pago } = await admin.from("iglesias").select("id, paddle_suscripcion_id, cliente_pago_id").eq("id", iglesiaId).maybeSingle();
+    let suscripciones = 0;
+    try {
+      suscripciones = await cancelarSuscripciones(pago, clientePaddle(Deno.env.get("PADDLE_API_KEY") ?? ""));
+    } catch (e) {
+      return json({ error: "No se pudo cancelar su suscripción en Paddle, así que no se borró nada: " + (e instanceof Error ? e.message : String(e)) }, 502);
     }
 
-    // 2) La iglesia (y en cascada todo lo suyo).
-    const { error: errIglesia } = await admin.from("iglesias").delete().eq("id", iglesiaId);
-    if (errIglesia) return json({ error: "No se pudo borrar la iglesia: " + errIglesia.message }, 400);
+    // 2-4) Archivos, la iglesia (y en cascada todo lo suyo) y las cuentas de su gente.
+    let r;
+    try { r = await borrarTodo(admin, iglesiaId, ids); } catch (e) { return json({ error: (e as Error).message, suscripciones_canceladas: suscripciones }, 400); }
+    const { archivos, cuentas, fallidas } = r;
 
-    // 3) Las cuentas de Auth de su gente.
-    let cuentas = 0;
-    const fallidas: string[] = [];
-    for (const id of ids) {
-      const { error } = await admin.auth.admin.deleteUser(id);
-      if (error && !/not found/i.test(error.message)) fallidas.push(id); else cuentas++;
-    }
-
-    return json({ success: true, nombre: iglesia.nombre, usuarios: cuentas, archivos, cuentas_sin_borrar: fallidas.length }, 200);
+    return json({ success: true, nombre: iglesia.nombre, usuarios: cuentas, archivos, cuentas_sin_borrar: fallidas.length, suscripciones_canceladas: suscripciones }, 200);
   } catch (e) {
     return json({ error: "Error inesperado: " + (e instanceof Error ? e.message : String(e)) }, 500);
   }
