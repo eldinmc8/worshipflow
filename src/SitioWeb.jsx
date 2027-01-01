@@ -21,7 +21,7 @@ import { paisSinPaddle, consultarPais, enlaceOtroMetodoPago } from "./lib/paises
 import { beneficioPorGrupo, enlaceProrroga, WHATSAPP_BENEFICIO_TEXTO } from "./lib/beneficios.js";
 import { GRUPOS_TUTORIALES, TUTORIALES_INICIO, fotoTutorial, reproductorTutorial } from "./lib/videosTutoriales.js";
 import { useLanzamiento, fechaLanzamientoTexto, fechaLanzamientoCorta } from "./lib/lanzamiento.js";
-import { cargarAnuncios, registrarEvento, anunciosActivos } from "./lib/anuncios.js";
+import { cargarAnuncios, registrarEvento, anunciosActivos, pixelesActivos } from "./lib/anuncios.js";
 import { conOrigen } from "./lib/origenVisita.js";
 import { videosDeLaPagina, PLAN_ANUNCIO } from "./lib/paginaAnuncios.js";
 
@@ -841,7 +841,7 @@ function Privacidad() {
       <p>Con los proveedores que hacen funcionar el servicio: Supabase (base de datos e inicio de sesión), Vercel (alojamiento de la app), Anthropic (el asistente con IA, solo con lo que escribes en él) y Paddle.com (cobros y facturación) cuando tu iglesia paga un plan. Cada iglesia solo ve sus propios datos.</p>
       {anunciosActivos() && <>
         <H>Anuncios y medición de la página web</H>
-        <p>En la página worshipflowapp.com usamos el pixel de Meta (Facebook e Instagram) y el pixel de TikTok para saber qué anuncios nos traen visitas, registros y pagos. Esas empresas pueden usar cookies de tu navegador según sus propias políticas. Solo se les avisa que alguien visitó la página, creó una iglesia o pagó un plan (con el monto); nunca el nombre de tu iglesia, tu correo, tu teléfono ni nada de lo que tu equipo guarda en la app.</p>
+        <p>En la página worshipflowapp.com usamos {pixelesActivos()} para saber qué anuncios nos traen visitas, registros y pagos. Esas empresas pueden usar cookies de tu navegador según sus propias políticas. Solo se les avisa que alguien visitó la página, creó una iglesia o pagó un plan (con el monto); nunca el nombre de tu iglesia, tu correo, tu teléfono ni nada de lo que tu equipo guarda en la app. Si llegaste por un enlace marcado (por ejemplo, desde TikTok o Facebook), guardamos con tu iglesia de qué red y campaña venía ese enlace.</p>
       </>}
       <H>Inicio de sesión con Google</H>
       <p>Solo pedimos tu nombre, correo y foto. No accedemos a tu Gmail, Drive ni a ningún otro dato de tu cuenta de Google.</p>

@@ -17,6 +17,14 @@ const TIKTOK_ID = (import.meta.env?.VITE_TIKTOK_PIXEL_ID || "").trim();
 
 export const anunciosActivos = () => Boolean(META_ID || TIKTOK_ID);
 
+// Los pixeles prendidos, en palabras (para la política de privacidad: nombrar solo los que de verdad se usan).
+export function pixelesActivos() {
+  const p = [];
+  if (META_ID) p.push("el pixel de Meta (Facebook e Instagram)");
+  if (TIKTOK_ID) p.push("el pixel de TikTok");
+  return p.join(" y ");
+}
+
 let cargados = false;
 
 function cargarMeta(id) {
