@@ -253,7 +253,7 @@ describe("página de anuncios /web/empieza", () => {
     const { container } = abrir("/web/empieza");
     const botones = screen.getAllByText(/EMPEZAR POR \$17\.99\/MES/);
     expect(botones.length).toBe(3);
-    botones.forEach((b) => expect(b.closest("a").getAttribute("href")).toMatch(/[?&]crear-iglesia&planes=1$/));
+    botones.forEach((b) => expect(b.closest("a").getAttribute("href")).toMatch(/[?&]crear-iglesia&planes=1&plan=ministerio$/));
     expect(container.textContent).toMatch(/te devolvemos tu dinero/);
     expect(container.textContent).not.toMatch(/plan Gratis/i);
     expect(container.querySelector("nav")).toBeNull();

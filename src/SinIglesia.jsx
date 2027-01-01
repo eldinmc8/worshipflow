@@ -10,7 +10,8 @@ import { useDetieneApertura } from "./lib/apertura.js";
 import { nombreSugerido, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 import { registrarEvento } from "./lib/anuncios.js";
 import { leerOrigen } from "./lib/origenVisita.js";
-import { vieneAPagar } from "./lib/pagoTrasCrear.js";
+import { planInicial, irAPagarAlCrear } from "./lib/pagoTrasCrear.js";
+import ElegirPlanAlCrear from "./components/ElegirPlanAlCrear.jsx";
 import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
 import { armarTelefono, paisSugerido, separarTelefono } from "./lib/telefonoWhatsapp.js";
 
@@ -37,6 +38,8 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
   const [paisManual, setPaisManual] = useState(() => (meta.telefono ? telGuardado.pais : ""));
   const paisTel = paisManual || paisSugerido(zonaHoraria);
   const [telefono, setTelefono] = useState(() => telGuardado.numero);
+  // Cobrar al crear (Eldin, 2027-01-01): el plan que eligió en Crear mi iglesia (o aquí) y al crear, directo al pago.
+  const [planElegido, setPlanElegido] = useState(() => planInicial({ meta }));
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [creada, setCreada] = useState(false);
@@ -51,7 +54,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
     if (tel.error) { setError(tel.error); return; }
     setCargando(true); setError("");
     try {
-      await callUsersFunction("crear-iglesia", {
+      const creadaResp = await callUsersFunction("crear-iglesia", {
         con_sesion: true,
         codigo_invitacion: codigo.trim(),
         iglesia_nombre: iglesiaNombre.trim(),
@@ -61,8 +64,10 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
         origen: leerOrigen(), // de dónde llegó (lib/origenVisita.js)
       });
       olvidarPedidoCrear();
-      registrarEvento("registro"); // pixeles de anuncios (lib/anuncios.js); no hace falta esperarlo aquí
       setCreada(true);
+      await registrarEvento("registro"); // pixeles de anuncios (lib/anuncios.js), máx. ~800 ms; se espera porque la página cambia
+      // La iglesia ya quedó creada: directo al pago de su plan (Paddle). Sin el id, entra a la app y se abre "Tu plan".
+      if (irAPagarAlCrear({ iglesiaId: creadaResp?.iglesia_id, correo: email, ...planElegido })) return;
       onCreada(iglesiaNombre.trim());
     } catch (err) {
       setError(mensajeErrorCodigo(err.message));
@@ -117,9 +122,10 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
             </div>
             <CampoWhatsapp pais={paisTel} onPais={setPaisManual} numero={telefono} onNumero={setTelefono} estiloCampo={inputStyle} estiloLabel={labelStyle} />
             <CodigoDelEnlace codigo={codigo} hayError={/código de tu enlace/.test(error)} onQuitar={() => { setCodigo(""); setError(""); }} />
+            <ElegirPlanAlCrear plan={planElegido.plan} periodo={planElegido.periodo} onCambiar={setPlanElegido} estiloLabel={labelStyle} />
             {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
-            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>{vieneAPagar() ? "Al crear tu iglesia se abre el pago de tu plan con Paddle.com. Tienes 14 días de garantía." : "Crear tu iglesia no pide tarjeta. Preparas tu culto y ensayas en modo práctica; para transmitir eliges tu plan, con 14 días de garantía."}</div>
-            <button type="submit" disabled={cargando} style={{ ...primaryBtn, opacity: cargando ? 0.6 : 1 }}>{cargando ? "Creando…" : "Crear mi iglesia"}</button>
+            <div style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center" }}>Al crear tu iglesia te llevamos al pago de tu plan con Paddle.com. Puedes cancelar cuando quieras y tienes 14 días de garantía.</div>
+            <button type="submit" disabled={cargando} style={{ ...primaryBtn, opacity: cargando ? 0.6 : 1 }}>{cargando ? (creada ? "Abriendo el pago…" : "Creando…") : "Crear mi iglesia"}</button>
             <button type="button" onClick={() => (abrirCrear ? salir() : setModo("elegir"))} style={enlaceBtn}>{abrirCrear ? "Cancelar" : "Volver"}</button>
           </form>
         )}
