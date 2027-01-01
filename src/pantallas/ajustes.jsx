@@ -25,7 +25,7 @@ import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "../lib/soporte.js";
 import { usePlan, planPorId, planActual, diasRestantes, abrirPlanes, tiene, nombrePlanRequerido } from "../lib/planes.js";
 import { beneficioPorGrupo, estadoBeneficio, fechaBeneficio } from "../lib/beneficios.js";
 import { AvisoBeneficioVencido } from "../components/BeneficioPlan.jsx";
-import { configurarPredicacion } from "../lib/revisionBosquejo.js";
+import { configurarPredicacion, configurarAvisoTresDias } from "../lib/revisionBosquejo.js";
 
 function NavRow({ icon: Icon, label, onClick, right, danger }) {
   const nuevo = useAspectoNuevo();
@@ -539,6 +539,27 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
                 <span style={{ position: "absolute", top: 3, left: predicacion.revisionObligatoria ? 21 : 3, width: 20, height: 20, borderRadius: 10, background: "#fff", transition: "left .15s" }} />
               </span>
             </button>
+            {/* Recordar el bosquejo 3 días antes (Eldin, 2027-01-01): cada iglesia decide; el del día antes sale siempre.
+                null = todavía no se corrió 20270101000100_aviso_bosquejo_tres_dias.sql: no se muestra. */}
+            {predicacion.avisoTresDias !== null && predicacion.avisoTresDias !== undefined && (
+            <button type="button" role="switch" aria-checked={!!predicacion.avisoTresDias}
+              onClick={async () => {
+                try {
+                  const e = await configurarAvisoTresDias(!predicacion.avisoTresDias);
+                  if (e) onPredicacion?.(e);
+                  showToast(e?.avisoTresDias ? "Listo: quien predica recibe el recordatorio 3 días antes y el día antes." : "Listo: quien predica recibe el recordatorio solo el día antes.", "info");
+                } catch (err) { notifyError("No se pudo guardar", err); }
+              }}
+              style={{ ...tarjeta, display: "flex", alignItems: "center", gap: 12, width: "100%", border: "none", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+              <span style={{ flex: 1 }}>
+                <span style={{ display: "block", fontSize: nuevo ? 15.5 : 14, fontWeight: 700, color: "var(--wf-text)" }}>Recordar el bosquejo 3 días antes</span>
+                <span style={{ display: "block", fontSize: letraChica, color: gris, lineHeight: 1.45, marginTop: 2 }}>{predicacion.avisoTresDias ? "Si no ha enviado su bosquejo, quien predica recibe un aviso 3 días antes y otro el día antes." : "Apagado: el aviso sale solo el día antes."}</span>
+              </span>
+              <span style={{ width: 44, height: 26, borderRadius: 13, background: predicacion.avisoTresDias ? "#1F8A73" : "var(--wf-border)", position: "relative", flexShrink: 0, transition: "background .15s" }}>
+                <span style={{ position: "absolute", top: 3, left: predicacion.avisoTresDias ? 21 : 3, width: 20, height: 20, borderRadius: 10, background: "#fff", transition: "left .15s" }} />
+              </span>
+            </button>
+            )}
           </>
         )}
         {seccion === "ayuda" && (

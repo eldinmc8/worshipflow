@@ -21,7 +21,7 @@ export async function estadoPredicacion() {
   try {
     const { data, error } = await supabase.rpc("predicacion_estado");
     if (error || !data || !(data.version >= 1)) return null;
-    return { version: data.version, revisionObligatoria: !!data.revision_obligatoria, pastores: Array.isArray(data.pastores) ? data.pastores : [], soyPastor: !!data.soy_pastor, puedoRevisar: !!data.puedo_revisar };
+    return { version: data.version, revisionObligatoria: !!data.revision_obligatoria, avisoTresDias: data.aviso_tres_dias === undefined ? null : !!data.aviso_tres_dias, pastores: Array.isArray(data.pastores) ? data.pastores : [], soyPastor: !!data.soy_pastor, puedoRevisar: !!data.puedo_revisar };
   } catch {
     return null;
   }
@@ -65,6 +65,14 @@ export async function devolverBosquejo(bloqueId, comentarios, aprobar = false) {
 
 export async function configurarPredicacion(revisionObligatoria) {
   const { error } = await supabase.rpc("predicacion_configurar", { p_revision_obligatoria: !!revisionObligatoria });
+  if (error) throw errorAmable(error);
+  return estadoPredicacion();
+}
+
+// Recordar el bosquejo 3 días antes (Eldin, 2027-01-01): cada iglesia lo enciende o apaga. El aviso del día
+// antes sale siempre. Lo manda procesar-recordatorios (ver supabase/functions/_shared/avisoBosquejo.js).
+export async function configurarAvisoTresDias(activo) {
+  const { error } = await supabase.rpc("predicacion_aviso_tres_dias", { p_activo: !!activo });
   if (error) throw errorAmable(error);
   return estadoPredicacion();
 }

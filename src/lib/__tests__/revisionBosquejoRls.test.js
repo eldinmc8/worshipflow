@@ -175,6 +175,18 @@ describe("el ajuste de la iglesia", () => {
     await como("pedro");
     expect((await sql(`select public.predicacion_estado() as e`)).rows[0].e.revision_obligatoria).toBe(true);
   });
+  it("solo el administrador enciende el recordatorio del bosquejo 3 días antes, y solo en su iglesia", async () => {
+    await como("pedro");
+    expect((await sql(`select public.predicacion_estado() as e`)).rows[0].e.aviso_tres_dias).toBe(false);
+    await como("pastor");
+    await expect(sql(`select public.predicacion_aviso_tres_dias(true)`)).rejects.toThrow(/permiso/);
+    await como("admin");
+    const { rows: [{ e }] } = await sql(`select public.predicacion_aviso_tres_dias(true) as e`);
+    expect(e.aviso_tres_dias).toBe(true);
+    await comoServicio();
+    const { rows } = await sql(`select id, aviso_bosquejo_tres_dias as a from public.iglesias where id in ($1, $2) order by id`, [IG, IG2]);
+    expect(rows.map((r) => r.a)).toEqual([true, false]);
+  });
   it("aprobar a quien pidió entrar con el enlace también acepta el rol Pastor", async () => {
     await comoServicio();
     const nuevo = "a2000000-0000-0000-0000-000000000009";
