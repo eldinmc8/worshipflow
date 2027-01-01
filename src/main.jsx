@@ -22,6 +22,7 @@ const CrearIglesia = lazy(() => import('./CrearIglesia.jsx'))
 const PlanesHost = lazy(() => import('./components/PlanesModal.jsx'))
 import Cargando from './components/Cargando.jsx'
 import { recordarPagoTrasCrear } from './lib/pagoTrasCrear.js'
+import { guardarOrigenDeLaDireccion } from './lib/origenVisita.js'
 import { leerPantallaDeUrl, leerEscenarioDeUrl, leerTransmisionDeUrl } from './lib/enlacePantalla.js'
 import SitioWeb, { esRutaSitioWeb } from './SitioWeb.jsx'
 import { mostrarPortada } from './lib/portada.js'
@@ -53,6 +54,8 @@ const isCrearIglesia = new URLSearchParams(window.location.search).has('crear-ig
 // Desde la página de anuncios (?crear-iglesia&planes=1): se recuerda 2 h, para abrir el pago al crear la iglesia
 // (también si confirma el correo en otra pestaña o entra con Google).
 if (isCrearIglesia && new URLSearchParams(window.location.search).has('planes')) recordarPagoTrasCrear()
+// De dónde llegó la visita (enlaces marcados con utm_source, o clic de un anuncio): ver lib/origenVisita.js.
+guardarOrigenDeLaDireccion()
 // Página web pública (inicio, precios, términos, privacidad, reembolsos): /web/... — ver SitioWeb.jsx.
 // En worshipflowapp.com, "/" siempre muestra la página web; la app vive en app.worshipflowapp.com (ver lib/portada.js).
 const isSitioWeb = esRutaSitioWeb(window.location.pathname) || mostrarPortada({

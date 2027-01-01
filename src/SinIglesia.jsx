@@ -9,6 +9,7 @@ import { useAspectoNuevo } from "./lib/aspecto.js";
 import { useDetieneApertura } from "./lib/apertura.js";
 import { nombreSugerido, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 import { registrarEvento } from "./lib/anuncios.js";
+import { leerOrigen } from "./lib/origenVisita.js";
 import { vieneAPagar } from "./lib/pagoTrasCrear.js";
 import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
 import { armarTelefono, paisSugerido, separarTelefono } from "./lib/telefonoWhatsapp.js";
@@ -57,6 +58,7 @@ export default function SinIglesia({ session, codigoInicial = "", abrirCrear = f
         zona_horaria: zonaHoraria,
         admin_nombre: adminNombre.trim(),
         telefono: tel.telefono,
+        origen: leerOrigen(), // de dónde llegó (lib/origenVisita.js)
       });
       olvidarPedidoCrear();
       registrarEvento("registro"); // pixeles de anuncios (lib/anuncios.js); no hace falta esperarlo aquí

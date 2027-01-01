@@ -64,6 +64,18 @@ function zonaValida(zona: unknown): zona is string {
 // Sin prueba gratis (Eldin, 2026-12-28): cada iglesia nueva arranca en el plan Gratis de los planes nuevos
 // (planes_version = 3 por defecto desde 2026-12-30, sin plan Gratis: nace "sin plan" en la base, migración 20261228000100_planes_2027.sql). Antes: 14 días del plan Iglesia.
 
+// Solo estos campos, cortos y como texto: nada de la persona (src/lib/origenVisita.js).
+const CAMPOS_ORIGEN = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "ttclid", "fbclid"];
+function limpiarOrigen(o: unknown): Record<string, string> | null {
+  if (!o || typeof o !== "object") return null;
+  const limpio: Record<string, string> = {};
+  for (const c of CAMPOS_ORIGEN) {
+    const v = String((o as Record<string, unknown>)[c] ?? "").trim().slice(0, 100);
+    if (v) limpio[c] = v;
+  }
+  return Object.keys(limpio).length ? limpio : null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -204,6 +216,19 @@ Deno.serve(async (req: Request) => {
         if (errTelefono) console.error(`WhatsApp no se guardó para iglesia ${iglesia.id}:`, errTelefono);
       } catch (e) {
         console.error(`WhatsApp no se guardó para iglesia ${iglesia.id}:`, e);
+      }
+    }
+
+    // 3c) De dónde llegó (Eldin, 2026-12-31): utm_source / utm_medium / utm_campaign de los enlaces marcados, o el clic
+    // de un anuncio de TikTok o Meta (src/lib/origenVisita.js). Va aparte y sin revertir nada: si falta la columna
+    // (migración 20261231000000_origen_iglesia.sql sin correr) o falla, la iglesia se crea igual.
+    const origen = limpiarOrigen(body.origen);
+    if (origen) {
+      try {
+        const { error: errOrigen } = await admin.from("iglesias").update({ origen }).eq("id", iglesia.id);
+        if (errOrigen) console.error(`Origen no se guardó para iglesia ${iglesia.id}:`, errOrigen.message);
+      } catch (e) {
+        console.error(`Origen no se guardó para iglesia ${iglesia.id}:`, e);
       }
     }
 

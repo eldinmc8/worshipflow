@@ -22,6 +22,7 @@ import { beneficioPorGrupo, enlaceProrroga, WHATSAPP_BENEFICIO_TEXTO } from "./l
 import { GRUPOS_TUTORIALES, TUTORIALES_INICIO, fotoTutorial, reproductorTutorial } from "./lib/videosTutoriales.js";
 import { useLanzamiento, fechaLanzamientoTexto, fechaLanzamientoCorta } from "./lib/lanzamiento.js";
 import { cargarAnuncios, registrarEvento, anunciosActivos } from "./lib/anuncios.js";
+import { conOrigen } from "./lib/origenVisita.js";
 import { videosDeLaPagina, PLAN_ANUNCIO } from "./lib/paginaAnuncios.js";
 
 // "Abrir la app web" / "Entrar": en worshipflowapp.com lleva a app.worshipflowapp.com; en la dirección vieja, a "/".
@@ -75,7 +76,7 @@ const useEstadoLanzamiento = () => useContext(Lanzamiento);
 // "Crear mi iglesia" antes y después del lanzamiento: mismo lugar, mismo estilo.
 function BotonCrear({ children, ocultarAntes, ...props }) {
   const { lanzado, listaAbierta } = useEstadoLanzamiento();
-  if (lanzado) return <Boton href={CREAR_IGLESIA} mismaPestana {...props}>{children}</Boton>;
+  if (lanzado) return <Boton href={conOrigen(CREAR_IGLESIA)} mismaPestana {...props}>{children}</Boton>;
   if (ocultarAntes || !listaAbierta) return null;
   return <Boton href={LISTA_ESPERA} {...props}>{props.grande ? LISTA_ESPERA_TITULO : "Lista de espera"}</Boton>;
 }
@@ -697,14 +698,14 @@ function Precios() {
                     {gratis ? "Sin tarjeta" : anual ? `Equivale a ${precioTexto(Math.round((p.precioAnual / 12) * 100) / 100)} al mes` : `o ${precioTexto(p.precioAnual)} al año`}
                   </span>
                   {lanzado ? (
-                    <Boton href={gratis ? CREAR_IGLESIA : ELEGIR_PLAN} mismaPestana tipo={destacado ? "principal" : gratis ? "suave" : "oscuro"} style={{ margin: "8px 0 0", width: "100%" }}>
+                    <Boton href={gratis ? conOrigen(CREAR_IGLESIA) : ELEGIR_PLAN} mismaPestana tipo={destacado ? "principal" : gratis ? "suave" : "oscuro"} style={{ margin: "8px 0 0", width: "100%" }}>
                       {gratis ? "Empezar gratis" : "Elegir plan"}
                     </Boton>
                   ) : listaAbierta && (
                     <Boton href={LISTA_ESPERA} tipo={destacado ? "principal" : gratis ? "suave" : "oscuro"} style={{ margin: "8px 0 0", width: "100%" }}>{LISTA_ESPERA_TITULO}</Boton>
                   )}
                   <span style={{ fontSize: 12.5, color: SUAVE, textAlign: "center", minHeight: 18, marginBottom: 6 }}>
-                    {!lanzado ? `Disponible desde el ${fechaLanzamientoCorta()}` : gratis ? "" : <>¿Aún no tienes cuenta? <a href={CREAR_IGLESIA} style={{ color: TINTA, textDecoration: "underline" }}>Crea tu iglesia</a></>}
+                    {!lanzado ? `Disponible desde el ${fechaLanzamientoCorta()}` : gratis ? "" : <>¿Aún no tienes cuenta? <a href={conOrigen(CREAR_IGLESIA)} style={{ color: TINTA, textDecoration: "underline" }}>Crea tu iglesia</a></>}
                   </span>
                   <div style={{ borderTop: `1px solid ${NIEBLA}`, paddingTop: 16, display: "flex", flexDirection: "column", gap: 9, flex: 1 }}>
                     {p.incluye.map((t) => (
@@ -1110,7 +1111,7 @@ function BotonPagar({ grande = true, texto, plan }) {
   const { lanzado } = useEstadoLanzamiento();
   if (!lanzado) return null;
   return (
-    <a href={CREAR_Y_PAGAR} onClick={() => registrarEvento("inicio", { valor: plan.precio, plan: plan.id })}
+    <a href={conOrigen(CREAR_Y_PAGAR)} onClick={() => registrarEvento("inicio", { valor: plan.precio, plan: plan.id })}
       style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", minHeight: grande ? 58 : 48, borderRadius: 14, background: NARANJA, color: SOBRE_NARANJA, fontSize: grande ? 18 : 16, fontWeight: 800, textDecoration: "none", letterSpacing: "-0.01em", boxShadow: "0 10px 24px -10px rgba(232,130,30,.7)" }}>
       {texto || `EMPEZAR POR $${precioTexto(plan.precio).slice(1)}/MES`}
     </a>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import SelectorZonaHoraria from "./components/SelectorZonaHoraria.jsx";
 import { zonaDelDispositivo } from "./lib/zonasHorarias.js";
 import { supabase, callUsersFunction } from "./lib/supabaseClient.js";
@@ -12,7 +12,8 @@ import PuertaNueva from "./components/PuertaNueva.jsx";
 import { useAspectoNuevo } from "./lib/aspecto.js";
 import { guardarPedidoCrear, olvidarPedidoCrear } from "./lib/crearIglesiaGoogle.js";
 import CampoWhatsapp from "./components/CampoWhatsapp.jsx";
-import { registrarEvento } from "./lib/anuncios.js";
+import { cargarAnuncios, registrarEvento } from "./lib/anuncios.js";
+import { leerOrigen } from "./lib/origenVisita.js";
 import { vieneAPagar } from "./lib/pagoTrasCrear.js";
 import { armarTelefono, paisSugerido } from "./lib/telefonoWhatsapp.js";
 
@@ -31,6 +32,9 @@ export default function CrearIglesia() {
   const [codigoInvitacion, setCodigoInvitacion] = useState(() => {
     try { return new URLSearchParams(window.location.search).get("codigo") || ""; } catch { return ""; }
   });
+  // Pixeles de anuncios (lib/anuncios.js): cuenta la visita al formulario, así TikTok y Meta ven el paso entre la
+  // página y el registro. Sin las variables en Vercel no hace nada.
+  useEffect(() => { cargarAnuncios(); }, []);
   const [iglesiaNombre, setIglesiaNombre] = useState("");
   // Arranca con la zona de este dispositivo (quien crea la iglesia suele estar en ella).
   const [zonaHoraria, setZonaHoraria] = useState(() => zonaDelDispositivo() || "Etc/GMT+6");
@@ -84,6 +88,7 @@ export default function CrearIglesia() {
         await callUsersFunction("crear-iglesia", {
           con_sesion: true, codigo_invitacion: codigoInvitacion.trim(), iglesia_nombre: iglesiaNombre.trim(),
           zona_horaria: zonaHoraria, admin_nombre: adminNombre.trim(), telefono: tel.telefono,
+          origen: leerOrigen(), // de dónde llegó (lib/origenVisita.js); null si no vino de un enlace marcado
         });
         olvidarPedidoCrear();
         await registrarEvento("registro"); // pixeles de anuncios (lib/anuncios.js), máx. ~800 ms; sin pixeles no espera
