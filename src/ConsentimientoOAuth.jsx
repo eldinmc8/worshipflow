@@ -77,7 +77,7 @@ export default function ConsentimientoOAuth() {
       <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: 14, color: "var(--wf-text)", lineHeight: 1.6 }}>
         <li>Podrá ver tus próximos cultos, el orden de cada culto, tus asignaciones, el cancionero y los bosquejos.</li>
         <li>Solo verá lo que tu rol te deja ver en la app.</li>
-        <li>Por ahora no puede cambiar nada.</li>
+        <li>En los planes de pago, si tu rol lo permite, podrá agregar y mover cantos y partes del culto y dejar bosquejos como borrador. No puede borrar nada ni asignar personas.</li>
       </ul>
       {regreso && <p style={{ margin: "0 0 14px", fontSize: 12, color: "var(--wf-faint)" }}>Al terminar vuelves a <strong>{regreso}</strong>.</p>}
       {error && <p style={{ color: "#C23B32", fontSize: 13 }}>{error}</p>}

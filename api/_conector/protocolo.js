@@ -6,14 +6,19 @@
 import { ErrorDatos, clienteDatos } from "./datos.js";
 import { ErrorHerramienta, HERRAMIENTAS, usarHerramienta } from "./herramientas.js";
 import { perfilDe } from "./reglas.js";
+import { ErrorEscritura, HERRAMIENTAS_ESCRITURA, esHerramientaDeEscritura, usarHerramientaDeEscritura } from "./escritura.js";
+
+const TODAS = [...HERRAMIENTAS, ...HERRAMIENTAS_ESCRITURA];
 
 export const VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const SERVIDOR = { name: "worshipflow", title: "WorshipFlow", version: "1.0.0" };
+const SERVIDOR = { name: "worshipflow", title: "WorshipFlow", version: "1.1.0" };
 const INSTRUCCIONES =
   "WorshipFlow es la app donde la iglesia de esta persona arma sus cultos. Con estas herramientas puedes ver sus próximos " +
   "cultos, el orden de cada culto, el equipo, dónde le toca servir, el cancionero y el bosquejo de la prédica, según lo que " +
-  "su rol le deja ver en la app. Por ahora solo puedes leer: si te piden cambiar algo, explica que todavía se hace en la app " +
-  "(app.worshipflowapp.com). Las fechas van en la zona horaria de la iglesia. Los datos son de la iglesia: trátalos con cuidado.";
+  "su rol le deja ver en la app. En los planes Ministerio, Crecimiento e Iglesia también puedes armar el orden del culto " +
+  "(agregar y mover cantos y partes, cambiar el tono de un canto para ese culto) y dejar un bosquejo como borrador, si su rol " +
+  "lo permite. Antes de cambiar algo, confirma con la persona qué vas a hacer. No puedes borrar nada ni asignar personas: eso se " +
+  "hace en la app (app.worshipflowapp.com). Las fechas van en la zona horaria de la iglesia. Los datos son de la iglesia: trátalos con cuidado.";
 
 // base = "https://app.worshipflowapp.com" (o la de una vista previa). La dirección del conector es base + "/mcp".
 export function metadatosRecurso(base, config) {
@@ -99,14 +104,14 @@ async function unMensaje(m, { datos, perfil, ahora }) {
     case "ping":
       return respuesta(id, {});
     case "tools/list":
-      return respuesta(id, { tools: HERRAMIENTAS });
+      return respuesta(id, { tools: TODAS });
     case "resources/list":
       return respuesta(id, { resources: [] });
     case "prompts/list":
       return respuesta(id, { prompts: [] });
     case "tools/call": {
       const nombre = params?.name;
-      if (!HERRAMIENTAS.some((h) => h.name === nombre)) return falla(id, -32602, `No conozco la herramienta ${nombre}.`);
+      if (!TODAS.some((h) => h.name === nombre)) return falla(id, -32602, `No conozco la herramienta ${nombre}.`);
       let p;
       try {
         p = await perfil();
@@ -115,10 +120,13 @@ async function unMensaje(m, { datos, perfil, ahora }) {
       }
       if (!p || !p.iglesiaId) return respuesta(id, resultadoError("Esta cuenta no pertenece a ninguna iglesia en WorshipFlow, o está inactiva."));
       try {
-        const resultado = await usarHerramienta(nombre, params?.arguments || {}, { datos, perfil: p, zona: p.zona, ahora });
+        const ctx = { datos, perfil: p, zona: p.zona, ahora };
+        const resultado = esHerramientaDeEscritura(nombre)
+          ? await usarHerramientaDeEscritura(nombre, params?.arguments || {}, ctx)
+          : await usarHerramienta(nombre, params?.arguments || {}, ctx);
         return respuesta(id, { content: [{ type: "text", text: JSON.stringify({ iglesia: p.iglesia, ...resultado }, null, 1) }], structuredContent: { iglesia: p.iglesia, ...resultado } });
       } catch (e) {
-        if (e instanceof ErrorHerramienta || e instanceof ErrorDatos) return respuesta(id, resultadoError(e.message));
+        if (e instanceof ErrorHerramienta || e instanceof ErrorDatos || e instanceof ErrorEscritura) return respuesta(id, resultadoError(e.message));
         return respuesta(id, resultadoError("Algo falló al leer WorshipFlow. Intenta de nuevo en un momento."));
       }
     }

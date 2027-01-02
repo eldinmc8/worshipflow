@@ -13,6 +13,28 @@ export class ErrorDatos extends Error {}
 export function clienteDatos({ url, llave, token, fetchImpl = fetch }) {
   const cabeceras = { apikey: llave, Authorization: `Bearer ${token}`, Accept: "application/json" };
 
+  // Escribir también va con el token de la persona: la base decide si su rol puede (triggers de
+  // permisos_en_la_base y las políticas del bosquejo). Si no puede, se le dice en palabras sencillas.
+  async function escribir(metodo, ruta, cuerpo) {
+    let res;
+    try {
+      res = await fetchImpl(`${url}/rest/v1/${ruta}`, {
+        method: metodo,
+        headers: { ...cabeceras, "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify(cuerpo),
+      });
+    } catch {
+      throw new ErrorDatos("No pude conectarme con WorshipFlow. Intenta de nuevo en un momento.");
+    }
+    if (res.ok) return res.status === 204 ? [] : res.json();
+    let detalle = {};
+    try { detalle = await res.json(); } catch { /* sin cuerpo */ }
+    if (detalle?.code === "42501" || res.status === 401 || res.status === 403) {
+      throw new ErrorDatos("El rol de esta persona no le deja hacer este cambio en WorshipFlow. Un administrador de su iglesia se lo puede dar.");
+    }
+    throw new ErrorDatos("WorshipFlow no pudo guardar este cambio. Intenta de nuevo en un momento.");
+  }
+
   async function leer(ruta) {
     let res;
     try {
@@ -67,6 +89,32 @@ export function clienteDatos({ url, llave, token, fetchImpl = fetch }) {
       return leer(`canciones?select=titulo,artista,tonalidad,tempo,compas,temas,categoria&${filtros.join("&")}&order=titulo.asc&limit=${limite}`);
     },
 
+    async miPlan() {
+      let res;
+      try {
+        res = await fetchImpl(`${url}/rest/v1/rpc/mi_plan`, { method: "POST", headers: { ...cabeceras, "Content-Type": "application/json" }, body: "{}" });
+      } catch {
+        throw new ErrorDatos("No pude conectarme con WorshipFlow. Intenta de nuevo en un momento.");
+      }
+      if (!res.ok) throw new ErrorDatos("No pude revisar el plan de la iglesia. Intenta de nuevo en un momento.");
+      return res.json();
+    },
+
+    async cancionesPorTitulo({ iglesiaId, texto, limite = 8 }) {
+      const t = limpiarBusqueda(texto);
+      if (!t) return [];
+      return leer(`canciones?select=id,titulo,artista,tonalidad&iglesia_id=eq.${enc(iglesiaId)}&titulo=ilike.*${t}*&order=titulo.asc&limit=${limite}`);
+    },
+
+    async cancion({ iglesiaId, id }) {
+      const filas = await leer(`canciones?select=id,titulo,artista,tonalidad&iglesia_id=eq.${enc(iglesiaId)}&id=eq.${enc(id)}&limit=1`);
+      return filas[0] || null;
+    },
+
+    insertarItem: (fila) => escribir("POST", "items_servicio", fila),
+    cambiarItem: (id, eventoId, cambios) => escribir("PATCH", `items_servicio?id=eq.${enc(id)}&evento_id=eq.${enc(eventoId)}`, cambios),
+    insertarBosquejo: (fila) => escribir("POST", "bosquejos", fila),
+
     async bosquejos({ iglesiaId, eventoId }) {
       return leer(`bosquejos?select=item_servicio_id,titulo,cita_base,idea_central,puntos,conclusiones,updated_at&iglesia_id=eq.${enc(iglesiaId)}&evento_id=eq.${enc(eventoId)}`);
     },
@@ -75,7 +123,7 @@ export function clienteDatos({ url, llave, token, fetchImpl = fetch }) {
 
 const SELECT_EVENTO = [
   "id,titulo,fecha,hora,ubicacion,ensayo_fecha,ensayo_hora,nota_alabanza,es_plantilla,ministerio_id,ministerios_invitados",
-  "items_servicio(id,orden,tipo,titulo,descripcion,referencia,version_biblia,tonalidad_override,ministerio_id,canciones(titulo,artista,tonalidad),miembros_rol(nombre,usuario_id,estado))",
+  "items_servicio(id,orden,tipo,titulo,descripcion,referencia,version_biblia,tonalidad_override,ministerio_id,cancion_id,canciones(titulo,artista,tonalidad),miembros_rol(nombre,usuario_id,estado))",
   "roles_evento(nombre,orden,visible_solo_admin,miembros_rol(nombre,usuario_id,estado,lead))",
 ].join(",");
 

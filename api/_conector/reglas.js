@@ -101,10 +101,10 @@ export function vistaDelEvento(evento, perfil) {
 function itemParaMostrar(it) {
   if (it.tipo === "cancion") {
     const c = it.canciones || {};
-    return { tipo: "canto", titulo: c.titulo || it.titulo || "", artista: c.artista || null, tono: it.tonalidad_override || c.tonalidad || null };
+    return { id: it.id, tipo: "canto", titulo: c.titulo || it.titulo || "", artista: c.artista || null, tono: it.tonalidad_override || c.tonalidad || null };
   }
-  if (it.tipo === "biblia") return { tipo: "lectura", titulo: it.referencia || it.titulo || "", version: it.version_biblia || null };
-  return { tipo: "parte", titulo: it.titulo || "", nota: it.descripcion || null };
+  if (it.tipo === "biblia") return { id: it.id, tipo: "lectura", titulo: it.referencia || it.titulo || "", version: it.version_biblia || null };
+  return { id: it.id, tipo: "parte", titulo: it.titulo || "", nota: it.descripcion || null };
 }
 
 // Bosquejo en texto sencillo. Forma guardada (lib/bosquejos.js): cita_base {ref, text}; puntos [{titulo, nota,

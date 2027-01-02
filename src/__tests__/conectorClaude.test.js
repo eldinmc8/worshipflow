@@ -4,6 +4,7 @@ import { HERRAMIENTAS, hoyEn, sumarDias } from "../../api/_conector/herramientas
 import { perfilDe, puedeVerEvento, vistaDelEvento, bosquejoParaMostrar } from "../../api/_conector/reglas.js";
 import { limpiarBusqueda } from "../../api/_conector/datos.js";
 import { baseDe } from "../../api/_conector/base.js";
+import { HERRAMIENTAS_ESCRITURA, posicionPara, cambiosDeOrden, filaDeBosquejo, ordenar } from "../../api/_conector/escritura.js";
 import { esPantallaDePermiso, idDeAutorizacion, nombreDeLaApp, hostDeRegreso, urlParaVolver } from "../lib/consentimientoOAuth.js";
 
 const CONFIG = { url: "https://demo.supabase.co", llave: "pk_demo" };
@@ -35,10 +36,18 @@ function evento(id, extra = {}) {
 const usuario = (rol, permisos = {}, extra = {}) => ({ id: YO, nombre: "Eldin", rol, estado: "activo", iglesia_id: IGLESIA, roles_app: { nombre: rol, permisos, protegido: rol === "admin" }, iglesias: { nombre: "Jesús el Buen Pastor", zona_horaria: "America/Guatemala" }, ...extra });
 
 // Supabase de mentira: responde según la dirección y anota cada lectura.
-function supabaseFalso({ tokenValido = "tok", fila = usuario("admin"), eventos = [evento(EV1)], canciones = [], bosquejos = [] } = {}) {
+function supabaseFalso({ tokenValido = "tok", fila = usuario("admin"), eventos = [evento(EV1)], canciones = [], bosquejos = [], plan = { plan: "iglesia", sin_plan: false }, negar = false } = {}) {
   const llamadas = [];
+  const escrituras = [];
   const fetchImpl = async (url, opciones) => {
     llamadas.push(url);
+    const metodo = opciones?.method || "GET";
+    if (url.endsWith("/rest/v1/rpc/mi_plan")) return { ok: true, status: 200, json: async () => plan };
+    if (metodo === "POST" || metodo === "PATCH") {
+      if (negar) return { ok: false, status: 403, json: async () => ({ code: "42501", message: "No tienes permiso" }) };
+      escrituras.push({ metodo, url, cuerpo: JSON.parse(opciones.body) });
+      return { ok: true, status: 201, json: async () => [] };
+    }
     const auth = opciones?.headers?.Authorization;
     const ok = (body) => ({ ok: true, status: 200, json: async () => body });
     if (url.endsWith("/auth/v1/user")) return auth === `Bearer ${tokenValido}` ? ok({ id: YO }) : { ok: false, status: 401, json: async () => ({}) };
@@ -52,14 +61,14 @@ function supabaseFalso({ tokenValido = "tok", fila = usuario("admin"), eventos =
     if (url.includes("/rest/v1/bosquejos")) return ok(bosquejos);
     return { ok: false, status: 404, json: async () => ({}) };
   };
-  return { fetchImpl, llamadas };
+  return { fetchImpl, llamadas, escrituras };
 }
 
 const pedir = (cuerpo, { token = "tok", ...sb } = {}) => {
   const falso = supabaseFalso(sb);
   const cabeceras = token ? { authorization: `Bearer ${token}` } : {};
   return atender({ metodo: "POST", cabeceras, cuerpo, base: BASE }, { config: CONFIG, fetchImpl: falso.fetchImpl, ahora: new Date("2027-01-02T04:00:00Z") })
-    .then((r) => ({ ...r, datos: r.body ? JSON.parse(r.body) : null, llamadas: falso.llamadas }));
+    .then((r) => ({ ...r, datos: r.body ? JSON.parse(r.body) : null, llamadas: falso.llamadas, escrituras: falso.escrituras }));
 };
 const llamar = (name, args, opciones) => pedir({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, opciones);
 
@@ -101,14 +110,17 @@ describe("conector de Claude: el idioma MCP", () => {
     expect(r.status).toBe(202);
   });
 
-  it("cada herramienta tiene título y dice que solo lee (lo pide el directorio de Anthropic)", async () => {
+  it("cada herramienta tiene título y dice si lee o cambia (lo pide el directorio de Anthropic)", async () => {
     const r = await pedir({ jsonrpc: "2.0", id: 1, method: "tools/list" });
-    expect(r.datos.result.tools.length).toBe(HERRAMIENTAS.length);
+    expect(r.datos.result.tools.length).toBe(HERRAMIENTAS.length + HERRAMIENTAS_ESCRITURA.length);
+    const deEscritura = new Set(HERRAMIENTAS_ESCRITURA.map((h) => h.name));
     for (const h of r.datos.result.tools) {
       expect(h.title).toBeTruthy();
       expect(h.annotations.title).toBeTruthy();
-      expect(h.annotations.readOnlyHint).toBe(true);
+      expect(h.annotations.readOnlyHint).toBe(!deEscritura.has(h.name));
+      expect(typeof h.annotations.destructiveHint).toBe("boolean");
     }
+    expect([...deEscritura].some((n) => /borrar|eliminar|quitar|asignar/.test(n))).toBe(false);
   });
 
   it("un método desconocido da error de JSON-RPC", async () => {
@@ -213,5 +225,84 @@ describe("pantalla de permiso", () => {
     expect(nombreDeLaApp(det)).toBe("Claude");
     expect(hostDeRegreso(det)).toBe("claude.ai");
     expect(nombreDeLaApp({})).toBe("Una app");
+  });
+});
+
+describe("conector de Claude: armar el culto", () => {
+  const canto = { id: "66666666-6666-6666-6666-666666666666", titulo: "Digno es el Señor", artista: "Unknown", tonalidad: "D" };
+
+  it("sin plan de pago no cambia nada y lo explica", async () => {
+    const r = await llamar("agregar_canto", { evento_id: EV1, cancion: "Digno" }, { plan: { plan: "gratis", sin_plan: false }, canciones: [canto] });
+    expect(r.datos.result.isError).toBe(true);
+    expect(r.datos.result.content[0].text).toMatch(/Ministerio, Crecimiento e Iglesia/);
+    expect(r.escrituras).toEqual([]);
+  });
+
+  it("agrega un canto al final de la parte de Alabanza y reacomoda el orden", async () => {
+    const r = await llamar("agregar_canto", { evento_id: EV1, cancion: "Digno es el señor", tono: "E" }, { canciones: [canto] });
+    expect(r.datos.result.isError).toBeUndefined();
+    const alta = r.escrituras.find((w) => w.metodo === "POST");
+    expect(alta.url).toContain("/rest/v1/items_servicio");
+    expect(alta.cuerpo).toMatchObject({ evento_id: EV1, tipo: "cancion", cancion_id: canto.id, tonalidad_override: "E", orden: 3, estructura: [] });
+    // Entra antes de Predicación (la diapositiva es parte de Alabanza) y el orden queda 0, 1, 2… sin huecos.
+    expect(r.escrituras.filter((w) => w.metodo === "PATCH").map((w) => w.cuerpo.orden)).toEqual([0, 1, 2]);
+    expect(r.datos.result.content[0].text).toContain("Digno es el Señor");
+  });
+
+  it("si la base dice que el rol no puede, se explica sin tecnicismos", async () => {
+    const r = await llamar("agregar_parte", { evento_id: EV1, titulo: "Ofrenda" }, { negar: true });
+    expect(r.datos.result.isError).toBe(true);
+    expect(r.datos.result.content[0].text).toMatch(/rol/);
+  });
+
+  it("no agrega cantos que no están en el cancionero", async () => {
+    const r = await llamar("agregar_canto", { evento_id: EV1, cancion: "Inventado" }, { canciones: [] });
+    expect(r.datos.result.content[0].text).toMatch(/cancionero/);
+    expect(r.escrituras).toEqual([]);
+  });
+
+  it("cambiar el tono solo toca ese canto en ese culto", async () => {
+    const r = await llamar("cambiar_tono", { evento_id: EV1, canto: "cuan grande", tono: "Bb" });
+    expect(r.escrituras).toHaveLength(1);
+    expect(r.escrituras[0]).toMatchObject({ metodo: "PATCH", cuerpo: { tonalidad_override: "Bb" } });
+    expect(r.escrituras[0].url).toContain(`evento_id=eq.${EV1}`);
+  });
+
+  it("un tono raro se rechaza", async () => {
+    const r = await llamar("cambiar_tono", { evento_id: EV1, canto: "cuan grande", tono: "H7" });
+    expect(r.datos.result.isError).toBe(true);
+  });
+
+  it("no pisa un bosquejo que ya existe", async () => {
+    const r = await llamar("preparar_bosquejo", { evento_id: EV1, titulo: "Fe" }, { bosquejos: [{ item_servicio_id: `${EV1}-d`, titulo: "Otro" }] });
+    expect(r.datos.result.isError).toBe(true);
+    expect(r.escrituras).toEqual([]);
+  });
+
+  it("guarda el bosquejo como borrador, con las citas como texto", async () => {
+    const r = await llamar("preparar_bosquejo", { evento_id: EV1, titulo: "Esperanza", cita_base: "Juan 5:1-9", puntos: [{ titulo: "Dios ve", versiculos: ["Salmos 33:18"], subpuntos: [{ titulo: "A", ideas: ["uno", "dos"] }] }], conclusiones: ["Confía"] });
+    const alta = r.escrituras[0];
+    expect(alta.url).toContain("/rest/v1/bosquejos");
+    expect(alta.cuerpo).toMatchObject({ item_servicio_id: `${EV1}-d`, titulo: "Esperanza", cita_base: null, mostrar_idea: false, conclusiones: ["Confía"] });
+    expect(alta.cuerpo.enviado_at).toBeUndefined();
+    expect(alta.cuerpo.puntos[0].nota).toContain("Salmos 33:18");
+    expect(alta.cuerpo.puntos[0].versiculos).toEqual([]);
+    expect(alta.cuerpo.puntos[0].subpuntos[0].ideas).toBe("uno\ndos");
+  });
+
+  it("posiciones: después de una parte va al final de esa parte; 'inicio' va primero", () => {
+    const lista = ordenar(evento(EV1).items_servicio.map((it, i) => ({ ...it, orden: i })));
+    expect(posicionPara(lista, "Alabanza", { tipo: "bloque" })).toBe(3);
+    expect(posicionPara(lista, "inicio", { tipo: "bloque" })).toBe(0);
+    expect(posicionPara(lista, undefined, { tipo: "bloque" })).toBe(lista.length);
+    expect(() => posicionPara(lista, "No existe", { tipo: "bloque" })).toThrow();
+  });
+
+  it("solo se guardan las filas cuyo orden cambia", () => {
+    expect(cambiosDeOrden([{ id: "a", orden: 0 }, { id: "c", orden: 2 }, { id: "b", orden: 1 }])).toEqual([{ id: "c", orden: 1 }, { id: "b", orden: 2 }]);
+  });
+
+  it("el bosquejo vacío de puntos no guarda puntos en blanco", () => {
+    expect(filaDeBosquejo(EV1, "b", { puntos: [{ titulo: "" }] }, "T").puntos).toEqual([]);
   });
 });
