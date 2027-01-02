@@ -10,6 +10,7 @@ import { escucharProyeccion } from "../lib/liveSession.js";
 import { confirmDialog, promptDialog } from "../lib/confirm.js";
 import { animacionActiva, precargarFuentesAnimacion, nombreAnimacion, fondoEnMovimiento } from "../components/LetrasAnimadas.jsx";
 import { showToast } from "../lib/toast.js";
+import { leerOrdenPlegado, guardarOrdenPlegado, pestanaDelOrden } from "../lib/ordenPlegable.js";
 import { usePlan, tiene, abrirPlanes } from "../lib/planes.js";
 import { letraATexto } from "../lib/textoCancion.js";
 import { letraEfectiva } from "../lib/letraEnVivo.js";
@@ -286,6 +287,26 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
   // si se ven todas las diapositivas juntas, y si la cinta de Estilo muestra sus opciones extra.
   const [itemVisto, setItemVisto] = useState(null);
   const [verTodas, setVerTodas] = useState(false);
+  // Orden del culto plegable (pedido de Eldin, 2027-01-01, ver lib/ordenPlegable.js): plegado queda una
+  // franja delgada y la Biblia gana ese espacio; al tocarla se abre encima y se esconde al tocar algo adentro.
+  const [ordenPlegadoPor, setOrdenPlegadoPor] = useState(() => leerOrdenPlegado());
+  const [ordenAbierto, setOrdenAbierto] = useState(false);
+  const ordenPlegado = !isCompact && !!ordenPlegadoPor[pestanaDelOrden(mmPanel)];
+  const cambiarOrdenPlegado = (plegar) => {
+    setOrdenPlegadoPor((antes) => {
+      const nuevoEstado = { ...antes, [pestanaDelOrden(mmPanel)]: plegar };
+      guardarOrdenPlegado(nuevoEstado);
+      return nuevoEstado;
+    });
+    setOrdenAbierto(false);
+  };
+  useEffect(() => { setOrdenAbierto(false); }, [mmPanel]);
+  useEffect(() => {
+    if (!ordenAbierto) return undefined;
+    const alTeclear = (e) => { if (e.key === "Escape") setOrdenAbierto(false); };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [ordenAbierto]);
   // Lo que está desplegado dentro de la pestaña Estilo (una cosa a la vez): la biblioteca de
   // "imagen" | "video" | "movimiento" de fondo, o las letras "animada"s. null = nada.
   const [panelEstilo, setPanelEstilo] = useState(null);
@@ -1552,11 +1573,32 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
         temporizador={temporizador} onTemporizador={onTemporizador} autoTemporizador={autoTemporizador} onAutoTemporizador={onAutoTemporizador} /></ConPlan>}
       {avisoPlan && <AvisoPlan funcion={avisoPlan} onCerrar={() => setAvisoPlan(null)} />}
 
-      <div className="wf-consola" style={{ flex: 1, minHeight: 0, display: "flex", gap: nuevo ? 14 : 12, padding: "10px 12px 12px" }}>
+      <div className="wf-consola" style={{ flex: 1, minHeight: 0, display: "flex", gap: nuevo ? 14 : 12, padding: "10px 12px 12px", position: "relative" }}>
+        {/* Plegado: una franja delgada que abre el orden encima, como un menú lateral. */}
+        {ordenPlegado && (
+          <button type="button" className="hoverable" onClick={() => setOrdenAbierto((v) => !v)} aria-expanded={ordenAbierto} aria-label="Abrir el orden del culto" title="Abrir el orden del culto"
+            style={{ width: 44, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "12px 0", background: "var(--wf-card)", border: "none", borderRadius: nuevo ? 18 : 12, boxShadow: nuevo ? "var(--wf-sombra)" : "0 2px 10px rgba(22,50,79,0.08)", cursor: "pointer", fontFamily: "inherit", color: "var(--wf-muted)" }}>
+            <ListMusic size={18} color="#5661B3" />
+            <span style={{ writingMode: "vertical-rl", transform: "rotate(180deg)", fontSize: 12, fontWeight: 700, letterSpacing: 0.6 }}>ORDEN DEL CULTO</span>
+            {itemAlAire && <span style={{ writingMode: "vertical-rl", transform: "rotate(180deg)", fontSize: 11.5, fontWeight: 600, color: "var(--wf-text)", maxHeight: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span style={{ color: "#C23B32" }}>●</span> {tituloItem(itemAlAire)}</span>}
+          </button>
+        )}
+        {ordenPlegado && ordenAbierto && (
+          <div aria-hidden="true" onClick={() => setOrdenAbierto(false)} style={{ position: "absolute", inset: 0, zIndex: 29, background: "rgba(22,50,79,0.10)" }} />
+        )}
         {/* Orden del culto, dividido por bloques igual que el Setlist */}
-        <aside aria-label="Orden del culto" data-tour="envivo-orden" style={{ width: nuevo ? "clamp(232px, 20vw, 310px)" : "clamp(200px, 17vw, 260px)", flexShrink: 0, overflowY: "auto", background: "var(--wf-card)", borderRadius: nuevo ? 18 : 12, boxShadow: nuevo ? "var(--wf-sombra)" : "0 2px 10px rgba(22,50,79,0.08)", padding: "10px 8px", display: "flex", flexDirection: "column", gap: 6, boxSizing: "border-box" }}>
+        <aside aria-label="Orden del culto" data-tour="envivo-orden" style={{ width: nuevo ? "clamp(232px, 20vw, 310px)" : "clamp(200px, 17vw, 260px)", flexShrink: 0, overflowY: "auto", background: "var(--wf-card)", borderRadius: nuevo ? 18 : 12, boxShadow: nuevo ? "var(--wf-sombra)" : "0 2px 10px rgba(22,50,79,0.08)", padding: "10px 8px", display: ordenPlegado && !ordenAbierto ? "none" : "flex", flexDirection: "column", gap: 6, boxSizing: "border-box",
+          ...(ordenPlegado ? { position: "absolute", left: 12, top: 10, bottom: 12, zIndex: 30, width: nuevo ? "clamp(260px, 24vw, 330px)" : "clamp(240px, 22vw, 300px)", boxShadow: "0 12px 40px rgba(22,50,79,0.28)" } : null) }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, padding: "0 4px" }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.5 }}>ORDEN DEL CULTO</span>
+            {!isCompact && (ordenPlegado ? (
+              <span style={{ display: "flex", gap: 2 }}>
+                <button type="button" onClick={() => cambiarOrdenPlegado(false)} title="Dejar el orden del culto siempre abierto en esta pestaña" aria-label="Dejar abierto" style={{ ...iconGhost, display: "flex", alignItems: "center", gap: 3, padding: "2px 6px", fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)" }}><Pin size={12} /> Dejar abierto</button>
+                <button type="button" onClick={() => setOrdenAbierto(false)} title="Esconder" aria-label="Cerrar el orden del culto" style={{ ...iconGhost, padding: 2, color: "var(--wf-muted)" }}><X size={14} /></button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => cambiarOrdenPlegado(true)} title="Esconder el orden del culto para dar más espacio; se abre con un toque" aria-label="Esconder el orden del culto" style={{ ...iconGhost, display: "flex", alignItems: "center", gap: 2, padding: "2px 6px", fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)" }}><ChevronLeft size={13} /> Esconder</button>
+            ))}
           </div>
           <div style={{ padding: "0 2px 4px" }}>{botonAgregarConsola({ ancho: true, tour: "envivo-agregar" })}</div>
           {serviceOrder.length > 0 && <div style={{ fontSize: 12, color: "var(--wf-faint)", padding: "0 4px 2px" }}>{sinMando ? "Toca cualquiera para ver sus diapositivas." : "Toca cualquiera para proyectarlo."}</div>}
@@ -1643,6 +1685,8 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
                   // Desde la Biblia (en plena prédica) se proyecta sin salir de ella: el operador pone el
                   // título del mensaje y sigue con los versículos (pedido de Eldin, 2026-10-18).
                   setItemVisto(it.id); setVerTodas(false);
+                  // Plegado, el orden se vuelve a esconder al tocar algo adentro (pedido de Eldin, 2027-01-01).
+                  if (ordenPlegado) setOrdenAbierto(false);
                   // Un versículo o una cita del orden lleva a la pestaña Biblia, abierta en ese capítulo
                   // (pedido de Eldin, 2026-12-03). "Siguiente" sigue pasando versículo por versículo.
                   if (it.type === "biblia" && it.bookId) setMmPanel("biblia");
@@ -1737,7 +1781,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
         )}
 
         {/* Lo que está al aire y lo que sigue — siempre visibles, en cualquier pestaña */}
-        <aside aria-label="Vista previa" data-tour="envivo-alaire" style={{ width: "clamp(300px, 32vw, 480px)", flexShrink: 0, display: "flex", flexDirection: "column", gap: 8, minHeight: 0, overflowY: "auto", paddingRight: 2 }}>
+        <aside aria-label="Vista previa" data-tour="envivo-alaire" style={{ width: mmPanel === "biblia" ? "clamp(270px, 26vw, 430px)" : "clamp(300px, 32vw, 480px)", flexShrink: 0, display: "flex", flexDirection: "column", gap: 8, minHeight: 0, overflowY: "auto", paddingRight: 2 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#C23B32", letterSpacing: 0.4 }}><Radio size={11} /> AL AIRE{sinMando ? " · DESDE OTRO EQUIPO" : ""}</span>
             {alAire && <span style={{ fontSize: 12, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>{blanked ? "Pantalla en negro" : alAire.type === "cancion" ? `${alAire.songTitle} · ${alAire.blockLabel}` : alAire.type === "biblia" ? alAire.reference : alAire.nombre || alAire.title}</span>}

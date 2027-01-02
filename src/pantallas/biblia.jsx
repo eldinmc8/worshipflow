@@ -791,8 +791,8 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                 const bookName = books?.find((b) => b.bookid === r.book)?.name || `Libro ${r.book}`;
                 const isLive = liveVerse && liveVerse.bookId === r.book && liveVerse.chapter === r.chapter && liveVerse.verseStart === r.verse && liveVerse.version === version;
                 return (
-                  <button key={r.pk} onClick={() => pickSearchResult(r)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: isLive ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-azul)", marginBottom: 2 }}>{bookName} {r.chapter}:{r.verse}</div>
+                  <button key={r.pk} onClick={() => pickSearchResult(r)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: isLive ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 15.5, color: "var(--wf-text)", lineHeight: 1.55 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-azul)", marginBottom: 2 }}>{bookName} {r.chapter}:{r.verse}</div>
                     {stripBibleSearchMarkup(r.text)}
                   </button>
                 );
@@ -804,7 +804,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
             {!selectedBook && <div style={{ fontSize: 12, color: "var(--wf-faint)", padding: "20px 0", textAlign: "center" }}>Elige un libro y capítulo para ver los versículos.</div>}
             {selectedBook && (
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{selectedBook.name} {selectedChapter}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: "var(--wf-text)" }}>{selectedBook.name} {selectedChapter}</div>
                 <div style={{ display: "flex", gap: 2, background: "var(--wf-hover)", padding: 2, borderRadius: 10, flexShrink: 0 }}>
                   {[["texto", "Texto"], ["numeros", "Números"]].map(([val, label]) => (
                     <button key={val} onClick={() => cambiarVistaVersiculos(val)} title={val === "texto" ? "Ver los versículos completos" : "Ver solo el número de cada versículo"} style={{ fontSize: 12, fontWeight: 700, padding: "4px 9px", borderRadius: 8, border: "none", cursor: "pointer", background: vistaVersiculos === val ? "var(--wf-brand-accent)" : "transparent", color: vistaVersiculos === val ? "var(--wf-brand-primary)" : "var(--wf-text)" }}>{label}</button>
@@ -817,11 +817,11 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                 encontrar rápido el versículo que cita el pastor. Tocar uno lo proyecta igual que en la
                 vista de texto; si es largo arranca en su primera parte y las flechas siguen avanzando. */}
             {!loadingChapter && verses && vistaVersiculos === "numeros" && (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(44px, 1fr))", gap: 4 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(48px, 1fr))", gap: 5 }}>
                 {verses.map((v) => {
                   const isLive = liveVerse && liveVerse.bookId === selectedBook?.bookid && liveVerse.chapter === selectedChapter && liveVerse.verseStart === v.verse && liveVerse.version === version;
                   return (
-                    <button key={v.verse} className={claseVersiculo(v)} onClick={() => pickVerse(v)} title={stripBibleSearchMarkup(v.text)} style={{ padding: "8px 0", borderRadius: 10, border: "none", background: isLive ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: isLive ? "var(--wf-brand-primary)" : "var(--wf-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{v.verse}</button>
+                    <button key={v.verse} className={claseVersiculo(v)} onClick={() => pickVerse(v)} title={stripBibleSearchMarkup(v.text)} style={{ padding: "8px 0", borderRadius: 10, border: "none", background: isLive ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: isLive ? "var(--wf-brand-primary)" : "var(--wf-text)", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>{v.verse}</button>
                   );
                 })}
               </div>
@@ -839,16 +839,16 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                     return partes.map((texto, k) => {
                       const parteEnVivo = isLive && (liveVerse.parte ?? 0) === k;
                       return (
-                        <button key={`${v.verse}-${k}`} className={claseVersiculo(v)} onClick={() => pickVerse(v, k)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: parteEnVivo ? "var(--wf-divider)" : estaResaltado(v) ? "var(--wf-active-bg)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
-                          <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> <span style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-azul)" }}>({k + 1}/{partes.length})</span> {texto}
+                        <button key={`${v.verse}-${k}`} className={claseVersiculo(v)} onClick={() => pickVerse(v, k)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: parteEnVivo ? "var(--wf-divider)" : estaResaltado(v) ? "var(--wf-active-bg)" : "transparent", cursor: "pointer", fontSize: 15.5, color: "var(--wf-text)", lineHeight: 1.55 }}>
+                          <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> <span style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-azul)" }}>({k + 1}/{partes.length})</span> {texto}
                         </button>
                       );
                     });
                   }
                   return (
-                    <button key={v.verse} className={claseVersiculo(v)} onClick={() => pickVerse(v)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: estaResaltado(v) ? "var(--wf-active-bg)" : isLive ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
+                    <button key={v.verse} className={claseVersiculo(v)} onClick={() => pickVerse(v)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: estaResaltado(v) ? "var(--wf-active-bg)" : isLive ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 15.5, color: "var(--wf-text)", lineHeight: 1.55 }}>
                       <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> {stripBibleSearchMarkup(v.text)}
-                      {v2 && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 2 }}><b style={{ fontSize: 11.5 }}>{segundaActiva}</b> {stripBibleSearchMarkup(v2.text)}</div>}
+                      {v2 && <div style={{ fontSize: 14, color: "var(--wf-muted)", marginTop: 3 }}><b style={{ fontSize: 13 }}>{segundaActiva}</b> {stripBibleSearchMarkup(v2.text)}</div>}
                     </button>
                   );
                 })}
