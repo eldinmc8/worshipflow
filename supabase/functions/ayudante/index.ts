@@ -11,8 +11,9 @@ import { ESQUEMA, INSTRUCCIONES, MAX_FRASE, hoyConfiable, leerRespuesta, mensaje
 // clave sirve y cuánto mide el pedido. Eso NO revisa el molde de la respuesta (ESQUEMA): si se cambia, mandar una frase.
 const MODELO = "claude-haiku-5-5";
 
-// Por ahora solo la iglesia de Eldin (la del dueño de la plataforma). Para abrirlo a todas: true.
-const ABIERTO_A_TODAS = false;
+// Abierto a los administradores de todas las iglesias (Eldin, 2027-01-02: "liberemos todo, con los límites"): cada plan
+// tiene su tope diario (wf_limites_plan: Gratis y sin plan 5, Ministerio 30, Crecimiento 60, Iglesia 100).
+const ABIERTO_A_TODAS = true;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

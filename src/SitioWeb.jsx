@@ -12,7 +12,7 @@ import { Analytics } from "@vercel/analytics/react";
 import WorshipFlowIcon from "./WorshipFlowIcon.jsx";
 import CarruselPortada, { VentanaSuelta } from "./CarruselPortada.jsx";
 import ComentariosUsuarios from "./components/ComentariosUsuarios.jsx";
-import { PLANES, COMPARATIVO, planesDe } from "./lib/planesDatos.js";
+import { PLANES, COMPARATIVO, planesDe, PLANES_LANZAMIENTO } from "./lib/planesDatos.js";
 import { PREGUNTAS, REDES, CONFIANZA, PRUEBA_SOCIAL, VIDEO_PORTADA, PRECIO_DESDE, RESPALDO_PADDLE, DOMINIO, RUTAS_SITIO, TITULO_SITIO, DESCRIPCION_SITIO, DESCRIPCIONES_RUTA } from "./lib/sitioWebDatos.js";
 import { CORREO_SOPORTE, WHATSAPP_SOPORTE } from "./lib/soporte.js";
 import { direccionApp } from "./lib/portada.js";
@@ -805,7 +805,14 @@ function Terminos() {
       <p>Cada iglesia tiene su propio espacio, separado del de cualquier otra. Sus administradores deciden quién tiene acceso y son responsables de las cuentas de su equipo. Cuida tu contraseña: lo que se haga con tu cuenta es tu responsabilidad.</p>
       <H>Planes y pagos</H>
       <p>Nuestro proceso de compra lo realiza nuestro revendedor en línea, <strong>Paddle.com</strong>. Paddle.com es el comerciante registrado (Merchant of Record) de todos nuestros pedidos: cobra los pagos, emite los recibos, calcula y entrega los impuestos que correspondan, y atiende las consultas sobre cobros y las devoluciones. Al comprar un plan también aceptas los <a href="https://www.paddle.com/legal/checkout-buyer-terms" target="_blank" rel="noopener" style={{ color: TINTA, textDecoration: "underline" }}>términos para compradores de Paddle</a>.</p>
-      <p>WorshipFlow ofrece planes de pago (Ministerio, Crecimiento e Iglesia) con los límites y precios publicados en la página de <Enlace ruta="/web/precios" style={{ color: TINTA, textDecoration: "underline" }}>precios</Enlace>. Los planes de pago son suscripciones que se cobran por adelantado y se renuevan solas, de forma mensual o anual, en dólares estadounidenses, hasta que las canceles. Si un plan de pago vence o no se renueva, la iglesia queda sin plan: no se borra ningún dato, pero no puede transmitir sus cultos ni agregar más de lo que permite una iglesia sin plan. Podemos cambiar los precios avisando con al menos 30 días de anticipación; el cambio aplica a partir de la siguiente renovación.</p>
+      <p>WorshipFlow ofrece planes de pago (Ministerio, Crecimiento e Iglesia) con los límites publicados en la página de <Enlace ruta="/web/precios" style={{ color: TINTA, textDecoration: "underline" }}>precios</Enlace>. Los precios vigentes, en dólares estadounidenses, son:</p>
+      {/* Precios en los términos (Eldin, 2027-01-02: "actualicemos el tema de los precios"): salen de planesDatos.js, los mismos de la
+          página de precios y de Paddle, así no vuelven a quedar distintos. */}
+      <ul style={{ margin: "0 0 14px", paddingLeft: 22 }}>
+        {PLANES.map((p) => <li key={p.id}><strong>{p.nombre}</strong>: {precioTexto(p.precio)} al mes o {precioTexto(p.precioAnual)} al año.</li>)}
+      </ul>
+      <p>Las iglesias creadas antes del 30 de diciembre de 2026 que no tienen una suscripción pueden elegir, hasta el 31 de marzo de 2027, los precios de lanzamiento: {PLANES_LANZAMIENTO.map((p) => `${p.nombre} ${precioTexto(p.precio)} al mes o ${precioTexto(p.precioAnual)} al año`).join(", ").replace(/, ([^,]*)$/, " e $1")}, y los conservan mientras mantengan esa suscripción. Quien ya paga un plan sigue con el precio de su suscripción. Los impuestos que correspondan los calcula Paddle al pagar.</p>
+      <p>Los planes de pago son suscripciones que se cobran por adelantado y se renuevan solas, de forma mensual o anual, en dólares estadounidenses, hasta que las canceles. Si un plan de pago vence o no se renueva, la iglesia queda sin plan: no se borra ningún dato, pero no puede transmitir sus cultos ni agregar más de lo que permite una iglesia sin plan. Podemos cambiar los precios avisando con al menos 30 días de anticipación; el cambio aplica a partir de la siguiente renovación.</p>
       <H>Iglesias sin plan</H>
       <p>Crear una iglesia no tiene costo ni pide tarjeta. Una iglesia sin plan puede preparar sus cultos (hasta 3 miembros, 1 grupo y 20 canciones) y probarlos con 2 transmisiones en modo práctica, que muestran la marca "Modo práctica" en la pantalla. Una transmisión cuenta cuando dura 2 minutos o tiene 5 cambios de diapositiva. Para seguir transmitiendo hay que elegir y pagar un plan. Desde el 30 de diciembre de 2026 ya no existe el plan Gratis: las iglesias que lo tenían lo conservan hasta el 31 de marzo de 2027 y después quedan sin plan, sin perder sus datos. Las iglesias que recibieron una prueba gratis la conservan hasta su fecha.</p>
       <H>Cancelación y reembolsos</H>

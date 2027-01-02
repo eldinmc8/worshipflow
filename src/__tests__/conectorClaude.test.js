@@ -231,11 +231,12 @@ describe("pantalla de permiso", () => {
 describe("conector de Claude: armar el culto", () => {
   const canto = { id: "66666666-6666-6666-6666-666666666666", titulo: "Digno es el Señor", artista: "Unknown", tonalidad: "D" };
 
-  it("sin plan de pago no cambia nada y lo explica", async () => {
-    const r = await llamar("agregar_canto", { evento_id: EV1, cancion: "Digno" }, { plan: { plan: "gratis", sin_plan: false }, canciones: [canto] });
-    expect(r.datos.result.isError).toBe(true);
-    expect(r.datos.result.content[0].text).toMatch(/Ministerio, Crecimiento e Iglesia/);
-    expect(r.escrituras).toEqual([]);
+  it("también arma en Gratis y sin plan (2027-01-02: abierto a todas)", async () => {
+    for (const plan of [{ plan: "gratis", sin_plan: false }, { plan: "gratis", sin_plan: true }]) {
+      const r = await llamar("agregar_canto", { evento_id: EV1, cancion: "Digno" }, { plan, canciones: [canto] });
+      expect(r.datos.result.isError).toBeUndefined();
+      expect(r.escrituras.some((w) => w.metodo === "POST")).toBe(true);
+    }
   });
 
   it("agrega un canto al final de la parte de Alabanza y reacomoda el orden", async () => {

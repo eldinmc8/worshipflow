@@ -94,14 +94,14 @@ export const FUNCIONES_PLAN = {
   sin_conexion: { plan: "ministerio", nombre: "Preparar para usar sin conexión" },
   // Repertorios (Eldin, 2026-11-26): listas fijas de canciones para ensayar sin evento (lib/repertorios.js).
   repertorios: { plan: "ministerio", nombre: "Repertorios de canciones para ensayar" },
-  // Finanzas (Eldin, 2026-12-16): por ahora solo prendido en su iglesia (finanzas_config.activo).
+  // Finanzas (Eldin, 2027-01-02): en Crecimiento e Iglesia, en todas las versiones. La enciende el administrador principal
+  // en Ajustes → Finanzas (finanzas_activar); la base revisa el plan (wf_plan_finanzas).
   finanzas: { plan: "crecimiento", nombre: "Finanzas de la iglesia (ofrendas, gastos, recibos y reportes)" },
 };
-// Planes nuevos (versión 2, iglesias creadas desde el 2026-12-28): lo que cambia de plan frente a la versión 1.
-// Las plantillas de eventos (Crecimiento) y los demás límites viven en la base (wf_limites_plan con versión).
-export const CAMBIOS_FUNCIONES_V2 = {
-  finanzas: { plan: "iglesia", nombre: FUNCIONES_PLAN.finanzas.nombre },
-};
+// Planes nuevos (versión 2 en adelante): lo que cambia de plan frente a la versión 1. Las plantillas de eventos
+// (Crecimiento) y los demás límites viven en la base (wf_limites_plan con versión). Finanzas ya no cambia (2027-01-02:
+// Crecimiento e Iglesia en todas).
+export const CAMBIOS_FUNCIONES_V2 = {};
 export const funcionesDe = (plan) => (Number(plan?.version) >= 2 ? { ...FUNCIONES_PLAN, ...CAMBIOS_FUNCIONES_V2 } : FUNCIONES_PLAN);
 // ¿El plan incluye esta función? Mientras no se sabe el plan, sí (no se traba un culto por la red).
 export function tiene(plan, funcion) {

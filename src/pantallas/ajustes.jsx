@@ -11,12 +11,14 @@ import { estaSuscritoPush, suscribirPush, desuscribirPush, esRechazoDeNotificaci
 import { isUpcoming, formatFullDate } from "../lib/dates.js";
 import { usePreferencias, TAMANOS_LETRA, setTamanoLetra, NOTACIONES, setNotacion, acordeEn, setInstrumento } from "../lib/preferencias.js";
 import { INSTRUMENTOS } from "../lib/cambioTono.js";
-import { ChevronRight, ChevronLeft, KeyRound, Check, Calendar, Bell, Moon, Type, Music, Download, Radio, Tv, Users, Palette, Shield, Sparkles, MessageCircle, Send, LogOut, Trash2, Speaker, Clock, Crown, WifiOff, ClipboardCheck } from "lucide-react";
+import { ChevronRight, ChevronLeft, Wallet, KeyRound, Check, Calendar, Bell, Moon, Type, Music, Download, Radio, Tv, Users, Palette, Shield, Sparkles, MessageCircle, Send, LogOut, Trash2, Speaker, Clock, Crown, WifiOff, ClipboardCheck } from "lucide-react";
 import PantallaOtroEquipo from "../components/PantallaOtroEquipo.jsx";
 import { SalidaAudioModal, useSalidaAudioActual } from "../components/SalidaAudioVideos.jsx";
 import { BibleDownloadSection } from "./biblia.jsx";
 import PrepararSinConexion from "../components/PrepararSinConexion.jsx";
 import ConectarConClaude from "../components/ConectarConClaude.jsx";
+import FinanzasEnAjustes from "../components/FinanzasEnAjustes.jsx";
+import { planFinanzas } from "../lib/finanzas.js";
 import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ChangeEmailModal, ZonaHorariaModal, MiWhatsappModal, EliminarIglesiaModal, EliminarCuentaModal } from "./ventanas.jsx";
 import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { inputStyle, ModalShell, EncabezadoPestana, VolverHero } from "./compartido.jsx";
@@ -103,8 +105,11 @@ function useInstallState() {
   return state;
 }
 
-export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverride, myName, nameOverride, setNameOverride, usuariosReales, perfil, events, onSelectEvent, onGoToUsuarios, onGoToRoles, onGoToPlataforma, userId, myIglesiaId, teamName, isCompact, onVerTutorial, predicacion = null, onPredicacion = null }) {
+export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverride, myName, nameOverride, setNameOverride, usuariosReales, perfil, events, onSelectEvent, onGoToUsuarios, onGoToRoles, onGoToPlataforma, userId, myIglesiaId, teamName, isCompact, onVerTutorial, predicacion = null, onPredicacion = null, finanzas = null, onFinanzas = null, onAbrirFinanzas = null, logoUrl = null }) {
   const [showTeamList, setShowTeamList] = useState(false);
+  // Finanzas (Eldin, 2027-01-02): los administradores de una iglesia en Crecimiento o Iglesia la encienden aquí.
+  const [finPlan, setFinPlan] = useState(null);
+  useEffect(() => { if (realIsAdmin && myIglesiaId) planFinanzas().then(setFinPlan).catch(() => {}); }, [realIsAdmin, myIglesiaId]);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [showWhatsapp, setShowWhatsapp] = useState(false);
@@ -281,7 +286,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   const textoBeneficio = !infoBeneficio ? "" : estadoBen === "activo"
     ? (infoBeneficio.mesesGratis > 0 ? `${infoBeneficio.nombre} · gratis hasta ${fechaBeneficio(plan.beneficio.gratis_hasta)}` : `${infoBeneficio.nombre} · $9.99 hasta ${fechaBeneficio(plan.beneficio.precio_hasta)}`)
     : estadoBen === "disponible" ? `${infoBeneficio.nombre} · beneficio por activar` : `${infoBeneficio.nombre} · plazo vencido`;
-  const TITULOS = { cuenta: "Mi cuenta", fechas: "Mis próximas fechas", avisos: "Notificaciones", apariencia: "Apariencia", dispositivo: "Este dispositivo", proyeccion: "Proyección y pantallas", sinconexion: "Usar sin conexión", identidad: "Identidad y horario", predicacion: "Predicación", ayuda: "Ayuda y contacto", avanzado: "Avanzado", claude: "Conectar con tu IA" };
+  const TITULOS = { cuenta: "Mi cuenta", fechas: "Mis próximas fechas", avisos: "Notificaciones", apariencia: "Apariencia", dispositivo: "Este dispositivo", proyeccion: "Proyección y pantallas", sinconexion: "Usar sin conexión", identidad: "Identidad y horario", predicacion: "Predicación", ayuda: "Ayuda y contacto", avanzado: "Avanzado", claude: "Conectar con tu IA", finanzas: "Finanzas" };
 
   if (seccion) {
     return (
@@ -515,6 +520,11 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
 
           </>
         )}
+        {seccion === "finanzas" && realIsAdmin && finPlan && (
+          <FinanzasEnAjustes estado={finPlan} iglesia={teamName} logoUrl={logoUrl} puedoVer={!!finanzas?.veo} tarjeta={tarjeta} letra={nuevo ? 14.5 : 13}
+            onCambio={(e) => { if (e) setFinPlan(e); onFinanzas?.(); showToast("Listo: Finanzas quedó encendida. La encuentras en la barra de abajo.", "info"); }}
+            onAbrir={onAbrirFinanzas} />
+        )}
         {seccion === "predicacion" && realIsAdmin && predicacion && (
           // Revisión del pastor (Eldin, 2026-12-25; ver lib/revisionBosquejo.js).
           <>
@@ -661,6 +671,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
         <FilaAjuste icon={Tv} color="#C23B32" label="Proyección y pantallas" sub={realIsAdmin ? "Pantallas y TV · Letra y versículos" : "Proyección · Escenario"} onClick={() => setSeccion("proyeccion")} />
         {realIsAdmin && <FilaAjuste icon={Palette} color="#B15EA0" label="Identidad y horario" sub={["Logo y colores", zonaIglesia ? etiquetaZona(zonaIglesia) : ""].filter(Boolean).join(" · ")} onClick={() => setSeccion("identidad")} />}
         {realIsAdmin && predicacion && <FilaAjuste icon={ClipboardCheck} color="#1F8A73" label="Predicación" sub={predicacion.pastores.length ? `Revisa: ${predicacion.pastores.map((p) => p.nombre.split(" ")[0]).join(", ")}${predicacion.revisionObligatoria ? " · obligatorio" : ""}` : "Revisión del pastor"} onClick={() => setSeccion("predicacion")} />}
+        {realIsAdmin && finPlan && <FilaAjuste icon={Wallet} color="#1F8A73" label="Finanzas" sub={finPlan.encendida && finPlan.plan_ok ? "Encendida" : finPlan.plan_ok ? "Lista para encender" : "Con los planes Crecimiento e Iglesia"} onClick={() => setSeccion("finanzas")} />}
         {realIsAdmin && <FilaAjuste icon={Crown} color="#E8821E" label="Plan" sub={[textoPlan, textoBeneficio].filter(Boolean).join(" · ")} onClick={abrirPlanes} />}
       </GrupoAjustes>
 

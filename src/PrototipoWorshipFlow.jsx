@@ -3704,6 +3704,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
           isCompact={isCompact}
           onVerTutorial={verTutorialDeNuevo}
           predicacion={predicacion} onPredicacion={setPredicacion}
+          finanzas={!nameOverride && !roleOverride ? finanzasEstado : null} onFinanzas={refrescarFinanzas} onAbrirFinanzas={() => irAPestana("finanzas")} logoUrl={myIglesia.logoUrl}
         />
       )}
 

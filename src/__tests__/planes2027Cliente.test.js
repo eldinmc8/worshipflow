@@ -27,13 +27,14 @@ describe("planes nuevos (2026-12-28)", () => {
     COMPARATIVO_V2.forEach((g) => g.filas.forEach((f) => expect(f).toHaveLength(5)));
   });
 
-  it("Finanzas pide plan Iglesia en los planes nuevos (Crecimiento en los de antes)", () => {
-    expect(funcionesDe({ version: 2 }).finanzas.plan).toBe("iglesia");
-    expect(funcionesDe({ version: 1 }).finanzas.plan).toBe("crecimiento");
-    expect(tiene({ plan: "crecimiento", version: 2 }, "finanzas")).toBe(false);
-    expect(tiene({ plan: "crecimiento", version: 1 }, "finanzas")).toBe(true);
-    expect(tiene({ plan: "iglesia", version: 2 }, "finanzas")).toBe(true);
-    expect(nombrePlanRequerido("finanzas", { version: 2 })).toBe("Iglesia");
+  it("Finanzas pide Crecimiento en todas las versiones (2027-01-02)", () => {
+    for (const version of [1, 2, 3]) {
+      expect(funcionesDe({ version }).finanzas.plan).toBe("crecimiento");
+      expect(tiene({ plan: "ministerio", version }, "finanzas")).toBe(false);
+      expect(tiene({ plan: "crecimiento", version }, "finanzas")).toBe(true);
+      expect(tiene({ plan: "iglesia", version }, "finanzas")).toBe(true);
+      expect(nombrePlanRequerido("finanzas", { version })).toBe("Crecimiento");
+    }
     expect(tiene({ plan: "ministerio", version: 2 }, "pantallas_extra")).toBe(true);
   });
 });

@@ -15,7 +15,7 @@ const SERVIDOR = { name: "worshipflow", title: "WorshipFlow", version: "1.1.0" }
 const INSTRUCCIONES =
   "WorshipFlow es la app donde la iglesia de esta persona arma sus cultos. Con estas herramientas puedes ver sus próximos " +
   "cultos, el orden de cada culto, el equipo, dónde le toca servir, el cancionero y el bosquejo de la prédica, según lo que " +
-  "su rol le deja ver en la app. En los planes Ministerio, Crecimiento e Iglesia también puedes armar el orden del culto " +
+  "su rol le deja ver en la app. También puedes armar el orden del culto " +
   "(agregar y mover cantos y partes, cambiar el tono de un canto para ese culto) y dejar un bosquejo como borrador, si su rol " +
   "lo permite. Antes de cambiar algo, confirma con la persona qué vas a hacer. No puedes borrar nada ni asignar personas: eso se " +
   "hace en la app (app.worshipflowapp.com). Las fechas van en la zona horaria de la iglesia. Los datos son de la iglesia: trátalos con cuidado.";

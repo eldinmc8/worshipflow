@@ -160,6 +160,18 @@ export async function estadoFinanzas() {
   return Array.isArray(data) ? data[0] || { activo: false, veo: false } : data;
 }
 
+// Ajustes → Finanzas (solo administradores; Eldin, 2027-01-02): { plan_ok, encendida, puedo_encender, dueno } o null.
+// Si la base todavía no tiene la función (antes de correr el SQL), null: la fila no se muestra.
+export async function planFinanzas() {
+  const { data, error } = await supabase.rpc("finanzas_plan_estado");
+  return error ? null : data || null;
+}
+export async function activarFinanzas() {
+  const { data, error } = await supabase.rpc("finanzas_activar");
+  err(error);
+  return data;
+}
+
 // completo = el fundador o alguien designado; si no (líder de grupo o encargado de una venta) no se prepara nada.
 export async function cargarFinanzas({ completo = true } = {}) {
   if (completo) err((await supabase.rpc("finanzas_preparar")).error);

@@ -6,7 +6,7 @@
 // transmiten). Las que estaban en Gratis lo conservan hasta el 31 de marzo de 2027. La página web y quien elige un plan
 // nuevo ven estos. Las iglesias que ya pagan siguen viendo los de su versión (planesDe).
 // Límites de los planes de pago: los mismos de la versión 2.
-const INCLUYE_BASE = ["Eventos, setlist, roles, confirmaciones y recordatorios", "Biblia en 5 versiones", "Buscar e importar canciones, también desde PDF u otros programas", "Proyección en vivo y TV, con control desde el celular", "Acordes y cambio de tono"];
+const INCLUYE_BASE = ["Eventos, setlist, roles, confirmaciones y recordatorios", "Biblia en 5 versiones", "Buscar e importar canciones, también desde PDF u otros programas", "Proyección en vivo y TV, con control desde el celular", "Acordes y cambio de tono", "Conecta tu IA (Claude, ChatGPT o Gemini) para ver y armar tus cultos"];
 export const PLANES = [
   {
     id: "ministerio", nombre: "Ministerio", precio: 17.99, precioAnual: 179.99, color: "#1F8A73",
@@ -16,12 +16,12 @@ export const PLANES = [
   {
     id: "crecimiento", nombre: "Crecimiento", precio: 39.99, precioAnual: 399.99, color: "#2F5FA8", destacado: "Más popular",
     resumen: "Para una iglesia con varios cultos, grupos y predicadores",
-    incluye: ["Todo lo del plan Ministerio", "Hasta 30 miembros", "6 grupos", "Asistente: 60 preguntas al día", "Plantillas de eventos", "Importar PowerPoint y PDF al culto", "Bosquejo del predicador y Modo Predicar", "Logo y colores de tu iglesia", "Imagen o video propio de fondo", "Crear letras animadas propias"],
+    incluye: ["Todo lo del plan Ministerio", "Hasta 30 miembros", "6 grupos", "Asistente: 60 preguntas al día", "Finanzas de la iglesia (ofrendas, gastos y recibos)", "Plantillas de eventos", "Importar PowerPoint y PDF al culto", "Bosquejo del predicador y Modo Predicar", "Logo y colores de tu iglesia", "Imagen o video propio de fondo", "Crear letras animadas propias"],
   },
   {
     id: "iglesia", nombre: "Iglesia", precio: 63.99, precioAnual: 639.99, color: "#E8821E",
     resumen: "Toda la iglesia, organizada y sin límites",
-    incluye: ["Todo lo del plan Crecimiento", "Miembros y grupos ilimitados", "Asistente: 100 preguntas al día", "Roles y permisos personalizados", "Finanzas de la iglesia (ofrendas, gastos y recibos)", "Una llamada para configurarte la app", "Te ayudamos a cargar todas tus canciones", "Soporte prioritario por WhatsApp"],
+    incluye: ["Todo lo del plan Crecimiento", "Miembros y grupos ilimitados", "Asistente: 100 preguntas al día", "Roles y permisos personalizados", "Una llamada para configurarte la app", "Te ayudamos a cargar todas tus canciones", "Soporte prioritario por WhatsApp"],
   },
 ];
 
@@ -29,7 +29,7 @@ export const PLANES = [
 export const SIN_PLAN = {
   id: "gratis", nombre: "Sin plan", precio: 0, precioAnual: 0, color: "#5661B3",
   resumen: "Prepara tu iglesia y pruébala con 2 transmisiones en modo práctica",
-  incluye: ["Hasta 3 miembros", "1 grupo", "Hasta 20 canciones", "2 transmisiones de prueba en modo práctica (con marca de agua)", "Para seguir transmitiendo, elige un plan"],
+  incluye: ["Hasta 3 miembros", "1 grupo", "Hasta 20 canciones", "2 transmisiones de prueba en modo práctica (con marca de agua)", "Asistente: 5 preguntas al día", "Conecta tu IA (Claude, ChatGPT o Gemini) para ver y armar tus cultos", "Para seguir transmitiendo, elige un plan"],
 };
 
 // Planes de la versión 2 (iglesias creadas del 2026-12-28 al 2026-12-30), con su plan Gratis.
@@ -37,7 +37,7 @@ export const PLANES_V2 = [
   {
     id: "gratis", nombre: "Gratis", precio: 0, precioAnual: 0, color: "#5661B3",
     resumen: "Para conocer WorshipFlow y probarlo en tu iglesia",
-    incluye: ["Hasta 3 miembros", "1 grupo", "Hasta 20 canciones", "2 días en vivo al mes", "Modo práctica sin límite para ensayar (con marca de agua)", "Asistente: 5 preguntas al día", "Eventos, setlist, roles, confirmaciones y recordatorios", "Biblia en 5 versiones", "Buscar e importar canciones, también desde PDF u otros programas", "Proyección en vivo y TV, con control desde el celular", "Acordes y cambio de tono", "6 diseños básicos, 3 letras animadas, temas y tipos de letra", "Te ayudamos a cargar tus primeras canciones", "Soporte por correo"],
+    incluye: ["Hasta 3 miembros", "1 grupo", "Hasta 20 canciones", "2 días en vivo al mes", "Modo práctica sin límite para ensayar (con marca de agua)", "Asistente: 5 preguntas al día", "Eventos, setlist, roles, confirmaciones y recordatorios", "Biblia en 5 versiones", "Buscar e importar canciones, también desde PDF u otros programas", "Proyección en vivo y TV, con control desde el celular", "Acordes y cambio de tono", "Conecta tu IA (Claude, ChatGPT o Gemini) para ver y armar tus cultos", "6 diseños básicos, 3 letras animadas, temas y tipos de letra", "Te ayudamos a cargar tus primeras canciones", "Soporte por correo"],
   },
   {
     id: "ministerio", nombre: "Ministerio", precio: 9.99, precioAnual: 99.99, color: "#1F8A73",
@@ -47,12 +47,12 @@ export const PLANES_V2 = [
   {
     id: "crecimiento", nombre: "Crecimiento", precio: 24.99, precioAnual: 249, color: "#2F5FA8", destacado: "Más popular",
     resumen: "Para una iglesia con varios cultos, grupos y predicadores",
-    incluye: ["Todo lo del plan Ministerio", "Hasta 30 miembros", "6 grupos", "Asistente: 60 preguntas al día", "Plantillas de eventos", "Importar PowerPoint y PDF al culto", "Bosquejo del predicador y Modo Predicar", "Logo y colores de tu iglesia", "Imagen o video propio de fondo", "Crear letras animadas propias"],
+    incluye: ["Todo lo del plan Ministerio", "Hasta 30 miembros", "6 grupos", "Asistente: 60 preguntas al día", "Finanzas de la iglesia (ofrendas, gastos y recibos)", "Plantillas de eventos", "Importar PowerPoint y PDF al culto", "Bosquejo del predicador y Modo Predicar", "Logo y colores de tu iglesia", "Imagen o video propio de fondo", "Crear letras animadas propias"],
   },
   {
     id: "iglesia", nombre: "Iglesia", precio: 39.99, precioAnual: 399, color: "#E8821E",
     resumen: "Toda la iglesia, organizada y sin límites",
-    incluye: ["Todo lo del plan Crecimiento", "Miembros y grupos ilimitados", "Asistente: 100 preguntas al día", "Roles y permisos personalizados", "Finanzas de la iglesia (ofrendas, gastos y recibos)", "Una llamada para configurarte la app", "Te ayudamos a cargar todas tus canciones", "Soporte prioritario por WhatsApp"],
+    incluye: ["Todo lo del plan Crecimiento", "Miembros y grupos ilimitados", "Asistente: 100 preguntas al día", "Roles y permisos personalizados", "Una llamada para configurarte la app", "Te ayudamos a cargar todas tus canciones", "Soporte prioritario por WhatsApp"],
   },
 ];
 
@@ -71,7 +71,7 @@ export const PLANES_V1 = [
   {
     id: "crecimiento", nombre: "Crecimiento", precio: 19.99, precioAnual: 199.99, color: "#2F5FA8",
     resumen: "Para verse profesional cada domingo",
-    incluye: ["Hasta 50 miembros", "Todo lo del plan Ministerio", "Importar PowerPoint y PDF al culto", "Bosquejo del predicador y Modo Predicar", "Logo y colores de tu iglesia", "Imagen o video propio de fondo", "Crear letras animadas propias", "Hasta 6 ministerios"],
+    incluye: ["Hasta 50 miembros", "Todo lo del plan Ministerio", "Finanzas de la iglesia (ofrendas, gastos y recibos)", "Importar PowerPoint y PDF al culto", "Bosquejo del predicador y Modo Predicar", "Logo y colores de tu iglesia", "Imagen o video propio de fondo", "Crear letras animadas propias", "Hasta 6 ministerios"],
   },
   {
     id: "iglesia", nombre: "Iglesia", precio: 29.99, precioAnual: 299.99, color: "#E8821E",
@@ -105,7 +105,7 @@ export const COMPARATIVO_V2 = [
     ["Grupos (ministerios)", "1", "2", "6", "Ilimitados"],
     ["Roles, confirmaciones y recordatorios", true, true, true, true],
     ["Roles y permisos personalizados", false, false, false, true],
-    ["Finanzas de la iglesia", false, false, false, true],
+    ["Finanzas de la iglesia", false, false, true, true],
   ] },
   { grupo: "Canciones y culto", filas: [
     ["Canciones", "20", "Ilimitadas", "Ilimitadas", "Ilimitadas"],
@@ -119,6 +119,7 @@ export const COMPARATIVO_V2 = [
     ["Importar PowerPoint y PDF al culto", false, false, true, true],
     ["Bosquejo del predicador y Modo Predicar", false, false, true, true],
     ["Asistente (preguntas al día)", "5", "30", "60", "100"],
+    ["Conectar tu IA (Claude, ChatGPT o Gemini) para ver y armar tus cultos", true, true, true, true],
   ] },
   { grupo: "Proyección", filas: [
     ["Proyección en vivo y TV", true, true, true, true],

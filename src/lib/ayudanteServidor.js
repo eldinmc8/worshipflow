@@ -8,7 +8,8 @@ const DIA = 24 * 60 * 60 * 1000;
 
 // ---------------- ¿Esta iglesia ya lo tiene? ----------------
 // Al abrirlo a todas las iglesias, subir el número: así nadie se queda una semana con el "no" guardado.
-const llaveTiene = (iglesia) => `wf_ayudante_1_${iglesia}`;
+// 2027-01-02: abierto a todas (2).
+const llaveTiene = (iglesia) => `wf_ayudante_2_${iglesia}`;
 function recordado(iglesia) {
   const r = leer(llaveTiene(iglesia));
   return r && Date.now() - r.en < (r.si ? DIA : 7 * DIA) ? r.si : null;

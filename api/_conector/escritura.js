@@ -1,5 +1,5 @@
 // Conector de WorshipFlow para Claude, parte 2 (Eldin, 2027-01-01): armar el orden del culto y preparar el bosquejo.
-// Solo en los planes de pago (Ministerio, Crecimiento, Iglesia); sin plan o en Gratis, el conector solo lee.
+// En todos los planes, también Gratis y sin plan (Eldin, 2027-01-02: "liberemos todo"; antes solo en los de pago).
 // Nada de aquí borra ni asigna personas (eso queda para después, como dice el plan). Los permisos los decide la BASE
 // con el token de la persona (triggers de 20261102000000_permisos_en_la_base.sql y la política de bosquejos), igual
 // que en la app: aquí solo se arma el cambio y se traduce la respuesta a palabras sencillas.
@@ -8,7 +8,6 @@ import { esPredicacion, puedeVerEvento, vistaDelEvento } from "./reglas.js";
 
 export class ErrorEscritura extends Error {}
 
-const PLANES_QUE_ARMAN = ["ministerio", "crecimiento", "iglesia"];
 const EDITA = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const ID_EVENTO = { type: "string", description: "El id del evento, como lo dan ver_proximos_cultos o ver_culto." };
 const DESPUES_DE = { type: "string", description: "Después de qué parte o canto va (su título o su id de ver_culto). Si es una parte, como Alabanza, queda al final de esa parte. 'inicio' lo pone de primero." };
@@ -18,7 +17,7 @@ export const HERRAMIENTAS_ESCRITURA = [
   {
     name: "agregar_canto",
     title: "Agregar canto al culto",
-    description: "Agrega un canto del cancionero de la iglesia al orden de un culto, con su tono si se quiere. Si no se dice dónde, va al final de la parte de Alabanza (o al final del culto). El canto debe existir en el cancionero: si no está, hay que agregarlo primero en la app. Necesita un plan de pago y un rol que pueda editar ese culto.",
+    description: "Agrega un canto del cancionero de la iglesia al orden de un culto, con su tono si se quiere. Si no se dice dónde, va al final de la parte de Alabanza (o al final del culto). El canto debe existir en el cancionero: si no está, hay que agregarlo primero en la app. Necesita un rol que pueda editar ese culto.",
     inputSchema: {
       type: "object",
       properties: {
@@ -36,7 +35,7 @@ export const HERRAMIENTAS_ESCRITURA = [
   {
     name: "agregar_parte",
     title: "Agregar parte al culto",
-    description: "Agrega una parte (un bloque, como Bienvenida, Ofrenda o Predicación) al orden de un culto. Si no se dice dónde, va al final. Necesita un plan de pago y un rol que pueda editar ese culto.",
+    description: "Agrega una parte (un bloque, como Bienvenida, Ofrenda o Predicación) al orden de un culto. Si no se dice dónde, va al final. Necesita un rol que pueda editar ese culto.",
     inputSchema: {
       type: "object",
       properties: {
@@ -53,7 +52,7 @@ export const HERRAMIENTAS_ESCRITURA = [
   {
     name: "mover_en_culto",
     title: "Mover en el culto",
-    description: "Cambia de lugar un canto o una parte dentro del orden de un culto. Mover una parte mueve solo esa fila, no lo que tiene debajo. Necesita un plan de pago y un rol que pueda editar ese culto.",
+    description: "Cambia de lugar un canto o una parte dentro del orden de un culto. Mover una parte mueve solo esa fila, no lo que tiene debajo. Necesita un rol que pueda editar ese culto.",
     inputSchema: {
       type: "object",
       properties: {
@@ -69,7 +68,7 @@ export const HERRAMIENTAS_ESCRITURA = [
   {
     name: "cambiar_tono",
     title: "Cambiar el tono de un canto en el culto",
-    description: "Cambia el tono de un canto solo para ese culto (el tono original del cancionero no cambia). Necesita un plan de pago y un rol que pueda editar ese culto.",
+    description: "Cambia el tono de un canto solo para ese culto (el tono original del cancionero no cambia). Necesita un rol que pueda editar ese culto.",
     inputSchema: {
       type: "object",
       properties: { evento_id: ID_EVENTO, canto: { type: "string", description: "Título o id (de ver_culto) del canto." }, tono: TONO },
@@ -81,7 +80,7 @@ export const HERRAMIENTAS_ESCRITURA = [
   {
     name: "preparar_bosquejo",
     title: "Preparar bosquejo de la prédica",
-    description: "Guarda un bosquejo como borrador en la parte de Predicación de un culto que todavía no tiene bosquejo: título, cita base, idea central, puntos con subpuntos y conclusiones. No lo envía a Multimedia: quien predica lo revisa y lo envía desde la app. Las citas quedan anotadas como texto; para que un versículo salga en pantalla se agrega con el buscador de la app. Si ya hay bosquejo, no lo pisa. Necesita un plan de pago y ser quien predica ese día o poder editar el culto.",
+    description: "Guarda un bosquejo como borrador en la parte de Predicación de un culto que todavía no tiene bosquejo: título, cita base, idea central, puntos con subpuntos y conclusiones. No lo envía a Multimedia: quien predica lo revisa y lo envía desde la app. Las citas quedan anotadas como texto; para que un versículo salga en pantalla se agrega con el buscador de la app. Si ya hay bosquejo, no lo pisa. Necesita ser quien predica ese día o poder editar el culto.",
     inputSchema: {
       type: "object",
       properties: {
@@ -169,14 +168,6 @@ export function cambiosDeOrden(lista) {
   return lista.map((it, i) => ({ it, i })).filter(({ it, i }) => it.orden !== i).map(({ it, i }) => ({ id: it.id, orden: i }));
 }
 
-async function verificarPlan(ctx) {
-  ctx.planPromesa ??= ctx.datos.miPlan();
-  const plan = await ctx.planPromesa;
-  if (!plan || plan.sin_plan || !PLANES_QUE_ARMAN.includes(plan.plan)) {
-    throw new ErrorEscritura("Armar el culto desde Claude viene con los planes Ministerio, Crecimiento e Iglesia. Esta iglesia todavía no tiene uno de esos planes, así que por ahora solo puedo ver. Un administrador lo puede elegir en la app, en Tu plan.");
-  }
-}
-
 async function eventoParaEditar(ctx, eventoId) {
   if (!esId(eventoId)) throw new ErrorEscritura("Ese evento_id no es válido. Usa el que da ver_proximos_cultos.");
   const [evento] = await ctx.datos.eventos({ iglesiaId: ctx.perfil.iglesiaId, id: eventoId, limite: 1 });
@@ -197,7 +188,6 @@ const filaBase = (eventoId, orden) => ({ id: crypto.randomUUID(), evento_id: eve
 
 export async function usarHerramientaDeEscritura(nombre, args = {}, ctx) {
   args = args && typeof args === "object" ? args : {};
-  await verificarPlan(ctx);
   const evento = await eventoParaEditar(ctx, args.evento_id);
   const lista = ordenar(evento.items_servicio);
 

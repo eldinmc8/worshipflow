@@ -5,6 +5,7 @@ import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { Radio, Palette, Download, KeyRound, Play, Image as ImgIcon, LayoutGrid, Trash2, Clock, Music, MessageCircle } from "lucide-react";
 import CampoWhatsapp from "../components/CampoWhatsapp.jsx";
+import { puedoExportarFinanzas, exportarFinanzas } from "../lib/exportarFinanzas.js";
 import { eliminarMiIglesia, nombreCoincide, QUE_SE_BORRA, eliminarMiCuenta, confirmacionValida, PALABRA_CONFIRMAR, QUE_SE_BORRA_CUENTA } from "../lib/eliminarIglesia.js";
 import { armarTelefono, paisSugerido, separarTelefono, mostrarTelefono } from "../lib/telefonoWhatsapp.js";
 import { FORMATOS_LETRA } from "../lib/dividirTexto.js";
@@ -351,6 +352,17 @@ export function EliminarIglesiaModal({ nombreIglesia = "", miembros = 0, onClose
   const [error, setError] = useState("");
   const [listo, setListo] = useState(null);
   const coincide = nombreCoincide(escrito, nombreIglesia);
+  // Antes de borrar: descargar las finanzas en PDF (Eldin, 2027-01-02). Solo quien las lleva ve los números.
+  const [fin, setFin] = useState(null); // { hay, puedo }
+  const [bajando, setBajando] = useState(false);
+  const [finError, setFinError] = useState("");
+  const [bajadas, setBajadas] = useState(false);
+  useEffect(() => { let vivo = true; puedoExportarFinanzas().then((r) => { if (vivo) setFin(r); }); return () => { vivo = false; }; }, []);
+  const bajarFinanzas = async () => {
+    setBajando(true); setFinError("");
+    try { await exportarFinanzas({ iglesia: nombreIglesia }); setBajadas(true); } catch (err) { setFinError(err?.message || "No se pudo hacer el PDF"); }
+    setBajando(false);
+  };
 
   const eliminar = async (e) => {
     e.preventDefault();
@@ -386,6 +398,21 @@ export function EliminarIglesiaModal({ nombreIglesia = "", miembros = 0, onClose
           {QUE_SE_BORRA.map((t) => <li key={t}>{t}{t.startsWith("Las cuentas") && miembros > 1 ? ` (${miembros} personas, también la tuya)` : ""}</li>)}
         </ul>
         <div>Si pagas con tarjeta, tu suscripción se cancela hoy y no se te vuelve a cobrar.</div>
+        {fin?.hay && (
+          <div style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ fontWeight: 700 }}>Antes de borrar, guarda tus finanzas</div>
+            {fin.puedo ? (<>
+              <div style={{ fontSize: 13, color: "var(--wf-muted)" }}>Un PDF con todas las cajas, cada movimiento, los recibos y las ventas.</div>
+              <button type="button" onClick={bajarFinanzas} disabled={bajando || busy} style={{ ...primaryBtn, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, opacity: bajando || busy ? 0.6 : 1 }}>
+                {bajando ? "Preparando el PDF…" : bajadas ? "Descargar otra vez" : "Descargar mis finanzas en PDF"}
+              </button>
+              {bajadas && <div style={{ fontSize: 13, color: "#1F8A73" }}>Listo, revisa tus descargas.</div>}
+              {finError && <div role="alert" style={{ fontSize: 13, color: "#C23B32" }}>{finError}</div>}
+            </>) : (
+              <div style={{ fontSize: 13, color: "var(--wf-muted)" }}>Los números solo los ve quien lleva las finanzas. Pídele que las descargue en Finanzas, en el engrane, con "Descargar PDF", antes de borrar.</div>
+            )}
+          </div>
+        )}
         <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={{ fontSize: 13, color: "var(--wf-muted)" }}>Para confirmar, escribe el nombre de tu iglesia: <b style={{ color: "var(--wf-text)" }}>{nombreIglesia}</b></span>
           <input value={escrito} onChange={(e) => { setEscrito(e.target.value); setError(""); }} style={inputStyle} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label="Nombre de tu iglesia" disabled={busy} />

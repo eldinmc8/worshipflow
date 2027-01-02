@@ -12,7 +12,7 @@ import {
   fechaCorta, meEntregaron, entregasDelMes, dineroPendiente, conteosSinEntregar, ventasTerminadasSinDiezmo, darDinero,
 } from "../lib/finanzas.js";
 import { VentanaElegirTesorero } from "./TesoreroGrupo.jsx";
-import { pdfInforme, pdfComprobante, fechaLarga } from "../lib/finanzasPdf.js";
+import { pdfInforme, pdfComprobante, fechaLarga, pdfTodasLasFinanzas, nombreArchivoExportar } from "../lib/finanzasPdf.js";
 import { BotonesPdf, ElegirPersona, faltaFirma, Firma, FirmasDeEntrega, SubirFoto, achicarFoto, useFirmas } from "./FinanzasPiezas.jsx";
 import { TarjetaVentas, VentanaNuevaVenta, VentanaVenta, VentanaVendedores } from "./FinanzasVentas.jsx";
 import { VentanaDiezmoVentas } from "./FinanzasDiezmo.jsx";
@@ -359,6 +359,7 @@ export default function Finanzas({ estado, iglesiaId, iglesiaNombre, logoUrl, mi
       )}
       {ventana?.tipo === "ajustes" && (
         <VentanaAjustes estado={estado} miembros={miembros} acceso={datos?.acceso || []} moneda={moneda} diezmo={diezmo} onDiezmo={() => setVentana({ tipo: "diezmo" })}
+          exportar={completo && datos ? { nombre: nombreArchivoExportar(iglesiaNombre), armar: () => pdfTodasLasFinanzas({ ...pdfBase, cajas: datos.cajas, movimientos: datos.movimientos, entregas: ventas.entregas, ventas: ventas.ventas }) } : null}
           onMoneda={async (m) => { await cambiarMoneda(m); setMoneda(m); }} onCambioAcceso={recargar} onCerrar={() => setVentana(null)} />
       )}
     </div>
@@ -395,12 +396,15 @@ function VentanaMovimiento({ tipoInicial, cajaInicial = null, conFirma = false, 
   const opciones = [...categoriasPara(tipo, caja), ...categoriasUsadas(movimientos, tipo, ventas)];
   const valor = leerMonto(monto);
   const hay = fin.saldos[cajaId] || 0;
+  // Una caja no queda en negativo (Eldin, 2027-01-02). La base también lo revisa (wf_revisar_saldo).
+  const sinFondos = tipo === "gasto" && valor > hay + 0.001;
   // El líder o tesorero de una caja sube la foto a la carpeta de su caja (la base lo permite desde el SQL del 2026-12-23).
   const conFoto = completo || v2;
 
   const guardar = async () => {
     if (!valor) { setError("Escribe el monto"); return; }
     if (!categoria.trim()) { setError("Elige para qué es"); return; }
+    if (sinFondos) { setError(`En ${caja?.nombre || "esa caja"} solo hay ${formatoMonto(hay, moneda)}`); return; }
     if (aPersona && !para.nombre.trim()) { setError("Escribe a quién se lo das"); return; }
     if (aPersona && faltaFirma(f)) { setError(faltaFirma(f)); return; }
     setGuardando(true); setError(null);
@@ -426,7 +430,7 @@ function VentanaMovimiento({ tipoInicial, cajaInicial = null, conFirma = false, 
         <span style={{ fontSize: 20, fontWeight: 700, color: "var(--wf-muted)" }}>{moneda}</span>
         <input inputMode="decimal" autoFocus value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0.00" aria-label="Monto" style={{ ...inputStyle, fontSize: 22, fontWeight: 700, padding: "10px 12px" }} />
       </div>
-      {tipo === "gasto" && valor > hay + 0.001 && <div style={{ fontSize: 12.5, color: C.rojo, marginTop: 6, lineHeight: 1.45 }}>En {caja?.nombre} hay {formatoMonto(hay, moneda)}. ¿Falta anotar algo que entró? Puedes guardarlo igual.</div>}
+      {sinFondos && <div style={{ fontSize: 12.5, color: C.rojo, marginTop: 6, lineHeight: 1.45 }}>En {caja?.nombre} hay {formatoMonto(hay, moneda)}. Una caja no puede quedar en negativo: si falta anotar algo que entró, anótalo primero.</div>}
       {cajas.length > 1 && (<>
         <label style={lbl}>{tipo === "ingreso" ? "¿A qué caja?" : "¿De qué caja?"}</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{cajas.map((c) => <button key={c.id} onClick={() => { setCajaId(c.id); setCategoria(""); }} style={pill(c.id === cajaId)}>{c.nombre}</button>)}</div>
@@ -457,7 +461,7 @@ function VentanaMovimiento({ tipoInicial, cajaInicial = null, conFirma = false, 
         <FirmasDeEntrega f={f} />
       </>)}
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 10 }}>{error}</div>}
-      <button onClick={guardar} disabled={guardando} style={{ ...primaryBtn, marginTop: 14, padding: 12, fontSize: 14, opacity: guardando ? 0.6 : 1 }}>
+      <button onClick={guardar} disabled={guardando || sinFondos} style={{ ...primaryBtn, marginTop: 14, padding: 12, fontSize: 14, opacity: guardando || sinFondos ? 0.6 : 1 }}>
         {guardando ? "Guardando…" : `Guardar ${tipo === "ingreso" ? "ingreso" : "gasto"}${valor ? ` de ${formatoMonto(valor, moneda)}` : ""}`}
       </button>
     </ModalShell>
@@ -651,7 +655,7 @@ function VentanaReporte({ movimientos, cajas, moneda, pdfBase, mesInicial, cajaI
 }
 
 // ---------- Ajustes de Finanzas: quién las ve, moneda y diezmo de las ventas ----------
-function VentanaAjustes({ estado, miembros, acceso, moneda, diezmo, onDiezmo, onMoneda, onCambioAcceso, onCerrar }) {
+function VentanaAjustes({ estado, miembros, acceso, moneda, diezmo, onDiezmo, onMoneda, onCambioAcceso, onCerrar, exportar = null }) {
   const [m, setM] = useState(moneda);
   const [error, setError] = useState(null);
   const [trabajando, setTrabajando] = useState(null);
@@ -692,6 +696,12 @@ function VentanaAjustes({ estado, miembros, acceso, moneda, diezmo, onDiezmo, on
         <button onClick={async () => { setError(null); try { await onMoneda(m.trim() || "Q"); } catch (e) { setError(e.message); } }} disabled={m.trim() === moneda} style={{ ...primaryBtn, width: "auto", padding: "9px 16px", opacity: m.trim() === moneda ? 0.5 : 1 }}>Guardar</button>
       </div>
       {error && <div style={{ color: C.rojo, fontSize: 12.5, marginTop: 8 }}>{error}</div>}
+      {/* Descargar todo (Eldin, 2027-01-02): una copia limpia de todas las finanzas, también antes de borrar la iglesia. */}
+      {exportar && (<>
+        <div style={{ ...etiqueta, margin: "16px 0 6px" }}>Guardar una copia</div>
+        <p style={{ fontSize: 12.5, color: "var(--wf-muted)", margin: "0 0 10px", lineHeight: 1.5 }}>Todas las cajas con cada movimiento, los recibos de entrega y las ventas, desde el inicio, en un PDF.</p>
+        <BotonesPdf nombre={exportar.nombre} armar={exportar.armar} />
+      </>)}
     </ModalShell>
   );
 }

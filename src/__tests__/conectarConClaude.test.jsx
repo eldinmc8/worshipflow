@@ -39,8 +39,8 @@ describe("Conectar con tu IA", () => {
 
   it("dice qué puede hacer según el plan", () => {
     expect(textoQuePuedeHacer({ plan: "ministerio", sin_plan: false })).toMatch(/armar el orden del culto/);
-    expect(textoQuePuedeHacer({ plan: "gratis", sin_plan: false })).toMatch(/viene con los planes/);
-    expect(textoQuePuedeHacer({ plan: "crecimiento", sin_plan: true })).toMatch(/viene con los planes/);
+    expect(textoQuePuedeHacer({ plan: "gratis", sin_plan: false })).toMatch(/armar el orden del culto/);
+    expect(textoQuePuedeHacer({ plan: "crecimiento", sin_plan: true })).toMatch(/armar el orden del culto/);
     expect(textoQuePuedeHacer(null)).toBe("");
   });
 

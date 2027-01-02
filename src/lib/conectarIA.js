@@ -2,13 +2,10 @@
 // tres aceptan conectores MCP remotos con inicio de sesión (ver api/mcp.js y ConsentimientoOAuth.jsx).
 export const DIRECCION_CONECTOR = "https://app.worshipflowapp.com/mcp";
 
-// Lo que la IA puede hacer según el plan de la iglesia (mismo criterio que api/_conector/escritura.js).
+// Lo que la IA puede hacer (mismo criterio que api/_conector/escritura.js): en todos los planes desde el 2027-01-02.
 export function textoQuePuedeHacer(plan) {
   if (!plan) return "";
-  const arma = !plan.sin_plan && ["ministerio", "crecimiento", "iglesia"].includes(plan.plan);
-  return arma
-    ? "Tu IA podrá ver tus cultos, tus asignaciones, el cancionero y los bosquejos, y también armar el orden del culto y dejar bosquejos como borrador, si tu rol lo permite. No puede borrar nada ni asignar personas."
-    : "Tu IA podrá ver tus cultos, tus asignaciones, el cancionero y los bosquejos. Armar el culto desde la IA viene con los planes Ministerio, Crecimiento e Iglesia.";
+  return "Tu IA podrá ver tus cultos, tus asignaciones, el cancionero y los bosquejos, y también armar el orden del culto y dejar bosquejos como borrador, si tu rol lo permite. No puede borrar nada ni asignar personas.";
 }
 
 // Pasos por app, revisados el 2027-01-02 en las páginas oficiales:

@@ -304,3 +304,127 @@ export async function pdfResumenVenta({ iglesia, logoUrl, moneda, venta, caja, r
   pie(doc);
   return doc.output("blob");
 }
+
+// ---------- Exportar TODAS las finanzas (Eldin, 2027-01-02: "un botón de exportar información en un documento PDF limpio,
+// para que la gente, si alguna vez va a borrar su iglesia, pueda exportar también su tema financiero") ----------
+// Todo lo guardado, sin filtro de fechas: cada caja con sus movimientos y el saldo después de cada uno (los anulados se
+// ven, con su motivo, pero no cuentan), los recibos de entrega y las ventas. Las fotos de los recibos no van en el PDF.
+const TIPO_ENTREGA = {
+  hermano: "Recibido de un hermano", tesorero: "Entregado al tesorero", mesa: "Cierre de mesa", inversion: "Dinero para invertir",
+  devolucion: "Devolución de inversión", reembolso: "Reembolso", diezmo: "Diezmo", traspaso: "Paso entre cajas", salida: "Dinero a una persona",
+};
+const ESTADO_VENTA = { abierta: "Abierta", cerrada: "Cerrada", anulada: "Anulada" };
+export const nombreArchivoExportar = (iglesia, hoy = new Date()) =>
+  `Finanzas ${iglesia || "de la iglesia"} ${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+
+// Lo que va en el PDF, sin jsPDF (así se puede probar): cajas con saldo y movimientos en orden, recibos y ventas.
+export function datosParaExportar({ cajas = [], movimientos = [], entregas = [], ventas = [] }) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const orden = { general: 0, ayuda: 1, grupo: 2, otra: 3 };
+  const lista = cajas.slice().sort((a, b) => (a.archivada ? 1 : 0) - (b.archivada ? 1 : 0) || (orden[a.tipo] ?? 9) - (orden[b.tipo] ?? 9) || String(a.nombre).localeCompare(String(b.nombre), "es"));
+  const nombreCaja = Object.fromEntries(cajas.map((c) => [c.id, c.nombre]));
+  const porCaja = lista.map((c) => {
+    let saldo = 0;
+    const movs = movimientos.filter((m) => m.caja_id === c.id)
+      .slice().sort((a, b) => (a.fecha === b.fecha ? (a.numero || 0) - (b.numero || 0) : a.fecha < b.fecha ? -1 : 1))
+      .map((m) => {
+        if (!m.anulado_en) saldo = r2(saldo + (m.tipo === "ingreso" ? 1 : -1) * Number(m.monto || 0));
+        return { ...m, saldo };
+      });
+    return { caja: c, saldo, movimientos: movs };
+  });
+  const vivos = movimientos.filter((m) => !m.anulado_en);
+  const suma = (tipo) => r2(vivos.filter((m) => m.tipo === tipo).reduce((s, m) => s + Number(m.monto || 0), 0));
+  const entroDeVenta = (v) => r2(entregas.filter((e) => e.venta_id === v.id && !e.anulada_en && (e.tipo === "hermano" || e.tipo === "mesa")).reduce((s, e) => s + Number(e.monto || 0), 0));
+  return {
+    total: r2(porCaja.filter((x) => !x.caja.archivada).reduce((s, x) => s + x.saldo, 0)),
+    entro: suma("ingreso"), salio: suma("gasto"),
+    porCaja,
+    entregas: entregas.slice().sort((a, b) => (a.numero || 0) - (b.numero || 0)).map((e) => ({ ...e, tipoTexto: TIPO_ENTREGA[e.tipo] || e.tipo, cajaTexto: nombreCaja[e.caja_id] || "" })),
+    ventas: ventas.slice().sort((a, b) => String(a.creado_en).localeCompare(String(b.creado_en))).map((v) => ({ ...v, cajaTexto: nombreCaja[v.caja_id] || "", estadoTexto: ESTADO_VENTA[v.estado] || v.estado || "", entro: entroDeVenta(v) })),
+  };
+}
+
+export async function pdfTodasLasFinanzas({ iglesia, logoUrl, moneda, cajas, movimientos, entregas = [], ventas = [], hoy = new Date() }) {
+  const d = datosParaExportar({ cajas, movimientos, entregas, ventas });
+  const doc = await nuevoDoc();
+  const W = doc.internal.pageSize.getWidth();
+  const iso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+  let y = await encabezado(doc, { iglesia, logoUrl, titulo: "Todas las finanzas", subtitulo: `al ${fechaLarga(iso)}` });
+  y = tarjetasTotales(doc, y, [["Dinero en las cajas", d.total], ["Entró (todo)", d.entro, VERDE], ["Salió (todo)", d.salio, ROJO]], moneda);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...GRIS);
+  doc.text("Incluye todo lo anotado desde el inicio. Lo anulado aparece en gris, con su motivo, y no cuenta. Entró y Salió incluyen los pasos entre cajas. Las fotos de los recibos no van en este documento.", 40, y - 4, { maxWidth: W - 80 });
+  y += 26;
+  y = tabla(doc, y, "Saldo de cada caja", d.porCaja.map((x) => [`${x.caja.nombre}${x.caja.archivada ? " (archivada)" : ""}`, x.saldo]), moneda, { total: d.total });
+
+  const fechaCorta = (f) => { const p = parseIsoDateLocal(String(f || "").slice(0, 10)); return p ? `${p.getDate()}/${p.getMonth() + 1}/${p.getFullYear()}` : ""; };
+  d.porCaja.forEach(({ caja, saldo, movimientos: movs }) => {
+    y = saltoSiHaceFalta(doc, y, 70);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...AZUL);
+    doc.text(`${caja.nombre}${caja.archivada ? " (archivada)" : ""}`, 40, y);
+    doc.setFontSize(10.5); doc.text(`Saldo: ${formatoMonto(saldo, moneda)}`, W - 40, y, { align: "right" });
+    y += 8;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
+    doc.text("N.º   FECHA", 40, y + 12); doc.text("CONCEPTO", 130, y + 12); doc.text("MONTO", W - 120, y + 12, { align: "right" }); doc.text("SALDO", W - 40, y + 12, { align: "right" });
+    y += 18;
+    if (!movs.length) { doc.setFontSize(10); doc.text("Sin movimientos", 40, y + 14); y += 30; return; }
+    movs.forEach((m) => {
+      const detalle = [m.nota, m.anulado_en ? `Anulado: ${m.motivo_anulacion || "sin motivo"}` : ""].filter(Boolean).join(" · ");
+      const renglones = detalle ? doc.splitTextToSize(textoPdf(detalle), W - 330).slice(0, 3) : [];
+      const alto = 20 + renglones.length * 11;
+      y = saltoSiHaceFalta(doc, y, alto);
+      doc.setDrawColor(...LINEA); doc.line(40, y + alto, W - 40, y + alto);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...GRIS);
+      doc.text(`#${m.numero ?? ""}  ${fechaCorta(m.fecha)}`, 40, y + 13);
+      doc.setFontSize(10); doc.setTextColor(...(m.anulado_en ? GRIS : AZUL));
+      doc.text(m.categoria || (m.tipo === "ingreso" ? "Ingreso" : "Gasto"), 130, y + 13, { maxWidth: W - 330 });
+      if (renglones.length) { doc.setFontSize(8.5); doc.setTextColor(...(m.anulado_en ? ROJO : GRIS)); doc.text(renglones, 130, y + 25); }
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...(m.anulado_en ? GRIS : m.tipo === "ingreso" ? VERDE : ROJO));
+      const monto = `${m.tipo === "ingreso" ? "+" : "-"} ${formatoMonto(m.monto, moneda)}`;
+      doc.text(monto, W - 120, y + 13, { align: "right" });
+      if (m.anulado_en) { const ancho = doc.getTextWidth(textoPdf(monto)); doc.setDrawColor(...GRIS); doc.line(W - 120 - ancho, y + 10, W - 120, y + 10); }
+      doc.setFont("helvetica", "normal"); doc.setTextColor(...AZUL);
+      doc.text(formatoMonto(m.saldo, moneda), W - 40, y + 13, { align: "right" });
+      y += alto;
+    });
+    y += 18;
+  });
+
+  if (d.entregas.length) {
+    y = saltoSiHaceFalta(doc, y, 70);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...AZUL); doc.text("Recibos de entrega", 40, y); y += 8;
+    d.entregas.forEach((e) => {
+      const linea2 = [e.de_nombre && `De: ${e.de_nombre}`, e.para_nombre && `A: ${e.para_nombre}`, e.cajaTexto, e.nota, e.anulada_en ? `Anulado: ${e.motivo_anulacion || "sin motivo"}` : ""].filter(Boolean).join(" · ");
+      const renglones = doc.splitTextToSize(textoPdf(linea2), W - 260).slice(0, 3);
+      const alto = 20 + renglones.length * 11;
+      y = saltoSiHaceFalta(doc, y, alto);
+      doc.setDrawColor(...LINEA); doc.line(40, y + alto, W - 40, y + alto);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...GRIS);
+      doc.text(`#${e.numero ?? ""}  ${fechaCorta(e.creado_en)}`, 40, y + 13);
+      doc.setFontSize(10); doc.setTextColor(...(e.anulada_en ? GRIS : AZUL)); doc.text(e.tipoTexto, 130, y + 13, { maxWidth: W - 260 });
+      doc.setFontSize(8.5); doc.setTextColor(...(e.anulada_en ? ROJO : GRIS)); doc.text(renglones, 130, y + 25);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...(e.anulada_en ? GRIS : AZUL));
+      doc.text(formatoMonto(e.monto, moneda), W - 40, y + 13, { align: "right" });
+      y += alto;
+    });
+    y += 18;
+  }
+
+  if (d.ventas.length) {
+    y = saltoSiHaceFalta(doc, y, 70);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...AZUL); doc.text("Ventas", 40, y); y += 8;
+    d.ventas.forEach((v) => {
+      y = saltoSiHaceFalta(doc, y, 32);
+      doc.setDrawColor(...LINEA); doc.line(40, y + 30, W - 40, y + 30);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...AZUL);
+      doc.text(v.nombre || "Venta", 40, y + 13, { maxWidth: W - 220 });
+      doc.setFontSize(8.5); doc.setTextColor(...GRIS);
+      doc.text([fechaCorta(v.creado_en), v.cajaTexto, v.estadoTexto].filter(Boolean).join(" · "), 40, y + 25, { maxWidth: W - 220 });
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...VERDE);
+      doc.text(`Entró ${formatoMonto(v.entro, moneda)}`, W - 40, y + 13, { align: "right" });
+      y += 30;
+    });
+  }
+  pie(doc);
+  return doc.output("blob");
+}
