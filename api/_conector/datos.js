@@ -2,7 +2,7 @@
 // sesión de Supabase a Claude). Así la base aplica sus reglas de siempre (cada iglesia solo ve lo suyo) y el conector
 // no tiene ninguna llave especial. Sin supabase-js a propósito: unas pocas lecturas por fetch y la función queda liviana.
 
-export function configSupabase(env = process.env) {
+export function configSupabase(env = globalThis.process?.env || {}) {
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
   const llave = env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
   return { url, llave };
