@@ -99,7 +99,7 @@ export function TarjetaPista({ cancion, itemId, onGuardarPista = null, permitido
       style={{ background: "color-mix(in srgb, #1F8A73 12%, var(--wf-card))", borderRadius: 14, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
         <Music size={14} color={VERDE} style={{ flexShrink: 0 }} />
-        <span style={{ fontSize: 11, fontWeight: 800, color: VERDE, letterSpacing: 0.4, flexShrink: 0 }}>PISTA</span>
+        <span style={{ fontSize: 12, fontWeight: 800, color: VERDE, letterSpacing: 0.4, flexShrink: 0 }}>PISTA</span>
         <span title={nombre} style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nombre}</span>
         {!permitido && <Lock size={13} color="var(--wf-muted)" />}
       </div>
@@ -114,7 +114,7 @@ export function TarjetaPista({ cancion, itemId, onGuardarPista = null, permitido
             onPointerUp={() => { if (arrastre != null) { irAlSegundo(arrastre); setArrastre(null); } }}
             onKeyUp={() => { if (arrastre != null) { irAlSegundo(arrastre); setArrastre(null); } }}
             style={{ width: "100%", accentColor: VERDE }} />
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "var(--wf-muted)", fontVariantNumeric: "tabular-nums" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--wf-muted)", fontVariantNumeric: "tabular-nums" }}>
             <span>{formatoTiempo(tiempo)}</span><span>{duracion ? formatoTiempo(duracion) : "--:--"}</span>
           </div>
         </div>
@@ -132,7 +132,7 @@ export function TarjetaPista({ cancion, itemId, onGuardarPista = null, permitido
         <div style={{ flex: 1 }} />
         {activa && <input type="range" min={0} max={1} step={0.05} value={a.volumen} onChange={(e) => setVolumenAudio(e.target.value)} aria-label="Volumen de la pista" title="Volumen" style={{ width: 70, accentColor: VERDE }} />}
       </div>
-      {yt && <div style={{ fontSize: 10.5, color: "var(--wf-faint)", lineHeight: 1.35 }}>De YouTube solo se oye el sonido; la pantalla sigue con la letra. Sale por la salida de sonido normal de este equipo.</div>}
+      {yt && <div style={{ fontSize: 12, color: "var(--wf-faint)", lineHeight: 1.35 }}>De YouTube solo se oye el sonido; la pantalla sigue con la letra. Sale por la salida de sonido normal de este equipo.</div>}
     </div>
   );
 }

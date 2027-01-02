@@ -14,7 +14,7 @@ import { useCerrarConAtras } from "../lib/atras.js";
 const MORADO = "#5661B3";
 
 function Titulo({ children }) {
-  return <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, margin: "14px 0 6px" }}>{children}</div>;
+  return <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, margin: "14px 0 6px" }}>{children}</div>;
 }
 
 function Pastilla({ activo, onClick, children, title }) {
@@ -84,7 +84,7 @@ export default function CuentaRegresivaModal({ inicial = null, evento = null, en
                     <RelojCuentaRegresiva cuenta={{ ...c, estilo: e.id, fondo: "propio" }} muestra={299} quieto />
                     {activo && <div style={{ position: "absolute", top: 5, right: 5, width: 20, height: 20, borderRadius: 10, background: "var(--wf-brand-accent)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3 }}><Check size={13} color="#fff" /></div>}
                   </div>
-                  <div style={{ fontSize: 11, fontWeight: activo ? 700 : 500, color: activo ? "var(--wf-text)" : "var(--wf-muted)", marginTop: 4 }}>{e.nombre}</div>
+                  <div style={{ fontSize: 12, fontWeight: activo ? 700 : 500, color: activo ? "var(--wf-text)" : "var(--wf-muted)", marginTop: 4 }}>{e.nombre}</div>
                 </button>
               );
             })}
@@ -154,7 +154,7 @@ export default function CuentaRegresivaModal({ inicial = null, evento = null, en
                 <span>Oscurecer {c.fondo === "imagen" ? "la imagen" : "el video"} (para que se lean los números)</span><b>{c.oscurecer}%</b>
               </div>
               <input type="range" min={0} max={80} step={5} value={c.oscurecer} aria-label="Oscurecer el fondo" onChange={(e) => set({ oscurecer: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--wf-brand-accent)" }} />
-              {c.fondo === "video" && <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 4 }}>El video se repite sin sonido mientras corre la cuenta.</div>}
+              {c.fondo === "video" && <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 4 }}>El video se repite sin sonido mientras corre la cuenta.</div>}
             </div>
           )}
         </div>

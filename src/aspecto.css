@@ -316,6 +316,29 @@
 [data-aspecto="nuevo"] .wf-proximo > .wf-proximo-titulo { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.032em; line-height: 1.12; text-wrap: balance; }
 [data-aspecto="nuevo"] .wf-proximo > .wf-proximo-toca { display: inline-block; margin-top: 12px; padding: 7px 12px; border-radius: 13px; background: var(--wf-hover); font-size: 15px; }
 
+/* ---------- Celular más compacto (Eldin, 2027-01-02, revisión en el celular a 390 px) ----------
+   En Eventos el encabezado, el selector Lista/Calendario, los filtros y la tarjeta del próximo culto ocupaban media
+   pantalla y solo se veía un culto y medio. Mismos elementos, con menos aire. */
+@media (max-width: 767px) {
+  [data-aspecto="nuevo"] .wf-hero { --wf-solape: 22px; padding-bottom: calc(12px + var(--wf-solape)); }
+  [data-aspecto="nuevo"] .wf-hero h1 { font-size: 27px; }
+  [data-aspecto="nuevo"] .wf-hero-sub { margin-top: 3px; font-size: 14px; }
+  [data-aspecto="nuevo"] .wf-hero-acciones button, [data-aspecto="nuevo"] .wf-hero-acciones select { min-height: 38px; }
+  [data-aspecto="nuevo"] .wf-segmento { margin-bottom: 10px !important; padding: 4px !important; }
+  [data-aspecto="nuevo"] .wf-segmento > button { min-height: 36px; font-size: 14px !important; }
+  [data-aspecto="nuevo"] .wf-filtros { margin-bottom: 2px; padding-bottom: 8px; }
+  [data-aspecto="nuevo"] .wf-filtro { min-height: 36px; }
+  [data-aspecto="nuevo"] .wf-proximo { padding: 16px 16px 17px; border-radius: 22px; }
+  [data-aspecto="nuevo"] .wf-proximo > .wf-proximo-titulo { font-size: 22px; }
+  [data-aspecto="nuevo"] .wf-proximo > .wf-proximo-toca { margin-top: 9px; font-size: 14px; }
+  [data-aspecto="nuevo"] .wf-portada-cuando { font-size: 14px; margin-bottom: 4px; }
+  [data-aspecto="nuevo"] .wf-seccion { margin-top: 18px; }
+}
+
+/* El botón "+" (y la barra de abajo) ya no tapan la última fila: las pantallas que lo tienen dejan espacio al final
+   para poder subirla por encima (Eldin, 2027-01-02). */
+.wf-pantalla:has(.wf-mas) { padding-bottom: 168px !important; }
+
 /* ---------- Entrada de la app (lib/apertura.js) ---------- Lo de abajo espera a que suba el telón. */
 [data-apertura] .wf-pantalla > *, [data-apertura] .wf-hero > *, [data-apertura] .wf-nav-inferior, [data-apertura] .wf-puerta-hoja, [data-apertura] .wf-puerta-luz > * { animation-play-state: paused !important; }
 @keyframes wf-nav-llega { from { translate: 0 110%; } }
@@ -391,7 +414,9 @@
 [data-aspecto="nuevo"] .wf-cancion-titulo h2 { margin: 0 0 4px; font-family: var(--wf-font-titulo); font-size: 29px; font-weight: 800; letter-spacing: -.034em; line-height: 1.12; color: var(--wf-heading); text-wrap: balance; }
 [data-aspecto="nuevo"] .wf-cancion-titulo > div { font-size: 15px; color: var(--wf-muted); } [data-aspecto="nuevo"] .wf-cancion-titulo b { color: var(--wf-active-text); }
 /* Las herramientas (auto-avance, dirigir, anotar, tamaño de la letra) en una fila que se desliza de lado. */
-[data-aspecto="nuevo"] .wf-herramientas { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin: 0 -20px 12px !important; padding: 3px 20px 12px !important; border: none !important; border-radius: 0 !important; background: transparent !important; }
+/* En el celular los botones bajan a otra fila en vez de correrse a la derecha (Eldin, 2027-01-02: el tamaño de letra y TAP
+   quedaban escondidos sin ninguna señal). */
+[data-aspecto="nuevo"] .wf-herramientas { flex-wrap: wrap !important; overflow-x: visible; margin: 0 0 12px !important; padding: 3px 0 6px !important; border: none !important; border-radius: 0 !important; background: transparent !important; }
 [data-aspecto="nuevo"] .wf-herramientas::-webkit-scrollbar { display: none; }
 [data-aspecto="nuevo"] .wf-herramientas > * { flex-shrink: 0; min-height: 44px; box-sizing: border-box; border-radius: 22px !important; white-space: nowrap; font-size: 14.5px !important; }
 [data-aspecto="nuevo"] .wf-herramientas > button { min-width: 44px; padding: 0 16px !important; justify-content: center; box-shadow: var(--wf-sombra); background-color: var(--wf-card); }
@@ -401,7 +426,6 @@
 [data-aspecto="nuevo"] .wf-herramientas > div > button { min-height: 44px; padding: 0 12px !important; }
 [data-aspecto="nuevo"] .wf-herramientas > div > span { font-size: 13px !important; }
 [data-aspecto="nuevo"] .wf-herramientas > span { display: flex; align-items: center; padding: 0 15px !important; }
-@media (min-width: 768px) { [data-aspecto="nuevo"] .wf-herramientas { flex-wrap: wrap !important; overflow-x: visible; margin: 0 0 12px !important; padding: 3px 0 6px !important; } }
 [data-aspecto="nuevo"] .wf-partes > button { min-height: 42px; border-radius: 21px !important; padding: 0 15px 0 8px !important; font-size: 14px !important; }
 [data-aspecto="nuevo"] .wf-partes { margin-left: -20px; margin-right: -20px; padding-left: 20px; padding-right: 20px; scrollbar-width: none; }
 /* Anterior / Siguiente: una tarjeta que flota sobre la barra. */

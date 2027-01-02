@@ -59,7 +59,7 @@ export default function SelectorZonaHoraria({ value, onChange, estiloCampo = {} 
           <div style={{ fontSize: 12, color: "var(--wf-faint)", padding: "10px" }}>No hay zonas con «{busqueda}». Prueba con el nombre del país o con la hora (ej. UTC-4).</div>
         )}
         {!buscando && (
-          <div style={{ fontSize: 11, color: "var(--wf-faint)", padding: "8px 10px 4px" }}>¿No está tu país? Búscalo arriba: están todas las zonas del mundo.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-faint)", padding: "8px 10px 4px" }}>¿No está tu país? Búscalo arriba: están todas las zonas del mundo.</div>
         )}
       </div>
     </div>

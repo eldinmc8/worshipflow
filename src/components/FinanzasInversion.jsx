@@ -12,7 +12,7 @@ import { BotonesPdf, C, chip, ElegirPersona, faltaFirma, FirmasDeEntrega, SubirF
 // Pedir para invertir (de una caja o de la bolsa de un hermano) → gastos → devolver lo que sobró →
 // devolverle al hermano lo que puso. Cada paso del dinero lleva dos firmas y recibo.
 
-const etiqueta = { fontSize: 11, color: "var(--wf-muted)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 };
+const etiqueta = { fontSize: 12, color: "var(--wf-muted)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 };
 const lbl = { display: "block", fontSize: 12, color: "var(--wf-muted)", margin: "12px 0 5px", fontWeight: 600 };
 const sub = { display: "block", color: "var(--wf-muted)", fontSize: 11.5, marginTop: 1 };
 const fila = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "10px 0", fontSize: 14, width: "100%", background: "none", border: "none", borderBottom: "1px solid var(--wf-divider)", textAlign: "left", fontFamily: "inherit", color: "inherit", cursor: "pointer" };
@@ -49,7 +49,7 @@ export function TarjetaInversion({ venta, datos, cobrado = 0, caja, moneda, pdfB
       ) : (<>
         <div style={{ display: "grid", gridTemplateColumns: r.invertido > 0 ? "1fr 1fr 1fr" : "1fr", gap: 6, marginTop: 8 }}>
           {(r.invertido > 0 ? [["Recibido", fm(r.invertido), "var(--wf-heading)"], ["Gastado", fm(r.gastado + r.ingredientes), C.rojo], ["Sobra", fm(r.enManos), r.enManos > 0 ? C.verde : "var(--wf-muted)"]] : [["Gastado", fm(r.gastado + r.ingredientes), C.rojo]]).map(([k, v, col]) => (
-            <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 10 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
+            <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 11.5 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
           ))}
         </div>
         {r.origenes.map((o) => (

@@ -12,7 +12,7 @@ import { ETIQUETA_REVISION } from "../lib/revisionBosquejo.js";
 import { esCultoDemo, leerGuia, marcarPasoGuia, ocultarGuia, pasosGuiaDemo, soloYoEnLaIglesia } from "../lib/guiaCultoDemo.js";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { todayLocal, monthKey, monthLabelFromKey, parseIsoDateLocal, isUpcoming, compareByDay, MONTH_ABBR, MONTH_NAMES_FULL, formatFullDate, fechaConDia, horaDeEvento } from "../lib/dates.js";
-import { cuandoEs } from "../lib/inicio.js";
+import { cuandoEs, cuandoSinRepetir } from "../lib/inicio.js";
 import { acordeEn, getNotacion, escalaPagina } from "../lib/preferencias.js";
 import { useArrastreLista } from "../lib/arrastreLista.js";
 import { buscarCanciones } from "../lib/busqueda.js";
@@ -152,7 +152,7 @@ function esMiembroAlabanza(event, uid) {
 // el título y si ya está enviado a Multimedia (ver BosquejoWizard y lib/bosquejos.js).
 function EtiquetaBosquejoListo({ cambios = false }) {
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, borderRadius: 20, padding: "3px 9px", background: cambios ? "rgba(232,130,30,0.14)" : "rgba(31,138,115,0.14)", color: cambios ? "var(--wf-brand-accent)" : "#1F8A73" }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 700, borderRadius: 20, padding: "3px 9px", background: cambios ? "rgba(232,130,30,0.14)" : "rgba(31,138,115,0.14)", color: cambios ? "var(--wf-brand-accent)" : "#1F8A73" }}>
       {cambios ? <Pencil size={11} /> : <Check size={11} />} {cambios ? "Cambios sin enviar" : "Bosquejo listo"}
     </span>
   );
@@ -163,7 +163,7 @@ function EtiquetaQuienPasa({ pasa }) {
   if (pasa !== "predicador" && pasa !== "multimedia") return null;
   const delPredicador = pasa === "predicador";
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, borderRadius: 20, padding: "3px 9px", marginLeft: 6, background: "rgba(86,97,179,0.12)", color: "#5661B3", whiteSpace: "nowrap" }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 700, borderRadius: 20, padding: "3px 9px", marginLeft: 6, background: "rgba(86,97,179,0.12)", color: "#5661B3", whiteSpace: "nowrap" }}>
       {delPredicador ? <Smartphone size={11} /> : <MonitorPlay size={11} />} {delPredicador ? "Las pasa el predicador" : "Las pasa Multimedia"}
     </span>
   );
@@ -175,7 +175,7 @@ function EtiquetaRevision({ revision, sinMargen = false }) {
   if (!revision || !ETIQUETA_REVISION[revision.estado]) return null;
   const [fondo, color] = ESTILO_REVISION[revision.estado];
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, borderRadius: 20, padding: "3px 9px", marginLeft: sinMargen ? 0 : 6, background: fondo, color, whiteSpace: "nowrap" }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 700, borderRadius: 20, padding: "3px 9px", marginLeft: sinMargen ? 0 : 6, background: fondo, color, whiteSpace: "nowrap" }}>
       <ClipboardCheck size={11} /> {ETIQUETA_REVISION[revision.estado]}
     </span>
   );
@@ -236,19 +236,19 @@ function RestrictedGroupPanel({ blocks, worshipRoles, ministries, event, bosquej
           const resourcesForEventMonth = linkedMinistry ? linkedMinistry.resources.filter((r) => r.month === eventMonth) : [];
           return (
           <div key={block.id} style={{ background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 18, padding: 20 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--wf-muted)", fontSize: 11, fontWeight: 700, letterSpacing: 0.6, marginBottom: 10 }}><Sparkles size={13} color="#5661B3" /> TU PRIVILEGIO EN ESTE EVENTO</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--wf-muted)", fontSize: 12, fontWeight: 700, letterSpacing: 0.6, marginBottom: 10 }}><Sparkles size={13} color="#5661B3" /> TU PRIVILEGIO EN ESTE EVENTO</div>
             <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 20, fontWeight: 600, marginBottom: 4 }}>{block.title}</div>
             {block.description && <div style={{ fontSize: 13, color: "var(--wf-text-2)", marginBottom: 16 }}>{block.description}</div>}
             {bosquejoInfo?.puede(block) && <BotonBosquejo bosquejo={bosquejoInfo.bosquejos[block.id]} pasa={bosquejoInfo.quienPasa?.(block.id)} revision={bosquejoInfo.revision?.(block.id)} onAbrir={() => bosquejoInfo.abrir(block.id)} grande />}
             {linkedMinistry && currentPlan?.detail && (
               <div style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "10px 12px", marginBottom: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 4 }}>PLANIFICACIÓN DE ESTA SEMANA</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 4 }}>PLANIFICACIÓN DE ESTA SEMANA</div>
                 <div style={{ fontSize: 12.5, color: "var(--wf-text-2)", whiteSpace: "pre-line", lineHeight: 1.5 }}>{currentPlan.detail}</div>
               </div>
             )}
             {linkedMinistry && resourcesForEventMonth.length > 0 && (
               <div style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>RECURSOS</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>RECURSOS</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {resourcesForEventMonth.map((r) => (
                     <a key={r.id} href={r.link || undefined} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--wf-hover)", borderRadius: 12, padding: "8px 10px", textDecoration: "none", color: "var(--wf-text)", fontSize: 12, fontWeight: 600 }}>
@@ -260,15 +260,15 @@ function RestrictedGroupPanel({ blocks, worshipRoles, ministries, event, bosquej
                 </div>
               </div>
             )}
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 8 }}>EQUIPO ASIGNADO</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 8 }}>EQUIPO ASIGNADO</div>
             {(block.encargados || []).length === 0 ? (
               <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>Nadie asignado todavía.</div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {block.encargados.map((m, i) => (
                   <div key={m.id || i} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#3A4B6E", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, color: "#fff", flexShrink: 0 }}>{m.n.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</div>
-                    <span style={{ fontSize: 13 }}>{m.n}{m.lead && <span style={{ fontSize: 10, color: "var(--wf-brand-accent)", fontWeight: 700 }}> · Encargado</span>}</span>
+                    <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#3A4B6E", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, fontWeight: 700, color: "#fff", flexShrink: 0 }}>{m.n.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</div>
+                    <span style={{ fontSize: 13 }}>{m.n}{m.lead && <span style={{ fontSize: 11.5, color: "var(--wf-brand-accent)", fontWeight: 700 }}> · Encargado</span>}</span>
                   </div>
                 ))}
               </div>
@@ -278,7 +278,7 @@ function RestrictedGroupPanel({ blocks, worshipRoles, ministries, event, bosquej
         })}
         {worshipRoles.map((role) => (
           <div key={role.id} style={{ background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 18, padding: 20 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--wf-muted)", fontSize: 11, fontWeight: 700, letterSpacing: 0.6, marginBottom: 10 }}><Sparkles size={13} color="var(--wf-brand-accent)" /> EQUIPO DE ALABANZA</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--wf-muted)", fontSize: 12, fontWeight: 700, letterSpacing: 0.6, marginBottom: 10 }}><Sparkles size={13} color="var(--wf-brand-accent)" /> EQUIPO DE ALABANZA</div>
             <div style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 20, fontWeight: 600, marginBottom: 10 }}>{role.name}</div>
             {(role.members || []).length === 0 ? (
               <div style={{ color: "var(--wf-faint)", fontSize: 13 }}>Nadie asignado todavía.</div>
@@ -286,8 +286,8 @@ function RestrictedGroupPanel({ blocks, worshipRoles, ministries, event, bosquej
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {role.members.map((m, i) => (
                   <div key={m.id || i} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#3A4B6E", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, color: "#fff", flexShrink: 0 }}>{m.n.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</div>
-                    <span style={{ fontSize: 13 }}>{m.n}{m.lead && <span style={{ fontSize: 10, color: "var(--wf-brand-accent)", fontWeight: 700 }}> · Encargado</span>}</span>
+                    <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#3A4B6E", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, fontWeight: 700, color: "#fff", flexShrink: 0 }}>{m.n.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</div>
+                    <span style={{ fontSize: 13 }}>{m.n}{m.lead && <span style={{ fontSize: 11.5, color: "var(--wf-brand-accent)", fontWeight: 700 }}> · Encargado</span>}</span>
                   </div>
                 ))}
               </div>
@@ -303,7 +303,7 @@ function RestrictedGroupPanel({ blocks, worshipRoles, ministries, event, bosquej
 function EtiquetaMinisterio({ ministerio, claro = false }) {
   if (!ministerio) return null;
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, fontWeight: 700, borderRadius: 10, padding: "2px 8px", flexShrink: 0, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, fontWeight: 700, borderRadius: 10, padding: "2px 8px", flexShrink: 0, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
       background: claro ? "rgba(255,255,255,0.92)" : `${ministerio.color}22`, color: claro ? "var(--wf-heading)" : ministerio.color }}>
       <span style={{ width: 6, height: 6, borderRadius: "50%", background: ministerio.color, flexShrink: 0 }} />{ministerio.name}
     </span>
@@ -317,7 +317,7 @@ function EtiquetasInvitados({ ev, ministries, claro = false }) {
   return (
     <>
       {invitados.slice(0, 2).map((m) => <EtiquetaMinisterio key={m.id} ministerio={m} claro={claro} />)}
-      {invitados.length > 2 && <span style={{ fontSize: 10, fontWeight: 700, color: claro ? "#fff" : "var(--wf-muted)", flexShrink: 0 }}>+{invitados.length - 2}</span>}
+      {invitados.length > 2 && <span style={{ fontSize: 11.5, fontWeight: 700, color: claro ? "#fff" : "var(--wf-muted)", flexShrink: 0 }}>+{invitados.length - 2}</span>}
     </>
   );
 }
@@ -405,7 +405,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
             <span className="wf-dia" data-claro="" aria-hidden="true"><b>{d ? d.getDate() : "–"}</b><small>{d ? MONTH_NAMES_FULL[d.getMonth()].slice(0, 3) : ""}</small></span>
             <span className="wf-fila-textos">
               <span className="wf-fila-titulo">{ev.title}</span>
-              <span className="wf-fila-sub">{[d && fechaConDia(ev.date).split(" ")[0], horaDeEvento(ev), ev.location].filter(Boolean).join(" · ")}{totalMembers > 0 ? ` · ${totalMembers} ${totalMembers === 1 ? "persona" : "personas"}` : ""}</span>
+              <span className="wf-fila-sub">{[cuandoSinRepetir([d && fechaConDia(ev.date).split(" ")[0], horaDeEvento(ev)], ev.title), ev.location].filter(Boolean).join(" · ")}{totalMembers > 0 ? ` · ${totalMembers} ${totalMembers === 1 ? "persona" : "personas"}` : ""}</span>
               {misCargos.length > 0 && <span className="wf-fila-sub" style={{ color: "var(--wf-active-text)", fontWeight: 700 }}>Te toca: {misCargos.join(", ")}</span>}
               {(ministerioDe(ev) || invitadosDelEvento(ev, ministries).length > 0) && <span className="wf-evento-grupos"><EtiquetaMinisterio ministerio={ministerioDe(ev)} /><EtiquetasInvitados ev={ev} ministries={ministries} /></span>}
             </span>
@@ -417,13 +417,13 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
           <button key={ev.id} onClick={() => onSelect(ev.id)} className="hoverable" style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", textAlign: "left", background: "var(--wf-card)", border: isLive ? "2px solid #C23B32" : "none", boxShadow: "var(--wf-sombra)", borderRadius: 20, padding: 14, marginBottom: 10, cursor: "pointer", opacity: isPast ? 0.7 : 1 }}>
             <div style={{ width: 48, height: 48, borderRadius: 18, background: "var(--wf-hover)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               <div style={{ fontSize: 16, fontWeight: 800, color: "var(--wf-heading)", lineHeight: 1.1 }}>{d ? d.getDate() : "–"}</div>
-              <div style={{ fontSize: 9, fontWeight: 700, color: "#2F5FA8" }}>{d ? MONTH_ABBR[d.getMonth()] : ""}</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#2F5FA8" }}>{d ? MONTH_ABBR[d.getMonth()] : ""}</div>
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <div style={{ fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.title}</div>
-                {isLive && <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, fontWeight: 700, color: "#B5342C", flexShrink: 0 }}><span className="live-dot" style={{ width: 6, height: 6, borderRadius: "50%", background: "#C23B32" }} /> EN VIVO</span>}
-                {isPast && <span style={{ fontSize: 10, fontWeight: 700, color: "var(--wf-faint)", flexShrink: 0 }}>PASADO</span>}
+                {isLive && <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11.5, fontWeight: 700, color: "#B5342C", flexShrink: 0 }}><span className="live-dot" style={{ width: 6, height: 6, borderRadius: "50%", background: "#C23B32" }} /> EN VIVO</span>}
+                {isPast && <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--wf-faint)", flexShrink: 0 }}>PASADO</span>}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--wf-muted)", fontSize: 12 }}>
                 <MapPin size={11} /> <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ev.location}</span>
@@ -432,7 +432,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
                 <EtiquetasInvitados ev={ev} ministries={ministries} />
               </div>
               {misCargos.length > 0 && (
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-brand-accent)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-brand-accent)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   Te toca: {misCargos.join(", ")}
                 </div>
               )}
@@ -508,7 +508,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
               <div style={{ width: 34, height: 34, borderRadius: 14, background: "var(--wf-hover)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><ListMusic size={16} color="#5661B3" /></div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{pl.title}</div>
-                <div style={{ fontSize: 11, color: "var(--wf-faint)" }}>{pl.serviceOrder.length} elementos · toca para crear un evento</div>
+                <div style={{ fontSize: 12, color: "var(--wf-faint)" }}>{pl.serviceOrder.length} elementos · toca para crear un evento</div>
               </div>
             </button>
             <button onClick={() => onSelect(pl.id)} className="hoverable" title="Editar el contenido de la plantilla" style={{ ...iconGhost, flexShrink: 0 }}>
@@ -552,7 +552,8 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
           </select>}
       </>} />
 
-      {ayudante}
+      {/* En el celular, "¿Qué hago por ti?" queda solo en Inicio (Eldin, 2027-01-02): aquí ocupaba espacio de los cultos. */}
+      {!isCompact && ayudante}
       {importado && (
         <div role="status" style={{ display: "flex", alignItems: "center", gap: 10, background: "color-mix(in srgb, #1F8A73 13%, var(--wf-card))", borderRadius: 18, padding: "12px 8px 12px 14px", marginBottom: 14 }}>
           <Check size={20} color="#1F8A73" strokeWidth={3} style={{ flexShrink: 0 }} />
@@ -619,7 +620,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
           <div style={{ width: 34, height: 34, borderRadius: 14, background: liveLibre ? "var(--wf-brand-accent)" : "var(--wf-hover)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Radio size={16} color={liveLibre ? "#fff" : "#C23B32"} /></div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 700 }}>{liveLibre ? "Transmisión libre en vivo" : "Transmitir sin evento"}</div>
-            <div style={{ fontSize: 11, color: "var(--wf-faint)" }}>{liveLibre ? "Toca para ir al control" : "Para anuncios, oración u otro contenido suelto sin un evento planificado"}</div>
+            <div style={{ fontSize: 12, color: "var(--wf-faint)" }}>{liveLibre ? "Toca para ir al control" : "Para anuncios, oración u otro contenido suelto sin un evento planificado"}</div>
           </div>
         </button>
       )}
@@ -630,7 +631,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
       {nuevo && hero && (
         <button type="button" data-tour="eventos-primero" className="wf-proximo wf-luz" data-pieza={`evento-${hero.id}`} onClick={() => onSelect(hero.id)}>
           <span className="wf-portada-cuando">
-            {[fechaConDia(hero.date) || "Sin fecha", horaDeEvento(hero)].filter(Boolean).join(" · ")}
+            {cuandoSinRepetir([fechaConDia(hero.date) || "Sin fecha", horaDeEvento(hero)], hero.title)}
             {hero.id === liveEventId ? <span className="wf-chispa" data-vivo=""><span className="live-dot" /> En vivo</span> : cuandoEs(hero.date) && <span className="wf-chispa">{cuandoEs(hero.date)[0].toUpperCase() + cuandoEs(hero.date).slice(1)}</span>}
           </span>
           <span className="wf-proximo-titulo">{hero.title}</span>
@@ -651,9 +652,9 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
               <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 10 }}>
                 <div style={{ background: "rgba(255,255,255,0.92)", borderRadius: 14, padding: "3px 9px", textAlign: "center", minWidth: 38 }}>
                   <div style={{ fontSize: 16, fontWeight: 800, color: "var(--wf-heading)", lineHeight: 1.1 }}>{heroDate ? heroDate.getDate() : "–"}</div>
-                  <div style={{ fontSize: 9, fontWeight: 700, color: "var(--wf-brand-accent)" }}>{heroDate ? MONTH_ABBR[heroDate.getMonth()] : ""}</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-brand-accent)" }}>{heroDate ? MONTH_ABBR[heroDate.getMonth()] : ""}</div>
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.5, color: "rgba(255,255,255,0.85)" }}>PRÓXIMO EVENTO</span>
+                <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 0.5, color: "rgba(255,255,255,0.85)" }}>PRÓXIMO EVENTO</span>
                 <EtiquetaMinisterio ministerio={ministerioDe(hero)} claro />
                 <EtiquetasInvitados ev={hero} ministries={ministries} claro />
               </div>
@@ -662,7 +663,7 @@ export function EventList({ events, plantillas, isAdminViewer, liveEventId, live
               {(() => {
                 const misCargos = misAsignacionesEnEvento(hero, myUserId, library);
                 return misCargos.length > 0 ? (
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#fff", marginTop: 8, background: "rgba(255,255,255,0.18)", borderRadius: 12, padding: "4px 8px", display: "inline-block" }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", marginTop: 8, background: "rgba(255,255,255,0.18)", borderRadius: 12, padding: "4px 8px", display: "inline-block" }}>
                     Te toca: {misCargos.join(", ")}
                   </div>
                 ) : null;
@@ -1106,7 +1107,7 @@ export function EventDetail({
         </Field>
       </div>
       {reminderDraft.unidad === "horas" && !event.esPlantilla && !event.hora && (
-        <div style={{ fontSize: 11, color: "#C23B32", marginTop: 8 }}>Este evento todavía no tiene hora. Esta alerta no se enviará hasta que le pongas una.</div>
+        <div style={{ fontSize: 12, color: "#C23B32", marginTop: 8 }}>Este evento todavía no tiene hora. Esta alerta no se enviará hasta que le pongas una.</div>
       )}
       <button onClick={confirmAddReminder} style={{ ...primaryBtn, marginTop: 14, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Plus size={15} /> Agregar alerta</button>
       <div style={{ fontSize: 11.5, color: "var(--wf-faint)", marginTop: 8, textAlign: "center" }}>Las alertas se guardan solas al agregarlas o quitarlas.</div>
@@ -1171,7 +1172,7 @@ export function EventDetail({
               <button data-tour="evento-alertas" onClick={() => setShowAlertas(true)} className="hoverable"
                 style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 20, padding: "7px 12px", fontSize: 13, fontWeight: 600, color: "var(--wf-heading)", cursor: "pointer", fontFamily: "inherit" }}>
                 <Bell size={14} color="var(--wf-brand-accent)" /> Configurar alertas
-                {(event.reminders || []).length > 0 && <span style={{ background: "var(--wf-brand-accent)", color: "#fff", borderRadius: 10, fontSize: 11, fontWeight: 700, padding: "1px 6px" }}>{event.reminders.length}</span>}
+                {(event.reminders || []).length > 0 && <span style={{ background: "var(--wf-brand-accent)", color: "#fff", borderRadius: 10, fontSize: 12, fontWeight: 700, padding: "1px 6px" }}>{event.reminders.length}</span>}
               </button>
               {onDuplicar && (
                 <button onClick={() => onDuplicar(event)} title={event.esPlantilla ? "Duplicar plantilla" : "Duplicar evento"} className="hoverable"
@@ -1295,8 +1296,8 @@ function EncargadosList({ encargados, canEdit, allUsuarios, onSetStatus, onSetLe
         const vistoAt = m.usuarioId && vistasPorUsuario ? vistasPorUsuario.get(m.usuarioId) : null;
         return (
           <div key={m.id || i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderBottom: "1px solid var(--wf-divider)" }}>
-            <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#3A4B6E", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, flexShrink: 0, color: "#fff" }}>{m.n.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</div>
-            <span style={{ fontSize: 13, flex: 1 }}>{m.n}{m.lead && <span style={{ fontSize: 10, color: "var(--wf-brand-accent)", fontWeight: 700 }}> · Encargado</span>}</span>
+            <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#3A4B6E", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, fontWeight: 700, flexShrink: 0, color: "#fff" }}>{m.n.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</div>
+            <span style={{ fontSize: 13, flex: 1 }}>{m.n}{m.lead && <span style={{ fontSize: 11.5, color: "var(--wf-brand-accent)", fontWeight: 700 }}> · Encargado</span>}</span>
             {/* Solo visible para administradores — le dice si la persona siquiera abrió el evento a ver
                 qué le toca, algo que "confirmado/pendiente" no puede responder porque ESE estado lo
                 cambia el admin a mano, no la persona misma. A propósito NO depende de "canEdit": el
@@ -1728,7 +1729,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
       {!isCompact && isAdminViewer && (
       <div className={nuevo ? "wf-estante" : undefined} style={nuevo ? undefined : { width: 270, margin: "14px 0 14px 14px", background: "var(--wf-card)", boxShadow: "var(--wf-sombra)", borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", minHeight: 0, boxSizing: "border-box", flexShrink: 0 }}>
         {nuevo ? <div className="wf-titulo-2" style={{ fontSize: 18, marginBottom: 2 }}>Agregar canciones</div>
-          : <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--wf-muted)", fontSize: 11, fontWeight: 700, letterSpacing: 0.6, marginBottom: 4 }}><ListMusic size={13} /> AGREGAR CANCIONES</div>}
+          : <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--wf-muted)", fontSize: 12, fontWeight: 700, letterSpacing: 0.6, marginBottom: 4 }}><ListMusic size={13} /> AGREGAR CANCIONES</div>}
         <div style={{ fontSize: nuevo ? 13.5 : 11.5, color: nuevo ? "var(--wf-muted)" : "var(--wf-faint)", marginBottom: nuevo ? 12 : 10 }}>
           Toca una canción para agregarla al final.
           {elegidasPicker.length > 0 && <> <b style={{ color: "#1F8A73" }}>{elegidasPicker.length} {elegidasPicker.length === 1 ? "agregada" : "agregadas"}</b> · <button onClick={() => setElegidasPicker([])} style={{ background: "none", border: "none", padding: 0, fontSize: 11.5, fontWeight: 700, color: "#2F5FA8", cursor: "pointer" }}>Reiniciar números</button></>}
@@ -1740,7 +1741,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
           </div>
           <div style={{ display: "flex", gap: 5, overflowX: "auto", paddingBottom: 4, marginBottom: 10 }}>
             {[["todos", "Todos"], ...clasificacionesActuales.map((c) => [c.clave, c.nombre])].map(([key, label]) => (
-              <button key={key} onClick={() => setLibraryCategoryFilter(key)} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: "5px 10px", borderRadius: 20, border: "none", background: libraryCategoryFilter === key ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: libraryCategoryFilter === key ? "var(--wf-brand-primary)" : "var(--wf-text)", cursor: "pointer" }}>{label}</button>
+              <button key={key} onClick={() => setLibraryCategoryFilter(key)} style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, padding: "5px 10px", borderRadius: 20, border: "none", background: libraryCategoryFilter === key ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: libraryCategoryFilter === key ? "var(--wf-brand-primary)" : "var(--wf-text)", cursor: "pointer" }}>{label}</button>
             ))}
           </div>
         <div style={{ overflowY: "auto", flex: 1, minHeight: 0 }}>
@@ -1748,7 +1749,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
             const numeros = numerosElegida(s.id);
             return (
             <button key={s.id} onClick={() => { if (handleAddSong(s.id)) setElegidasPicker((l) => [...l, s.id]); }} className="hoverable" style={{ width: "100%", textAlign: "left", padding: nuevo ? "10px 8px 10px 12px" : "9px 10px", marginBottom: nuevo ? 2 : 6, borderRadius: nuevo ? 14 : 12, background: numeros.length ? "var(--wf-active-bg)" : "transparent", border: "none", boxShadow: numeros.length ? "inset 0 0 0 1.5px #1F8A73" : nuevo ? "none" : "0 3px 14px rgba(22,50,79,0.09)", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", ...(nuevo ? { fontFamily: "inherit", color: "var(--wf-text)" } : {}) }}>
-              <div><div style={{ fontSize: nuevo ? 14.5 : 13, fontWeight: 600 }}>{numeros.length > 0 && <span style={{ color: "#1F8A73", fontWeight: 800, marginRight: 5 }}>({numeros.join(", ")})</span>}{s.title}</div><div style={{ fontSize: 11, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(s.key)} · {s.tempo} bpm</div></div>
+              <div><div style={{ fontSize: nuevo ? 14.5 : 13, fontWeight: 600 }}>{numeros.length > 0 && <span style={{ color: "#1F8A73", fontWeight: 800, marginRight: 5 }}>({numeros.join(", ")})</span>}{s.title}</div><div style={{ fontSize: 12, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(s.key)} · {s.tempo} bpm</div></div>
               <Plus size={nuevo ? 19 : 15} color="var(--wf-brand-accent)" />
             </button>
             );
@@ -1954,7 +1955,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                         onClick={() => setExpandedSections((e) => ({ ...e, [item.id]: !e[item.id] }))}
                       />
                     ) : (
-                      <span title="Personas asignadas a este bloque" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", padding: "0 4px" }}>
+                      <span title="Personas asignadas a este bloque" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", padding: "0 4px" }}>
                         <Users size={14} />
                         {isWorshipBlock(item) ? (event.worshipRoles || []).reduce((acc, r) => acc + r.members.length, 0) : (item.encargados || []).length}
                       </span>
@@ -2000,7 +2001,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                   <div className={nuevo ? "wf-tarjeta" : undefined} style={nuevo ? { marginTop: 10 } : { marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(124,140,216,0.3)" }}>
                     {canEditNow && (
                       <>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>VINCULAR A UN MINISTERIO</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>VINCULAR A UN MINISTERIO</div>
                         <select value={item.ministryId || ""} onChange={(e) => onLinkMinistry(item.id, e.target.value)} style={inputStyle}>
                           <option value="">Sin vincular (usar descripción escrita arriba)</option>
                           {ministries.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -2015,7 +2016,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                           />
                           <span>
                             <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>Este bloque es la predicación</span>
-                            <span style={{ display: "block", fontSize: 11, color: "var(--wf-muted)" }}>Quien esté asignado aquí podrá armar su bosquejo. También activa la pantalla de escenario y su temporizador.</span>
+                            <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>Quien esté asignado aquí podrá armar su bosquejo. También activa la pantalla de escenario y su temporizador.</span>
                           </span>
                         </label>
                       </>
@@ -2025,16 +2026,16 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                         <div style={{ width: 28, height: 28, borderRadius: 12, background: `${linkedMinistry.color}22`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Users size={14} color={linkedMinistry.color} /></div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 12, fontWeight: 700 }}>{linkedMinistry.name}</div>
-                          <div style={{ fontSize: 11, color: "var(--wf-muted)" }}>Líder: {linkedMinistry.leaderName || "Sin asignar"}</div>
+                          <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>Líder: {linkedMinistry.leaderName || "Sin asignar"}</div>
                         </div>
-                        <button onClick={() => onViewMinistry(linkedMinistry.id)} style={{ fontSize: 11, fontWeight: 700, color: "#2F5FA8", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>Ver ministerio <ExternalLink size={12} /></button>
+                        <button onClick={() => onViewMinistry(linkedMinistry.id)} style={{ fontSize: 12, fontWeight: 700, color: "#2F5FA8", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>Ver ministerio <ExternalLink size={12} /></button>
                       </div>
                     )}
                     {/* Bosquejo completo de la semana — el título ya se ve arriba sin desplegar, acá va
                         el detalle completo para quien esté encargado de este bloque. */}
                     {linkedMinistry && currentPlan?.detail && (
                       <div style={{ background: "var(--wf-card)", borderRadius: 12, padding: "10px 12px", marginBottom: 10, boxShadow: "var(--wf-sombra)" }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 4 }}>PLANIFICACIÓN DE ESTA SEMANA</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 4 }}>PLANIFICACIÓN DE ESTA SEMANA</div>
                         <div style={{ fontSize: 12.5, color: "var(--wf-text-2)", whiteSpace: "pre-line", lineHeight: 1.5 }}>{currentPlan.detail}</div>
                       </div>
                     )}
@@ -2042,7 +2043,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                         entrando al ministerio; ahora quien lleva este bloque los tiene aquí mismo. */}
                     {linkedMinistry && resourcesForEventMonth.length > 0 && (
                       <div style={{ marginBottom: 10 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>RECURSOS</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>RECURSOS</div>
                         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                           {resourcesForEventMonth.map((r) => (
                             <a key={r.id} href={r.link || undefined} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--wf-card)", borderRadius: 12, padding: "8px 10px", boxShadow: "var(--wf-sombra)", textDecoration: "none", color: "var(--wf-text)", fontSize: 12, fontWeight: 600 }}>
@@ -2056,7 +2057,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                     )}
                     {isWorshipBlock(item) ? (
                       <>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>EQUIPO DE ALABANZA (compartido con Alabanza/Adoración)</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>EQUIPO DE ALABANZA (compartido con Alabanza/Adoración)</div>
                         <WorshipRolesEditor
                           roles={event.worshipRoles || []}
                           canEdit={canEditNow || (lideraBloque(item, gruposQueLidero) && !!linkedMinistry?.permisosLider?.equipo)}
@@ -2075,7 +2076,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                       </>
                     ) : (
                       <>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>ENCARGADOS DE ESTE BLOQUE</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>ENCARGADOS DE ESTE BLOQUE</div>
                         <EncargadosList
                           encargados={item.encargados || []}
                           canEdit={canEdit}
@@ -2134,7 +2135,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                               aria-label={`Tono de ${song.title} para este culto`}
                               style={nuevo
                                 ? { border: "none", borderRadius: 9, background: "transparent", padding: "5px 0", marginLeft: -4, fontSize: 14.5, fontWeight: 700, fontFamily: "inherit", color: item.keyOverride ? "var(--wf-active-text)" : "#1F8A73", cursor: "pointer", flexShrink: 0 }
-                                : { width: getNotacion() === "solfeo" ? 96 : 68, borderRadius: 10, border: `1px solid ${item.keyOverride ? "var(--wf-brand-accent)" : "var(--wf-border-soft)"}`, fontSize: 10, fontWeight: 700, padding: "3px 2px", color: item.keyOverride ? "var(--wf-brand-accent)" : "var(--wf-text-2)", background: "var(--wf-card)", flexShrink: 0 }}
+                                : { width: getNotacion() === "solfeo" ? 96 : 68, borderRadius: 10, border: `1px solid ${item.keyOverride ? "var(--wf-brand-accent)" : "var(--wf-border-soft)"}`, fontSize: 11.5, fontWeight: 700, padding: "3px 2px", color: item.keyOverride ? "var(--wf-brand-accent)" : "var(--wf-text-2)", background: "var(--wf-card)", flexShrink: 0 }}
                             >
                               {(() => {
                                 const opciones = opcionesTonalidadSetlist(song.key);
@@ -2144,9 +2145,9 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                               })()}
                             </select>
                           ) : (
-                            <span style={nuevo ? { fontSize: 14.5, fontWeight: 700, color: "#1F8A73", flexShrink: 0 } : { minWidth: 22, height: 22, padding: "0 4px", boxSizing: "border-box", borderRadius: 11, border: "1px solid var(--wf-border-soft)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, flexShrink: 0 }}>{acordeEn(effectiveKey)}</span>
+                            <span style={nuevo ? { fontSize: 14.5, fontWeight: 700, color: "#1F8A73", flexShrink: 0 } : { minWidth: 22, height: 22, padding: "0 4px", boxSizing: "border-box", borderRadius: 11, border: "1px solid var(--wf-border-soft)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, fontWeight: 700, flexShrink: 0 }}>{acordeEn(effectiveKey)}</span>
                           )}
-                        <span style={nuevo ? { fontSize: 14, color: "var(--wf-muted)", flexShrink: 0 } : { fontSize: 11, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 16, padding: "3px 8px", flexShrink: 0 }}>{song.tempo} bpm</span>
+                        <span style={nuevo ? { fontSize: 14, color: "var(--wf-muted)", flexShrink: 0 } : { fontSize: 12, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 16, padding: "3px 8px", flexShrink: 0 }}>{song.tempo} bpm</span>
                         {ordenEventoDe(item) && (
                           <span onClick={() => onOpenSong(song.id, item.id)} style={{ flex: "1 1 120px", minWidth: 0, fontSize: nuevo ? 13 : 11, color: "#1F8A73", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", cursor: "pointer" }} title="Orden solo para este culto">Orden especial: {resumenOrden(song, item, library)}</span>
                         )}
@@ -2170,10 +2171,10 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                     {esCuentaRegresiva(item) ? (
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ display: "block", fontSize: 13, fontWeight: 600 }}>Cuenta regresiva</span>
-                        <span style={{ display: "block", fontSize: 11, color: "var(--wf-muted)" }}>{normalizarCuenta(item.cuentaRegresiva).modo === "hora" && event.hora ? `Hasta las ${String(event.hora).slice(0, 5)}` : `${normalizarCuenta(item.cuentaRegresiva).minutos} min`} · {estiloCuenta(normalizarCuenta(item.cuentaRegresiva).estilo).nombre}</span>
+                        <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>{normalizarCuenta(item.cuentaRegresiva).modo === "hora" && event.hora ? `Hasta las ${String(event.hora).slice(0, 5)}` : `${normalizarCuenta(item.cuentaRegresiva).minutos} min`} · {estiloCuenta(normalizarCuenta(item.cuentaRegresiva).estilo).nombre}</span>
                       </span>
                     ) : <span style={{ fontSize: nuevo ? 15.5 : 13, fontWeight: nuevo ? 700 : 600, flex: 1, ...(nuevo ? { minWidth: 0, lineHeight: 1.3, overflowWrap: "anywhere" } : {}) }}>{item.type === "biblia" ? item.reference : item.name || item.title}</span>}
-                    {diapsItem?.length > 1 && <span style={{ fontSize: 11, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 14, padding: "2px 8px", flexShrink: 0 }}>{diapsItem.length} diapositivas</span>}
+                    {diapsItem?.length > 1 && <span style={{ fontSize: 12, color: "var(--wf-muted)", background: "var(--wf-hover)", borderRadius: 14, padding: "2px 8px", flexShrink: 0 }}>{diapsItem.length} diapositivas</span>}
                     {esCuentaRegresiva(item) && isAdminViewer && onEditarItem && (
                       <button onClick={() => setCuentaModal({ item })} title="Editar la cuenta regresiva" style={{ ...iconGhost, color: "#2F5FA8" }}><Pencil size={14} /></button>
                     )}
@@ -2183,7 +2184,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                     {item.type === "slide" && isAdminViewer && esGrupoDiapositivas(item) && onAbrirEditor && (
                       <button onClick={() => onAbrirEditor(item.id)} title="Editar el diseño" style={{ ...iconGhost, color: "#2F5FA8" }}><Pencil size={14} /></button>
                     )}
-                    {item.isSermonPoint && <span style={{ fontSize: 9, fontWeight: 700, color: "var(--wf-heading)", background: "var(--wf-hover)", borderRadius: 14, padding: "2px 8px", flexShrink: 0 }}>BOSQUEJO</span>}
+                    {item.isSermonPoint && <span style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-heading)", background: "var(--wf-hover)", borderRadius: 14, padding: "2px 8px", flexShrink: 0 }}>BOSQUEJO</span>}
                   </>
                 )}
                 {/* Asignar encargados (Encargados) es solo de bloques — una canción/versículo/slide
@@ -2266,7 +2267,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
       )}
       {showSermonForm && (
         <ModalShell title="Agregar punto del bosquejo" icon={Mic2} color="var(--wf-heading)" onClose={() => setShowSermonForm(false)}>
-          <div style={{ fontSize: 11, color: "var(--wf-muted)", marginBottom: 10 }}>Escribe o pega tus puntos: cada párrafo se vuelve su propia diapositiva, en el mismo orden. Así Multimedia los proyecta uno por uno mientras predicas.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 10 }}>Escribe o pega tus puntos: cada párrafo se vuelve su propia diapositiva, en el mismo orden. Así Multimedia los proyecta uno por uno mientras predicas.</div>
           <textarea value={sermonPointText} onChange={(e) => setSermonPointText(e.target.value)} placeholder="Ej. Dios cumple sus promesas a su tiempo" style={{ ...inputStyle, height: 140, resize: "vertical" }} autoFocus />
           <button onClick={addSermonPoint} style={{ ...primaryBtn, marginTop: 10 }}>Agregar punto</button>
         </ModalShell>
@@ -2396,7 +2397,7 @@ function SetlistPane({ onInvitarEquipo = null, guiaEnInicio = false, transmitir 
                     <History size={15} color="#1F8A73" style={{ flexShrink: 0 }} />
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: "block", fontSize: 12, fontWeight: 700 }}>Con el arreglo del {fechaCorta(arreglo.fecha) || "otro culto"}{tonoArreglo ? <span style={{ color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace", marginLeft: 6 }}>{acordeEn(tonoArreglo)}</span> : null}</span>
-                      <span style={{ display: "block", fontSize: 11, color: "var(--wf-muted)", overflowWrap: "anywhere" }}>{resumenOrden(s, arreglo, library)}</span>
+                      <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)", overflowWrap: "anywhere" }}>{resumenOrden(s, arreglo, library)}</span>
                     </span>
                     <span style={{ fontSize: 12, fontWeight: 800, color: "#1F8A73", flexShrink: 0 }}>Usar</span>
                   </button>

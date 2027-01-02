@@ -49,6 +49,15 @@ export function misProximosServicios(events, uid, library = []) {
 }
 
 // "hoy", "mañana", "en 3 días"... para la tarjeta del próximo servicio.
+// El renglón de "cuándo" de una tarjeta, sin repetir lo que ya dice el título (Eldin, 2027-01-02: muchos cultos se llaman
+// "Domingo 3 de enero · 10:00 am" y la tarjeta decía la fecha dos veces). partes = ["Domingo 3 de enero", "10:00 am"].
+// Devuelve solo las partes que el título no trae, unidas con " · " ("" si el título ya lo dice todo).
+const paraComparar = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9:]+/g, " ").trim();
+export function cuandoSinRepetir(partes, titulo) {
+  const t = ` ${paraComparar(titulo)} `;
+  return (partes || []).filter(Boolean).filter((p) => !t.includes(` ${paraComparar(p)} `)).join(" · ");
+}
+
 export function cuandoEs(fechaIso, hoy = todayLocal()) {
   const d = parseIsoDateLocal(fechaIso);
   if (!d) return null;
@@ -139,6 +148,27 @@ export function necesitaAtencion(events, library = [], dias = 14, hoy = todayLoc
       if (rechazados.length) out.push({ eventId: e.id, tipo: "rechazo", texto: `${corto}: no puede${rechazados.length > 1 ? "n" : ""} ${rechazados.join(", ")}` });
     });
   return out;
+}
+
+// Lo mismo, ordenado para Inicio (Eldin, 2027-01-02: "Necesita tu atención" mostraba 17 cosas). Los puestos vacíos de un
+// mismo culto van en UNA fila ("Domingo 3 de enero: falta piano, bajo y batería") y primero va quien dijo que no puede,
+// luego lo demás por fecha. Se ven 3 y "Ver más". El asistente sigue usando la lista de arriba, fila por fila.
+export function atencionParaInicio(lista) {
+  const out = [];
+  const porEvento = new Map();
+  for (const a of lista || []) {
+    if (a.tipo !== "rol") { out.push(a); continue; }
+    const puesto = a.texto.replace(/^.*?: falta /, "");
+    const previa = porEvento.get(a.eventId);
+    if (previa) { previa.puestos.push(puesto); continue; }
+    const fila = { eventId: a.eventId, tipo: "rol", titulo: a.texto.replace(/: falta .*$/, ""), puestos: [puesto] };
+    porEvento.set(a.eventId, fila);
+    out.push(fila);
+  }
+  const y = (xs) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`;
+  const filas = out.map((a) => a.tipo === "rol" ? { eventId: a.eventId, tipo: "rol", texto: `${a.titulo}: falta ${y(a.puestos)}` } : a);
+  // Orden estable: los "no puede" primero, el resto como venía (ya por fecha).
+  return [...filas.filter((a) => a.tipo === "rechazo"), ...filas.filter((a) => a.tipo !== "rechazo")];
 }
 
 // Los 7 días de la semana actual (lunes a domingo), con los eventos de cada uno y si me toca.

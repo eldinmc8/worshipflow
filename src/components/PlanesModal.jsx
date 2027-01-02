@@ -126,8 +126,8 @@ export function PlanesModal({ onClose, teamName }) {
           <div style={{ background: "var(--wf-bg)", borderRadius: 14, padding: 14, marginBottom: 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
               <span style={{ fontSize: 16, fontWeight: 700 }}>{actual.nombre === "Sin plan" ? "Sin plan" : `Plan ${actual.nombre}`}</span>
-              {enPrueba && <span style={{ fontSize: 11, fontWeight: 700, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", borderRadius: 12, padding: "3px 9px" }}>Prueba: {dias} {dias === 1 ? "día" : "días"}</span>}
-              {!enPrueba && plan.vence && !plan.vencido && <span style={{ fontSize: 11, color: "var(--wf-muted)" }}>Hasta {new Date(plan.vence).toLocaleDateString()}</span>}
+              {enPrueba && <span style={{ fontSize: 12, fontWeight: 700, background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", borderRadius: 12, padding: "3px 9px" }}>Prueba: {dias} {dias === 1 ? "día" : "días"}</span>}
+              {!enPrueba && plan.vence && !plan.vencido && <span style={{ fontSize: 12, color: "var(--wf-muted)" }}>Hasta {new Date(plan.vence).toLocaleDateString()}</span>}
             </div>
             {plan.prueba_terminada && (
               <div style={{ fontSize: 12, color: "var(--wf-text-2)", marginBottom: 10 }}>{plan.sin_plan ? "Terminó tu prueba gratis del plan Iglesia. Todo sigue guardado; elige un plan para volver a transmitir tus cultos." : "Terminó tu prueba gratis del plan Iglesia. Estás en Gratis y todo sigue guardado; elige un plan para volver a usarlo todo."}</div>
@@ -170,11 +170,11 @@ export function PlanesModal({ onClose, teamName }) {
               <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
                 <span style={{ fontSize: 15, fontWeight: 700, color: p.color }}>
                   {p.nombre}
-                  {p.destacado && <span style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 700, background: p.color, color: "#fff", borderRadius: 10, padding: "2px 8px", verticalAlign: "middle" }}>{p.destacado}</span>}
+                  {p.destacado && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, background: p.color, color: "#fff", borderRadius: 10, padding: "2px 8px", verticalAlign: "middle" }}>{p.destacado}</span>}
                 </span>
                 <span style={{ fontSize: 18, fontWeight: 700 }}>
                   {p.precio === 0 ? "$0" : anual ? `$${p.precioAnual}` : `$${p.precio}`}
-                  <span style={{ fontSize: 11, fontWeight: 500, color: "var(--wf-muted)" }}>{p.precio === 0 ? "" : anual ? " /año" : " /mes"}</span>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: "var(--wf-muted)" }}>{p.precio === 0 ? "" : anual ? " /año" : " /mes"}</span>
                 </span>
               </div>
               <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 8 }}>{p.resumen}</div>
@@ -217,7 +217,7 @@ export function PlanesModal({ onClose, teamName }) {
             Tu iglesia paga con tarjeta. Solo un administrador puede cambiar el plan.
           </div>
         )}
-        <div style={{ fontSize: 11, color: "var(--wf-faint)", textAlign: "center", margin: "4px 0 8px" }}>
+        <div style={{ fontSize: 12, color: "var(--wf-faint)", textAlign: "center", margin: "4px 0 8px" }}>
           Bajar de plan nunca borra nada: lo que pase del límite queda guardado, solo no se puede agregar más.
         </div>
       </div>

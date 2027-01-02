@@ -131,9 +131,9 @@ function UserProfile({ user, myEmail, busy, rolesApp, conPastor = false, onUpdat
           <div style={{ width: 74, height: 74, borderRadius: "50%", background: "#6E63C7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, fontWeight: 700, color: "#fff", margin: "0 auto 10px" }}>{initials}</div>
         )}
         <div style={{ fontSize: 17, fontWeight: 700, color: "var(--wf-text)" }}>{user.nombre}</div>
-        <span style={{ display: "inline-block", marginTop: 4, background: "#E8F1FB", border: "1px solid #2F5FA8", borderRadius: 20, padding: "2px 12px", fontSize: 11, fontWeight: 700, color: "#2F5FA8" }}>{currentRoleLabel.toUpperCase()}</span>
+        <span style={{ display: "inline-block", marginTop: 4, background: "#E8F1FB", border: "1px solid #2F5FA8", borderRadius: 20, padding: "2px 12px", fontSize: 12, fontWeight: 700, color: "#2F5FA8" }}>{currentRoleLabel.toUpperCase()}</span>
         {!user.perfil_completo && (
-          <div style={{ marginTop: 8, fontSize: 11, color: "var(--wf-active-text)", background: "var(--wf-active-bg)", border: "1px solid var(--wf-brand-accent)", borderRadius: 20, padding: "3px 12px", display: "inline-block" }}>Todavía no completó su perfil — este nombre es provisional</div>
+          <div style={{ marginTop: 8, fontSize: 12, color: "var(--wf-active-text)", background: "var(--wf-active-bg)", border: "1px solid var(--wf-brand-accent)", borderRadius: 20, padding: "3px 12px", display: "inline-block" }}>Todavía no completó su perfil — este nombre es provisional</div>
         )}
       </div>
 
@@ -145,7 +145,7 @@ function UserProfile({ user, myEmail, busy, rolesApp, conPastor = false, onUpdat
       {tab === "info" ? (
         <div>
           <div style={cardStyle}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-faint)", marginBottom: 2 }}>CORREO ELECTRÓNICO</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-faint)", marginBottom: 2 }}>CORREO ELECTRÓNICO</div>
             <div style={{ fontSize: 14, color: "var(--wf-text)" }}>{user.email}</div>
           </div>
 
@@ -179,7 +179,7 @@ function UserProfile({ user, myEmail, busy, rolesApp, conPastor = false, onUpdat
           <button onClick={() => onRemoveUser(user)} disabled={isSelf || busy} style={{ ...cardStyle, width: "100%", textAlign: "left", border: "none", cursor: isSelf ? "not-allowed" : "pointer", fontSize: 13, fontWeight: 700, color: "#C23B32", opacity: isSelf ? 0.4 : 1 }}>
             Eliminar miembro
           </button>
-          {isSelf && <div style={{ fontSize: 11, color: "var(--wf-faint)", padding: "0 4px" }}>No puedes eliminar tu propia cuenta.</div>}
+          {isSelf && <div style={{ fontSize: 12, color: "var(--wf-faint)", padding: "0 4px" }}>No puedes eliminar tu propia cuenta.</div>}
         </div>
       ) : (
         <div style={cardStyle}>
@@ -190,7 +190,7 @@ function UserProfile({ user, myEmail, busy, rolesApp, conPastor = false, onUpdat
               <button onClick={() => changeMonth(1)} style={ghostBtn}>›</button>
             </div>
             {!isViewingCurrentMonth && (
-              <button onClick={() => { setViewedMonth({ year: today.getFullYear(), month: today.getMonth() }); setSelectedDay(today.getDate()); }} style={{ ...ghostBtn, fontSize: 10 }}>Hoy</button>
+              <button onClick={() => { setViewedMonth({ year: today.getFullYear(), month: today.getMonth() }); setSelectedDay(today.getDate()); }} style={{ ...ghostBtn, fontSize: 11.5 }}>Hoy</button>
             )}
           </div>
           {schedule === null ? (
@@ -198,7 +198,7 @@ function UserProfile({ user, myEmail, busy, rolesApp, conPastor = false, onUpdat
           ) : (
             <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, marginBottom: 6 }}>
-                {DOW_LABELS.map((d) => <div key={d} style={{ textAlign: "center", fontSize: 10, fontWeight: 700, color: "var(--wf-faint)" }}>{d}</div>)}
+                {DOW_LABELS.map((d) => <div key={d} style={{ textAlign: "center", fontSize: 11.5, fontWeight: 700, color: "var(--wf-faint)" }}>{d}</div>)}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 12 }}>
                 {weeks.map((week, wi) => (
@@ -234,7 +234,7 @@ function UserProfile({ user, myEmail, busy, rolesApp, conPastor = false, onUpdat
                   selectedDayEvents.map((ev) => (
                     <div key={ev.id} style={{ marginBottom: 8 }}>
                       <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{ev.titulo}</div>
-                      <div style={{ fontSize: 11, color: "var(--wf-muted)" }}>{formatFullDate(ev.fecha)}{ev.fecha_label ? ` · ${ev.fecha_label}` : ""}{ev.ubicacion ? ` · ${ev.ubicacion}` : ""}</div>
+                      <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>{formatFullDate(ev.fecha)}{ev.fecha_label ? ` · ${ev.fecha_label}` : ""}{ev.ubicacion ? ` · ${ev.ubicacion}` : ""}</div>
                     </div>
                   ))
                 )}
@@ -421,18 +421,18 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
 
             <form onSubmit={addUser} style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 16, marginBottom: 20, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
               <div style={{ flex: "1 1 220px" }}>
-                <label style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)" }}>Correo</label>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)" }}>Correo</label>
                 <input type="email" required value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} style={inputStyle} />
               </div>
               <div style={{ flex: "1 1 150px" }}>
-                <label style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)" }}>Rol</label>
+                <label style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)" }}>Rol</label>
                 <select value={draft.rol} onChange={(e) => setDraft({ ...draft, rol: e.target.value })} style={inputStyle}>
                   <OpcionesRol rolesApp={rolesApp} conPastor={conPastor} />
                 </select>
               </div>
               <button type="submit" disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>{busy ? "Enviando…" : "✉ Invitar por correo"}</button>
             </form>
-            <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: -12, marginBottom: 20 }}>Le llegará un correo para crear su propia contraseña y elegir su nombre (y foto, si entra con Google) al aceptar.</div>
+            <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: -12, marginBottom: 20 }}>Le llegará un correo para crear su propia contraseña y elegir su nombre (y foto, si entra con Google) al aceptar.</div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
               <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
@@ -441,7 +441,7 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
               </div>
               <button onClick={abrirRoles} style={{ ...ghostBtn, padding: "9px 12px", flexShrink: 0 }}>Roles y permisos</button>
             </div>
-            {rows && <div style={{ fontSize: 11, color: "var(--wf-faint)", margin: "0 4px 8px" }}>{rows.length} {rows.length === 1 ? "persona" : "personas"} · {activos} {activos === 1 ? "activa" : "activas"}</div>}
+            {rows && <div style={{ fontSize: 12, color: "var(--wf-faint)", margin: "0 4px 8px" }}>{rows.length} {rows.length === 1 ? "persona" : "personas"} · {activos} {activos === 1 ? "activa" : "activas"}</div>}
 
             <div style={{ background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", overflow: "hidden" }}>
               {rows === null && <div style={{ padding: 20, color: "var(--wf-faint)", fontSize: 13 }}>Cargando…</div>}
@@ -462,12 +462,12 @@ export default function UsersAdmin({ myEmail, iglesiaId, onExit }) {
                       )}
                       <div style={{ flex: "1 1 auto", minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>
-                          {row.nombre} {esYo && <span style={{ fontSize: 10, color: "var(--wf-faint)" }}>(tú)</span>}
-                          {!row.perfil_completo && <span title="Todavía no aceptó la invitación ni completó su perfil" style={{ fontSize: 9, fontWeight: 700, color: "var(--wf-active-text)", background: "var(--wf-active-bg)", border: "1px solid var(--wf-brand-accent)", borderRadius: 14, padding: "1px 6px", marginLeft: 6 }}>PENDIENTE</span>}
-                          {usuariosConPush && !usuariosConPush.has(row.id) && <span title="No tiene notificaciones push activadas en ningún dispositivo — no le llegan avisos de asignaciones ni recordatorios" style={{ fontSize: 9, fontWeight: 700, color: "#C23B32", background: "#FBEAE8", border: "1px solid #C23B32", borderRadius: 14, padding: "1px 6px", marginLeft: 6 }}>SIN PUSH</span>}
+                          {row.nombre} {esYo && <span style={{ fontSize: 11.5, color: "var(--wf-faint)" }}>(tú)</span>}
+                          {!row.perfil_completo && <span title="Todavía no aceptó la invitación ni completó su perfil" style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-active-text)", background: "var(--wf-active-bg)", border: "1px solid var(--wf-brand-accent)", borderRadius: 14, padding: "1px 6px", marginLeft: 6 }}>PENDIENTE</span>}
+                          {usuariosConPush && !usuariosConPush.has(row.id) && <span title="No tiene notificaciones push activadas en ningún dispositivo — no le llegan avisos de asignaciones ni recordatorios" style={{ fontSize: 11, fontWeight: 700, color: "#C23B32", background: "#FBEAE8", border: "1px solid #C23B32", borderRadius: 14, padding: "1px 6px", marginLeft: 6 }}>SIN PUSH</span>}
                         </div>
                         <div style={{ fontSize: 12, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.email}</div>
-                        {gruposPorLider[row.id] && <div style={{ fontSize: 11, fontWeight: 600, color: "#5661B3", marginTop: 1 }}>Líder de: {gruposPorLider[row.id].join(", ")}</div>}
+                        {gruposPorLider[row.id] && <div style={{ fontSize: 12, fontWeight: 600, color: "#5661B3", marginTop: 1 }}>Líder de: {gruposPorLider[row.id].join(", ")}</div>}
                       </div>
                       <span style={{ fontSize: 16, color: "var(--wf-faint)", flexShrink: 0 }}>›</span>
                     </button>

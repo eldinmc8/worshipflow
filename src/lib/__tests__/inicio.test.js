@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { misCargos, estadoGeneral, misProximosServicios, cuandoEs, companeros, indicaciones, cancionesParaEnsayar, necesitaAtencion, estaSemana } from "../inicio.js";
+import { misCargos, estadoGeneral, misProximosServicios, cuandoEs, companeros, indicaciones, cancionesParaEnsayar, necesitaAtencion, atencionParaInicio, cuandoSinRepetir, estaSemana } from "../inicio.js";
 
 const library = [
   { id: "s1", title: "Te alabo", key: "G", tempo: 72 },
@@ -117,5 +117,35 @@ describe("estaSemana", () => {
     expect(semana.find((d) => d.esHoy).iso).toBe("2030-01-09");
     expect(semana[6].meToca).toBe(true);
     expect(semana[6].eventos).toHaveLength(1);
+  });
+});
+
+describe("atencionParaInicio", () => {
+  it("junta los puestos vacíos de un culto en una fila y pone primero a quien no puede", () => {
+    const lista = [
+      { eventId: "a", tipo: "setlist", texto: "Domingo: el setlist no tiene canciones" },
+      { eventId: "a", tipo: "rol", texto: "Domingo: falta piano" },
+      { eventId: "a", tipo: "rol", texto: "Domingo: falta bajo" },
+      { eventId: "a", tipo: "rol", texto: "Domingo: falta batería" },
+      { eventId: "b", tipo: "rol", texto: "Miércoles: falta piano" },
+      { eventId: "b", tipo: "rechazo", texto: "Miércoles: no puede Ana (Piano)" },
+    ];
+    expect(atencionParaInicio(lista).map((a) => a.texto)).toEqual([
+      "Miércoles: no puede Ana (Piano)",
+      "Domingo: el setlist no tiene canciones",
+      "Domingo: falta piano, bajo y batería",
+      "Miércoles: falta piano",
+    ]);
+    expect(atencionParaInicio([])).toEqual([]);
+  });
+});
+
+describe("cuandoSinRepetir", () => {
+  it("no repite la fecha ni la hora que ya trae el título", () => {
+    expect(cuandoSinRepetir(["Domingo 3 de enero", "10:00 am"], "Domingo 3 de enero · 10:00 am")).toBe("");
+    expect(cuandoSinRepetir(["Domingo", "5:30 pm"], "Domingo 3 de enero · 5:30 pm")).toBe("");
+    expect(cuandoSinRepetir(["Miércoles 6 de enero", "7:00 pm"], "Culto de oración")).toBe("Miércoles 6 de enero · 7:00 pm");
+    expect(cuandoSinRepetir(["Miércoles 6 de enero", "7:00 pm"], "Miércoles de oración")).toBe("Miércoles 6 de enero · 7:00 pm");
+    expect(cuandoSinRepetir(["Sábado", null], "Sabado de jóvenes")).toBe("");
   });
 });

@@ -19,7 +19,7 @@ export default function PanelAvisoCongregacion({ avisoActual = null, segundosRes
   };
 
   const chip = (activo) => ({ fontSize: 13, fontWeight: 600, padding: "8px 12px", borderRadius: 20, border: "none", cursor: "pointer", fontFamily: "inherit", background: activo ? "var(--wf-brand-accent)" : "var(--wf-card)", color: activo ? "var(--wf-on-brand-accent)" : "var(--wf-text)", boxShadow: activo ? "none" : "0 2px 8px rgba(22,50,79,0.08)" });
-  const seccion = { fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, margin: "16px 0 6px" };
+  const seccion = { fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, margin: "16px 0 6px" };
   const listo = !!texto.trim();
 
   return createPortal(
@@ -60,7 +60,7 @@ export default function PanelAvisoCongregacion({ avisoActual = null, segundosRes
           placeholder="Escribe un mensaje corto…" rows={2} maxLength={MAX_LETRAS_AVISO} aria-label="Mensaje"
           style={{ width: "100%", boxSizing: "border-box", resize: "none", background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "10px 12px", fontSize: 14, color: "var(--wf-text)", outline: "none", fontFamily: "inherit" }}
         />
-        <div style={{ fontSize: 11, color: "var(--wf-faint)", textAlign: "right", marginTop: 2 }}>{texto.length}/{MAX_LETRAS_AVISO}</div>
+        <div style={{ fontSize: 12, color: "var(--wf-faint)", textAlign: "right", marginTop: 2 }}>{texto.length}/{MAX_LETRAS_AVISO}</div>
 
         <div style={seccion}>CUÁNTO DURA EN PANTALLA</div>
         <div style={{ display: "flex", gap: 6 }}>

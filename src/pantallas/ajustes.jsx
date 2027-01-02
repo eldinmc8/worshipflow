@@ -64,7 +64,7 @@ function GrupoAjustes({ titulo, nota, children }) {
     <div style={{ marginBottom: 18 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "0 4px", marginBottom: 8 }}>
         <span style={{ fontSize: 13, fontWeight: 600, color: "var(--wf-muted)" }}>{titulo}</span>
-        {nota && <span style={{ fontSize: 11, color: "var(--wf-faint)" }}>{nota}</span>}
+        {nota && <span style={{ fontSize: 12, color: "var(--wf-faint)" }}>{nota}</span>}
       </div>
       <div style={{ background: "var(--wf-card)", borderRadius: 18, boxShadow: "var(--wf-sombra)", overflow: "hidden" }}>{children}</div>
     </div>
@@ -245,12 +245,12 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
                 {u.foto_url ? (
                   <img src={u.foto_url} alt="" style={{ width: 30, height: 30, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
                 ) : (
-                  <div style={{ width: 30, height: 30, borderRadius: "50%", background: "#6E63C7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, color: "#fff", flexShrink: 0 }}>
+                  <div style={{ width: 30, height: 30, borderRadius: "50%", background: "#6E63C7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#fff", flexShrink: 0 }}>
                     {u.nombre.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}
                   </div>
                 )}
                 <span style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{u.nombre}</span>
-                {u.rol === "admin" && <span style={{ fontSize: 10, fontWeight: 700, color: "#2F5FA8", background: "#E8F1FB", border: "1px solid #2F5FA8", borderRadius: 16, padding: "2px 8px" }}>ADMIN</span>}
+                {u.rol === "admin" && <span style={{ fontSize: 11.5, fontWeight: 700, color: "#2F5FA8", background: "#E8F1FB", border: "1px solid #2F5FA8", borderRadius: 16, padding: "2px 8px" }}>ADMIN</span>}
               </div>
             ))}
           </div>

@@ -61,7 +61,7 @@ export function Firma({ valor, onCambiar, etiquetaAria }) {
       <canvas ref={ref} aria-label={etiquetaAria} onPointerDown={abajo} onPointerMove={mover} onPointerUp={arriba} onPointerLeave={arriba}
         style={{ width: "100%", aspectRatio: "3 / 1", background: "#fff", border: `1.5px solid ${valor ? C.verde : "var(--wf-border)"}`, borderRadius: 10, touchAction: "none", display: "block" }} />
       {!valor && <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#A0AABB", fontSize: 12.5, pointerEvents: "none" }}>Firme aquí con el dedo</span>}
-      {valor && <button onClick={borrar} style={{ position: "absolute", top: 4, right: 4, background: "var(--wf-hover)", border: "none", borderRadius: 8, fontSize: 11, padding: "3px 8px", cursor: "pointer" }}>Borrar</button>}
+      {valor && <button onClick={borrar} style={{ position: "absolute", top: 4, right: 4, background: "var(--wf-hover)", border: "none", borderRadius: 8, fontSize: 12, padding: "3px 8px", cursor: "pointer" }}>Borrar</button>}
     </div>
   );
 }
@@ -110,7 +110,7 @@ export function ElegirPersona({ opciones = [], miembros = [], miId, valor, onCam
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {opciones.map((o) => (
           <button key={o.id || o.nombre} type="button" aria-pressed={!escribir && valor.nombre === o.nombre} onClick={() => { setEscribir(false); onCambiar(o); }} style={{ ...chip(!escribir && valor.nombre === o.nombre), textAlign: "left", borderRadius: 14 }}>
-            {o.nombre}{o.id && o.id === miId ? " (yo)" : ""}{o.papel && <span style={{ display: "block", fontWeight: 500, fontSize: 11, opacity: 0.85 }}>{o.papel}</span>}
+            {o.nombre}{o.id && o.id === miId ? " (yo)" : ""}{o.papel && <span style={{ display: "block", fontWeight: 500, fontSize: 12, opacity: 0.85 }}>{o.papel}</span>}
           </button>
         ))}
         <button type="button" aria-pressed={escribir} onClick={() => { if (!escribir) { setEscribir(true); onCambiar({ id: null, nombre: "" }); } }} style={{ ...chip(escribir), borderRadius: 14 }}>Otra persona</button>

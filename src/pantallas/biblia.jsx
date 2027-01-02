@@ -89,17 +89,17 @@ export function BibleDownloadSection() {
           <div style={{ height: 8, background: "var(--wf-hover)", borderRadius: 10, overflow: "hidden", marginBottom: 6 }}>
             <div style={{ height: "100%", width: `${progreso.total ? Math.round((progreso.hechos / progreso.total) * 100) : 0}%`, background: "var(--wf-azul)", transition: "width .2s" }} />
           </div>
-          <div style={{ fontSize: 11, color: "var(--wf-muted)", marginBottom: 8 }}>{progreso.hechos} de {progreso.total || "…"} capítulos — puede tardar varios minutos.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 8 }}>{progreso.hechos} de {progreso.total || "…"} capítulos — puede tardar varios minutos.</div>
           <button onClick={cancelarDescarga} style={{ fontSize: 12, fontWeight: 700, color: "#C23B32", background: "none", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 12px", cursor: "pointer" }}>Cancelar</button>
         </>
       ) : completa ? (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontSize: 12, color: "#1F8A73", fontWeight: 700 }}>✓ Descargada completa ({guardados} capítulos)</span>
-          <button onClick={eliminarDescarga} style={{ fontSize: 11, color: "#C23B32", background: "none", border: "none", cursor: "pointer", fontWeight: 700 }}>Eliminar</button>
+          <button onClick={eliminarDescarga} style={{ fontSize: 12, color: "#C23B32", background: "none", border: "none", cursor: "pointer", fontWeight: 700 }}>Eliminar</button>
         </div>
       ) : (
         <>
-          {guardados > 0 && <div style={{ fontSize: 11, color: "var(--wf-muted)", marginBottom: 8 }}>Ya tienes {guardados} de {totalCapitulos} capítulos ({porcentaje}%)</div>}
+          {guardados > 0 && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 8 }}>Ya tienes {guardados} de {totalCapitulos} capítulos ({porcentaje}%)</div>}
           <button onClick={iniciarDescarga} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", background: "var(--wf-bg)", border: "none", borderRadius: 12, padding: "9px 10px", fontSize: 12, fontWeight: 700, color: "var(--wf-text)", cursor: "pointer" }}>
             <CloudDownload size={14} color="var(--wf-azul)" /> {guardados > 0 ? "Continuar descarga" : "Descargar para uso sin conexión"}
           </button>
@@ -298,19 +298,19 @@ export function BibleBrowserBody({ onAdd, submitLabel = "Agregar al servicio", s
 
       {mode === "manual" && (
         <>
-          <div style={{ fontSize: 11, color: "var(--wf-muted)", fontWeight: 700, marginBottom: 8 }}>ACCESO RÁPIDO</div>
+          <div style={{ fontSize: 12, color: "var(--wf-muted)", fontWeight: 700, marginBottom: 8 }}>ACCESO RÁPIDO</div>
           {BIBLE_QUICK.map((b) => (
             <button key={b.ref} onClick={() => onAdd(b)} className="hoverable" style={{ ...addBtnStyle, textAlign: "left", marginBottom: 6 }}>
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <span style={{ fontSize: 13, fontWeight: 700 }}>{b.ref}</span>
-                  <span style={{ fontSize: 9, fontWeight: 700, color: "var(--wf-azul)", background: "var(--wf-azul-bg)", borderRadius: 10, padding: "1px 5px" }}>{b.version}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-azul)", background: "var(--wf-azul-bg)", borderRadius: 10, padding: "1px 5px" }}>{b.version}</span>
                 </div>
                 <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>{b.text}</div>
               </div>
             </button>
           ))}
-          <div style={{ fontSize: 11, color: "var(--wf-muted)", fontWeight: 700, margin: "14px 0 8px" }}>O ESCRIBE UNO NUEVO</div>
+          <div style={{ fontSize: 12, color: "var(--wf-muted)", fontWeight: 700, margin: "14px 0 8px" }}>O ESCRIBE UNO NUEVO</div>
           <div style={{ display: "flex", gap: 8 }}>
             <input placeholder="Referencia (ej. Juan 3:16)" value={custom.ref} onChange={(e) => setCustom({ ...custom, ref: e.target.value })} style={{ ...inputStyle, flex: 1 }} />
             <SelectorVersionBiblia value={custom.version} onChange={(v) => setCustom({ ...custom, version: v })} style={{ width: 130, flexShrink: 0 }} />
@@ -671,7 +671,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                 onClick={() => { if (!activa) changeVersion(code); }}
                 onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !activa) { e.preventDefault(); changeVersion(code); } }}
                 style={pestanaStyle(activa)}>
-                {code}{segundaActiva === code && <span style={{ fontSize: 9.5, fontWeight: 800, opacity: 0.8 }}>· 2ª</span>}
+                {code}{segundaActiva === code && <span style={{ fontSize: 11, fontWeight: 800, opacity: 0.8 }}>· 2ª</span>}
                 {pestanas.length > 1 ? (
                   <button aria-label={`Cerrar ${code}`} title="Cerrar pestaña" onClick={(e) => { e.stopPropagation(); cerrarPestanaDe(code); }}
                     style={{ display: "flex", background: "transparent", border: "none", padding: 2, borderRadius: 6, cursor: "pointer", color: "inherit", opacity: 0.75 }}><X size={12} /></button>
@@ -685,7 +685,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
           <Columns2 size={13} /> Dos versiones a la vez
         </button>
         {segundaActiva && (
-          <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--wf-muted)", flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--wf-muted)", flexShrink: 0 }}>
             <span>{version} arriba, abajo:</span>
             <div style={{ width: 150 }}><SelectorVersionBiblia value={segundaActiva} onChange={elegirSegunda} compacto /></div>
           </div>
@@ -712,19 +712,19 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
           {bookFilter && <button onClick={() => { setBookFilter(""); setSearchResults(null); }} style={iconGhost}><X size={12} /></button>}
         </div>
         {bibliaLista.bajando && version === BIBLE_OFFLINE_VERSION && (
-          <div title="Se guarda la Reina-Valera 1960 en esta computadora: así la búsqueda entiende faltas de ortografía y funciona sin internet." style={{ fontSize: 10.5, color: "var(--wf-muted)", margin: "-4px 2px 8px", lineHeight: 1.35 }}>
+          <div title="Se guarda la Reina-Valera 1960 en esta computadora: así la búsqueda entiende faltas de ortografía y funciona sin internet." style={{ fontSize: 12, color: "var(--wf-muted)", margin: "-4px 2px 8px", lineHeight: 1.35 }}>
             Preparando búsqueda con faltas de ortografía… {bibliaLista.porcentaje}%
           </div>
         )}
-        {loadError && <div style={{ fontSize: 11, color: "#C23B32", marginBottom: 8 }}>{loadError}</div>}
+        {loadError && <div style={{ fontSize: 12, color: "#C23B32", marginBottom: 8 }}>{loadError}</div>}
         <div style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingBottom: 64 }}>
           <div style={{ display: "flex", gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ position: "sticky", top: 0, background: "var(--wf-bg)", fontSize: 10, fontWeight: 700, color: "var(--wf-muted)", padding: "2px 0 6px" }}>ANTIGUO TESTAMENTO</div>
+              <div style={{ position: "sticky", top: 0, background: "var(--wf-bg)", fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", padding: "2px 0 6px" }}>ANTIGUO TESTAMENTO</div>
               {oldTestament.map((b) => (<button key={b.bookid} onClick={() => openBook(b)} style={bookListStyle(b)}>{b.name}</button>))}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ position: "sticky", top: 0, background: "var(--wf-bg)", fontSize: 10, fontWeight: 700, color: "var(--wf-muted)", padding: "2px 0 6px" }}>NUEVO TESTAMENTO</div>
+              <div style={{ position: "sticky", top: 0, background: "var(--wf-bg)", fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", padding: "2px 0 6px" }}>NUEVO TESTAMENTO</div>
               {newTestament.map((b) => (<button key={b.bookid} onClick={() => openBook(b)} style={bookListStyle(b)}>{b.name}</button>))}
             </div>
           </div>
@@ -733,35 +733,35 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
 
       {/* Columna 2: versión, capítulos, historial */}
       <div style={{ width: 210, flexShrink: 0, minHeight: 0, overflowY: "auto", paddingBottom: 64 }}>
-        <div style={{ fontSize: 10, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>ABRIR VERSIÓN</div>
+        <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>ABRIR VERSIÓN</div>
         <div style={{ marginBottom: 14 }}>
           <SelectorVersionBiblia value={version} onChange={changeVersion} compacto />
         </div>
 
         {selectedBook ? (
           <>
-            <div style={{ fontSize: 10, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>CAPÍTULOS DE {selectedBook.name.toUpperCase()}</div>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>CAPÍTULOS DE {selectedBook.name.toUpperCase()}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4, marginBottom: 14 }}>
               {Array.from({ length: selectedBook.chapters }, (_, i) => i + 1).map((c) => (
-                <button key={c} onClick={() => openChapter(c)} style={{ padding: "6px 0", borderRadius: 10, border: "none", background: selectedChapter === c ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: selectedChapter === c ? "var(--wf-on-brand-accent)" : "var(--wf-text)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{c}</button>
+                <button key={c} onClick={() => openChapter(c)} style={{ padding: "6px 0", borderRadius: 10, border: "none", background: selectedChapter === c ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: selectedChapter === c ? "var(--wf-on-brand-accent)" : "var(--wf-text)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{c}</button>
               ))}
             </div>
           </>
         ) : (
-          <div style={{ fontSize: 11, color: "var(--wf-faint)", marginBottom: 14 }}>Elige un libro para ver sus capítulos.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-faint)", marginBottom: 14 }}>Elige un libro para ver sus capítulos.</div>
         )}
 
-        <div style={{ fontSize: 10, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>HISTORIAL</div>
+        <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>HISTORIAL</div>
         {history.length === 0 ? (
-          <div style={{ fontSize: 11, color: "var(--wf-faint)" }}>Los versículos que proyectes van a aparecer aquí para volver rápido a ellos.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-faint)" }}>Los versículos que proyectes van a aparecer aquí para volver rápido a ellos.</div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {history.map((h) => {
               const isLive = liveVerse && liveVerse.ref === h.ref && liveVerse.version === h.version;
               return (
                 <button key={`${h.ref}-${h.version}`} onClick={() => openHistoryEntry(h)} style={{ textAlign: "left", background: isLive ? "var(--wf-active-bg)" : "var(--wf-card)", border: isLive ? "1px solid var(--wf-brand-accent)" : "1px solid transparent", borderRadius: 10, padding: "5px 7px", cursor: "pointer", boxShadow: "0 1px 4px rgba(22,50,79,0.08)" }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-text)" }}>{h.ref} <span style={{ color: "var(--wf-azul)", fontWeight: 700 }}>· {h.version}</span></div>
-                  <div style={{ fontSize: 10.5, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h.text}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-text)" }}>{h.ref} <span style={{ color: "var(--wf-azul)", fontWeight: 700 }}>· {h.version}</span></div>
+                  <div style={{ fontSize: 12, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h.text}</div>
                 </button>
               );
             })}
@@ -792,7 +792,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                 const isLive = liveVerse && liveVerse.bookId === r.book && liveVerse.chapter === r.chapter && liveVerse.verseStart === r.verse && liveVerse.version === version;
                 return (
                   <button key={r.pk} onClick={() => pickSearchResult(r)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: isLive ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-azul)", marginBottom: 2 }}>{bookName} {r.chapter}:{r.verse}</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-azul)", marginBottom: 2 }}>{bookName} {r.chapter}:{r.verse}</div>
                     {stripBibleSearchMarkup(r.text)}
                   </button>
                 );
@@ -807,7 +807,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                 <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{selectedBook.name} {selectedChapter}</div>
                 <div style={{ display: "flex", gap: 2, background: "var(--wf-hover)", padding: 2, borderRadius: 10, flexShrink: 0 }}>
                   {[["texto", "Texto"], ["numeros", "Números"]].map(([val, label]) => (
-                    <button key={val} onClick={() => cambiarVistaVersiculos(val)} title={val === "texto" ? "Ver los versículos completos" : "Ver solo el número de cada versículo"} style={{ fontSize: 10.5, fontWeight: 700, padding: "4px 9px", borderRadius: 8, border: "none", cursor: "pointer", background: vistaVersiculos === val ? "var(--wf-brand-accent)" : "transparent", color: vistaVersiculos === val ? "var(--wf-brand-primary)" : "var(--wf-text)" }}>{label}</button>
+                    <button key={val} onClick={() => cambiarVistaVersiculos(val)} title={val === "texto" ? "Ver los versículos completos" : "Ver solo el número de cada versículo"} style={{ fontSize: 12, fontWeight: 700, padding: "4px 9px", borderRadius: 8, border: "none", cursor: "pointer", background: vistaVersiculos === val ? "var(--wf-brand-accent)" : "transparent", color: vistaVersiculos === val ? "var(--wf-brand-primary)" : "var(--wf-text)" }}>{label}</button>
                   ))}
                 </div>
               </div>
@@ -840,7 +840,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                       const parteEnVivo = isLive && (liveVerse.parte ?? 0) === k;
                       return (
                         <button key={`${v.verse}-${k}`} className={claseVersiculo(v)} onClick={() => pickVerse(v, k)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: parteEnVivo ? "var(--wf-divider)" : estaResaltado(v) ? "var(--wf-active-bg)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
-                          <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--wf-azul)" }}>({k + 1}/{partes.length})</span> {texto}
+                          <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> <span style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-azul)" }}>({k + 1}/{partes.length})</span> {texto}
                         </button>
                       );
                     });
@@ -848,7 +848,7 @@ export function BibleLivePanel({ version, setVersion, history, setHistory, onPro
                   return (
                     <button key={v.verse} className={claseVersiculo(v)} onClick={() => pickVerse(v)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 12, border: "none", background: estaResaltado(v) ? "var(--wf-active-bg)" : isLive ? "var(--wf-divider)" : "transparent", cursor: "pointer", fontSize: 13, color: "var(--wf-text)", lineHeight: 1.5 }}>
                       <b style={{ color: "var(--wf-azul)" }}>{v.verse}</b> {stripBibleSearchMarkup(v.text)}
-                      {v2 && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 2 }}><b style={{ fontSize: 10 }}>{segundaActiva}</b> {stripBibleSearchMarkup(v2.text)}</div>}
+                      {v2 && <div style={{ fontSize: 11.5, color: "var(--wf-muted)", marginTop: 2 }}><b style={{ fontSize: 11.5 }}>{segundaActiva}</b> {stripBibleSearchMarkup(v2.text)}</div>}
                     </button>
                   );
                 })}

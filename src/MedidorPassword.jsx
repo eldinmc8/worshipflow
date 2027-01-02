@@ -21,11 +21,11 @@ export default function MedidorPassword({ password }) {
           <div key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i <= fuerza ? nivel.color : "var(--wf-border)" }} />
         ))}
       </div>
-      <div style={{ fontSize: 11, fontWeight: 700, color: nivel.color, marginBottom: 4 }}>{nivel.texto}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: nivel.color, marginBottom: 4 }}>{nivel.texto}</div>
       {REQUISITOS_PASSWORD.map((r) => {
         const ok = r.cumple(password);
         return (
-          <div key={r.id} style={{ fontSize: 11, color: ok ? "#1F8A73" : "var(--wf-muted)" }}>
+          <div key={r.id} style={{ fontSize: 12, color: ok ? "#1F8A73" : "var(--wf-muted)" }}>
             {ok ? "✓" : "○"} {r.texto}
           </div>
         );

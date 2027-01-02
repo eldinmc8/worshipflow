@@ -5,7 +5,7 @@ import { pasosPrepararCulto } from "../lib/prepararCulto.js";
 import { fechaConDia, parseIsoDateLocal, isUpcoming, compareByDay, todayLocal, buildMonthWeeks, MONTH_NAMES_FULL, DOW_LABELS } from "../lib/dates.js";
 import { useState, useMemo } from "react";
 import { Bell, ChevronUp, ChevronDown, ChevronRight, Music, Users, Calendar, X, ChevronLeft, Heart, Radio, Smartphone, ClipboardCheck } from "lucide-react";
-import { misProximosServicios, cancionesParaEnsayar, companeros, indicaciones, necesitaAtencion, estaSemana, cuandoEs } from "../lib/inicio.js";
+import { misProximosServicios, cancionesParaEnsayar, companeros, indicaciones, necesitaAtencion, atencionParaInicio, estaSemana, cuandoEs } from "../lib/inicio.js";
 import { acordeEn } from "../lib/preferencias.js";
 import { useAspectoNuevo } from "../lib/aspecto.js";
 import { AvisoPrueba, ProbarProyeccion } from "../components/PruebaPlan.jsx";
@@ -31,7 +31,7 @@ function StatCard({ icon: Icon, label, value, onClick }) {
       </div>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 17, fontWeight: 800, color: "var(--wf-text)", lineHeight: 1 }}>{value}</div>
-        <div style={{ fontSize: 10, color: "var(--wf-faint)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</div>
+        <div style={{ fontSize: 11.5, color: "var(--wf-faint)", marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</div>
       </div>
     </Tag>
   );
@@ -201,7 +201,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
   const canciones = useMemo(() => (ev ? cancionesParaEnsayar(ev, myUserId, library) : []), [ev, myUserId, library]);
   const equipo = useMemo(() => (ev ? companeros(ev, myUserId, library) : []), [ev, myUserId, library]);
   const notas = useMemo(() => (ev ? indicaciones(ev, myUserId, ministries, library) : []), [ev, myUserId, ministries, library]);
-  const atencion = useMemo(() => (puedeVerPendientes ? necesitaAtencion(events, library) : []), [puedeVerPendientes, events, library]);
+  const atencion = useMemo(() => (puedeVerPendientes ? atencionParaInicio(necesitaAtencion(events, library)) : []), [puedeVerPendientes, events, library]);
   const semana = useMemo(() => estaSemana(events, myUserId, library), [events, myUserId, library]);
   const esAlabanza = cargos.some((c) => c.tipo === "rol");
   const fechaEv = ev ? parseIsoDateLocal(ev.date) : null;
@@ -389,14 +389,14 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
               <span style={{ fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: 16, fontWeight: 600, color: "var(--wf-heading)" }}>{MONTH_NAMES_FULL[viewedMonth.month]} {viewedMonth.year}</span>
               <button onClick={() => changeMonth(1)} style={iconGhost}><ChevronRight size={16} /></button>
               {!isViewingCurrentMonth && (
-                <button onClick={() => setViewedMonth({ year: today.getFullYear(), month: today.getMonth() })} style={{ ...ghostToggleBtn, padding: "4px 8px", fontSize: 10 }}>Hoy</button>
+                <button onClick={() => setViewedMonth({ year: today.getFullYear(), month: today.getMonth() })} style={{ ...ghostToggleBtn, padding: "4px 8px", fontSize: 11.5 }}>Hoy</button>
               )}
             </div>
-            <span style={{ fontSize: 11, color: "var(--wf-faint)", flexShrink: 0 }}>{eventsThisMonth} {eventsThisMonth === 1 ? "evento" : "eventos"} este mes</span>
+            <span style={{ fontSize: 12, color: "var(--wf-faint)", flexShrink: 0 }}>{eventsThisMonth} {eventsThisMonth === 1 ? "evento" : "eventos"} este mes</span>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, marginBottom: 6, flexShrink: 0 }}>
             {DOW_LABELS.map((d) => (
-              <div key={d} style={{ textAlign: "center", fontSize: 10, fontWeight: 700, color: "var(--wf-faint)" }}>{d}</div>
+              <div key={d} style={{ textAlign: "center", fontSize: 11.5, fontWeight: 700, color: "var(--wf-faint)" }}>{d}</div>
             ))}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: isCompact ? "none" : 1, minHeight: 0 }}>
@@ -483,7 +483,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
                 <button key={s.id} onClick={() => { setShowFavorites(false); onOpenSong(s.id); }} className="hoverable" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", textAlign: "left", background: "var(--wf-hover)", border: "none", borderRadius: 12, padding: "10px 12px", cursor: "pointer" }}>
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 700 }}>{s.title}</div>
-                    <div style={{ fontSize: 11, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(s.key)} · {s.tempo} bpm</div>
+                    <div style={{ fontSize: 12, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(s.key)} · {s.tempo} bpm</div>
                   </div>
                   <ChevronRight size={14} color="var(--wf-faint)" />
                 </button>
@@ -622,7 +622,7 @@ export function InicioView({ events, library, ministries = [], myUserId, myName,
               <Radio size={22} color="#fff" />
             </span>
             <span style={{ position: "relative", flex: 1, minWidth: 0 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 800, letterSpacing: 0.6 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 800, letterSpacing: 0.6 }}>
                 <span className="live-dot" style={{ width: 8, height: 8, borderRadius: "50%", background: "#FF5A4E", boxShadow: "0 0 8px #FF5A4E" }} /> EN VIVO AHORA
               </span>
               <span style={{ display: "block", fontFamily: "var(--wf-font-titulo)", letterSpacing: "-0.02em", fontSize: isCompact ? 18 : 21, fontWeight: 600, lineHeight: 1.25, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{liveEvent.title}</span>

@@ -50,7 +50,7 @@ export default function Login({ aviso = "" }) {
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "16px 0" }}>
           <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
-          <span style={{ fontSize: 11, color: "var(--wf-faint)", fontWeight: 600 }}>{nuevo ? "o" : "O"}</span>
+          <span style={{ fontSize: 12, color: "var(--wf-faint)", fontWeight: 600 }}>{nuevo ? "o" : "O"}</span>
           <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
         </div>
         <button
@@ -136,7 +136,7 @@ export function RecuperarPassword({ correoInicial = "", onVolver }) {
       {error && <div style={{ fontSize: 12, color: "#C23B32" }}>{error}</div>}
       <button type="submit" disabled={enviando} style={{ ...primaryBtn, opacity: enviando ? 0.6 : 1, marginTop: 4 }}>{enviando ? "Enviando…" : "Enviarme el enlace"}</button>
       <button type="button" onClick={onVolver} style={enlaceBtn}>Volver</button>
-      <div style={{ fontSize: 11, color: "var(--wf-faint)", textAlign: "center" }}>¿Entras con Google? No necesitas contraseña: usa "Continuar con Google".</div>
+      <div style={{ fontSize: 12, color: "var(--wf-faint)", textAlign: "center" }}>¿Entras con Google? No necesitas contraseña: usa "Continuar con Google".</div>
     </form>
   );
 }

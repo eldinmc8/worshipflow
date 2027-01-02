@@ -86,7 +86,7 @@ export function MinistriesList({ ministries, usuariosReales, isAdminViewer, onSe
     </div>
   );
   const nuevo = useAspectoNuevo();
-  const subtitulo = (t) => nuevo ? <div className="wf-seccion"><h2>{t[0] + t.slice(1).toLowerCase()}</h2></div> : <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginBottom: 8 }}>{t}</div>;
+  const subtitulo = (t) => nuevo ? <div className="wf-seccion"><h2>{t[0] + t.slice(1).toLowerCase()}</h2></div> : <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginBottom: 8 }}>{t}</div>;
 
   return (
     <div className="screen-enter wf-pantalla" style={{ padding: "20px 20px 96px", maxWidth: 820, width: "100%", margin: "0 auto", boxSizing: "border-box" }}>
@@ -187,7 +187,7 @@ function VistaAnual({ anio, ministry, plan, eventos, onAbrirMes, onAbrirEvento }
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.title}</span>
               </div>
             ))}
-            {planes.length > 4 && <div style={{ fontSize: 11, color: "var(--wf-faint)", paddingLeft: 2 }}>+{planes.length - 4} más</div>}
+            {planes.length > 4 && <div style={{ fontSize: 12, color: "var(--wf-faint)", paddingLeft: 2 }}>+{planes.length - 4} más</div>}
             {vacio && <div style={{ fontSize: nuevo ? 14 : 12, color: "var(--wf-faint)" }}>Sin planes todavía</div>}
           </div>
         );
@@ -401,7 +401,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
           <button onClick={() => onAbrirEvento?.(proximoEvento.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginTop: 14, background: "var(--wf-card)", border: "none", borderRadius: 12, padding: "10px 12px", cursor: "pointer", textAlign: "left", color: "var(--wf-text)", boxShadow: "var(--wf-sombra)" }}>
             <CalendarDays size={16} color={ministry.color} style={{ flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4 }}>PRÓXIMO EVENTO</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4 }}>PRÓXIMO EVENTO</div>
               <div style={{ fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span style={{ color: ministry.color }}>{fechaLarga(proximoEvento.date)}</span> · {proximoEvento.title}</div>
             </div>
             <ChevronRight size={15} color="var(--wf-faint)" />
@@ -547,7 +547,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
             // Cerrada se lee como una tarjeta ("Dom 20 dic · Tema"); al tocarla se abre para editar o leer el detalle.
             <button key={p.id} onClick={() => togglePlanExpanded(p.id)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: "var(--wf-card)", border: "none", boxShadow: "var(--wf-sombra)", borderRadius: 14, padding: "10px 12px", cursor: "pointer", color: "var(--wf-text)" }}>
               <div style={{ width: 46, flexShrink: 0, textAlign: "center", background: `${ministry.color}14`, borderRadius: 10, padding: "5px 0" }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: ministry.color, textTransform: "uppercase" }}>{diaSemana(p.date)}</div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: ministry.color, textTransform: "uppercase" }}>{diaSemana(p.date)}</div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: ministry.color, lineHeight: 1.1 }}>{Number(String(p.date || "").slice(8, 10)) || "?"}</div>
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -711,7 +711,7 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
             <Field label="Hora (opcional)"><input type="time" value={nuevoEvento.hora} onChange={(e) => setNuevoEvento({ ...nuevoEvento, hora: e.target.value })} style={inputStyle} /></Field>
             <Field label="Lugar (opcional)"><input value={nuevoEvento.location} onChange={(e) => setNuevoEvento({ ...nuevoEvento, location: e.target.value })} placeholder="Ej. Salón principal" style={inputStyle} /></Field>
           </div>
-          <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 10 }}>Se abre el evento para que armes su programa y su equipo. Lo verán quienes asignes y los líderes.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 10 }}>Se abre el evento para que armes su programa y su equipo. Lo verán quienes asignes y los líderes.</div>
           <button onClick={crearEvento} disabled={!nuevoEvento.title.trim() || !nuevoEvento.date} style={{ ...primaryBtn, marginTop: 14, background: ministry.color, color: "#fff", opacity: nuevoEvento.title.trim() && nuevoEvento.date ? 1 : 0.4 }}>Crear evento</button>
         </ModalShell>
       )}
@@ -738,8 +738,8 @@ export function MinistryDetail({ myIglesiaId, ministry, usuariosReales, isAdminV
             )}
           </div>
           <input ref={resourceFileInputRef} type="file" style={{ display: "none" }} onChange={(e) => { adjuntarArchivoRecurso(e.target.files?.[0]); e.target.value = ""; }} />
-          {errorArchivoRecurso && <div style={{ fontSize: 11, color: "#C23B32", marginTop: 6 }}>{errorArchivoRecurso}</div>}
-          <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 6 }}>Hasta 20 MB — PDF, imagen, audio, lo que sea.</div>
+          {errorArchivoRecurso && <div style={{ fontSize: 12, color: "#C23B32", marginTop: 6 }}>{errorArchivoRecurso}</div>}
+          <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 6 }}>Hasta 20 MB — PDF, imagen, audio, lo que sea.</div>
           <button onClick={submitResource} disabled={subiendoArchivoRecurso} style={{ ...primaryBtn, marginTop: 14, opacity: subiendoArchivoRecurso ? 0.6 : 1 }}>{editingResourceId ? "Guardar cambios" : "Agregar"}</button>
         </ModalShell>
       )}

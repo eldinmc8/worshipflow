@@ -165,7 +165,7 @@ export default function Tour({ pasos, onTerminar }) {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-active-text)", background: "var(--wf-active-bg)", borderRadius: 12, padding: "2px 9px" }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-active-text)", background: "var(--wf-active-bg)", borderRadius: 12, padding: "2px 9px" }}>
             {idx + 1} de {visibles.length}
           </span>
           {!esUltimo && (
@@ -179,7 +179,7 @@ export default function Tour({ pasos, onTerminar }) {
           <ol style={{ listStyle: "none", padding: 0, margin: "4px 0 10px", display: "flex", flexDirection: "column", gap: 8 }}>
             {paso.lista.map((item, i) => (
               <li key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 13, color: "var(--wf-text-2)", lineHeight: 1.45 }}>
-                <span style={{ flexShrink: 0, width: 22, height: 22, borderRadius: "50%", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
+                <span style={{ flexShrink: 0, width: 22, height: 22, borderRadius: "50%", background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
                 <span>{item}</span>
               </li>
             ))}

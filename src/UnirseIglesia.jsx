@@ -15,7 +15,7 @@ function Separador() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "14px 0" }}>
       <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
-      <span style={{ fontSize: 11, color: "var(--wf-faint)", fontWeight: 600 }}>O</span>
+      <span style={{ fontSize: 12, color: "var(--wf-faint)", fontWeight: 600 }}>O</span>
       <div style={{ flex: 1, height: 1, background: "var(--wf-divider)" }} />
     </div>
   );
@@ -149,7 +149,7 @@ export default function UnirseIglesia({ codigo }) {
           <button type="button" onClick={() => { setModo("registro"); setError(""); setAviso(""); }} style={enlaceBtn}>Crear una cuenta nueva</button>
         </form>
       )}
-      <div style={{ fontSize: 11, color: "var(--wf-faint)", textAlign: "center", marginTop: 12 }}>El líder de la iglesia tiene que aprobar tu solicitud antes de que puedas entrar.</div>
+      <div style={{ fontSize: 12, color: "var(--wf-faint)", textAlign: "center", marginTop: 12 }}>El líder de la iglesia tiene que aprobar tu solicitud antes de que puedas entrar.</div>
     </TarjetaAcceso>
   );
 }

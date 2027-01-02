@@ -20,7 +20,7 @@ import { CasillaDiezmo, ListaRecibos, VentanaEntregar, VentanaReciboEntrega, vaA
 // El hermano NO necesita la app: firma con el dedo en el teléfono del encargado y se le manda el recibo por WhatsApp.
 
 const card = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: 14, marginBottom: 12 };
-const etiqueta = { fontSize: 11, color: "var(--wf-muted)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 };
+const etiqueta = { fontSize: 12, color: "var(--wf-muted)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 };
 const lbl = { display: "block", fontSize: 12, color: "var(--wf-muted)", margin: "12px 0 5px", fontWeight: 600 };
 const sub = { display: "block", color: "var(--wf-muted)", fontSize: 11.5, marginTop: 1 };
 const pill = (on) => ({ border: "none", borderRadius: 999, padding: "7px 12px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", background: on ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: on ? "var(--wf-on-brand-accent)" : "var(--wf-text)", fontFamily: "inherit" });
@@ -484,7 +484,7 @@ function VentanaMesa({ venta, diezmo, datos, caja, miembros, moneda, pdfBase, ig
         {vista === "vender" && (<>
         {abierta ? (<>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 0, padding: "10px 12px", borderRadius: 14, background: "var(--wf-brand-primary)", color: "var(--wf-on-brand-primary)" }}>
-            <div><div style={{ fontSize: 11, opacity: 0.8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Este cliente paga</div><b style={{ fontSize: 26 }}>{fm(totalPedido)}</b></div>
+            <div><div style={{ fontSize: 12, opacity: 0.8, textTransform: "uppercase", letterSpacing: "0.05em" }}>Este cliente paga</div><b style={{ fontSize: 26 }}>{fm(totalPedido)}</b></div>
             <button onClick={() => setPedido({})} disabled={!totalPedido} style={{ border: "none", borderRadius: 10, padding: "9px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
               background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", opacity: totalPedido ? 1 : 0.5 }}>Siguiente cliente</button>
           </div>
@@ -770,7 +770,7 @@ function VentanaPedidos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase,
         {vista === "vender" && (<>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
             {[["Pedidos", r.pedidos.length, "var(--wf-heading)"], ["Cobrado", fm(r.cobrado), C.verde], ["Falta cobrar", fm(r.porCobrar), r.porCobrar > 0 ? C.rojo : "var(--wf-muted)"]].map(([k, v, col]) => (
-              <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 10 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
+              <div key={k} style={{ background: "var(--wf-hover)", borderRadius: 12, padding: "8px 9px" }}><div style={{ ...etiqueta, fontSize: 11.5 }}>{k}</div><b style={{ fontSize: 15, color: col }}>{v}</b></div>
             ))}
           </div>
           {r.preparar.length > 0 && (
@@ -791,8 +791,8 @@ function VentanaPedidos({ venta, diezmo, datos, caja, miembros, moneda, pdfBase,
                 <span style={{ fontWeight: 600 }}>{p.cliente}</span>
                 <small style={sub}>{textoPedido(p, venta.productos)}{p.entrega_id && nombrePersona[p.entrega_id] ? ` · lo lleva ${nombrePersona[p.entrega_id]}` : ""}</small>
                 <span style={{ display: "flex", gap: 5, marginTop: 5 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.entregado_en ? "#E3F3EE" : "var(--wf-hover)", color: p.entregado_en ? C.verde : "var(--wf-muted)" }}>{p.entregado_en ? "✓ Entregado" : "Sin entregar"}</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.pagado_en ? "#E3F3EE" : "#FCECEA", color: p.pagado_en ? C.verde : C.rojo }}>{p.pagado_en ? `✓ Pagado${nombrePersona[p.cobro_id] ? ` a ${nombrePersona[p.cobro_id]}` : ""}` : "Falta pagar"}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.entregado_en ? "#E3F3EE" : "var(--wf-hover)", color: p.entregado_en ? C.verde : "var(--wf-muted)" }}>{p.entregado_en ? "✓ Entregado" : "Sin entregar"}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: p.pagado_en ? "#E3F3EE" : "#FCECEA", color: p.pagado_en ? C.verde : C.rojo }}>{p.pagado_en ? `✓ Pagado${nombrePersona[p.cobro_id] ? ` a ${nombrePersona[p.cobro_id]}` : ""}` : "Falta pagar"}</span>
                 </span>
               </span>
               <b style={{ whiteSpace: "nowrap" }}>{fm(p.total)}</b>

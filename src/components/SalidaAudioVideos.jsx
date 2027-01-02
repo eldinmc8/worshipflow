@@ -57,7 +57,7 @@ export function SalidaAudioModal({ onClose }) {
         </span>
         <span style={{ fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis" }}>{d ? d.label : "Predeterminada del sistema"}</span>
       </button>
-      <button onClick={() => probar(d)} title="Probar sonido" aria-label={`Probar sonido por ${d ? d.label : "la salida predeterminada"}`} style={{ display: "flex", alignItems: "center", gap: 4, background: "var(--wf-card)", border: "none", boxShadow: "0 2px 8px rgba(22,50,79,0.10)", borderRadius: 10, padding: "6px 9px", fontSize: 11, fontWeight: 700, color: "var(--wf-text-2)", cursor: "pointer", flexShrink: 0 }}>
+      <button onClick={() => probar(d)} title="Probar sonido" aria-label={`Probar sonido por ${d ? d.label : "la salida predeterminada"}`} style={{ display: "flex", alignItems: "center", gap: 4, background: "var(--wf-card)", border: "none", boxShadow: "0 2px 8px rgba(22,50,79,0.10)", borderRadius: 10, padding: "6px 9px", fontSize: 12, fontWeight: 700, color: "var(--wf-text-2)", cursor: "pointer", flexShrink: 0 }}>
         <Volume2 size={13} /> Probar
       </button>
     </div>
@@ -88,7 +88,7 @@ export function SalidaAudioModal({ onClose }) {
             </button>
           )}
           {!lista && !error && (
-            <div style={{ fontSize: 11, color: "var(--wf-faint)", margin: "6px 2px 0", lineHeight: 1.4 }}>
+            <div style={{ fontSize: 12, color: "var(--wf-faint)", margin: "6px 2px 0", lineHeight: 1.4 }}>
               El navegador pedirá permiso de micrófono: es solo para mostrar los nombres de las salidas. No se graba nada.
             </div>
           )}

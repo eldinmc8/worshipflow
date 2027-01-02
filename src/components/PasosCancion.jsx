@@ -252,13 +252,13 @@ export function PasoLetra({ cancion, setCancion, colorDe, onIrAEstructura, visto
             <CuadroCreciente value={texto} onChange={(t) => escribir(k, t)} etiqueta={`Letra de ${b.label}`}
               placeholder={/^(IN|INS|INT|F|O|M|VI)\d*$/i.test(dist(b)) ? `Letra de ${b.label} (si no tiene, déjala vacía)` : `Escribe aquí la letra de ${b.label}…`} />
             {vaConLetra[k] === false && <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 6 }}>Esta parte tiene los acordes escritos aparte. Si cambias la letra aquí, revisa también el paso Acordes.</div>}
-            <div style={{ fontSize: 11, fontWeight: 800, color: "var(--wf-muted)", letterSpacing: 0.4, margin: "10px 0 6px" }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: "var(--wf-muted)", letterSpacing: 0.4, margin: "10px 0 6px" }}>
               {slides.length === 0 ? "SIN DIAPOSITIVAS · no se proyecta" : `${slides.length} DIAPOSITIVA${slides.length === 1 ? "" : "S"}`}
             </div>
             {slides.length > 0 && (
               <div className="chordbar-scroll" style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2 }}>
                 {slides.map((s, i) => (
-                  <div key={i} style={{ flex: "0 0 150px", aspectRatio: "16/9", background: "#10141B", borderRadius: 8, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 8, boxSizing: "border-box", fontSize: 11, lineHeight: 1.3, fontFamily: "'Fraunces', serif", overflow: "hidden" }}>
+                  <div key={i} style={{ flex: "0 0 150px", aspectRatio: "16/9", background: "#10141B", borderRadius: 8, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 8, boxSizing: "border-box", fontSize: 12, lineHeight: 1.3, fontFamily: "'Fraunces', serif", overflow: "hidden" }}>
                     <div>{s.map((x, j) => <div key={j}>{x}</div>)}</div>
                   </div>
                 ))}
@@ -605,7 +605,7 @@ export function PasoAcordes({ cancion, setCancion, colorDe, grupos, abajo, tecla
                       <button key={j} type="button" aria-label={letra ? `Letra ${j + 1}: ${letra}` : "Después de la palabra"} onClick={() => setSel({ ...sel, pos: j })}
                         style={{ flexShrink: 0, minWidth: 34, height: 46, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 1, padding: "3px 4px", borderRadius: 10, cursor: "pointer", fontFamily: "inherit",
                           border: elegida ? "2px solid var(--wf-brand-accent)" : "1px solid var(--wf-border)", background: elegida ? "color-mix(in srgb, var(--wf-brand-accent) 16%, var(--wf-card))" : "var(--wf-hover)" }}>
-                        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 700, color: "#1F8A73", minHeight: 14, whiteSpace: "nowrap" }}>{ac.map((a) => acordeEn(a.acorde)).join(" ")}</span>
+                        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, fontWeight: 700, color: "#1F8A73", minHeight: 14, whiteSpace: "nowrap" }}>{ac.map((a) => acordeEn(a.acorde)).join(" ")}</span>
                         <span style={{ fontSize: 18, fontWeight: 600, color: "var(--wf-text)", lineHeight: 1.1 }}>{letra}</span>
                       </button>
                     );
@@ -654,7 +654,7 @@ function BarraAcordes({ grupos, onAcorde, desactivada = false, compacta = false 
             {g.acordes.map((c) => (
               <button key={c.chord + c.grado} type="button" disabled={desactivada} onMouseDown={(e) => e.preventDefault()} onClick={() => onAcorde(c.chord)} className="hoverable" style={{ flexShrink: 0, minWidth: compacta ? 48 : 52, minHeight: compacta ? 40 : 46, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: compacta ? "4px 10px" : "5px 10px", cursor: desactivada ? "default" : "pointer" }}>
                 <span style={{ fontSize: 15, fontWeight: 700, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace", whiteSpace: "nowrap" }}>{acordeEn(c.chord)}</span>
-                {!compacta && <span style={{ fontSize: 10, color: "var(--wf-faint)", whiteSpace: "nowrap" }}>{c.grado}</span>}
+                {!compacta && <span style={{ fontSize: 11.5, color: "var(--wf-faint)", whiteSpace: "nowrap" }}>{c.grado}</span>}
               </button>
             ))}
           </div>

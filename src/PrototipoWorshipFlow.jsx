@@ -3645,7 +3645,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
                   <span style={{ fontSize: 13, fontWeight: 700 }}>{n.titulo}</span>
                 </div>
                 {n.cuerpo && <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>{n.cuerpo}</div>}
-                <div style={{ fontSize: 10, color: "#B0B8C4", marginTop: 2 }}>{new Date(n.created_at).toLocaleString("es-GT", { dateStyle: "medium", timeStyle: "short" })}</div>
+                <div style={{ fontSize: 11.5, color: "#B0B8C4", marginTop: 2 }}>{new Date(n.created_at).toLocaleString("es-GT", { dateStyle: "medium", timeStyle: "short" })}</div>
               </button>
             ))}
           </div>
@@ -4162,7 +4162,7 @@ export default function WorshipFlowPrototype({ userId, perfil, myIglesia, onIgle
                 style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, background: active ? "var(--wf-brand-accent)" : "transparent", border: "none", borderRadius: 18, padding: isCompact ? "8px 6px" : "8px 12px", cursor: isDisabled ? "not-allowed" : "pointer", opacity: isDisabled ? 0.35 : 1, flexShrink: 0 }}
               >
                 <Icon size={19} color={active ? "var(--wf-on-brand-accent)" : "color-mix(in srgb, var(--wf-on-brand-primary) 80%, transparent)"} />
-                <span style={{ fontSize: 10, fontWeight: active ? 700 : 600, letterSpacing: 0, color: active ? "var(--wf-on-brand-accent)" : "color-mix(in srgb, var(--wf-on-brand-primary) 60%, transparent)" }}>{label}</span>
+                <span style={{ fontSize: 12, fontWeight: active ? 700 : 600, letterSpacing: 0, color: active ? "var(--wf-on-brand-accent)" : "color-mix(in srgb, var(--wf-on-brand-primary) 60%, transparent)" }}>{label}</span>
               </button>
             );
           })}
@@ -4213,8 +4213,8 @@ function MiniTicket({ ev, isLive, onClick }) {
   const shortTitle = ev.title.split("–")[0].trim();
   return (
     <button onClick={onClick} className="hoverable" style={{ width: "100%", textAlign: "left", border: isLive ? "2px solid var(--wf-brand-accent)" : "none", cursor: "pointer", borderRadius: 12, padding: "5px 6px", background: ev.cover || DEFAULT_COVERS[0], color: "#fff", lineHeight: 1.25 }}>
-      <div style={{ fontSize: 9.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{shortTitle}</div>
-      <div style={{ fontSize: 8.5, opacity: 0.85 }}>{time}</div>
+      <div style={{ fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{shortTitle}</div>
+      <div style={{ fontSize: 10.5, opacity: 0.85 }}>{time}</div>
     </button>
   );
 }

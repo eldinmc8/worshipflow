@@ -90,7 +90,7 @@ export function PantallaProyeccionModal({ iglesiaId, onClose }) {
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{f.label}</div>
-                      <div style={{ fontSize: 11, color: "var(--wf-muted)" }}>{f.ayuda}</div>
+                      <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>{f.ayuda}</div>
                     </div>
                   </button>
                 );
@@ -107,7 +107,7 @@ export function PantallaProyeccionModal({ iglesiaId, onClose }) {
               </span>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>Dividir versículos largos en 2 o 3 partes</span>
-                <span style={{ display: "block", fontSize: 11, color: "var(--wf-muted)" }}>Para pantallas chicas: cada parte lleva su "(1/2)" en la cita. Apagado, el versículo se proyecta completo.</span>
+                <span style={{ display: "block", fontSize: 12, color: "var(--wf-muted)" }}>Para pantallas chicas: cada parte lleva su "(1/2)" en la cita. Apagado, el versículo se proyecta completo.</span>
               </span>
             </button>
           </Field>
@@ -201,8 +201,8 @@ export function IdentidadIglesiaModal({ iglesiaId, onClose }) {
                 style={{ display: "none" }}
               />
             </label>
-            <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 4 }}>PNG, JPG, WEBP o SVG — máximo 2 MB. Vacío = trazo genérico de WorshipFlow.</div>
-            <button type="button" onClick={() => setMostrarEnlaceManual((v) => !v)} style={{ background: "none", border: "none", color: "var(--wf-muted)", fontSize: 11, textDecoration: "underline", cursor: "pointer", padding: "6px 0 0" }}>
+            <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 4 }}>PNG, JPG, WEBP o SVG — máximo 2 MB. Vacío = trazo genérico de WorshipFlow.</div>
+            <button type="button" onClick={() => setMostrarEnlaceManual((v) => !v)} style={{ background: "none", border: "none", color: "var(--wf-muted)", fontSize: 12, textDecoration: "underline", cursor: "pointer", padding: "6px 0 0" }}>
               {mostrarEnlaceManual ? "Ocultar enlace manual" : "O pega un enlace en su lugar"}
             </button>
             {mostrarEnlaceManual && (
@@ -571,12 +571,12 @@ export function MediaPicker({ iglesiaId, tipo, value, onChange, color = "#B15EA0
         </button>
       </div>
       <input ref={fileInputRef} type="file" accept={tipo === "imagen" ? "image/*" : tipo === "audio" ? "audio/*,.mp3,.m4a,.wav,.ogg" : "video/*"} style={{ display: "none" }} onChange={(e) => { subir(e.target.files?.[0]); e.target.value = ""; }} />
-      {!error && <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 6 }}>Máximo {Math.round(FONDO_MAX_BYTES[tipo] / (1024 * 1024))} MB por {tipo === "imagen" ? "imagen" : tipo === "audio" ? "audio" : "video"}.{tipo === "video" ? " Si pesa más, súbelo a YouTube o Google Drive y pega el enlace." : ""}</div>}
-      {error && <div style={{ fontSize: 11, color: "#C23B32", marginTop: 6 }}>{error}</div>}
+      {!error && <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 6 }}>Máximo {Math.round(FONDO_MAX_BYTES[tipo] / (1024 * 1024))} MB por {tipo === "imagen" ? "imagen" : tipo === "audio" ? "audio" : "video"}.{tipo === "video" ? " Si pesa más, súbelo a YouTube o Google Drive y pega el enlace." : ""}</div>}
+      {error && <div style={{ fontSize: 12, color: "#C23B32", marginTop: 6 }}>{error}</div>}
       {showGallery && (
         <div data-testid="biblioteca-fondos" style={{ marginTop: 10, display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${grande ? 118 : 72}px, 1fr))`, gap: 8, maxHeight: grande ? 300 : 220, overflowY: "auto", background: "var(--wf-hover)", borderRadius: 12, padding: 8 }}>
-          {loading && <div style={{ fontSize: 11, color: "var(--wf-faint)", gridColumn: "1/-1" }}>Cargando…</div>}
-          {!loading && items.length === 0 && <div style={{ fontSize: 11, color: "var(--wf-faint)", gridColumn: "1/-1" }}>{tipo === "imagen" ? "Todavía no hay imágenes guardadas: sube la primera con el botón de arriba." : tipo === "audio" ? "Todavía no hay audios guardados: sube el primero con el botón de arriba." : "Todavía no hay videos guardados: sube el primero con el botón de arriba."}</div>}
+          {loading && <div style={{ fontSize: 12, color: "var(--wf-faint)", gridColumn: "1/-1" }}>Cargando…</div>}
+          {!loading && items.length === 0 && <div style={{ fontSize: 12, color: "var(--wf-faint)", gridColumn: "1/-1" }}>{tipo === "imagen" ? "Todavía no hay imágenes guardadas: sube la primera con el botón de arriba." : tipo === "audio" ? "Todavía no hay audios guardados: sube el primero con el botón de arriba." : "Todavía no hay videos guardados: sube el primero con el botón de arriba."}</div>}
           {items.map((item) => (
             <div key={item.ruta} onClick={() => onChange(item.url)} title={item.nombre} role="button" aria-pressed={value === item.url} style={{ position: "relative", aspectRatio: grande ? "16/9" : "1", borderRadius: 10, overflow: "hidden", cursor: "pointer", background: "#000", border: value === item.url ? `3px solid ${color}` : "1px solid var(--wf-border)", boxSizing: "border-box" }}>
               {tipo === "imagen" ? (
@@ -661,13 +661,13 @@ export function VideoModal({ onClose, onAdd, iglesiaId, inicial = null, destino 
       {!subido && <AvisoEnlaceVideo url={url} />}
       <label style={{ ...etiquetaCampo, marginTop: 12 }}>O uno de tus videos guardados</label>
       <MediaPicker iglesiaId={iglesiaId} tipo="video" value={subido ? url : ""} onChange={(u) => setUrl(u)} color="#C23B32" galeriaAbierta />
-      <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 4 }}>Lo que subes queda guardado aquí para usarlo otra vez, sin volver a subirlo.</div>
+      <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 4 }}>Lo que subes queda guardado aquí para usarlo otra vez, sin volver a subirlo.</div>
       <label style={{ ...etiquetaCampo, marginTop: 14 }}>Nombre · así sale en el orden del culto</label>
       <input placeholder='Ej. "Testimonio de Juan" o "Video de misiones"' value={nombre} onChange={(e) => setNombre(e.target.value)} style={inputStyle} />
       <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, marginTop: 12, cursor: "pointer" }}>
         <input type="checkbox" checked={repetir} onChange={(e) => setRepetir(e.target.checked)} aria-label="Repetir el video en bucle" /> Repetir en bucle (vuelve a empezar al terminar)
       </label>
-      <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 6 }}>Queda en el orden del culto. Cuando lo toques en la consola sale a pantalla completa, empieza solo y con sonido; lo pausas, detienes o adelantas con los botones debajo de la vista previa.</div>
+      <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 6 }}>Queda en el orden del culto. Cuando lo toques en la consola sale a pantalla completa, empieza solo y con sonido; lo pausas, detienes o adelantas con los botones debajo de la vista previa.</div>
       <button onClick={() => puede && onAdd({ videoUrl: url, name: nombre.trim() || "Video", repetir })} disabled={!puede} style={{ ...primaryBtn, marginTop: 14, opacity: puede ? 1 : 0.5 }}>{inicial ? "Guardar cambios" : "Agregar al setlist"}</button>
     </ModalShell>
   );
@@ -691,7 +691,7 @@ function ControlOscurecer({ draft, setDraft, que }) {
       </div>
       <input type="range" min={0} max={80} step={5} value={valor} aria-label={`Oscurecer ${que}`} onChange={(e) => setDraft({ ...draft, oscurecer: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--wf-brand-accent)" }} />
       {propio && <button type="button" onClick={() => { const { oscurecer: _o, ...resto } = draft; setDraft(resto); }} style={{ background: "none", border: "none", padding: 0, fontSize: 11.5, fontWeight: 600, color: "#2F5FA8", cursor: "pointer" }}>Volver a lo automático</button>}
-      <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 2 }}>En 0 se ve con todo su brillo. Súbelo si el texto encima no se lee.</div>
+      <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 2 }}>En 0 se ve con todo su brillo. Súbelo si el texto encima no se lee.</div>
     </div>
   );
 }
@@ -733,7 +733,7 @@ export function SlideModal({ draft, setDraft, onClose, onAdd, title = "Diapositi
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, marginTop: 6, cursor: "pointer" }}>
             <input type="checkbox" checked={!!audio.seguir} onChange={(e) => setAudio({ seguir: e.target.checked })} /> Que siga sonando al pasar a otra diapositiva
           </label>
-          <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 6, lineHeight: 1.4 }}>Empieza solo cuando esta diapositiva sale en pantalla. Suena en la computadora de la consola, por la salida de audio elegida en Ajustes. Si no marcas lo de arriba, al pasar a otra cosa el audio se baja poco a poco.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 6, lineHeight: 1.4 }}>Empieza solo cuando esta diapositiva sale en pantalla. Suena en la computadora de la consola, por la salida de audio elegida en Ajustes. Si no marcas lo de arriba, al pasar a otra cosa el audio se baja poco a poco.</div>
         </div>
       )}
     </>
@@ -752,7 +752,7 @@ export function SlideModal({ draft, setDraft, onClose, onAdd, title = "Diapositi
           {disenosAbiertos && (
             <>
               <GaleriaDisenos columnas={3} onElegir={onDiseno} />
-              <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 6 }}>Se abre en el editor con el diseño puesto: cambias el texto y tocas Listo. O escribe abajo una diapositiva sencilla.</div>
+              <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 6 }}>Se abre en el editor con el diseño puesto: cambias el texto y tocas Listo. O escribe abajo una diapositiva sencilla.</div>
             </>
           )}
         </div>
@@ -820,7 +820,7 @@ export function SlideModal({ draft, setDraft, onClose, onAdd, title = "Diapositi
       {tipo === "imagen" && (
         <div>
           <MediaPicker iglesiaId={iglesiaId} tipo="imagen" value={draft.imageUrl} onChange={(url) => setDraft({ ...draft, bgType: "imagen", imageUrl: url })} galeriaAbierta />
-          <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 6 }}>Se estira para cubrir toda la pantalla. Si dejas el contenido vacío, se proyecta a pantalla completa sin texto encima.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 6 }}>Se estira para cubrir toda la pantalla. Si dejas el contenido vacío, se proyecta a pantalla completa sin texto encima.</div>
           {draft.imageUrl && <ControlOscurecer draft={draft} setDraft={setDraft} que="la imagen" />}
         </div>
       )}
@@ -832,7 +832,7 @@ export function SlideModal({ draft, setDraft, onClose, onAdd, title = "Diapositi
           <input placeholder="Pega un enlace de YouTube, Vimeo o un .mp4" value={draft.videoUrl && !draft.videoUrl.startsWith("http") ? "" : draft.videoUrl || ""} onChange={(e) => setDraft({ ...draft, videoUrl: e.target.value.trim() })} style={{ ...inputStyle, marginBottom: 6 }} />
           <AvisoEnlaceVideo url={draft.videoUrl} />
           <MediaPicker iglesiaId={iglesiaId} tipo="video" value={draft.videoUrl} onChange={(url) => setDraft({ ...draft, videoUrl: url })} galeriaAbierta />
-          <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 6 }}>Con el contenido vacío se proyecta como video, a pantalla completa y <b>con sonido</b>. Con texto encima queda de fondo, sin sonido y en bucle.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 6 }}>Con el contenido vacío se proyecta como video, a pantalla completa y <b>con sonido</b>. Con texto encima queda de fondo, sin sonido y en bucle.</div>
           {draft.videoUrl && !String(draft.title || "").trim() && !String(draft.subtitle || "").trim() ? (
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, marginTop: 8, cursor: "pointer" }}>
               <input type="checkbox" checked={!!draft.repetir} onChange={(e) => setDraft({ ...draft, repetir: e.target.checked || undefined })} /> Repetir en bucle (vuelve a empezar al terminar)
@@ -869,7 +869,7 @@ export function SlideModal({ draft, setDraft, onClose, onAdd, title = "Diapositi
       </div>
       <label style={{ ...etiquetaCampo, marginTop: 14 }}>Nombre de la diapositiva · no se proyecta</label>
       <input placeholder={`Ej. "Anuncio de ayuno" — así sale en el orden del culto y en la miniatura`} value={draft.name || ""} onChange={(e) => setDraft({ ...draft, name: e.target.value })} style={inputStyle} />
-      <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 5 }}>Si lo dejas vacío, se usa el contenido como nombre.</div>
+      <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 5 }}>Si lo dejas vacío, se usa el contenido como nombre.</div>
       <button onClick={onAdd} style={{ ...primaryBtn, marginTop: 14 }}>{submitLabel}</button>
     </>
   );

@@ -1,7 +1,7 @@
 import { ArrowLeft, Bell, CalendarRange, Check, Copy, Download, GraduationCap, MapPin, Pencil, Play, Trash2, Users } from "lucide-react";
 import MenuPuntos from "./MenuPuntos.jsx";
 import { fechaConDia, horaDeEvento, parseIsoDateLocal, todayLocal } from "../lib/dates.js";
-import { cuandoEs } from "../lib/inicio.js";
+import { cuandoEs, cuandoSinRepetir } from "../lib/inicio.js";
 import { textoEnsayo } from "../pantallas/compartido.jsx";
 
 // La portada de un evento en el aspecto nuevo (Eldin, 2026-12-22): el nombre, cuándo es y dónde, sobre la misma luz de las
@@ -11,7 +11,7 @@ export default function PortadaEvento({ event, telefono, admin, guardado, grupos
   const plantilla = !!event.esPlantilla;
   const dia = parseIsoDateLocal(event.date);
   const falta = !plantilla && !enVivo && dia && dia >= todayLocal() ? cuandoEs(event.date) : null;
-  const cuando = plantilla ? "Plantilla" : [fechaConDia(event.date) || "Sin fecha", horaDeEvento(event)].filter(Boolean).join(" · ");
+  const cuando = plantilla ? "Plantilla" : cuandoSinRepetir([fechaConDia(event.date) || "Sin fecha", horaDeEvento(event)], event.title);
   const pdf = () => window.print();
   const alertas = (event.reminders || []).length;
   const deQue = plantilla ? "plantilla" : "evento";

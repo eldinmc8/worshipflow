@@ -17,7 +17,7 @@ function PermisoToggle({ permiso, activo, disabled, incluidoPor, onToggle }) {
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "8px 0" }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>{permiso.etiqueta}</div>
-        <div style={{ fontSize: 11, color: "var(--wf-muted)", marginTop: 1 }}>{incluidoPor ? `Incluido en "${incluidoPor.etiqueta}"` : permiso.detalle}</div>
+        <div style={{ fontSize: 12, color: "var(--wf-muted)", marginTop: 1 }}>{incluidoPor ? `Incluido en "${incluidoPor.etiqueta}"` : permiso.detalle}</div>
       </div>
       <button
         type="button"
@@ -84,7 +84,7 @@ function RoleEditor({ role, onBack, onSaved, onDeleted }) {
 
       {isNew && (
         <div style={cardStyle}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-faint)", textTransform: "uppercase", marginBottom: 8 }}>Empieza rápido desde</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-faint)", textTransform: "uppercase", marginBottom: 8 }}>Empieza rápido desde</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {PLANTILLAS_ROL.map((p) => {
               const elegida = plantilla === p.nombre;
@@ -99,20 +99,20 @@ function RoleEditor({ role, onBack, onSaved, onDeleted }) {
               );
             })}
           </div>
-          <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 8 }}>Después puedes cambiarle el nombre y ajustar los permisos.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 8 }}>Después puedes cambiarle el nombre y ajustar los permisos.</div>
         </div>
       )}
 
       <div style={cardStyle}>
-        <label style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)" }}>Nombre del rol</label>
+        <label style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)" }}>Nombre del rol</label>
         <input value={nombre} onChange={(e) => setNombre(e.target.value)} disabled={protegido} style={{ ...inputStyle, marginTop: 4, opacity: protegido ? 0.7 : 1 }} placeholder="Ej. Supervisor de sonido" />
-        {protegido && <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 6 }}>Este rol es protegido — siempre tiene todos los permisos, para que la iglesia nunca se quede sin nadie con control total.</div>}
+        {protegido && <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 6 }}>Este rol es protegido — siempre tiene todos los permisos, para que la iglesia nunca se quede sin nadie con control total.</div>}
       </div>
 
       <div style={cardStyle}>
         {GRUPOS_PERMISOS.map((grupo, gi) => (
           <div key={grupo} style={{ paddingTop: gi === 0 ? 0 : 10, marginTop: gi === 0 ? 0 : 6, borderTop: gi === 0 ? "none" : "1px solid var(--wf-hover)" }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-faint)", textTransform: "uppercase" }}>{grupo}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-faint)", textTransform: "uppercase" }}>{grupo}</div>
             {PERMISOS_APP.filter((p) => p.grupo === grupo).map((p) => {
               const incluidoPor = protegido ? null : permisoIncluidoPor(p.clave, permisos);
               return (
@@ -126,7 +126,7 @@ function RoleEditor({ role, onBack, onSaved, onDeleted }) {
             })}
           </div>
         ))}
-        <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--wf-hover)" }}>
+        <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--wf-hover)" }}>
           Sin ningún permiso, la persona ve solo lo que le asignen (sus eventos y su parte del Setlist). Usuarios, Roles e Identidad de la iglesia son siempre solo del Administrador.
         </div>
       </div>
@@ -191,7 +191,7 @@ export default function RolesAdmin({ onExit, textoVolver = "← Volver a la app"
                 <button key={r.id} onClick={() => setEditingRole(r)} className="hoverable" style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: "none", border: "none", padding: "12px 16px", borderBottom: "1px solid var(--wf-hover)", cursor: "pointer" }}>
                   <div style={{ flex: "1 1 auto", minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: "var(--wf-text)" }}>
-                      {r.nombre} {r.protegido && <span style={{ fontSize: 10, fontWeight: 700, color: "#2F5FA8", background: "#E8F1FB", border: "1px solid #2F5FA8", borderRadius: 16, padding: "2px 8px", marginLeft: 6 }}>PROTEGIDO</span>}
+                      {r.nombre} {r.protegido && <span style={{ fontSize: 11.5, fontWeight: 700, color: "#2F5FA8", background: "#E8F1FB", border: "1px solid #2F5FA8", borderRadius: 16, padding: "2px 8px", marginLeft: 6 }}>PROTEGIDO</span>}
                     </div>
                     <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>{resumenPermisos(r)}</div>
                   </div>

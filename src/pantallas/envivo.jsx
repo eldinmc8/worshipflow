@@ -109,7 +109,7 @@ function AdHocSongModal({ library, onClose, onPick, Icono = null, color = "#5661
   const filtered = buscarCanciones(library, query);
   return (
     <ModalShell title={titulo} icon={Icono || Music} color={color} onClose={onClose}>
-      <div style={{ fontSize: 11, color: "var(--wf-muted)", marginBottom: 10 }}>{ayuda}</div>
+      <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 10 }}>{ayuda}</div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "7px 10px", marginBottom: 10 }}>
         <Search size={13} color="var(--wf-faint)" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} autoFocus placeholder="Buscar canción (aunque esté mal escrita)…" style={{ background: "transparent", border: "none", outline: "none", color: "var(--wf-text)", fontSize: 12, width: "100%" }} />
@@ -117,7 +117,7 @@ function AdHocSongModal({ library, onClose, onPick, Icono = null, color = "#5661
       </div>
       {filtered.map((s) => (
         <button key={s.id} onClick={() => onPick(s)} className="hoverable" style={{ ...addBtnStyle, textAlign: "left", marginBottom: 6 }}>
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 600 }}>{s.title}</div><div style={{ fontSize: 11, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(s.key)} · {s.tempo} bpm</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 600 }}>{s.title}</div><div style={{ fontSize: 12, color: "#1F8A73", fontFamily: "'JetBrains Mono', monospace" }}>{acordeEn(s.key)} · {s.tempo} bpm</div></div>
           {Icono && <Icono size={16} color={color} style={{ flexShrink: 0 }} />}
         </button>
       ))}
@@ -161,14 +161,14 @@ export function ControlesVideo({ control, estado, onAccion, url = "", grande = f
       </div>
       <div style={{ display: "flex", gap: 4 }}>
         <button onClick={() => onAccion("reiniciar")} title="Desde el inicio" aria-label="Desde el inicio" style={boton}><SkipBack size={15} /></button>
-        <button onClick={() => onAccion({ saltar: -10 })} title="Atrás 10 segundos" aria-label="Atrás 10 segundos" style={{ ...boton, fontSize: 11, fontWeight: 700 }}>-10</button>
+        <button onClick={() => onAccion({ saltar: -10 })} title="Atrás 10 segundos" aria-label="Atrás 10 segundos" style={{ ...boton, fontSize: 12, fontWeight: 700 }}>-10</button>
         <button onClick={() => onAccion("alternar")} title={enPlay ? "Pausa" : "Reproducir"} aria-label={enPlay ? "Pausa" : "Reproducir"} style={{ ...boton, flex: 1.4, background: "#C23B32", border: "none", color: "#fff" }}>{enPlay ? <Pause size={17} /> : <Play size={17} />}</button>
-        <button onClick={() => onAccion({ saltar: 10 })} title="Adelante 10 segundos" aria-label="Adelante 10 segundos" style={{ ...boton, fontSize: 11, fontWeight: 700 }}>+10</button>
+        <button onClick={() => onAccion({ saltar: 10 })} title="Adelante 10 segundos" aria-label="Adelante 10 segundos" style={{ ...boton, fontSize: 12, fontWeight: 700 }}>+10</button>
         <button onClick={() => onAccion("stop")} title="Detener" aria-label="Detener" style={boton}><Square size={14} /></button>
         <button onClick={() => onAccion("sonido")} title={control.sonido ? "Silenciar" : "Activar sonido"} aria-label={control.sonido ? "Silenciar" : "Activar sonido"} style={boton}>{control.sonido ? <Volume2 size={15} /> : <VolumeX size={15} />}</button>
       </div>
       {salidaAudio && control.sonido && (
-        <div title="Se cambia en Ajustes → Salida de audio de los videos" style={{ display: "flex", gap: 5, alignItems: "flex-start", marginTop: 6, fontSize: 11, color: "var(--wf-muted)", lineHeight: 1.35 }}>
+        <div title="Se cambia en Ajustes → Salida de audio de los videos" style={{ display: "flex", gap: 5, alignItems: "flex-start", marginTop: 6, fontSize: 12, color: "var(--wf-muted)", lineHeight: 1.35 }}>
           <Speaker size={12} style={{ flexShrink: 0, marginTop: 1 }} />
           {incrustado
             ? <span>{incrustado}: el sonido sale por la salida de Chrome/Edge en Windows (Mezclador de volumen), no por «{salidaAudio.label || "la elegida"}».</span>
@@ -240,7 +240,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
     const color = editandoBiblia ? "#2F5FA8" : "#1F8A73";
     return (
       <div data-testid="muestra-estilo" style={{ flexShrink: 0 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color, letterSpacing: 0.4, margin: "8px 0 4px" }}>{editandoBiblia ? "ASÍ SE VERÁ LA BIBLIA" : "ASÍ SE VERÁN LAS CANCIONES"} <span style={{ fontWeight: 600, color: "var(--wf-faint)", letterSpacing: 0 }}>· muestra, no está al aire</span></div>
+        <div style={{ fontSize: 12, fontWeight: 700, color, letterSpacing: 0.4, margin: "8px 0 4px" }}>{editandoBiblia ? "ASÍ SE VERÁ LA BIBLIA" : "ASÍ SE VERÁN LAS CANCIONES"} <span style={{ fontWeight: 600, color: "var(--wf-faint)", letterSpacing: 0 }}>· muestra, no está al aire</span></div>
         <div style={{ width: "100%", aspectRatio: "16/9", borderRadius: 12, overflow: "hidden", border: `2px dashed ${color}`, boxSizing: "border-box" }}>
           <ProjectionPanel slide={slide} blanked={false} split={false} liveStyle={estiloCompleto} thumbnail />
         </div>
@@ -689,7 +689,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
   const grupoCinta = (titulo, contenido, ultimo = false) => (
     <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 2, padding: "0 10px", borderRight: ultimo ? "none" : "1px solid var(--wf-divider)", flexShrink: 0 }}>
       <div style={{ display: "flex", gap: 2, alignItems: "center", flex: 1 }}>{contenido}</div>
-      <span style={{ fontSize: 10.5, color: "var(--wf-muted)", textAlign: "center", whiteSpace: "nowrap" }}>{titulo}</span>
+      <span style={{ fontSize: 12, color: "var(--wf-muted)", textAlign: "center", whiteSpace: "nowrap" }}>{titulo}</span>
     </div>
   );
   // Grupo de la cinta como dato (CintaAdaptable decide si va a la vista o en "Más opciones").
@@ -699,7 +699,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
   // Un solo panel para computadora y celular, sin cuadros flotantes ni "Sombra y más": interlineado,
   // tamaño, color, sombra, posición y alineación siempre visibles. Lo único que se despliega (dentro
   // del mismo panel) son las bibliotecas: imágenes, videos, fondos en movimiento y letras animadas.
-  const tituloEstilo = { fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.5 };
+  const tituloEstilo = { fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.5 };
   const pasoBtn = { width: 40, height: 40, flexShrink: 0, borderRadius: 12, border: "1px solid var(--wf-border)", background: "var(--wf-card)", color: "var(--wf-text)", fontSize: 20, fontWeight: 700, lineHeight: 1, cursor: "pointer", fontFamily: "inherit" };
   const cajaEstilo = { background: "var(--wf-card)", borderRadius: 16, boxShadow: "var(--wf-sombra)", padding: isCompact ? 12 : 16, display: "flex", flexDirection: "column", gap: 12, boxSizing: "border-box" };
   // Un ajuste con número: − y + grandes a los lados (un toque = un paso) y la barra en medio.
@@ -750,7 +750,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
     <button key={clave} onClick={onClick} title={title || etiqueta} aria-pressed={activo}
       style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, padding: 5, borderRadius: 12, cursor: "pointer", background: "var(--wf-card)", border: activo ? "2px solid var(--wf-brand-accent)" : "2px solid var(--wf-border)", fontFamily: "inherit" }}>
       <span style={{ width: 62, height: 35, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", background: fondo || "var(--wf-hover)", color: "var(--wf-text)" }}>{muestra}</span>
-      <span style={{ fontSize: 11, fontWeight: 600, color: "var(--wf-text)", whiteSpace: "nowrap" }}>{etiqueta}</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: "var(--wf-text)", whiteSpace: "nowrap" }}>{etiqueta}</span>
     </button>
   );
   // "Usar este mismo estilo en…": para no armar dos veces lo mismo (fondo y letra) en Canciones y Biblia.
@@ -1017,7 +1017,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
   const botonCinta = ({ icon: Icon, label, onClick, activo, acento, title, tour, ancho = 58 }) => (
     <button
       onClick={onClick} title={title || label} data-tour={tour} className={activo || acento ? undefined : "hoverable"}
-      style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, minWidth: ancho, minHeight: 50, padding: "4px 6px", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 500, lineHeight: 1.15, whiteSpace: "nowrap",
+      style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, minWidth: ancho, minHeight: 50, padding: "4px 6px", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 12, fontWeight: 500, lineHeight: 1.15, whiteSpace: "nowrap",
         background: activo ? "var(--wf-brand-primary)" : acento ? "var(--wf-brand-accent)" : "transparent",
         color: activo ? "var(--wf-on-brand-primary)" : acento ? "var(--wf-brand-primary)" : "var(--wf-text)" }}
     ><Icon size={20} strokeWidth={1.75} />{label}</button>
@@ -1178,7 +1178,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
 
 
   const botonFinalizar = (
-    <button data-tour="envivo-finalizar" onClick={finalizarConConfirmacion} disabled={!canEnd && !enPractica} title={canEnd || enPractica ? undefined : `Solo ${liveOwner} o un administrador puede finalizar esta transmisión`} style={{ fontSize: 11, fontWeight: 700, color: canEnd || enPractica ? "var(--wf-rojo)" : "var(--wf-faint)", background: "transparent", border: `1px solid ${canEnd || enPractica ? "var(--wf-rojo)" : "var(--wf-border)"}`, borderRadius: 20, padding: "3px 10px", cursor: canEnd || enPractica ? "pointer" : "not-allowed", flexShrink: 0 }}>{enPractica ? "Salir de la práctica" : "Finalizar evento"}</button>
+    <button data-tour="envivo-finalizar" onClick={finalizarConConfirmacion} disabled={!canEnd && !enPractica} title={canEnd || enPractica ? undefined : `Solo ${liveOwner} o un administrador puede finalizar esta transmisión`} style={{ fontSize: 12, fontWeight: 700, color: canEnd || enPractica ? "var(--wf-rojo)" : "var(--wf-faint)", background: "transparent", border: `1px solid ${canEnd || enPractica ? "var(--wf-rojo)" : "var(--wf-border)"}`, borderRadius: 20, padding: "3px 10px", cursor: canEnd || enPractica ? "pointer" : "not-allowed", flexShrink: 0 }}>{enPractica ? "Salir de la práctica" : "Finalizar evento"}</button>
   );
   // Franjas de estado, arriba de todo y en cualquier modo: práctica, pantalla en negro y proyección
   // cerrada. Que la consola diga en grande cuando algo no está normal.
@@ -1206,7 +1206,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
       </>)}
     </>
   );
-  const tecla = { display: "inline-block", minWidth: 16, padding: "0 6px", borderRadius: 6, border: "1px solid var(--wf-border)", borderBottomWidth: 2, background: "var(--wf-card)", color: "var(--wf-text)", fontWeight: 700, fontSize: 11, lineHeight: "18px", textAlign: "center" };
+  const tecla = { display: "inline-block", minWidth: 16, padding: "0 6px", borderRadius: 6, border: "1px solid var(--wf-border)", borderBottomWidth: 2, background: "var(--wf-card)", color: "var(--wf-text)", fontWeight: 700, fontSize: 12, lineHeight: "18px", textAlign: "center" };
   // Botones grandes de la barra de mando (escritorio).
   const botonGrande = ({ icon: Icon, label, sub, onClick, fondo = "var(--wf-hover)", color = "var(--wf-text)", tour, ancho = 120, titulo, crece = false }) => (
     <button onClick={onClick} data-tour={tour} title={titulo || label} className="hoverable"
@@ -1214,7 +1214,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
       <Icon size={22} strokeWidth={2} />
       <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.1, minWidth: 0 }}>
         <span style={{ fontSize: 15, fontWeight: 800 }}>{label}</span>
-        {sub && <span style={{ fontSize: 11, fontWeight: 600, opacity: 0.85, maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>}
+        {sub && <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.85, maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>}
       </span>
     </button>
   );
@@ -1255,7 +1255,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
       {isCompact && (
       <div style={{ padding: "14px 16px 4px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--wf-muted)", fontSize: 11, fontWeight: 700, letterSpacing: 0.6 }}><Radio size={13} /> MULTIMEDIA</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--wf-muted)", fontSize: 12, fontWeight: 700, letterSpacing: 0.6 }}><Radio size={13} /> MULTIMEDIA</div>
           <div style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{eventTitle}</div>
         </div>
         {botonFinalizar}
@@ -1266,7 +1266,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
           "Finalizar evento" (compu apagada, batería muerta) la transmisión quedaba bloqueada para
           absolutamente todos, incluido el admin, hasta que pasara el cierre automático por
           abandono (ver LIVE_SESSION_STALE_MS) -- un admin necesita poder cortarla al instante. */}
-      {!canEnd && <div style={{ padding: "0 16px 6px", fontSize: 10, color: "var(--wf-faint)" }}>Solo {liveOwner} o un administrador puede finalizar esta transmisión.</div>}
+      {!canEnd && <div style={{ padding: "0 16px 6px", fontSize: 11.5, color: "var(--wf-faint)" }}>Solo {liveOwner} o un administrador puede finalizar esta transmisión.</div>}
 
       {isCompact ? (
       <>
@@ -1324,11 +1324,11 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
         {mmPanel === "transmision" && (
         <div style={{ flex: 1, minWidth: 0, overflowY: "auto" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-            <span style={{ fontSize: 11, color: "var(--wf-muted)", fontWeight: 700 }}>TODAS LAS SLIDES</span>
+            <span style={{ fontSize: 12, color: "var(--wf-muted)", fontWeight: 700 }}>TODAS LAS SLIDES</span>
             <button
               onClick={() => nuevaDiapositivaTexto()}
               title="Agregar una diapositiva (ej. el título de la predica o un anuncio) — queda aquí para poder volver a proyectarla"
-              style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, color: "#2F5FA8", background: "#EAF0FA", border: "none", borderRadius: 18, padding: "4px 10px", cursor: "pointer" }}
+              style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 700, color: "#2F5FA8", background: "#EAF0FA", border: "none", borderRadius: 18, padding: "4px 10px", cursor: "pointer" }}
             ><Plus size={13} /> Agregar diapositiva</button>
           </div>
           {isFreeSession && slides.length === 0 && (
@@ -1373,7 +1373,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
           {/* Fija arriba (no se va con el scroll): así siempre puedes ver cuánto estás agrandando la letra
               aunque tengas que bajar para llegar al slider u otros controles del panel. */}
           <div style={{ position: "sticky", top: 0, zIndex: 3, background: "var(--wf-bg)", paddingBottom: 10, flexShrink: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginBottom: 6 }}><Radio size={11} /> VISTA PREVIA</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginBottom: 6 }}><Radio size={11} /> VISTA PREVIA</div>
             <div style={{ width: "100%", aspectRatio: "16/9", borderRadius: 14, overflow: "hidden", boxShadow: "0 2px 12px rgba(22,50,79,0.18)" }}>
               <ProjectionPanel slide={current} blanked={blanked} split={false} liveStyle={estiloCompleto} thumbnail />
             </div>
@@ -1393,10 +1393,10 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
 
           {currentSongSections.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>SECCIONES</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", marginBottom: 6 }}>SECCIONES</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                 {currentSongSections.map(([label, color]) => (
-                  <button key={label} onClick={() => jumpToLabel(label)} style={{ fontSize: 11, fontWeight: 700, color: "#fff", background: color, border: "none", borderRadius: 18, padding: "4px 10px", cursor: "pointer" }}>{label}</button>
+                  <button key={label} onClick={() => jumpToLabel(label)} style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: color, border: "none", borderRadius: 18, padding: "4px 10px", cursor: "pointer" }}>{label}</button>
                 ))}
               </div>
             </div>
@@ -1404,13 +1404,13 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
 
           {current && (
             <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: TYPE_META[current.type].color, letterSpacing: 0.5, marginBottom: 4 }}>AHORA · {TYPE_META[current.type].label.toUpperCase()}</div>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: TYPE_META[current.type].color, letterSpacing: 0.5, marginBottom: 4 }}>AHORA · {TYPE_META[current.type].label.toUpperCase()}</div>
               <div style={{ fontSize: 12, color: "var(--wf-faint)" }}>{next ? `Siguiente: ${next.type === "cancion" ? next.blockLabel : next.type === "biblia" ? next.reference : next.nombre || next.title}` : adHoc ? "No hay más diapositivas" : "Última slide del servicio"}</div>
             </div>
           )}
 
           <div>
-            <div style={{ fontSize: 11, color: "var(--wf-muted)", fontWeight: 700, marginBottom: 6 }}>IMPROVISAR</div>
+            <div style={{ fontSize: 12, color: "var(--wf-muted)", fontWeight: 700, marginBottom: 6 }}>IMPROVISAR</div>
             {/* Grid en vez de una sola fila: "Diapositiva" no cabía junto a Canción/Video sin desbordar
                 el ancho fijo de esta columna y obligar a hacer scroll horizontal para verla completa. */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
@@ -1429,7 +1429,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
               Transmisión a buscarlas. Tocar el nombre la vuelve a mandar a proyección; la X la borra. */}
           {customItems.length > 0 && (
             <div>
-              <div style={{ fontSize: 11, color: "var(--wf-muted)", fontWeight: 700, marginBottom: 6 }}>DIAPOSITIVAS</div>
+              <div style={{ fontSize: 12, color: "var(--wf-muted)", fontWeight: 700, marginBottom: 6 }}>DIAPOSITIVAS</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 {customItems.map(({ itemId, s, total }) => {
                   const isLive = !adHoc && !!current && current.type === "slide" && refDiap(current).itemId === itemId;
@@ -1521,10 +1521,10 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
           grupoItem("Secciones de la canción", currentSongSections.length > 0 ? (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 4, maxWidth: 560, alignContent: "center" }}>
                 {currentSongSections.map(([label, color]) => (
-                  <button key={label} onClick={() => jumpToLabel(label)} style={{ fontSize: 10.5, fontWeight: 700, color: "#fff", background: color, border: "none", borderRadius: 14, padding: "3px 9px", cursor: "pointer" }}>{label}</button>
+                  <button key={label} onClick={() => jumpToLabel(label)} style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: color, border: "none", borderRadius: 14, padding: "3px 9px", cursor: "pointer" }}>{label}</button>
                 ))}
               </div>
-            ) : <span style={{ fontSize: 11, color: "var(--wf-faint)", maxWidth: 200 }}>Aparecen cuando hay una canción al aire.</span>, true),
+            ) : <span style={{ fontSize: 12, color: "var(--wf-faint)", maxWidth: 200 }}>Aparecen cuando hay una canción al aire.</span>, true),
         ]).filter(Boolean)}
         />
       )}
@@ -1556,10 +1556,10 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
         {/* Orden del culto, dividido por bloques igual que el Setlist */}
         <aside aria-label="Orden del culto" data-tour="envivo-orden" style={{ width: nuevo ? "clamp(232px, 20vw, 310px)" : "clamp(200px, 17vw, 260px)", flexShrink: 0, overflowY: "auto", background: "var(--wf-card)", borderRadius: nuevo ? 18 : 12, boxShadow: nuevo ? "var(--wf-sombra)" : "0 2px 10px rgba(22,50,79,0.08)", padding: "10px 8px", display: "flex", flexDirection: "column", gap: 6, boxSizing: "border-box" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, padding: "0 4px" }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.5 }}>ORDEN DEL CULTO</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.5 }}>ORDEN DEL CULTO</span>
           </div>
           <div style={{ padding: "0 2px 4px" }}>{botonAgregarConsola({ ancho: true, tour: "envivo-agregar" })}</div>
-          {serviceOrder.length > 0 && <div style={{ fontSize: 11, color: "var(--wf-faint)", padding: "0 4px 2px" }}>{sinMando ? "Toca cualquiera para ver sus diapositivas." : "Toca cualquiera para proyectarlo."}</div>}
+          {serviceOrder.length > 0 && <div style={{ fontSize: 12, color: "var(--wf-faint)", padding: "0 4px 2px" }}>{sinMando ? "Toca cualquiera para ver sus diapositivas." : "Toca cualquiera para proyectarlo."}</div>}
           {serviceOrder.length === 0 && <div style={{ fontSize: 12, color: "var(--wf-faint)", padding: "8px 4px" }}>Todavía no hay nada en el orden de este culto.</div>}
           {/* Una fila por elemento, en el orden real del Setlist (los bloques son filas más), para poder
               arrastrar con el mismo gesto del Setlist — ver arrastreOrden. */}
@@ -1599,7 +1599,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
                   style={{ display: "flex", alignItems: "center", gap: 7, padding: vacio ? "4px 9px" : nuevo ? "7px 9px 2px" : "6px 9px", borderRadius: 10, background: vacio || nuevo ? "transparent" : "rgba(124,140,216,0.16)", border: vacio ? "1px dashed var(--wf-border)" : nuevo ? "1px solid transparent" : "1px solid #5661B3", marginTop: idx === 0 ? 0 : nuevo ? 6 : 4, ...arrastreOrden.estiloFila(idx), cursor: cursorFila("default") }}>
                   <ListMusic size={13} color={vacio ? "var(--wf-faint)" : "#5661B3"} />
                   <span style={{ flex: 1, minWidth: 0, fontSize: nuevo ? 13.5 : 12, fontWeight: vacio ? 600 : nuevo ? 800 : 700, color: vacio ? "var(--wf-muted)" : nuevo ? "var(--wf-heading)" : "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.title || "Bloque"}</span>
-                  {cuantos > 0 && <span style={{ fontSize: 10.5, color: "#5661B3", fontWeight: 700 }}>{cuantos}</span>}
+                  {cuantos > 0 && <span style={{ fontSize: 12, color: "#5661B3", fontWeight: 700 }}>{cuantos}</span>}
                   {quienPasaBloque(it.id) && (() => {
                     // Quién pasa las diapositivas del sermón (2026-12-25): se ve aquí y se cambia con un toque (pregunta antes).
                     const delPredicador = quienPasaBloque(it.id) === "predicador";
@@ -1609,12 +1609,12 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
                       <button type="button" disabled={!sePuede} onClick={(e) => { e.stopPropagation(); cambiarQuienPasa(it.id, delPredicador ? "multimedia" : "predicador"); }}
                         title={delPredicador ? `${nombre || "Quien predica"} pasa sus diapositivas desde su celular.${sePuede ? " Toca para pasarlas tú." : ""}` : `Las diapositivas del sermón las pasas tú.${sePuede ? ` Toca para que las pase ${nombre || "quien predica"}.` : ""}`}
                         aria-label={delPredicador ? `Las pasa ${nombre || "quien predica"} desde su celular` : "Las diapositivas del sermón las pasas tú"}
-                        style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 700, color: delPredicador ? "#B4620F" : "#5661B3", background: delPredicador ? "rgba(232,130,30,0.14)" : "rgba(86,97,179,0.10)", border: "none", borderRadius: 8, padding: "2px 6px", cursor: sePuede ? "pointer" : "default", flexShrink: 0, fontFamily: "inherit", maxWidth: 110, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
+                        style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 11.5, fontWeight: 700, color: delPredicador ? "#B4620F" : "#5661B3", background: delPredicador ? "rgba(232,130,30,0.14)" : "rgba(86,97,179,0.10)", border: "none", borderRadius: 8, padding: "2px 6px", cursor: sePuede ? "pointer" : "default", flexShrink: 0, fontFamily: "inherit", maxWidth: 110, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
                         {delPredicador ? <Smartphone size={11} style={{ flexShrink: 0 }} /> : <MonitorPlay size={11} style={{ flexShrink: 0 }} />} {delPredicador ? nombre || "Predicador" : "Tú"}
                       </button>
                     );
                   })()}
-                  {vacio && <span style={{ fontSize: 10, color: "var(--wf-faint)" }}>vacío</span>}
+                  {vacio && <span style={{ fontSize: 11.5, color: "var(--wf-faint)" }}>vacío</span>}
                   {vacio && (
                     <button onClick={(e) => { e.stopPropagation(); setDestinoConsola(it.id); setShowAgregarConsola(true); }} title={`Agregar algo a "${it.title || "Bloque"}"`} aria-label={`Agregar a ${it.title || "Bloque"}`} style={{ ...iconGhost, padding: 2, color: "var(--wf-brand-accent)", flexShrink: 0 }}><Plus size={14} /></button>
                   )}
@@ -1700,23 +1700,23 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
                 {/* Lo que en el aspecto anterior va en la cinta de Transmisión. */}
                 {nuevo && <button onClick={() => setShowAdHocSong("proyectar")} title="Buscar una canción de la biblioteca y ponerla en pantalla de una vez" style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 700, color: "var(--wf-text)", background: "var(--wf-hover)", border: "none", cursor: "pointer" }}><Music size={14} /> Desde biblioteca</button>}
                 {textoCentro && (
-                  <button onClick={() => startEditingSlide(textoCentro)} title="Cambiar el texto o el fondo de esta diapositiva (color liso, imagen de la biblioteca o video)" style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: "var(--wf-brand-primary)", background: "var(--wf-brand-accent)", border: "none", borderRadius: 18, padding: "5px 10px", cursor: "pointer" }}><ImgIcon size={12} /> Texto y fondo</button>
+                  <button onClick={() => startEditingSlide(textoCentro)} title="Cambiar el texto o el fondo de esta diapositiva (color liso, imagen de la biblioteca o video)" style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700, color: "var(--wf-brand-primary)", background: "var(--wf-brand-accent)", border: "none", borderRadius: 18, padding: "5px 10px", cursor: "pointer" }}><ImgIcon size={12} /> Texto y fondo</button>
                 )}
                 {itemCentro?.type === "cancion" && onEditarLetraCompleta && (
-                  <button onClick={() => abrirLetraCompleta(itemCentro.songId)} title="Corregir toda la letra de esta canción de una vez" style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: "var(--wf-text)", background: "var(--wf-hover)", border: "none", borderRadius: 18, padding: "5px 10px", cursor: "pointer" }}><Pencil size={12} /> Editar letra</button>
+                  <button onClick={() => abrirLetraCompleta(itemCentro.songId)} title="Corregir toda la letra de esta canción de una vez" style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700, color: "var(--wf-text)", background: "var(--wf-hover)", border: "none", borderRadius: 18, padding: "5px 10px", cursor: "pointer" }}><Pencil size={12} /> Editar letra</button>
                 )}
                 {itemCentro && (
                   <select
                     aria-label={`Transición de ${tituloItem(itemCentro)}`} title="Transición de este elemento: la del culto, o una distinta solo para él"
                     value={transicionDeItem(estiloCompleto, itemCentro.id) || ""}
                     onChange={(e) => setEstiloCompleto((st) => conTransicionDeItem(st, itemCentro.id, e.target.value || null))}
-                    style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-text)", background: transicionDeItem(estiloCompleto, itemCentro.id) ? "color-mix(in srgb, var(--wf-brand-accent) 22%, transparent)" : "var(--wf-hover)", border: "none", borderRadius: 18, padding: "5px 8px", cursor: "pointer", fontFamily: "inherit", maxWidth: nuevo ? 270 : 210 }}
+                    style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-text)", background: transicionDeItem(estiloCompleto, itemCentro.id) ? "color-mix(in srgb, var(--wf-brand-accent) 22%, transparent)" : "var(--wf-hover)", border: "none", borderRadius: 18, padding: "5px 8px", cursor: "pointer", fontFamily: "inherit", maxWidth: nuevo ? 270 : 210 }}
                   >
                     <option value="">{nuevo ? "Transición del culto" : "Transición: la del culto"} ({TRANSICIONES[transicionDelCulto(estiloCompleto)].label})</option>
                     {Object.entries(TRANSICIONES).map(([k, t]) => <option key={k} value={k}>Transición: {t.label}</option>)}
                   </select>
                 )}
-                <button onClick={() => { setVerTodas((v) => !v); setItemVisto(null); }} style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-text)", background: "var(--wf-hover)", border: "none", borderRadius: 18, padding: "5px 10px", cursor: "pointer" }}>{verTodas ? "Ver por elemento" : "Ver todas"}</button>
+                <button onClick={() => { setVerTodas((v) => !v); setItemVisto(null); }} style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-text)", background: "var(--wf-hover)", border: "none", borderRadius: 18, padding: "5px 10px", cursor: "pointer" }}>{verTodas ? "Ver por elemento" : "Ver todas"}</button>
               </div>
             </div>
             {nuevo && currentSongSections.length > 0 && (
@@ -1739,8 +1739,8 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
         {/* Lo que está al aire y lo que sigue — siempre visibles, en cualquier pestaña */}
         <aside aria-label="Vista previa" data-tour="envivo-alaire" style={{ width: "clamp(300px, 32vw, 480px)", flexShrink: 0, display: "flex", flexDirection: "column", gap: 8, minHeight: 0, overflowY: "auto", paddingRight: 2 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 700, color: "#C23B32", letterSpacing: 0.4 }}><Radio size={11} /> AL AIRE{sinMando ? " · DESDE OTRO EQUIPO" : ""}</span>
-            {alAire && <span style={{ fontSize: 11, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>{blanked ? "Pantalla en negro" : alAire.type === "cancion" ? `${alAire.songTitle} · ${alAire.blockLabel}` : alAire.type === "biblia" ? alAire.reference : alAire.nombre || alAire.title}</span>}
+            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#C23B32", letterSpacing: 0.4 }}><Radio size={11} /> AL AIRE{sinMando ? " · DESDE OTRO EQUIPO" : ""}</span>
+            {alAire && <span style={{ fontSize: 12, color: "var(--wf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 220 }}>{blanked ? "Pantalla en negro" : alAire.type === "cancion" ? `${alAire.songTitle} · ${alAire.blockLabel}` : alAire.type === "biblia" ? alAire.reference : alAire.nombre || alAire.title}</span>}
           </div>
           <div style={{ width: "100%", aspectRatio: "16/9", borderRadius: 14, overflow: "hidden", boxShadow: "0 2px 12px rgba(22,50,79,0.18)", border: "2px solid #C23B32", flexShrink: 0 }}>
             <ProjectionPanel slide={alAire} blanked={blanked} split={false} liveStyle={estiloCompleto} thumbnail limpia={nuevo} transicion aviso />
@@ -1751,13 +1751,13 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
             {tarjetasPista}
           {fijada && (
             <>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#7B3FA0", letterSpacing: 0.4, marginTop: 4 }}>DONDE ESTÁS · SE PROYECTA AL SOLTAR</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#7B3FA0", letterSpacing: 0.4, marginTop: 4 }}>DONDE ESTÁS · SE PROYECTA AL SOLTAR</div>
               <div style={{ width: "62%", aspectRatio: "16/9", borderRadius: 12, overflow: "hidden", border: "2px dashed #7B3FA0", flexShrink: 0 }}>
                 <ProjectionPanel slide={current} blanked={false} split={false} liveStyle={estiloCompleto} thumbnail limpia={nuevo} />
               </div>
             </>
           )}
-          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginTop: 4 }}>SIGUIENTE</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, marginTop: 4 }}>SIGUIENTE</div>
           {cambiaDeElemento && (
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "var(--wf-heading)", background: "color-mix(in srgb, var(--wf-brand-accent) 22%, transparent)", borderRadius: 10, padding: "6px 9px" }}>
               <ChevronRight size={14} /> <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Termina esto · al avanzar pasas a <b>{nombreSiguiente}</b></span>
@@ -1820,14 +1820,14 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
         const y = Math.min(menuMover.y, window.innerHeight / escalaPagina() - Math.min(340, 60 + partesDelCulto.length * 34));
         return (
           <div onPointerDown={(e) => e.stopPropagation()} role="menu" aria-label="Mover a otra parte del culto" style={{ position: "fixed", left: x, top: y, zIndex: 3000, background: "var(--wf-card)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: 4, width: 240, maxHeight: 340, overflowY: "auto", boxShadow: "0 12px 30px rgba(0,0,0,0.35)" }}>
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, padding: "6px 10px 4px" }}>MOVER A…</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.4, padding: "6px 10px 4px" }}>MOVER A…</div>
             {partesDelCulto.map((b) => (
               <button key={b.id} role="menuitem" disabled={b.id === actual} onClick={() => { const id = menuMover.id; setMenuMover(null); moverAParte(id, b.id); }}
                 className={b.id === actual ? undefined : "hoverable"}
                 style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", background: "transparent", border: "none", borderRadius: 7, padding: "7px 10px", cursor: b.id === actual ? "default" : "pointer", color: b.id === actual ? "var(--wf-faint)" : "var(--wf-text)", fontSize: 12.5, textAlign: "left", fontFamily: "inherit" }}>
                 <ListMusic size={13} color="#5661B3" style={{ flexShrink: 0 }} />
                 <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.titulo}</span>
-                <span style={{ fontSize: 10.5, color: "var(--wf-faint)", flexShrink: 0 }}>{b.id === actual ? "aquí está" : b.cuantos === 0 ? "vacío" : b.cuantos}</span>
+                <span style={{ fontSize: 12, color: "var(--wf-faint)", flexShrink: 0 }}>{b.id === actual ? "aquí está" : b.cuantos === 0 ? "vacío" : b.cuantos}</span>
               </button>
             ))}
           </div>
@@ -1953,7 +1953,7 @@ export function MultimediaControl({ eventTitle, onNotificaciones, sinLeer = 0, s
             {editingSlide.songTitle} · {editingSlide.nueva ? `después de ${editingSlide.blockLabel}` : editingSlide.blockLabel}
           </div>
           <Field label="Texto"><textarea key={editingSlide.nueva ? "nueva" : "editar"} autoFocus value={editDraft.text} onChange={(e) => setEditDraft({ ...editDraft, text: e.target.value })} placeholder={editingSlide.nueva ? "Escribe la letra de la diapositiva nueva" : undefined} style={{ ...inputStyle, height: 120, resize: "vertical" }} /></Field>
-          <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 6 }}>Este cambio queda guardado en la canción de la biblioteca — no solo para esta transmisión.</div>
+          <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 6 }}>Este cambio queda guardado en la canción de la biblioteca — no solo para esta transmisión.</div>
           <button onClick={saveSlideEdit} disabled={editingSlide.nueva && !editDraft.text.trim()} style={{ ...primaryBtn, marginTop: 14, opacity: editingSlide.nueva && !editDraft.text.trim() ? 0.5 : 1 }}>{editingSlide.nueva ? "Agregar diapositiva" : "Guardar cambios"}</button>
           {!editingSlide.nueva && <button
             onClick={() => { setEditingSlide({ ...editingSlide, nueva: true }); setEditDraft({ text: "" }); }}

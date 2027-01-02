@@ -1,4 +1,4 @@
-// Barra "¿Qué hago por ti?" arriba en Inicio y en Eventos: abre el asistente (components/Ayudante.jsx). Si se cerró la
+// Barra "¿Qué hago por ti?" arriba en Inicio (y en Eventos solo en computadora): abre el asistente (components/Ayudante.jsx). Si se cerró la
 // ventana con algo a medias, lo dice para poder seguir.
 import { ChevronRight, Sparkles } from "lucide-react";
 import { useAspectoNuevo } from "../lib/aspecto.js";

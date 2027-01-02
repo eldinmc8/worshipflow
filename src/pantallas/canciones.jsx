@@ -169,7 +169,7 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
               >
                 {key === "favoritas" && <Heart size={12} fill={activo ? "currentColor" : "none"} />}
                 {label}
-                <span style={{ fontSize: 11, fontWeight: 600, opacity: activo ? 0.85 : 0.55 }}>{total}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, opacity: activo ? 0.85 : 0.55 }}>{total}</span>
               </button>
             );
           })}
@@ -232,8 +232,8 @@ export function CancionesList({ library, clasificaciones, puedeConfigurarClasifi
             <div style={{ fontSize: 12, color: "var(--wf-muted)" }}>{s.artist || "Unknown"}</div>
           </div>
           {s.hasAttachment && <Paperclip size={15} color="var(--wf-faint)" />}
-          <span style={{ fontSize: 11, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 20, padding: "3px 10px", color: "var(--wf-text-2)" }}>{acordeEn(s.key)}</span>
-          <span style={{ fontSize: 11, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 20, padding: "3px 10px", color: "var(--wf-text-2)" }}>{s.tempo} bpm</span>
+          <span style={{ fontSize: 12, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 20, padding: "3px 10px", color: "var(--wf-text-2)" }}>{acordeEn(s.key)}</span>
+          <span style={{ fontSize: 12, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 20, padding: "3px 10px", color: "var(--wf-text-2)" }}>{s.tempo} bpm</span>
           {!seleccionando && <button onClick={(e) => { e.stopPropagation(); onToggleFavorite(s.id); }} style={iconGhost}><Heart size={16} color={s.favorite ? "#C23B32" : "var(--wf-faint)"} fill={s.favorite ? "#C23B32" : "none"} /></button>}
           {isAdminViewer && !seleccionando && <button onClick={(e) => { e.stopPropagation(); onDelete(s); }} style={iconGhost}><Trash2 size={16} color="var(--wf-faint)" /></button>}
         </div>
@@ -271,7 +271,7 @@ function ClasificacionesModal({ clasificaciones, library, onClose, onGuardar }) 
       <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 12 }}>
         Cómo agrupa tu iglesia sus canciones, y a qué bloque del Setlist va cada una al agregarla.
       </div>
-      <div style={{ display: "flex", fontSize: 10, fontWeight: 700, color: "var(--wf-faint)", textTransform: "uppercase", gap: 6, marginBottom: 4 }}>
+      <div style={{ display: "flex", fontSize: 11.5, fontWeight: 700, color: "var(--wf-faint)", textTransform: "uppercase", gap: 6, marginBottom: 4 }}>
         <span style={{ flex: 1 }}>Nombre</span><span style={{ flex: 1 }}>Va al bloque</span><span style={{ width: 24 }} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
@@ -284,7 +284,7 @@ function ClasificacionesModal({ clasificaciones, library, onClose, onGuardar }) 
         ))}
       </div>
       <button type="button" onClick={agregar} className="hoverable" style={{ ...addBtnStyle, justifyContent: "center", marginBottom: 8 }}><Plus size={14} /> Agregar clasificación</button>
-      <div style={{ fontSize: 11, color: "var(--wf-faint)", marginBottom: 12 }}>Si dejas el bloque vacío, la canción se agrega al final del Setlist.</div>
+      <div style={{ fontSize: 12, color: "var(--wf-faint)", marginBottom: 12 }}>Si dejas el bloque vacío, la canción se agrega al final del Setlist.</div>
       {error && <div style={{ fontSize: 12, color: "#C23B32", marginBottom: 8 }}>{error}</div>}
       <button type="button" onClick={guardar} disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>{busy ? "Guardando…" : "Guardar"}</button>
     </ModalShell>
@@ -427,12 +427,12 @@ function TonalidadModal({ song, keyOriginal, displayedKey, cejilla, setCejilla, 
         </>
       ) : (
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 16 }}>
-          {acordeEn(displayedKey)} <span style={{ fontWeight: 400, color: "var(--wf-faint)", fontSize: 11 }}>— solo un administrador puede cambiar la tonalidad desde la biblioteca (sería permanente)</span>
+          {acordeEn(displayedKey)} <span style={{ fontWeight: 400, color: "var(--wf-faint)", fontSize: 12 }}>— solo un administrador puede cambiar la tonalidad desde la biblioteca (sería permanente)</span>
         </div>
       )}
 
-      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-faint)", marginBottom: 6, textTransform: "uppercase" }}>Cejilla</div>
-      <div style={{ fontSize: 11, color: "var(--wf-muted)", marginBottom: 8 }}>En qué traste pones el capo — 0 es sin capo. Solo cambia lo que TÚ ves, solo en esta canción, y se recuerda hasta que cierres la app.</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-faint)", marginBottom: 6, textTransform: "uppercase" }}>Cejilla</div>
+      <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 8 }}>En qué traste pones el capo — 0 es sin capo. Solo cambia lo que TÚ ves, solo en esta canción, y se recuerda hasta que cierres la app.</div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "6px 8px", marginBottom: 16 }}>
         <button onClick={() => setCejilla((c) => Math.max(0, c - 1))} className="hoverable" style={{ ...iconGhost, width: 28, height: 28 }}><Minus size={14} /></button>
         <span style={{ flex: 1, textAlign: "center", fontSize: 14, fontWeight: 700 }}>{cejilla}{cejillaResultKey ? ` (${acordeEn(cejillaResultKey)})` : ""}</span>
@@ -441,8 +441,8 @@ function TonalidadModal({ song, keyOriginal, displayedKey, cejilla, setCejilla, 
 
       {/* Mi instrumento (2026-11-24): trompeta, saxo y corno leen en otro tono. Se recuerda en este teléfono
           para todas las canciones y no cambia lo que ven los demás. */}
-      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-faint)", marginBottom: 6, textTransform: "uppercase" }}>Mi instrumento</div>
-      <div style={{ fontSize: 11, color: "var(--wf-muted)", marginBottom: 8 }}>Si tocas trompeta, saxo o corno, elige tu afinación y verás los acordes en el tono que tú lees. Solo cambia lo que TÚ ves, en todas las canciones.</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-faint)", marginBottom: 6, textTransform: "uppercase" }}>Mi instrumento</div>
+      <div style={{ fontSize: 12, color: "var(--wf-muted)", marginBottom: 8 }}>Si tocas trompeta, saxo o corno, elige tu afinación y verás los acordes en el tono que tú lees. Solo cambia lo que TÚ ves, en todas las canciones.</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 16 }}>
         {INSTRUMENTOS.map((ins) => {
           const activo = instrumento === ins.value;
@@ -450,7 +450,7 @@ function TonalidadModal({ song, keyOriginal, displayedKey, cejilla, setCejilla, 
             <button key={ins.value} type="button" onClick={() => setInstrumento(ins.value)} aria-pressed={activo} className="hoverable"
               style={{ textAlign: "left", padding: "8px 10px", borderRadius: 10, border: "none", cursor: "pointer", fontFamily: "inherit", ...(activo ? activeStyle : inactiveStyle) }}>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{ins.label}</div>
-              <div style={{ fontSize: 10.5, opacity: 0.8, lineHeight: 1.3 }}>{ins.detalle}</div>
+              <div style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.3 }}>{ins.detalle}</div>
             </button>
           );
         })}
@@ -557,7 +557,7 @@ function AdjuntosModal({ song, iglesiaId, puedeEditar, onClose, onCambio }) {
   const subtipo = (a) => (a.tipo === "pdf" ? "PDF" : a.tipo === "imagen" ? "Foto · se puede agrandar" : esVideo(a) ? "Video" : "Enlace");
   const campo = { width: "100%", boxSizing: "border-box", borderRadius: 10, border: "1px solid var(--wf-border)", background: "var(--wf-bg)", color: "var(--wf-text)", padding: "10px 12px", fontSize: 14, fontFamily: "inherit", marginBottom: 8, outline: "none" };
   const botonAgregar = { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 12, padding: "10px 4px", fontSize: 12, fontWeight: 700, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit" };
-  const tituloGrupo = { fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--wf-muted)", margin: "4px 0 8px" };
+  const tituloGrupo = { fontSize: 12, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--wf-muted)", margin: "4px 0 8px" };
   const chip = (activo) => ({ border: `1px solid ${activo ? "var(--wf-brand-accent)" : "var(--wf-border)"}`, background: activo ? "var(--wf-active-bg)" : "var(--wf-card)", color: activo ? "var(--wf-brand-accent)" : "var(--wf-text-2)", borderRadius: 999, padding: "6px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" });
   const sugerencias = (lista) => (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
@@ -587,7 +587,7 @@ function AdjuntosModal({ song, iglesiaId, puedeEditar, onClose, onCambio }) {
               )}
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.titulo}</span>
-                <span style={{ display: "block", fontSize: 11, color: "var(--wf-faint)" }}>{subtipo(a)}</span>
+                <span style={{ display: "block", fontSize: 12, color: "var(--wf-faint)" }}>{subtipo(a)}</span>
               </span>
             </button>
             {puedeEditar && (
@@ -642,7 +642,7 @@ function AdjuntosModal({ song, iglesiaId, puedeEditar, onClose, onCambio }) {
               <button onClick={cerrarFormulario} disabled={subiendo} style={{ ...primaryBtn, flex: 1, background: "var(--wf-hover)", color: "var(--wf-text)" }}>Cancelar</button>
               <button onClick={() => inputArchivoRef.current?.click()} disabled={subiendo} style={{ ...primaryBtn, flex: 1, opacity: subiendo ? 0.6 : 1 }}>{subiendo ? "Subiendo…" : "Elegir PDF o fotos"}</button>
             </div>
-            <div style={{ fontSize: 11, color: "var(--wf-faint)", marginTop: 10, textAlign: "center" }}>Hasta 20 MB por archivo. Si eliges varios, se numeran: "Voces 1", "Voces 2"…</div>
+            <div style={{ fontSize: 12, color: "var(--wf-faint)", marginTop: 10, textAlign: "center" }}>Hasta 20 MB por archivo. Si eliges varios, se numeran: "Voces 1", "Voces 2"…</div>
           </div>
         ) : (
           <div style={{ display: "flex", gap: 8 }}>
@@ -1178,10 +1178,10 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
             ))}
           </div>
         ) : <span style={{ flex: 1, fontSize: 12.5, fontWeight: 700, color: "#2F5FA8" }}>Tus notas · solo las ves tú</span>}
-        <span style={{ fontSize: 11, color: "var(--wf-faint)", whiteSpace: "nowrap" }}>{guardandoNotas > 0 ? "Guardando…" : "✓ Guardado"}</span>
+        <span style={{ fontSize: 12, color: "var(--wf-faint)", whiteSpace: "nowrap" }}>{guardandoNotas > 0 ? "Guardando…" : "✓ Guardado"}</span>
         <button onClick={terminarAnotar} style={{ background: "var(--wf-brand-accent)", color: "var(--wf-on-brand-accent)", border: "none", borderRadius: 12, padding: "9px 16px", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Listo</button>
       </div>
-      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.5, color: "var(--wf-muted)", margin: "4px 0 6px" }}>NOTA DE TODA LA CANCIÓN</div>
+      <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.5, color: "var(--wf-muted)", margin: "4px 0 6px" }}>NOTA DE TODA LA CANCIÓN</div>
       <div data-anotar="_cancion"><textarea rows={2} value={textoNota(capa, "_cancion")} onChange={(e) => escribirNota(capa, "_cancion", e.target.value)} placeholder="Ej.: intro 4 compases solo guitarra · terminamos en el coro" style={{ ...campoNota, marginBottom: 18 }} /></div>
       {itemsAnotar.map(({ clave, parte, vez }) => {
         const b = song.blocks[parte];
@@ -1190,7 +1190,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
         return (
           <div key={clave} data-anotar={clave} style={{ marginBottom: 18 }}>
             <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: `${color}22`, borderRadius: 20, padding: "5px 12px", marginBottom: 8 }}>
-              <span style={{ width: 22, height: 22, borderRadius: "50%", border: `1.5px solid ${color}`, color, fontSize: 10, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{b.badge}</span>
+              <span style={{ width: 22, height: 22, borderRadius: "50%", border: `1.5px solid ${color}`, color, fontSize: 11.5, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{b.badge}</span>
               <span style={{ fontSize: 13, fontWeight: 700 }}>{vez > 1 ? `${b.label} · ${vez}.ª vez` : b.label}</span>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
@@ -1290,7 +1290,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
             onClick={() => setShowTonalidadModal(true)}
             title="Cambiar tonalidad"
             className="hoverable"
-            style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 10, padding: "5px 8px", color: "var(--wf-text-2)", cursor: "pointer" }}
+            style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 700, background: "var(--wf-hover)", border: "1px solid var(--wf-border)", borderRadius: 10, padding: "5px 8px", color: "var(--wf-text-2)", cursor: "pointer" }}
           >
             {textoTono}
             <ChevronDown size={12} />
@@ -1407,7 +1407,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
         {!anotando && (
           <div title="Tamaño de la letra y los acordes (se guarda en este equipo)" style={{ display: "flex", alignItems: "center", border: "1px solid var(--wf-border)", borderRadius: 12, background: "var(--wf-card)", overflow: "hidden" }}>
             <button onClick={() => cambiarLetraCancion(-1)} disabled={letraCancion <= LETRA_CANCION_MIN} aria-label="Letra más pequeña" style={{ border: "none", background: "none", padding: "6px 10px", fontSize: 12, fontWeight: 800, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit", opacity: letraCancion <= LETRA_CANCION_MIN ? 0.35 : 1 }}>A−</button>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", minWidth: 34, textAlign: "center" }}>{Math.round(letraCancion * 100)}%</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", minWidth: 34, textAlign: "center" }}>{Math.round(letraCancion * 100)}%</span>
             <button onClick={() => cambiarLetraCancion(1)} disabled={letraCancion >= LETRA_CANCION_MAX} aria-label="Letra más grande" style={{ border: "none", background: "none", padding: "6px 10px", fontSize: 15, fontWeight: 800, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit", opacity: letraCancion >= LETRA_CANCION_MAX ? 0.35 : 1 }}>A+</button>
           </div>
         )}
@@ -1446,7 +1446,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
             <button key={`${key}-${i}`} data-pill={i}
               onClick={() => goToSectionIdx(i)} className="hoverable"
               style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 6, borderRadius: 18, border: `1.5px solid ${color}`, background: actual ? color : "transparent", color: actual ? "#fff" : "var(--wf-text)", fontSize: 12.5, fontWeight: 700, padding: "6px 12px 6px 6px", cursor: "pointer", whiteSpace: "nowrap", fontFamily: "inherit" }}>
-              <span style={{ minWidth: 22, height: 22, borderRadius: 11, padding: "0 4px", boxSizing: "border-box", background: actual ? "rgba(255,255,255,0.25)" : `${color}22`, color: actual ? "#fff" : color, fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{semitonosCambio(b) ? "↑" : b.badge}</span>
+              <span style={{ minWidth: 22, height: 22, borderRadius: 11, padding: "0 4px", boxSizing: "border-box", background: actual ? "rgba(255,255,255,0.25)" : `${color}22`, color: actual ? "#fff" : color, fontSize: 11.5, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{semitonosCambio(b) ? "↑" : b.badge}</span>
               {semitonosCambio(b) ? textoCambio(semitonosCambio(b), acordeEn(tonoMas(tonoQueLeo, cambios[i]))) : (b.label || b.badge)}
             </button>
           );
@@ -1476,7 +1476,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
           >
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: `${color}22`, borderRadius: 20, padding: "5px 12px", marginRight: 2 }}>
-                <span style={{ width: 22, height: 22, borderRadius: "50%", border: `1.5px solid ${color}`, color, fontSize: 10, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{semitonosCambio(b) ? "↑" : b.badge}</span>
+                <span style={{ width: 22, height: 22, borderRadius: "50%", border: `1.5px solid ${color}`, color, fontSize: 11.5, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{semitonosCambio(b) ? "↑" : b.badge}</span>
                 <span style={{ fontSize: "calc(13px * var(--wf-letra-cancion, 1))", fontWeight: 700 }}>{b.label}</span>
               </div>
               {semitonosCambio(b) > 0 && (
@@ -1515,7 +1515,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
           >
             <ChevronLeft size={16} color="var(--wf-faint)" style={{ flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--wf-faint)", letterSpacing: nuevo ? 0 : 0.5 }}>{nuevo ? "Anterior" : "ANTERIOR"}</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-faint)", letterSpacing: nuevo ? 0 : 0.5 }}>{nuevo ? "Anterior" : "ANTERIOR"}</div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{prevTitle || "—"}</div>
             </div>
           </button>
@@ -1525,7 +1525,7 @@ export function SongView({ onAgregarCancion = null, onOrdenPartes = null, song, 
             style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, background: "none", border: "none", borderRadius: 12, padding: "6px 10px", cursor: onNext ? "pointer" : "default", opacity: onNext ? 1 : 0.35, textAlign: "right" }}
           >
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--wf-faint)", letterSpacing: nuevo ? 0 : 0.5 }}>{nuevo ? "Siguiente" : "SIGUIENTE"}</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--wf-faint)", letterSpacing: nuevo ? 0 : 0.5 }}>{nuevo ? "Siguiente" : "SIGUIENTE"}</div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--wf-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nextTitle || "—"}</div>
             </div>
             <ChevronRight size={16} color="var(--wf-faint)" style={{ flexShrink: 0 }} />
@@ -1542,7 +1542,7 @@ const ETIQUETAS_PARTE = ["x2", "Sube", "Baja", "Solo voz", "Solo piano", "Banda 
 function EtiquetaParte({ texto, mia }) {
   const naranja = /^x\d/i.test(texto);
   return (
-    <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: 0.3, textTransform: "uppercase", borderRadius: 9, padding: "3px 8px",
+    <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.3, textTransform: "uppercase", borderRadius: 9, padding: "3px 8px",
       background: mia ? "transparent" : naranja ? "var(--wf-brand-accent)" : "var(--wf-brand-primary)",
       color: mia ? "#2F5FA8" : naranja ? "var(--wf-on-brand-accent)" : "var(--wf-on-brand-primary)",
       border: mia ? "1.5px solid #2F5FA8" : "1.5px solid transparent" }}>{texto}</span>
@@ -1555,7 +1555,7 @@ function TiraNota({ tipo, etiqueta, texto, onAbrir, onBorrar }) {
   return (
     <div onClick={(e) => { parar(e); onAbrir?.(); }} onPointerDown={parar} role="button" title="Tocar para editar"
       style={{ display: "flex", gap: 8, alignItems: "flex-start", background: lider ? "#F6C94526" : "#2F5FA81F", borderLeft: `3px solid ${lider ? "#E0A800" : "#2F5FA8"}`, borderRadius: 10, padding: "8px 6px 8px 10px", marginBottom: 8, fontSize: "calc(13.5px * var(--wf-letra-cancion, 1))", lineHeight: 1.4, cursor: onAbrir ? "pointer" : "default" }}>
-      <span style={{ flexShrink: 0, fontSize: 9.5, fontWeight: 800, letterSpacing: 0.4, color: lider ? "#B58500" : "#2F5FA8", background: lider ? "#F6C94540" : "#2F5FA826", borderRadius: 8, padding: "2px 6px", marginTop: 1 }}>{etiqueta}</span>
+      <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 800, letterSpacing: 0.4, color: lider ? "#B58500" : "#2F5FA8", background: lider ? "#F6C94540" : "#2F5FA826", borderRadius: 8, padding: "2px 6px", marginTop: 1 }}>{etiqueta}</span>
       <span style={{ whiteSpace: "pre-wrap", flex: 1 }}>{texto}</span>
       {onBorrar && (
         <button onClick={(e) => { parar(e); onBorrar(); }} onPointerDown={parar} aria-label="Borrar nota"
@@ -1737,7 +1737,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
               ) : (
                 <div style={{ ...inputStyle, color: "var(--wf-muted)", background: "var(--wf-hover)" }}>
                   {draft.key || "Sin definir"}
-                  <span style={{ display: "block", fontSize: 11, color: "var(--wf-faint)", marginTop: 4 }}>Solo un administrador puede cambiar la tonalidad definitiva de la canción.</span>
+                  <span style={{ display: "block", fontSize: 12, color: "var(--wf-faint)", marginTop: 4 }}>Solo un administrador puede cambiar la tonalidad definitiva de la canción.</span>
                 </div>
               )}
             </Field>
@@ -1749,7 +1749,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
                   <button key={c} type="button" onClick={() => setDraft({ ...draft, compas: draft.compas === c ? "" : c })} style={{ fontSize: 13, fontWeight: 700, minHeight: 38, padding: "6px 14px", borderRadius: 20, border: "none", background: draft.compas === c ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: draft.compas === c ? "var(--wf-on-brand-accent)" : "var(--wf-text)", cursor: "pointer", fontFamily: "'JetBrains Mono', monospace" }}>{c}</button>
                 ))}
               </div>
-              <span style={{ display: "block", fontSize: 11, color: "var(--wf-faint)", marginTop: 4 }}>Opcional. Toca el elegido otra vez para quitarlo.</span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--wf-faint)", marginTop: 4 }}>Opcional. Toca el elegido otra vez para quitarlo.</span>
             </Field>
             <Field label="Temas"><input value={draft.themes} onChange={(e) => setDraft({ ...draft, themes: e.target.value })} placeholder="Ej. Adoración, Fe" style={{ ...inputStyle, fontSize: 16, minHeight: 44 }} /></Field>
             {iglesiaId && (
@@ -1763,7 +1763,7 @@ export function SongEditor({ song, isAdminViewer, onCancel, onSave, onDirtyChang
                   <button key={key} type="button" onClick={() => setDraft({ ...draft, category: key })} style={{ fontSize: 13, fontWeight: 700, minHeight: 38, padding: "6px 14px", borderRadius: 20, border: "none", background: draft.category === key ? "var(--wf-brand-accent)" : "var(--wf-hover)", color: draft.category === key ? "var(--wf-brand-primary)" : "var(--wf-text)", cursor: "pointer" }}>{nombre}</button>
                 ))}
               </div>
-              <span style={{ display: "block", fontSize: 11, color: "var(--wf-faint)", marginTop: 4 }}>Define a qué bloque del Setlist se manda esta canción al agregarla{(() => { const b = clasificacionesActuales.find((c) => c.clave === draft.category)?.bloque; return b ? ` (esta va a "${b}")` : " (esta va al final)"; })()}.</span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--wf-faint)", marginTop: 4 }}>Define a qué bloque del Setlist se manda esta canción al agregarla{(() => { const b = clasificacionesActuales.find((c) => c.clave === draft.category)?.bloque; return b ? ` (esta va a "${b}")` : " (esta va al final)"; })()}.</span>
             </Field>
           </div>
         </div>

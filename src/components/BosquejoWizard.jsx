@@ -22,7 +22,7 @@ const input = { width: "100%", background: "var(--wf-card)", border: "1px solid 
 const botonPrincipal = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: NARANJA, border: "none", borderRadius: 12, padding: "12px 16px", fontSize: 14, fontWeight: 700, color: "var(--wf-on-brand-accent)", cursor: "pointer", fontFamily: "inherit" };
 const botonSecundario = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: "var(--wf-hover)", border: "none", borderRadius: 12, padding: "12px 14px", fontSize: 14, fontWeight: 600, color: "var(--wf-text)", cursor: "pointer", fontFamily: "inherit" };
 const botonIcono = { background: "transparent", border: "none", color: "var(--wf-muted)", cursor: "pointer", width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 10 };
-const etiqueta = { fontSize: 11, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.5, marginBottom: 6 };
+const etiqueta = { fontSize: 12, fontWeight: 700, color: "var(--wf-muted)", letterSpacing: 0.5, marginBottom: 6 };
 
 function Pregunta({ children, ayuda }) {
   return (
@@ -505,7 +505,7 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
                 </>
               ) : (
                 <>
-                  <div style={{ fontSize: 10, fontWeight: 700, lineHeight: 1.2, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{d.title}</div>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.2, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{d.title}</div>
                   {d.subtitle && <div style={{ fontSize: 7, opacity: 0.7, marginTop: 3 }}>{d.subtitle}</div>}
                 </>
               )}
@@ -578,7 +578,7 @@ export default function BosquejoWizard({ inicial, tituloBloque, tituloEvento, bl
               />
             ))}
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 11, color: "var(--wf-muted)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 12, color: "var(--wf-muted)" }}>
             <span>Paso {paso + 1} de {PASOS.length} · {PASOS[paso]}</span>
             {textoEstado && <span style={{ color: estado === "error" ? "#C23B32" : "var(--wf-muted)", display: "flex", alignItems: "center", gap: 3 }}>{estado === "guardado" && <Check size={11} />}{textoEstado.replace(" ✓", "")}</span>}
           </div>

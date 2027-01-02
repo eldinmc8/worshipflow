@@ -1,7 +1,7 @@
 import { ChevronRight, Music, Play } from "lucide-react";
 import MiniPantalla from "./MiniPantalla.jsx";
 import { fechaConDia, horaDeEvento, parseIsoDateLocal, MONTH_NAMES_FULL } from "../lib/dates.js";
-import { cuandoEs } from "../lib/inicio.js";
+import { cuandoEs, cuandoSinRepetir } from "../lib/inicio.js";
 import { quienDirigeAlabanza, textoEnsayo } from "../pantallas/compartido.jsx";
 
 // La tarjeta principal de Inicio en el aspecto nuevo (Eldin, 2026-12-22): el próximo culto. Quien puede proyectar lo ve ya
@@ -17,7 +17,7 @@ export default function CultoInicio({ evento, cargos = [], slides = [], liveStyl
   const ensayo = deAlabanza ? textoEnsayo(evento) : null;
   // Sin la mini pantalla, el número y el mes ya van en el cuadrito: el renglón dice solo el día y la hora.
   const fecha = fechaConDia(evento.date);
-  const cuando = [fecha ? (conPantalla ? fecha : fecha.split(" ")[0]) : "Sin fecha", horaDeEvento(evento)].filter(Boolean).join(" · ");
+  const cuando = cuandoSinRepetir([fecha ? (conPantalla ? fecha : fecha.split(" ")[0]) : "Sin fecha", horaDeEvento(evento)], evento.title);
   const abrir = () => onAbrir(evento.id);
   return (
     <section className="wf-culto" data-pieza={`evento-${evento.id}`} aria-label="Próximo culto">
@@ -27,7 +27,7 @@ export default function CultoInicio({ evento, cargos = [], slides = [], liveStyl
           <span className="wf-dia" aria-hidden="true"><b>{dia?.getDate()}</b><small>{dia ? MONTH_NAMES_FULL[dia.getMonth()].slice(0, 3) : ""}</small></span>
         )}
         <span className="wf-culto-textos">
-          <span className="wf-culto-cuando">{cuando}</span>
+          {cuando && <span className="wf-culto-cuando">{cuando}</span>}
           <span className="wf-culto-titulo">{evento.title}{falta && <span className="wf-chispa">{falta[0].toUpperCase() + falta.slice(1)}</span>}</span>
           {cargos.length > 0
             ? <span className="wf-culto-toca">Te toca: <b>{cargos.map((c) => c.nombre).join(", ")}</b></span>

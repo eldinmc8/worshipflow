@@ -71,7 +71,7 @@ function Ventana({ titulo, insignia, children }) {
   );
 }
 
-const EnVivo = () => <span style={{ fontSize: 10.5, fontWeight: 700, color: "#fff", background: ROJO, borderRadius: 6, padding: "2px 6px", flex: "none" }}>EN VIVO</span>;
+const EnVivo = () => <span style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: ROJO, borderRadius: 6, padding: "2px 6px", flex: "none" }}>EN VIVO</span>;
 
 // ---------- 1. Culto del domingo + proyección ----------
 function VentanaCulto() {
@@ -156,11 +156,11 @@ function VentanaEscenario() {
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <div style={{ flex: "none", background: "rgba(255,255,255,0.06)", borderRadius: 8, padding: "7px 10px" }}>
-            <div style={{ fontSize: 11, color: "#9AA6B6", fontWeight: 600 }}>Tiempo</div>
+            <div style={{ fontSize: 12, color: "#9AA6B6", fontWeight: 600 }}>Tiempo</div>
             <div style={{ fontSize: 20, fontWeight: 800, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>04:32</div>
           </div>
           <div style={{ flex: 1, minWidth: 0, background: "rgba(232,130,30,0.16)", borderRadius: 8, padding: "7px 10px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-            <div style={{ fontSize: 11, color: "#F6C344", fontWeight: 600 }}>Mensaje de Multimedia</div>
+            <div style={{ fontSize: 12, color: "#F6C344", fontWeight: 600 }}>Mensaje de Multimedia</div>
             <div style={{ fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Cerrar en 5 minutos</div>
           </div>
         </div>
