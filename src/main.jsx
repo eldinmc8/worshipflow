@@ -19,10 +19,12 @@ const PantallaEscenario = lazy(() => import('./PantallaEscenario.jsx'))
 const PantallaTransmision = lazy(() => import('./PantallaTransmision.jsx'))
 const ConectarTv = lazy(() => import('./ConectarTv.jsx'))
 const CrearIglesia = lazy(() => import('./CrearIglesia.jsx'))
+const ConsentimientoOAuth = lazy(() => import('./ConsentimientoOAuth.jsx'))
 const PlanesHost = lazy(() => import('./components/PlanesModal.jsx'))
 import Cargando from './components/Cargando.jsx'
 import { recordarPagoTrasCrear } from './lib/pagoTrasCrear.js'
 import { guardarOrigenDeLaDireccion } from './lib/origenVisita.js'
+import { esPantallaDePermiso } from './lib/consentimientoOAuth.js'
 import { leerPantallaDeUrl, leerEscenarioDeUrl, leerTransmisionDeUrl } from './lib/enlacePantalla.js'
 import SitioWeb, { esRutaSitioWeb } from './SitioWeb.jsx'
 import { mostrarPortada } from './lib/portada.js'
@@ -51,6 +53,8 @@ const isConectarTv = /^\/tv\/?$/.test(window.location.pathname)
 // Alta de una iglesia nueva (Fase 4) — su propia URL (?crear-iglesia), sin ningún enlace visible
 // hacia ella desde el resto de la app (ver CrearIglesia.jsx para el porqué).
 const isCrearIglesia = new URLSearchParams(window.location.search).has('crear-iglesia')
+// Pantalla de permiso del conector de Claude (2027-01-01, ver ConsentimientoOAuth.jsx): /oauth/consent?authorization_id=...
+const isPermisoApp = esPantallaDePermiso(window.location)
 // Desde la página de anuncios (?crear-iglesia&planes=1): se recuerda 2 h, para abrir el pago al crear la iglesia
 // (también si confirma el correo en otra pestaña o entra con Google).
 if (isCrearIglesia && new URLSearchParams(window.location.search).has('planes')) recordarPagoTrasCrear()
@@ -58,10 +62,10 @@ if (isCrearIglesia && new URLSearchParams(window.location.search).has('planes'))
 guardarOrigenDeLaDireccion()
 // Página web pública (inicio, precios, términos, privacidad, reembolsos): /web/... — ver SitioWeb.jsx.
 // En worshipflowapp.com, "/" siempre muestra la página web; la app vive en app.worshipflowapp.com (ver lib/portada.js).
-const isSitioWeb = esRutaSitioWeb(window.location.pathname) || mostrarPortada({
+const isSitioWeb = !isPermisoApp && (esRutaSitioWeb(window.location.pathname) || mostrarPortada({
   hostname: window.location.hostname, pathname: window.location.pathname, search: window.location.search,
   hash: window.location.hash,
-})
+}))
 if (isTransmision) {
   // Vive dentro de OBS: cada versión nueva entra sola (no hay pantalla completa que perder).
   pausarActualizacion(false)
@@ -117,7 +121,7 @@ function App() {
       {/* Proyección, escenario y OBS esperan sin nada en pantalla; la app y el alta, con el "Cargando" de siempre. */}
       <ErrorPantalla>
         <Suspense fallback={isPublicScreen || isEscenario || isTransmision ? null : <Cargando />}>
-          {isPublicScreen ? <PublicScreen /> : isEscenario ? <PantallaEscenario /> : isTransmision ? <PantallaTransmision /> : isConectarTv ? <ConectarTv /> : isCrearIglesia ? <CrearIglesia /> : isSitioWeb ? <SitioWeb /> : <AuthGate />}
+          {isPublicScreen ? <PublicScreen /> : isEscenario ? <PantallaEscenario /> : isTransmision ? <PantallaTransmision /> : isConectarTv ? <ConectarTv /> : isPermisoApp ? <ConsentimientoOAuth /> : isCrearIglesia ? <CrearIglesia /> : isSitioWeb ? <SitioWeb /> : <AuthGate />}
         </Suspense>
       </ErrorPantalla>
       <ToastHost />

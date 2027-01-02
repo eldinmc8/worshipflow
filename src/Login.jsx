@@ -9,7 +9,7 @@ const primaryBtn = { width: "100%", background: "#E8821E", border: "none", borde
 
 // Los miembros entran con credenciales ya creadas desde Ajustes/Usuarios. Desde el lanzamiento (2026-11-18) hay un
 // enlace "Crear mi iglesia" (?crear-iglesia) para iglesias nuevas: el registro de iglesias es abierto.
-export default function Login({ aviso = "" }) {
+export default function Login({ aviso = "", volverA = "" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -31,7 +31,7 @@ export default function Login({ aviso = "" }) {
   // alguien que YA fue invitado y cuyo correo de Google coincide con el que se le invitó.
   const loginWithGoogle = async () => {
     setLoading(true); setError("");
-    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: volverA || window.location.origin } });
     if (error) { setError(error.message); setLoading(false); }
   };
 
