@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { datosParaExportar, nombreArchivoExportar } from "../finanzasPdf.js";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("../supabaseClient.js", () => ({ supabase: {} }));
+import { datosParaExportar, nombreArchivoExportar, pdfTodasLasFinanzas } from "../finanzasPdf.js";
 
 // Exportar todas las finanzas en PDF (Eldin, 2027-01-02): cada caja con su saldo corrido; lo anulado se ve y no cuenta.
 describe("exportar finanzas", () => {
@@ -29,6 +30,11 @@ describe("exportar finanzas", () => {
     expect(d.salio).toBe(30);
     expect(d.entregas[0].tipoTexto).toBe("Recibido de un hermano");
     expect(d.ventas[0]).toMatchObject({ cajaTexto: "Caja general", estadoTexto: "Cerrada", entro: 40 });
+  });
+
+  it("arma el PDF con todo", async () => {
+    const blob = await pdfTodasLasFinanzas({ iglesia: "Iglesia A", moneda: "Q", cajas, movimientos, entregas, ventas, hoy: new Date(2027, 0, 2) });
+    expect(blob.size).toBeGreaterThan(1000);
   });
 
   it("nombre del archivo sin caracteres raros", () => {
