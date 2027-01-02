@@ -16,6 +16,7 @@ import PantallaOtroEquipo from "../components/PantallaOtroEquipo.jsx";
 import { SalidaAudioModal, useSalidaAudioActual } from "../components/SalidaAudioVideos.jsx";
 import { BibleDownloadSection } from "./biblia.jsx";
 import PrepararSinConexion from "../components/PrepararSinConexion.jsx";
+import ConectarConClaude from "../components/ConectarConClaude.jsx";
 import { IdentidadIglesiaModal, PantallaProyeccionModal, ChangePasswordModal, ChangeEmailModal, ZonaHorariaModal, MiWhatsappModal, EliminarIglesiaModal, EliminarCuentaModal } from "./ventanas.jsx";
 import { etiquetaZona } from "../lib/zonasHorarias.js";
 import { inputStyle, ModalShell, EncabezadoPestana, VolverHero } from "./compartido.jsx";
@@ -280,7 +281,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
   const textoBeneficio = !infoBeneficio ? "" : estadoBen === "activo"
     ? (infoBeneficio.mesesGratis > 0 ? `${infoBeneficio.nombre} · gratis hasta ${fechaBeneficio(plan.beneficio.gratis_hasta)}` : `${infoBeneficio.nombre} · $9.99 hasta ${fechaBeneficio(plan.beneficio.precio_hasta)}`)
     : estadoBen === "disponible" ? `${infoBeneficio.nombre} · beneficio por activar` : `${infoBeneficio.nombre} · plazo vencido`;
-  const TITULOS = { cuenta: "Mi cuenta", fechas: "Mis próximas fechas", avisos: "Notificaciones", apariencia: "Apariencia", dispositivo: "Este dispositivo", proyeccion: "Proyección y pantallas", sinconexion: "Usar sin conexión", identidad: "Identidad y horario", predicacion: "Predicación", ayuda: "Ayuda y contacto", avanzado: "Avanzado" };
+  const TITULOS = { cuenta: "Mi cuenta", fechas: "Mis próximas fechas", avisos: "Notificaciones", apariencia: "Apariencia", dispositivo: "Este dispositivo", proyeccion: "Proyección y pantallas", sinconexion: "Usar sin conexión", identidad: "Identidad y horario", predicacion: "Predicación", ayuda: "Ayuda y contacto", avanzado: "Avanzado", claude: "Conectar con tu IA" };
 
   if (seccion) {
     return (
@@ -574,6 +575,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
             )}
           </>
         )}
+        {seccion === "claude" && <ConectarConClaude plan={plan} />}
         {seccion === "ayuda" && (
           <>
           {onVerTutorial && <NavRow icon={Sparkles} label="Ver el tutorial de nuevo" onClick={onVerTutorial} right={chevron} />}
@@ -650,6 +652,7 @@ export function SettingsView({ realIsAdmin, myRole, roleOverride, setRoleOverrid
         <FilaAjuste icon={Download} color="#1F8A73" label="Este dispositivo" sub={install.installed ? "App instalada" : "Instalar la app"} onClick={() => setSeccion("dispositivo")} />
         {!isCompact && <FilaAjuste icon={WifiOff} color="#16324F" label="Usar sin conexión" sub="Guardar todo para el culto sin internet" onClick={() => setSeccion("sinconexion")} />}
         <FilaAjuste icon={Calendar} color="#2F5FA8" label="Mis próximas fechas" sub={misEventos.length ? `${misEventos.length} ${misEventos.length === 1 ? "fecha" : "fechas"}` : "Nada asignado por ahora"} onClick={() => setSeccion("fechas")} />
+        <FilaAjuste icon={Sparkles} color="#D97757" label="Conectar con tu IA" sub="Claude, ChatGPT o Gemini" onClick={() => setSeccion("claude")} />
       </GrupoAjustes>
 
       <GrupoAjustes titulo="Mi iglesia" nota={realIsAdmin ? "Solo administradores" : ""}>
